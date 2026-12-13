@@ -5,15 +5,23 @@ import type {
   TokenUsage,
   UserImageInputPlan,
 } from "@yomni/contracts";
-import { MODEL_INPUT_IMAGE_BUDGET } from "@yomni/contracts";
+import { MODEL_INPUT_IMAGE_BUDGET, ModelLimitError } from "@yomni/contracts";
 import type { ModelAdapter, ModelRequest } from "./agent-loop";
 import { countTokens } from "gpt-tokenizer/encoding/o200k_base";
+import { RecoveryBudget } from "./recovery-budget";
 
 import type { ContextOptions } from "@yomni/contracts";
 export type { ContextOptions } from "@yomni/contracts";
 
 const MIN_RECOVERY_INPUT_BUDGET = 4096;
+const MAX_SUMMARY_CONTEXT_RETRIES = 2;
 const IMAGE_TOKEN_ESTIMATE = 4096;
+
+type SummaryUsage = (
+  usage: TokenUsage | undefined,
+  durationMs: number,
+  estimatedConsumption: number,
+) => void;
 
 function imageCount(message: ChatMessage, input?: UserImageInputPlan): number {
   const selected =
@@ -247,31 +255,81 @@ export class ContextManager {
 
   async prepare(
     request: ModelRequest,
-    onSummary?: (
-      usage: TokenUsage | undefined,
-      durationMs: number,
-      estimatedConsumption: number,
-    ) => void,
+    onSummary?: SummaryUsage,
   ): Promise<{
     messages: readonly ChatMessage[];
     userImages?: UserImageInputPlan;
     checkpoint?: ContextCheckpoint;
     usages: (TokenUsage | undefined)[];
   }> {
-    const current = this.fit(
+    let current = this.fit(
       this.imageInput(
         request,
         applyCheckpoint(request.messages, this.checkpoint),
       ),
       this.budget,
     );
-    if (current)
-      return {
-        messages: current.messages,
-        ...(current.userImages ? { userImages: current.userImages } : {}),
-        usages: [],
-      };
-    this.checkUserImageBudget(request);
+    let checkpoint = this.checkpoint;
+    const usages: (TokenUsage | undefined)[] = [];
+    const recovery = request.recovery ?? new RecoveryBudget();
+    let retries = 0;
+    const shrinkSummaryBudget = (rejectedInput: number) => {
+      // Leave room below the rejected estimate without inheriting the size of
+      // the smaller fragment that the summary splitter will actually send.
+      const budget = Math.max(
+        MIN_RECOVERY_INPUT_BUDGET,
+        Math.floor(Math.min(rejectedInput, this.effectiveChunkBudget) * 0.75),
+      );
+      if (
+        retries >= MAX_SUMMARY_CONTEXT_RETRIES ||
+        budget >= rejectedInput ||
+        budget >= this.effectiveChunkBudget ||
+        !recovery.tryConsume("context")
+      )
+        return false;
+      retries++;
+      this.reducedChunkBudget = budget;
+      this.budget = Math.min(this.budget, budget);
+      return true;
+    };
+    while (!current) {
+      this.checkUserImageBudget(request);
+      const budgetBeforeCompaction = this.budget;
+      checkpoint = await this.compact(
+        { ...request, recovery },
+        checkpoint,
+        (usage, durationMs, estimatedConsumption) => {
+          usages.push(usage);
+          onSummary?.(usage, durationMs, estimatedConsumption);
+        },
+        shrinkSummaryBudget,
+      );
+      current = this.fit(
+        this.imageInput(request, applyCheckpoint(request.messages, checkpoint)),
+        this.budget,
+      );
+      // A smaller budget learned while summarizing can require compacting
+      // more of the tail. Reuse the handoff without publishing it yet.
+      if (!current && this.budget === budgetBeforeCompaction)
+        throw new Error("CONTEXT_COMPACTION_INSUFFICIENT");
+    }
+    request.signal.throwIfAborted();
+    const updated = checkpoint !== this.checkpoint ? checkpoint : undefined;
+    this.checkpoint = checkpoint;
+    return {
+      messages: current.messages,
+      ...(current.userImages ? { userImages: current.userImages } : {}),
+      ...(updated ? { checkpoint: updated } : {}),
+      usages,
+    };
+  }
+
+  private async compact(
+    request: ModelRequest,
+    previousCheckpoint: ContextCheckpoint | undefined,
+    onSummary: SummaryUsage,
+    shrinkSummaryBudget: (rejectedInput: number) => boolean,
+  ): Promise<ContextCheckpoint> {
     const raw = request.messages;
     const input = this.imageInput(request, raw);
     const retained = this.retainedUsers(
@@ -317,8 +375,8 @@ export class ContextManager {
         break;
       split = next;
     }
-    const previous = this.checkpoint
-      ? raw.findIndex((m) => m.id === this.checkpoint!.throughMessageId)
+    const previous = previousCheckpoint
+      ? raw.findIndex((m) => m.id === previousCheckpoint.throughMessageId)
       : -1;
     if (split <= previous + 1 || split === 0)
       throw new Error(
@@ -332,8 +390,7 @@ export class ContextManager {
       throw new Error(
         "CONTEXT_PROTECTED_INPUT_TOO_LARGE: original user instructions and recent results exceed the context budget",
       );
-    let summary = previous >= 0 ? this.checkpoint!.summary : "";
-    const usages: (TokenUsage | undefined)[] = [];
+    let summary = previous >= 0 ? (previousCheckpoint?.summary ?? "") : "";
     const records = raw.slice(previous + 1, split).map((message) =>
       JSON.stringify({
         role: message.role,
@@ -382,52 +439,56 @@ export class ContextManager {
         piece = piece.slice(0, boundary);
         summaryMessages = buildSummaryMessages();
       }
-      for await (const event of this.model.stream({
-        ...request,
-        tools: [],
-        messages: summaryMessages,
-      })) {
-        request.signal.throwIfAborted();
-        if (event.type === "tool-call")
-          throw new Error("CONTEXT_COMPACTION_UNEXPECTED_TOOL");
-        if (event.type === "text-delta") text += event.text;
-        if (Buffer.byteLength(text, "utf8") > summaryBytes)
-          throw new Error("CONTEXT_SUMMARY_TOO_LARGE");
-        if (event.type === "completed") {
-          completed = true;
-          usage = event.usage;
-          break;
+      const estimatedInput = estimateContext(summaryMessages);
+      let sawOutput = false;
+      try {
+        for await (const event of this.model.stream({
+          ...request,
+          tools: [],
+          messages: summaryMessages,
+        })) {
+          request.signal.throwIfAborted();
+          if (event.type === "tool-call")
+            throw new Error("CONTEXT_COMPACTION_UNEXPECTED_TOOL");
+          if (event.type === "text-delta") text += event.text;
+          if (event.type === "text-delta" || event.type === "thinking-delta")
+            sawOutput = true;
+          if (Buffer.byteLength(text, "utf8") > summaryBytes)
+            throw new Error("CONTEXT_SUMMARY_TOO_LARGE");
+          if (event.type === "completed") {
+            completed = true;
+            usage = event.usage;
+            break;
+          }
         }
+      } catch (error) {
+        request.signal.throwIfAborted();
+        if (
+          !(error instanceof ModelLimitError) ||
+          error.kind !== "context" ||
+          sawOutput ||
+          !shrinkSummaryBudget(estimatedInput)
+        )
+          throw error;
+        pieces.unshift(piece);
+        continue;
       }
       if (!completed || !text.trim())
         throw new Error("CONTEXT_COMPACTION_INCOMPLETE");
       summary = text;
-      usages.push(usage);
-      onSummary?.(
+      onSummary(
         usage,
         performance.now() - started,
-        estimateContext(summaryMessages) + estimateTextTokens(text),
+        estimatedInput + estimateTextTokens(text),
       );
     }
     request.signal.throwIfAborted();
-    const checkpoint: ContextCheckpoint = {
+    return {
       version: 1,
       retainedUserMessageIds: [...retained],
       throughMessageId: raw[split - 1]!.id,
       summary,
       createdAt: new Date().toISOString(),
-    };
-    const finalInput = this.fit(
-      this.imageInput(request, applyCheckpoint(raw, checkpoint)),
-      this.budget,
-    );
-    if (!finalInput) throw new Error("CONTEXT_COMPACTION_INSUFFICIENT");
-    this.checkpoint = checkpoint;
-    return {
-      messages: finalInput.messages,
-      ...(finalInput.userImages ? { userImages: finalInput.userImages } : {}),
-      checkpoint,
-      usages,
     };
   }
 }

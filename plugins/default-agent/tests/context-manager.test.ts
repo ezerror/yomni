@@ -40,10 +40,12 @@ it("bounds serialized summary requests including escaped handoff text", async ()
 import { AgentLoop } from "../src/agent-loop";
 import {
   MODEL_INPUT_IMAGE_BUDGET,
+  ModelLimitError,
   type ModelAdapter,
   type ModelRequest,
   type UserImageSelection,
 } from "@yomni/contracts";
+import { RecoveryBudget } from "../src/recovery-budget";
 
 const request = {
   sessionId: "s" as SessionId,
@@ -210,6 +212,184 @@ it("does not pre-split a summary fragment that fits the serialized request budge
     summaryInputBudget: 24_000,
   }).prepare({ ...request, messages: history() });
   expect(calls).toHaveLength(1);
+});
+
+it("recovers from a smaller provider window and publishes a single checkpoint after fitting the tail", async () => {
+  const latest = message("latest", "user", "Use this attachment. Do not push.");
+  const raw = [
+    ...history().slice(0, 10),
+    latest,
+    ...Array.from({ length: 6 }, (_, i) =>
+      message(
+        `recent${i}`,
+        "assistant",
+        `tail marker ${i}: ${"evidence ".repeat(1200)}`,
+      ),
+    ),
+  ];
+  const before = JSON.stringify(raw);
+  const images = new Map([
+    [latest.id, { attachmentIds: ["attachment"], includeInline: false }],
+  ]);
+  const sizes: number[] = [];
+  const fragments: string[] = [];
+  const main: ModelRequest[] = [];
+  const events: import("../src/agent-loop").AgentEvent[] = [];
+  const model: ModelAdapter = {
+    planUserImages: () => ({ selected: images, protected: images }),
+    async *stream(input) {
+      const tokens = estimateContext(
+        input.messages,
+        input.tools,
+        input.userImages,
+      );
+      const summary = input.messages[0]?.id === "handoff-policy";
+      if (summary) {
+        sizes.push(tokens);
+        expect(input.tools).toEqual([]);
+      } else {
+        main.push(input);
+      }
+      if (tokens > 12_000)
+        throw new ModelLimitError("context", "window exceeded");
+      if (summary) {
+        const { previousHandoff, transcriptFragment } = JSON.parse(
+          input.messages[1]!.content,
+        );
+        expect(previousHandoff).toBe(
+          fragments.length ? `Handoff ${fragments.length}` : "",
+        );
+        fragments.push(transcriptFragment);
+        yield { type: "text-delta", text: `Handoff ${fragments.length}` };
+      } else {
+        yield { type: "text-delta", text: "Continued." };
+      }
+      yield { type: "completed" };
+    },
+  };
+  const loop = new AgentLoop({
+    model,
+    context: { inputBudget: 16_000, summaryInputBudget: 16_000 },
+  });
+  for await (const event of loop.run({ ...request, messages: raw }))
+    events.push(event);
+
+  expect(sizes[0]).toBeGreaterThan(12_000);
+  expect(sizes.slice(1).every((size) => size <= 12_000)).toBe(true);
+  expect(fragments.at(-1)).toContain("tail marker 0");
+  expect(main).toHaveLength(1);
+  expect(main[0]?.messages).toContainEqual(latest);
+  expect(main[0]?.userImages?.selected.get(latest.id)).toEqual(
+    images.get(latest.id),
+  );
+  expect(main[0]?.messages).not.toContainEqual(raw.at(-6));
+  expect(main[0]?.messages.at(-1)).toEqual(raw.at(-1));
+  expect(
+    events.filter(({ type }) => type === "context-compacted"),
+  ).toHaveLength(1);
+  expect(events.at(-1)?.type).toBe("completed");
+  expect(JSON.stringify(raw)).toBe(before);
+});
+
+it.each([
+  [1, 2],
+  [10, 3],
+])(
+  "bounds context recovery when the shared limit is %i",
+  async (limit, expectedRequests) => {
+    const fault = new ModelLimitError("context", "window exceeded");
+    const recovery = new RecoveryBudget(limit);
+    const sizes: number[] = [];
+    const context = new ContextManager(
+      {
+        async *stream(input) {
+          expect(input.recovery).toBe(recovery);
+          sizes.push(estimateContext(input.messages));
+          throw fault;
+        },
+      },
+      { inputBudget: 12_000 },
+    );
+
+    await expect(
+      context.prepare({ ...request, messages: history(), recovery }),
+    ).rejects.toBe(fault);
+    expect(sizes).toHaveLength(expectedRequests);
+    expect(sizes.slice(1).every((size, i) => size < sizes[i]!)).toBe(true);
+    expect(recovery.used).toBe(expectedRequests - 1);
+  },
+);
+
+it.each(["output limit", "context limit after a delta", "unrelated failure"])(
+  "does not retry a summary on %s",
+  async (failure) => {
+    const recovery = new RecoveryBudget();
+    const fault =
+      failure === "unrelated failure"
+        ? new Error("summary service unavailable")
+        : new ModelLimitError(
+            failure === "output limit" ? "output" : "context",
+            failure,
+          );
+    const stream = vi.fn<ModelAdapter["stream"]>(async function* () {
+      if (failure === "context limit after a delta")
+        yield { type: "text-delta", text: "Partial." };
+      throw fault;
+    });
+    const context = new ContextManager({ stream }, { inputBudget: 12_000 });
+
+    await expect(
+      context.prepare({ ...request, messages: history(), recovery }),
+    ).rejects.toBe(fault);
+    expect(stream).toHaveBeenCalledTimes(1);
+    expect(recovery.used).toBe(0);
+  },
+);
+
+it("keeps a pre-existing checkpoint after a smaller fragment completes and the summary is then cancelled", async () => {
+  const raw = history();
+  const checkpoint: ContextCheckpoint = {
+    version: 1,
+    throughMessageId: raw[3]!.id,
+    summary: "Already persisted handoff",
+    createdAt: "2026-09-11",
+  };
+  const controller = new AbortController();
+  const cancellation = new Error("cancelled while retrying");
+  let attempts = 0;
+  const context = new ContextManager(
+    {
+      async *stream() {
+        attempts++;
+        if (attempts === 1)
+          throw new ModelLimitError("context", "window exceeded");
+        if (attempts === 3) {
+          controller.abort(cancellation);
+          throw new ModelLimitError(
+            "context",
+            "cancelled request returned a context error",
+          );
+        }
+        yield { type: "text-delta", text: "Unpublished fragment" };
+        yield { type: "completed" };
+      },
+    },
+    { inputBudget: 12_000 },
+    checkpoint,
+  );
+
+  await expect(
+    context.prepare({ ...request, messages: raw, signal: controller.signal }),
+  ).rejects.toBe(cancellation);
+  const resumed = await context.prepare({
+    ...request,
+    messages: raw.slice(0, 4),
+  });
+  expect(attempts).toBe(3);
+  expect(resumed.checkpoint).toBeUndefined();
+  expect(resumed.messages).toEqual(
+    applyCheckpoint(raw.slice(0, 4), checkpoint),
+  );
 });
 
 it("never splits a tool call/result group at a checkpoint", async () => {
