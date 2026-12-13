@@ -8,6 +8,7 @@ export type CoverArtwork =
   | "design"
   | "diagram"
   | "film"
+  | "globe"
   | "landscape"
   | "library"
   | "media"
@@ -25,6 +26,9 @@ const iconArtwork = new Map<string, CoverArtwork>([
   ["brain", "memory"],
   ["chart-no-axes-column-increasing", "timeline"],
   ["clock", "timer"],
+  ["code", "branch"],
+  ["database", "library"],
+  ["globe", "globe"],
   ["image", "landscape"],
   ["image-icon", "landscape"],
   ["palette", "design"],
@@ -38,6 +42,7 @@ const iconArtwork = new Map<string, CoverArtwork>([
 /** Match public icon and extension declarations, independent of locale or publisher. */
 export function coverArtwork(
   manifest: PluginManifest,
+  memberIcons?: readonly (string | undefined)[],
 ): CoverArtwork | undefined {
   const { category, icon } = manifest;
   const named = icon && iconArtwork.get(icon);
@@ -70,6 +75,12 @@ export function coverArtwork(
     if (hasSlot("yomni.app-conversations.workbenches")) return "diagram";
     if (hasSlot("yomni.composer.before-input")) return "design";
   }
-  if (manifest.bundle) return "blocks";
+  if (manifest.bundle) {
+    for (const icon of memberIcons ?? []) {
+      const art = icon && iconArtwork.get(icon);
+      if (art) return art;
+    }
+    return "blocks";
+  }
   return undefined;
 }

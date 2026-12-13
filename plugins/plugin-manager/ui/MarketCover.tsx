@@ -1,12 +1,19 @@
+import type { ReactNode } from "react";
 import type { PluginManifest } from "@yomni/contracts";
 import { CatalogIcon } from "@yomni/ui/collection";
-import { resolveAppIcon } from "@yomni/ui/icons";
+import {
+  Command,
+  Eye,
+  SlidersHorizontal,
+  resolveAppIcon,
+} from "@yomni/ui/icons";
 import { coverArtwork } from "./market-cover-art";
 
 interface MarketCoverProps {
   manifest: PluginManifest;
   installedBanner?: string | undefined;
   detail?: boolean;
+  memberIcons?: readonly (string | undefined)[] | undefined;
 }
 
 function embeddedImage(value?: string) {
@@ -16,16 +23,16 @@ function embeddedImage(value?: string) {
 }
 
 /** Stable across searches, sorting and language changes, including for entries with no category. */
-function Emblem({ manifest }: { manifest: PluginManifest }) {
+export function CatalogEmblem({
+  id,
+  children,
+}: {
+  id: string;
+  children: ReactNode;
+}) {
   let seed = 0;
-  for (const character of manifest.id)
+  for (const character of id)
     seed = (Math.imul(seed, 31) + character.charCodeAt(0)) >>> 0;
-  const icon = embeddedImage(manifest.icon);
-  const Glyph = resolveAppIcon(
-    icon || !manifest.icon || Object.hasOwn(Object.prototype, manifest.icon)
-      ? undefined
-      : manifest.icon,
-  );
   return (
     <span className="market-cover-emblem" data-tint={seed % 8}>
       <svg viewBox="0 0 320 200" fill="none" focusable="false">
@@ -47,19 +54,39 @@ function Emblem({ manifest }: { manifest: PluginManifest }) {
           <circle cx="285" cy="100" r="7" fill="currentColor" />
         </g>
       </svg>
-      <span className="market-cover-glyph">
-        <CatalogIcon src={icon} fallback={<Glyph size={32} />} />
-      </span>
+      <span className="market-cover-glyph">{children}</span>
     </span>
   );
 }
 
-function Artwork({ manifest }: { manifest: PluginManifest }) {
-  const motif = coverArtwork(manifest);
+function emblemIcon(manifest: PluginManifest) {
+  if (!manifest.icon) {
+    const access = manifest.declarations?.provides?.access;
+    if (access?.some((item) => item.effect === "write"))
+      return SlidersHorizontal;
+    if (access?.some((item) => item.effect === "execute")) return Command;
+    if (access?.some((item) => item.effect === "read")) return Eye;
+  }
+  return resolveAppIcon(
+    !manifest.icon ||
+      embeddedImage(manifest.icon) ||
+      Object.hasOwn(Object.prototype, manifest.icon)
+      ? undefined
+      : manifest.icon,
+  );
+}
+
+function Artwork({ manifest, memberIcons }: MarketCoverProps) {
+  const motif = coverArtwork(manifest, memberIcons);
+  const icon = embeddedImage(manifest.icon);
+  const Glyph = emblemIcon(manifest);
+
   return motif ? (
     <span className="market-cover-art" data-artwork={motif} />
   ) : (
-    <Emblem manifest={manifest} />
+    <CatalogEmblem id={manifest.id}>
+      <CatalogIcon src={icon} fallback={<Glyph size={32} />} />
+    </CatalogEmblem>
   );
 }
 
@@ -67,10 +94,11 @@ export function MarketCover({
   manifest,
   installedBanner,
   detail,
+  memberIcons,
 }: MarketCoverProps) {
   const primary = embeddedImage(manifest.banner);
   const secondary = embeddedImage(installedBanner);
-  const artwork = <Artwork manifest={manifest} />;
+  const artwork = <Artwork manifest={manifest} memberIcons={memberIcons} />;
   return (
     <span className="market-cover" data-detail={detail} aria-hidden="true">
       <CatalogIcon

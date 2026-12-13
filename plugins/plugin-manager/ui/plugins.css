@@ -19,9 +19,7 @@
   font-size: 13px;
   line-height: 1.6;
 }
-.extension-manager button,
-.extension-manager input,
-.extension-manager select {
+.extension-manager :is(button, input, select):not(.market-browser *) {
   font: inherit;
 }
 .extension-manager button {
@@ -1308,7 +1306,7 @@
   margin: 0;
 }
 .plugin-settings-view .yomni-extension-detail {
-  max-width: 900px;
+  max-width: var(--yomni-settings-content-width);
   margin-inline: auto;
 }
 .plugin-settings-view .yomni-extension-detail .plugin-banner {
@@ -1346,7 +1344,7 @@
   padding: 4px 10px;
   gap: 6px;
   border: 1px solid var(--yomni-line);
-  background: var(--yomni-soft);
+  background: var(--yomni-card);
   color: var(--yomni-ink);
   font: inherit;
   font-size: 12px;

@@ -1,6 +1,7 @@
-.yomni-scope.plugin-settings-view.yomni-settings-codex:has(
-    > .plugin-market-discover
-  ) {
+.plugins-workbench:has(> .plugin-settings-view) {
+  scrollbar-gutter: stable;
+}
+.yomni-scope.plugin-settings-view.yomni-settings-codex {
   --yomni-settings-content-width: 1088px;
 }
 .market-global-actions,
@@ -24,11 +25,12 @@
   container: market / inline-size;
   scroll-margin-top: 18px;
 }
-.market-browser .yomni-collection-toolbar {
+.plugin-settings-view .market-browser .yomni-collection-toolbar {
   margin-bottom: 10px;
   gap: 10px;
+  min-height: 38px;
 }
-.market-browser .yomni-collection-search {
+.plugin-settings-view .market-browser .yomni-collection-search {
   max-width: 360px;
   margin-left: auto;
   flex-basis: 180px;
@@ -256,11 +258,59 @@
   .market-browser .yomni-collection-filters {
     flex: 1 1 100%;
   }
-  .market-browser .yomni-collection-search {
+  .plugin-settings-view .market-browser .yomni-collection-search {
     max-width: none;
     flex-basis: 100px;
   }
   .market-browser .market-catalog-grid {
     gap: 12px;
   }
+}
+
+.market-auto-update {
+  display: flex;
+  min-height: 32px;
+  align-items: center;
+  font-size: 13px;
+}
+.market-version-change strong {
+  font-weight: 500;
+  color: var(--yomni-ink);
+}
+.catalog-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+}
+.catalog-state::before {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--yomni-muted) 52%, transparent);
+}
+.catalog-state[data-state="enabled"]::before {
+  background: var(--yomni-success, var(--yomni-muted));
+}
+.catalog-state:is([data-state="partial"], [data-state="approval"])::before {
+  background: var(--yomni-warning, var(--yomni-muted));
+}
+.catalog-state[data-state="error"]::before {
+  background: var(--yomni-danger, var(--yomni-muted));
+}
+.catalog-empty:not(:empty) {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 16px;
+  gap: 12px;
+  color: var(--yomni-muted);
+  font-size: 13px;
+  text-align: center;
+}
+.market-browser .yomni-extension-catalog-item .yomni-card-footer {
+  min-height: 50px;
 }

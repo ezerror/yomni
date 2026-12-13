@@ -2,10 +2,10 @@ import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-cont
 import { createPortal } from "react-dom";
 import { readPluginCatalog } from "./catalog";
 import { useState } from "react";
-import { ChevronDown, Search } from "@yomni/ui/icons";
+import { ChevronDown } from "@yomni/ui/icons";
 import { useTranslation } from "react-i18next";
-import { Button, Input } from "@yomni/ui/primitives";
-import { CollectionToolbar } from "@yomni/ui/collection";
+import { Button } from "@yomni/ui/primitives";
+import { CatalogPreferences, useCatalogFilters } from "./CatalogBrowser";
 import { Menu } from "@yomni/ui/menu";
 
 import { DialogNotice, Dialog } from "@yomni/ui/dialog";
@@ -22,11 +22,7 @@ import {
   usePluginPackagePreparation,
 } from "./PluginPackagePreparation";
 import { PluginTrustDialog } from "./PluginTrustDialog";
-import {
-  bundleMembers,
-  bundleEnabled,
-  pluginCatalogEntries,
-} from "./plugin-bundles";
+import { bundleEnabled, pluginCatalogEntries } from "./plugin-bundles";
 import "./plugins.css";
 import "./market-cover.css";
 import "./plugin-market.css";
@@ -79,70 +75,72 @@ export function PluginSettingsPage({
       locale={zh ? "zh-CN" : "en"}
       className="plugin-settings-view yomni-settings-codex"
     >
-      <div className="plugin-settings-header">
-        <SettingsHeading
-          title={zh ? "插件" : "Plugins"}
-          actions={
-            <div className="plugin-workbench-actions" ref={setActionsHost} />
+      <CatalogPreferences>
+        <div className="plugin-settings-header">
+          <SettingsHeading
+            title={zh ? "插件" : "Plugins"}
+            actions={
+              <div className="plugin-workbench-actions" ref={setActionsHost} />
+            }
+          />
+          {
+            <Tabs
+              variant="underline"
+              value={page}
+              onValueChange={(value) => {
+                setManageId(undefined);
+                setPage(value as typeof page);
+              }}
+            >
+              <TabsList aria-label={zh ? "插件管理" : "Plugin management"}>
+                <TabsTrigger value="discover">
+                  {zh ? "发现" : "Discover"}
+                </TabsTrigger>
+                <TabsTrigger value="installed">
+                  {zh ? "已安装" : "Installed"}
+                </TabsTrigger>
+                <TabsTrigger value="updates">
+                  {zh ? "更新" : "Updates"}
+                </TabsTrigger>
+              </TabsList>
+            </Tabs>
           }
-        />
-        {
-          <Tabs
-            variant="underline"
-            value={page}
-            onValueChange={(value) => {
-              setManageId(undefined);
-              setPage(value as typeof page);
+        </div>
+        {page === "installed" ? (
+          <InstalledPluginsPage
+            projectId={projectId}
+            sessionId={sessionId}
+            initialId={manageId}
+            actionsHost={actionsHost}
+            installedIds={installedIds}
+            onInstallPromptDone={() => setInstalledIds([])}
+            initialTab={installedKind}
+          />
+        ) : page === "discover" && discoverKind === "skill" ? (
+          <SkillMarketPage
+            filters={discoverFilter}
+            actionsHost={actionsHost}
+            onManage={() => {
+              setInstalledKind("skill");
+              setPage("installed");
             }}
-          >
-            <TabsList aria-label={zh ? "插件管理" : "Plugin management"}>
-              <TabsTrigger value="discover">
-                {zh ? "发现" : "Discover"}
-              </TabsTrigger>
-              <TabsTrigger value="installed">
-                {zh ? "已安装" : "Installed"}
-              </TabsTrigger>
-              <TabsTrigger value="updates">
-                {zh ? "更新" : "Updates"}
-              </TabsTrigger>
-            </TabsList>
-          </Tabs>
-        }
-      </div>
-      {page === "installed" ? (
-        <InstalledPluginsPage
-          projectId={projectId}
-          sessionId={sessionId}
-          initialId={manageId}
-          actionsHost={actionsHost}
-          installedIds={installedIds}
-          onInstallPromptDone={() => setInstalledIds([])}
-          initialTab={installedKind}
-        />
-      ) : page === "discover" && discoverKind === "skill" ? (
-        <SkillMarketPage
-          filters={discoverFilter}
-          actionsHost={actionsHost}
-          onManage={() => {
-            setInstalledKind("skill");
-            setPage("installed");
-          }}
-        />
-      ) : (
-        <PluginMarketPage
-          key={page}
-          actionsHost={actionsHost}
-          projectId={projectId}
-          updates={page === "updates"}
-          extensionFilter={page === "discover" ? discoverFilter : undefined}
-          onInstalled={(id, prompt = false) => {
-            setInstalledIds(prompt && id ? [id] : []);
-            setManageId(id);
-            setInstalledKind("plugin");
-            setPage("installed");
-          }}
-        />
-      )}
+          />
+        ) : (
+          <PluginMarketPage
+            key={page}
+            actionsHost={actionsHost}
+            projectId={projectId}
+            updates={page === "updates"}
+            extensionFilter={page === "discover" ? discoverFilter : undefined}
+            onInstalled={(id, prompt = false) => {
+              setInstalledIds(prompt && id ? [id] : []);
+              setManageId(id);
+              setInstalledKind("plugin");
+              setPage("installed");
+            }}
+          />
+        )}
+      </CatalogPreferences>
     </UiProvider>
   );
 }
@@ -172,7 +170,8 @@ function InstalledPluginsPage({
   const [tab, setTab] = useState<Tab>(initialTab);
   const skillLibrary = useSkillLibrary();
   const [skillSelected, setSkillSelected] = useState<string>();
-  const [query, setQuery] = useState("");
+  const pluginFilters = useCatalogFilters();
+  const skillFilters = useCatalogFilters();
   const [uninstallTarget, setUninstallTarget] = useState<{
     id: string;
     kind: "plugin" | "failed";
@@ -259,37 +258,27 @@ function InstalledPluginsPage({
       ? snapshot.plugins.find((item) => item.manifest.id === selected.id)
       : undefined;
   const catalogEntries = pluginCatalogEntries(snapshot.plugins);
-  const catalogIds = new Set(catalogEntries.map((item) => item.manifest.id));
   const counts = {
     plugin: catalogEntries.length,
     skill: skillLibrary.skills.length,
   };
-  // Search the plugin id as well: names are localized, so a user looking for a
-  // builtin by its stable id ("openers") would otherwise find nothing once the
-  // locale replaces the manifest name with its translation.
-  const matches = (...fields: readonly (string | undefined)[]) =>
-    fields
-      .filter((field): field is string => typeof field === "string")
-      .join(" ")
-      .toLowerCase()
-      .includes(query.trim().toLowerCase());
-  const plugins = snapshot.plugins.filter(
-    (item) =>
-      (tab === "plugin"
-        ? catalogIds.has(item.manifest.id)
-        : item.manifest.kind === "skill") &&
-      (matches(
-        item.manifest.id,
-        item.manifest.name,
-        item.manifest.description,
-      ) ||
-        bundleMembers(item, snapshot.plugins).some((member) =>
-          matches(
-            member.manifest.id,
-            member.manifest.name,
-            member.manifest.description,
-          ),
-        )),
+  const kindTabs = (
+    <Tabs
+      variant="quiet"
+      value={tab}
+      onValueChange={(value) => {
+        setTab(value as Tab);
+        setSkillSelected(undefined);
+      }}
+    >
+      <TabsList aria-label={t("plugins.title")}>
+        {(["plugin", "skill"] as const).map((value) => (
+          <TabsTrigger key={value} value={value} count={counts[value]}>
+            {t(`extensions.tab.${value}`)}
+          </TabsTrigger>
+        ))}
+      </TabsList>
+    </Tabs>
   );
   return (
     <SettingsPage
@@ -669,52 +658,11 @@ function InstalledPluginsPage({
         />
       ) : (
         <>
-          {!skillSelected && (
-            <CollectionToolbar
-              layout="inline"
-              className="extension-collection-toolbar"
-              filters={
-                <Tabs
-                  variant="quiet"
-                  value={tab}
-                  onValueChange={(value) => {
-                    setTab(value as Tab);
-                    setSkillSelected(undefined);
-                  }}
-                >
-                  <TabsList aria-label={t("plugins.title")}>
-                    {(["plugin", "skill"] as const).map((value) => (
-                      <TabsTrigger
-                        key={value}
-                        value={value}
-                        count={counts[value]}
-                      >
-                        {t(`extensions.tab.${value}`)}
-                      </TabsTrigger>
-                    ))}
-                  </TabsList>
-                </Tabs>
-              }
-              search={
-                <Input
-                  label={t("extensions.search")}
-                  hideLabel
-                  leftIcon={<Search size={14} />}
-                  placeholder={
-                    i18n.language.startsWith("zh")
-                      ? "搜索已安装的扩展"
-                      : "Search installed extensions"
-                  }
-                  value={query}
-                  onChange={setQuery}
-                />
-              }
-            />
-          )}
           {tab === "skill" ? (
             <SkillCatalog
               library={skillLibrary}
-              query={query}
+              filters={skillFilters}
+              toolbar={kindTabs}
               selected={skillSelected}
               onSelect={setSkillSelected}
             />
@@ -794,7 +742,8 @@ function InstalledPluginsPage({
                 </div>
               ))}
               <ExtensionList
-                plugins={plugins}
+                plugins={catalogEntries}
+                browser={{ filters: pluginFilters, toolbar: kindTabs }}
                 catalog={snapshot.plugins}
                 busy={busy}
                 pendingPluginIds={pendingPluginIds}
@@ -802,9 +751,6 @@ function InstalledPluginsPage({
                 onSelect={setSelected}
                 onTogglePlugin={toggle}
               />
-              {!plugins.length && (
-                <DialogNotice>{t("extensions.empty")}</DialogNotice>
-              )}
             </>
           )}
         </>

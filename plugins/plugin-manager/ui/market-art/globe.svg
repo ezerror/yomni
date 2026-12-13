@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200" fill="none">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2=".95" y2="1">
+      <stop stop-color="#c6f1ff"/>
+      <stop offset="1" stop-color="#6e9bea"/>
+    </linearGradient>
+    <linearGradient id="ocean" x1="0" y1="0" x2=".95" y2="1">
+      <stop stop-color="#4d92fc"/>
+      <stop offset="1" stop-color="#233da4"/>
+    </linearGradient>
+    <pattern id="dots" width="12" height="12" patternUnits="userSpaceOnUse">
+      <circle cx="1" cy="1" r=".9" fill="#2763b0" opacity=".28"/>
+    </pattern>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h320v200H0z"/>
+  <path fill="url(#dots)" d="M0 0h320v200H0z"/>
+  <g transform="translate(160 100) rotate(-18)">
+    <ellipse rx="123" ry="37" stroke="#fff" stroke-width="2" opacity=".8"/>
+    <circle r="62" fill="url(#ocean)"/>
+    <g stroke="#defcff" stroke-width="1.4" opacity=".88">
+      <ellipse rx="29" ry="62"/>
+      <ellipse rx="49" ry="62"/>
+      <path d="M0-62V62 M-62 0H62 M-53 -32Q0 -20 53 -32 M-53 32Q0 20 53 32 M-35 -51Q0 -45 35 -51 M-35 51Q0 45 35 51"/>
+    </g>
+    <path d="M-123 0a123 37 0 0 0 246 0" stroke="#fff" stroke-width="2.5"/>
+    <circle cx="-92" cy="24" r="7" fill="#ffbe5d" stroke="#fff" stroke-width="2.5"/>
+    <circle cx="82" cy="-28" r="4.5" fill="#f5ffff"/>
+  </g>
+  <path d="M202 110l43 25-18 4-8 17z" fill="#132e6b" stroke="#fff" stroke-width="3" stroke-linejoin="round"/>
+  <path stroke="#fff" stroke-width="2" d="M63 49h12m-6 -6v12M259 93h8m-4 -4v8"/>
+</svg>

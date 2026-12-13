@@ -67,3 +67,15 @@ it("keeps a sparse listing's generated illustration stable when the title change
   expect(render({ name: "笔记" })).toBe(output);
   expect(render({ icon: "__proto__" })).toBe(output);
 });
+
+it("uses a recognizable member for generic bundles and honors explicit bundle artwork", () => {
+  const bundle = {
+    ...manifest,
+    bundle: { members: [{ id: "example.web", version: "1.0.0" }] },
+  };
+  const members = [undefined, "custom", "globe"];
+  expect(coverArtwork(bundle, members)).toBe("globe");
+  expect(coverArtwork(bundle, [])).toBe("blocks");
+  expect(coverArtwork({ ...bundle, icon: "clock" }, members)).toBe("timer");
+  expect(coverArtwork(manifest, members)).toBeUndefined();
+});

@@ -9,6 +9,10 @@ import { parse, stringify } from "yaml";
 import { prepareBundledPlugins } from "../../../../tools/bundled-plugins.mjs";
 import { localAuthFixture } from "./local-auth-fixture.mjs";
 import {
+  mockUpdates,
+  verifyPluginManagement,
+} from "./plugin-management-gallery.mjs";
+import {
   nativeContributionCall,
   prepareAccount,
   workbenchPage,
@@ -18,6 +22,7 @@ import { resizeNativeWorkbench } from "./native-window.mjs";
 const { values } = parseArgs({
   options: {
     "external-plugins": { type: "string" },
+    management: { type: "boolean" },
     screenshots: { type: "string" },
   },
 });
@@ -91,6 +96,7 @@ const plugins = external
   ? await localPlugins(external)
   : Array.from({ length: 51 }, example);
 assert.ok(plugins.length > 4, "The gallery test needs at least five entries");
+const updates = values.management && external ? await mockUpdates(plugins) : [];
 const releases = plugins.map((plugin) => {
   const id = plugin.package.yomni.id;
   return {
@@ -277,21 +283,18 @@ async function locationSearch() {
   await gallery(4);
 }
 
-try {
-  await writeFile(env.YOMNI_DEFAULT_CONFIG, stringify(config));
-  app = await electron.launch({
-    args: [join(host, "tests/desktop/market-gallery-bootstrap.mjs")],
-    cwd: host,
-    env,
-  });
-  page = await workbenchPage(app);
-  page.on("pageerror", (error) => result.errors.push(error.message));
-  page.setDefaultTimeout(15_000);
-  await prepareAccount(page, auth.credentials);
-  await expect(page.locator(".application-layout")).toBeVisible();
-  await resizeNativeWorkbench(app, page, 1440, 960);
-  await mode("light");
-  await page.locator('[data-workbench-id="plugins"]').click();
+async function english() {
+  await button("账户菜单").click();
+  await page.getByRole("menuitem", { name: "外观", exact: true }).hover();
+  await page.getByRole("menuitem", { name: "语言", exact: true }).hover();
+  await page.getByRole("menuitem", { name: "English", exact: true }).click();
+  await expect(button("Account menu")).toBeVisible();
+  // Changing the application language may remount the entire workbench.
+  if (!(await page.locator(".plugin-settings-view").isVisible()))
+    await page.locator('[data-workbench-id="plugins"]').click();
+}
+
+async function discovery() {
   await page.getByRole("tab", { name: /^(发现|Discover)$/ }).click();
   await page.getByRole("tab", { name: /^(插件|Plugins)$/ }).click();
   await expect(cards()).toHaveCount(firstPage, { timeout: 30_000 });
@@ -386,17 +389,9 @@ try {
   await mode("light");
   await capture("market-light-narrow");
   await resizeNativeWorkbench(app, page, 1440, 960);
-  await button("账户菜单").click();
-  await page.getByRole("menuitem", { name: "外观", exact: true }).hover();
-  await page.getByRole("menuitem", { name: "语言", exact: true }).hover();
-  await page.getByRole("menuitem", { name: "English", exact: true }).click();
-  await expect(button("Account menu")).toBeVisible();
-  // Changing the application language may remount the entire workbench.
-  if (!(await button("Grid view").isVisible())) {
-    await page.locator('[data-workbench-id="plugins"]').click();
-    await page.getByRole("tab", { name: "Discover", exact: true }).click();
-    await page.getByRole("tab", { name: "Plugins", exact: true }).click();
-  }
+  await english();
+  await page.getByRole("tab", { name: "Discover", exact: true }).click();
+  await page.getByRole("tab", { name: "Plugins", exact: true }).click();
   await expect(button("Grid view")).toBeVisible();
   await gallery(4);
   await capture("market-en-light");
@@ -406,6 +401,34 @@ try {
   await button("List view").click();
   await resizeNativeWorkbench(app, page, 760, 850);
   await capture("market-list-en-dark-narrow");
+}
+
+try {
+  await writeFile(env.YOMNI_DEFAULT_CONFIG, stringify(config));
+  app = await electron.launch({
+    args: [join(host, "tests/desktop/market-gallery-bootstrap.mjs")],
+    cwd: host,
+    env,
+  });
+  page = await workbenchPage(app);
+  page.on("pageerror", (error) => result.errors.push(error.message));
+  page.setDefaultTimeout(15_000);
+  await prepareAccount(page, auth.credentials);
+  await expect(page.locator(".application-layout")).toBeVisible();
+  await resizeNativeWorkbench(app, page, 1440, 960);
+  await mode("light");
+  await page.locator('[data-workbench-id="plugins"]').click();
+  if (values.management)
+    await verifyPluginManagement({
+      app,
+      page,
+      capture,
+      mode,
+      english,
+      updates,
+      result,
+    });
+  else await discovery();
   assert.deepEqual(result.errors, []);
   result.passed = true;
 } catch (error) {

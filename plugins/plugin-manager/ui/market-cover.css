@@ -48,6 +48,9 @@
 .market-cover-art[data-artwork="film"] {
   background-image: url("./market-art/film.svg");
 }
+.market-cover-art[data-artwork="globe"] {
+  background-image: url("./market-art/globe.svg");
+}
 .market-cover-art[data-artwork="landscape"] {
   background-image: url("./market-art/landscape.svg");
 }
@@ -129,6 +132,7 @@
 }
 
 .market-cover-glyph {
+  container-type: inline-size;
   position: relative;
   display: grid;
   place-items: center;
@@ -137,6 +141,12 @@
   border-radius: 25%;
   background: color-mix(in srgb, var(--paper), white 88%);
   box-shadow: 0 5px 0 color-mix(in srgb, var(--ink) 20%, transparent);
+}
+
+.catalog-monogram {
+  font-size: 41cqi;
+  font-weight: 600;
+  letter-spacing: -0.03em;
 }
 
 .market-cover-glyph > svg {

@@ -27,7 +27,7 @@ import { newlyInstalledPlugins } from "./plugin-install-result";
 import { PluginUninstallDialog } from "./PluginUninstallDialog";
 import { PluginOperationNotice } from "./PluginOperationNotice";
 import { MarketCatalog } from "./MarketCatalog";
-import { Button, Input } from "@yomni/ui/primitives";
+import { Button, Input, Switch } from "@yomni/ui/primitives";
 import { Dialog, DialogNotice } from "@yomni/ui/dialog";
 import { Form, FormItem, SettingsPage } from "@yomni/ui/settings";
 import { Tooltip } from "@yomni/ui/tooltip";
@@ -324,7 +324,9 @@ export function PluginMarketPage({
   return (
     <SettingsPage
       className={
-        updates ? "plugin-market" : "plugin-market plugin-market-discover"
+        updates
+          ? "plugin-market plugin-market-updates"
+          : "plugin-market plugin-market-discover"
       }
       title={
         updates
@@ -348,26 +350,35 @@ export function PluginMarketPage({
                 {zh ? "从其他来源安装" : "Install from another source"}
               </Button>
             )}
-            <Tooltip content={zh ? "刷新目录" : "Refresh catalog"}>
+            {updates ? (
               <Button
-                variant="quiet"
-                size={updates ? "default" : "icon"}
-                aria-label={zh ? "刷新目录" : "Refresh catalog"}
-                disabled={loading || busy}
-                aria-busy={loading || undefined}
-                onClick={() => void refresh(true)}
+                variant="outline"
+                disabled={busy || loading}
+                onClick={() => {
+                  if (!catalog?.source.autoUpdate) return void refresh(true);
+                  void perform(async () => {
+                    await pluginMarketApi.checkUpdates();
+                    await refresh(false);
+                  });
+                }}
               >
                 <RefreshCw size={14} />
-                {updates &&
-                  (loading
-                    ? zh
-                      ? "正在获取…"
-                      : "Loading…"
-                    : zh
-                      ? "刷新目录"
-                      : "Refresh")}
+                {zh ? "检查更新" : "Check for updates"}
               </Button>
-            </Tooltip>
+            ) : (
+              <Tooltip content={zh ? "刷新目录" : "Refresh catalog"}>
+                <Button
+                  variant="quiet"
+                  size="icon"
+                  aria-label={zh ? "刷新目录" : "Refresh catalog"}
+                  disabled={loading || busy}
+                  aria-busy={loading || undefined}
+                  onClick={() => void refresh(true)}
+                >
+                  <RefreshCw size={14} />
+                </Button>
+              </Tooltip>
+            )}
           </div>,
           actionsHost,
         )}
@@ -498,131 +509,118 @@ export function PluginMarketPage({
           </FormItem>
         </Form>
       </Dialog>
-      {updates && (
-        <div className="market-management">
-          {catalog && (
-            <div className="market-update-controls market-header-actions">
-              <Button
-                aria-pressed={!!catalog.source.autoUpdate}
-                disabled={busy || loading}
-                onClick={() =>
-                  void perform(async () => {
-                    await pluginMarketApi.configure({
-                      ...catalog.source,
-                      autoUpdate: !catalog.source.autoUpdate,
-                    });
-                    await refresh(false);
-                  })
-                }
-              >
-                {catalog.source.autoUpdate
-                  ? zh
-                    ? "自动更新：开启"
-                    : "Auto updates: on"
-                  : zh
-                    ? "自动更新：关闭"
-                    : "Auto updates: off"}
-              </Button>
-              <Button
-                disabled={busy || loading}
-                onClick={() =>
-                  void perform(async () => {
-                    await pluginMarketApi.checkUpdates();
-                    await refresh(false);
-                  })
-                }
-              >
-                {zh ? "检查更新" : "Check updates"}
-              </Button>
-            </div>
-          )}
-        </div>
-      )}
-      {!!catalog?.pendingUpdates?.length && (
-        <section
-          className="market-pending"
-          aria-label={zh ? "待生效更新" : "Pending updates"}
-        >
-          <div className="market-pending-heading">
-            <div className="market-pending-copy" role="status">
-              <Check size={18} aria-hidden="true" />
-              <div>
-                <strong>
-                  {zh
-                    ? `${pendingUpdates.length} 个插件更新已就绪`
-                    : `${pendingUpdates.length} plugin updates ready`}
-                </strong>
-                <p>
-                  {zh
-                    ? "可立即应用，无需重复下载；运行中的插件任务会取消。"
-                    : "Ready to apply now without downloading again. Running plugin tasks will be cancelled."}
-                </p>
-              </div>
-            </div>
-            <div className="market-header-actions">
-              <Button
-                variant="primary"
-                size="small"
-                disabled={busy}
-                onClick={() =>
-                  void perform(async () => {
-                    await pluginMarketApi.applyPendingNow();
-                    setCatalog(await services.plugins.marketSnapshot());
-                    setNotice(zh ? "插件已更新。" : "Plugins updated.");
-                  })
-                }
-              >
-                {zh ? "立即应用" : "Apply now"}
-              </Button>
-              <Button
-                variant="quiet"
-                size="small"
-                disabled={busy}
-                onClick={() =>
-                  void perform(async () => {
-                    await pluginMarketApi.cancelPending();
-                    setCatalog(await services.plugins.marketSnapshot());
-                  })
-                }
-              >
-                {zh ? "取消全部" : "Cancel all"}
-              </Button>
-            </div>
-          </div>
-          <details className="market-pending-details">
-            <summary>{zh ? "查看更新详情" : "View update details"}</summary>
-            <ul>
-              {pendingUpdates.map((item) => {
-                const manifest =
-                  catalog.entries.find((entry) => entry.manifest.id === item.id)
-                    ?.manifest ?? find(item.id)?.manifest;
-                return (
-                  <li key={item.id}>
-                    <span>
-                      <strong>
-                        {manifest
-                          ? localizeMetadata(manifest, i18n.language).name
-                          : item.id}
-                      </strong>
-                      <small>{item.id}</small>
-                    </span>
-                    <span className="market-pending-version">
-                      v{item.version}
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
-          </details>
-        </section>
-      )}
       <MarketCatalog
         entries={entries}
         installed={installed.plugins}
         updates={updates}
         pendingCount={pendingUpdates.length}
         loading={loading}
-        extensionFilter={extensionFilter}
+        aboveResults={
+          !!catalog?.pendingUpdates?.length && (
+            <section
+              className="market-pending"
+              aria-label={zh ? "待生效更新" : "Pending updates"}
+            >
+              <div className="market-pending-heading">
+                <div className="market-pending-copy" role="status">
+                  <Check size={18} aria-hidden="true" />
+                  <div>
+                    <strong>
+                      {zh
+                        ? `${pendingUpdates.length} 个插件更新已就绪`
+                        : `${pendingUpdates.length} plugin updates ready`}
+                    </strong>
+                    <p>
+                      {zh
+                        ? "可立即应用，无需重复下载；运行中的插件任务会取消。"
+                        : "Ready to apply now without downloading again. Running plugin tasks will be cancelled."}
+                    </p>
+                  </div>
+                </div>
+                <div className="market-global-actions">
+                  <Button
+                    variant="primary"
+                    size="small"
+                    disabled={busy}
+                    onClick={() =>
+                      void perform(async () => {
+                        await pluginMarketApi.applyPendingNow();
+                        setCatalog(await services.plugins.marketSnapshot());
+                        setNotice(zh ? "插件已更新。" : "Plugins updated.");
+                      })
+                    }
+                  >
+                    {zh ? "立即应用" : "Apply now"}
+                  </Button>
+                  <Button
+                    variant="quiet"
+                    size="small"
+                    disabled={busy}
+                    onClick={() =>
+                      void perform(async () => {
+                        await pluginMarketApi.cancelPending();
+                        setCatalog(await services.plugins.marketSnapshot());
+                      })
+                    }
+                  >
+                    {zh ? "取消全部" : "Cancel all"}
+                  </Button>
+                </div>
+              </div>
+              <details className="market-pending-details">
+                <summary>{zh ? "查看更新详情" : "View update details"}</summary>
+                <ul>
+                  {pendingUpdates.map((item) => {
+                    const manifest =
+                      catalog.entries.find(
+                        (entry) => entry.manifest.id === item.id,
+                      )?.manifest ?? find(item.id)?.manifest;
+                    return (
+                      <li key={item.id}>
+                        <span>
+                          <strong>
+                            {manifest
+                              ? localizeMetadata(manifest, i18n.language).name
+                              : zh
+                                ? "已安装的插件"
+                                : "Installed plugin"}
+                          </strong>
+                        </span>
+                        <span className="market-pending-version">
+                          v{item.version}
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </details>
+            </section>
+          )
+        }
+        extensionFilter={
+          updates ? (
+            <div className="market-auto-update">
+              <Switch
+                label={zh ? "自动更新" : "Auto updates"}
+                showLabel
+                disabled={!catalog || busy || loading}
+                checked={!!catalog?.source.autoUpdate}
+                onCheckedChange={(autoUpdate) => {
+                  if (!catalog) return;
+                  void perform(async () => {
+                    await pluginMarketApi.configure({
+                      ...catalog.source,
+                      autoUpdate,
+                    });
+                    await refresh(false);
+                  });
+                }}
+              />
+            </div>
+          ) : (
+            extensionFilter
+          )
+        }
         selected={selected}
         onSelect={setSelected}
         action={action}

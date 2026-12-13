@@ -1,16 +1,29 @@
 import type { SkillView } from "@yomni/contracts/skills";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button } from "@yomni/ui/primitives";
+import { Button, Switch } from "@yomni/ui/primitives";
 import { DialogNotice } from "@yomni/ui/dialog";
+import { CatalogBrowser, type CatalogFilters } from "./CatalogBrowser";
+import { CatalogEmblem } from "./MarketCover";
 import { CatalogIcon } from "@yomni/ui/collection";
-import {
-  ExtensionCatalogItem,
-  ExtensionCatalogList,
-  ExtensionDetailHeader,
-} from "@yomni/ui/extension-presentation";
+import { ExtensionDetailHeader } from "@yomni/ui/extension-presentation";
 import { ExtensionIcon } from "./ExtensionVisuals";
 import { skillOperationMessage, type SkillLibrary } from "./useSkillLibrary";
+
+function SkillMonogram({ name }: { name: string }) {
+  const initials = name
+    .split(/[\s_-]+/u)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((word) => Array.from(word)[0])
+    .join("")
+    .toUpperCase();
+  return initials ? (
+    <span className="catalog-monogram">{initials}</span>
+  ) : (
+    <ExtensionIcon kind="skill" bare />
+  );
+}
 
 function RemoteSkillPreview({
   item,
@@ -65,12 +78,14 @@ function RemoteSkillPreview({
 
 export function SkillCatalog({
   library,
-  query,
+  filters,
+  toolbar,
   selected,
   onSelect,
 }: {
   library: SkillLibrary;
-  query: string;
+  filters: CatalogFilters;
+  toolbar: React.ReactNode;
   selected: string | undefined;
   onSelect(id: string | undefined): void;
 }) {
@@ -94,11 +109,20 @@ export function SkillCatalog({
           : zh
             ? "已停用"
             : "Disabled";
-  const filtered = skills.filter((item) =>
-    `${item.name} ${item.description} ${item.invocationId}`
-      .toLowerCase()
-      .includes(query.trim().toLowerCase()),
-  );
+  const entries = skills.map((item) => ({
+    item,
+    id: item.id,
+    name: item.name,
+    group: status(item),
+    searchable: [
+      item.name,
+      item.description,
+      item.invocationId,
+      item.remoteSource?.name,
+    ]
+      .join(" ")
+      .toLowerCase(),
+  }));
   return (
     <>
       {error !== undefined && (
@@ -153,57 +177,76 @@ export function SkillCatalog({
           )}
         </div>
       ) : (
-        <>
-          {loading && (
-            <div role="status">{zh ? "正在加载技能…" : "Loading skills…"}</div>
-          )}
-          <ExtensionCatalogList className="extension-list skill-library-list">
-            {filtered.map((item) => (
-              <ExtensionCatalogItem
-                key={item.id}
-                title={item.name}
-                description={item.description}
-                icon={
-                  <CatalogIcon
-                    src={item.iconUrl}
-                    fallback={<ExtensionIcon kind="skill" bare />}
-                  />
-                }
-                iconBare
-                metadata={
-                  item.remoteSource?.name ??
-                  (item.origin === "workspace"
-                    ? zh
-                      ? "工作区"
-                      : "Workspace"
-                    : item.origin === "plugin"
-                      ? zh
-                        ? "插件提供"
-                        : "From a plugin"
-                      : zh
-                        ? "全局"
-                        : "Global")
-                }
-                status={status(item)}
-                enabled={item.scopeEnabled}
-                disabled={busy || Boolean(item.unavailableReason)}
-                onEnabledChange={() => toggle(item)}
-                onOpen={() => onSelect(item.id)}
+        <CatalogBrowser
+          catalog={entries}
+          toolbar={toolbar}
+          filters={filters}
+          allLabel={zh ? "所有状态" : "All statuses"}
+          groupLabel={zh ? "技能状态" : "Skill status"}
+          searchLabel={zh ? "搜索已安装的技能" : "Search installed skills"}
+          placeholder={zh ? "搜索已安装的技能" : "Search installed skills"}
+          loading={loading}
+          empty={
+            error
+              ? null
+              : zh
+                ? "暂无技能，可在发现页下载安装。"
+                : "No skills yet. Install one from Discover."
+          }
+          onOpen={({ id }) => onSelect(id)}
+          card={({ item, group }) => {
+            const icon = (
+              <CatalogIcon
+                src={item.iconUrl}
+                fallback={<ExtensionIcon kind="skill" bare />}
               />
-            ))}
-          </ExtensionCatalogList>
-          {!loading && !error && !filtered.length && (
-            <DialogNotice>
-              {query
-                ? zh
-                  ? "没有匹配的技能，请调整搜索。"
-                  : "No matching skills. Adjust the search."
-                : zh
-                  ? "暂无技能，可在发现页下载安装。"
-                  : "No skills yet. Install one from Discover."}
-            </DialogNotice>
-          )}
-        </>
+            );
+            return {
+              className: "yomni-extension-catalog-item",
+              icon,
+              cover: (
+                <span className="market-cover">
+                  <CatalogEmblem id={item.id}>
+                    <CatalogIcon
+                      src={item.iconUrl}
+                      fallback={<SkillMonogram name={item.name} />}
+                    />
+                  </CatalogEmblem>
+                </span>
+              ),
+              description: item.description,
+              byline:
+                item.remoteSource?.name ??
+                (item.origin === "workspace"
+                  ? zh
+                    ? "工作区"
+                    : "Workspace"
+                  : item.origin === "plugin"
+                    ? zh
+                      ? "插件提供"
+                      : "From a plugin"
+                    : zh
+                      ? "全局"
+                      : "Global"),
+              metadata: (
+                <span
+                  className="catalog-state"
+                  data-state={item.enabled ? "enabled" : "disabled"}
+                >
+                  {group}
+                </span>
+              ),
+              action: (
+                <Switch
+                  label={item.name}
+                  checked={item.scopeEnabled}
+                  disabled={busy || Boolean(item.unavailableReason)}
+                  onCheckedChange={() => toggle(item)}
+                />
+              ),
+            };
+          }}
+        />
       )}
     </>
   );
