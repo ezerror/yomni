@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="bg" x2="0" y2="1">
+      <stop offset="0" stop-color="#8279ea"/>
+      <stop offset="0.333" stop-color="#c9c0ff"/>
+      <stop offset="0.666" stop-color="#ffe4e5"/>
+      <stop offset="1" stop-color="#ffbdc8"/>
+    </linearGradient>
+  </defs>
+  <rect x="0" y="0" width="320" height="200" rx="0" fill="url(#bg)"/>
+  <g shape-rendering="crispEdges">
+    <g transform="translate(25 63) scale(1.2)">
+      <path d="M0 0h8v-4h6v-6h16v4h7v3h8v3H0Z" fill="#ffffffad"/>
+    </g>
+    <g transform="translate(206 31) scale(0.87)">
+      <path d="M0 0h8v-4h6v-6h16v4h7v3h8v3H0Z" fill="#ffffffad"/>
+    </g>
+    <g transform="translate(253 82) scale(1.7)">
+      <path d="M0 0h8v-4h6v-6h16v4h7v3h8v3H0Z" fill="#ffffffad"/>
+    </g>
+    <g transform="translate(94 24) scale(0.64)">
+      <path d="M0 0h8v-4h6v-6h16v4h7v3h8v3H0Z" fill="#ffffffad"/>
+    </g>
+    <g transform="translate(-12 95) scale(1.23)">
+      <path d="M0 0h8v-4h6v-6h16v4h7v3h8v3H0Z" fill="#ffffffad"/>
+    </g>
+    <g transform="translate(48 52) scale(0.72)">
+      <path d="M-1-5H1V-1H5V1H1V5H-1V1H-5Z" fill="#fff"/>
+    </g>
+    <g transform="translate(264 128) scale(0.86)">
+      <path d="M-1-5H1V-1H5V1H1V5H-1V1H-5Z" fill="#fff"/>
+    </g>
+    <g transform="translate(216 36) scale(0.6)">
+      <path d="M-1-5H1V-1H5V1H1V5H-1V1H-5Z" fill="#fff"/>
+    </g>
+    <circle cx="83" cy="146" r="1.8" fill="#fff"/>
+    <circle cx="242" cy="73" r="1.3" fill="#fff"/>
+    <circle cx="67" cy="106" r="1" fill="#fff"/>
+    <path d="M0 118h21v-14h22v6h22v7h11v15h16v12h137v-16h14v-11h19v-7h17v-8h21v-6h20v110H0z" fill="#afa1e8"/>
+    <path d="M0 132h32v12h29v5h28v9h57v6h61v-7h35v-7h33v-9h18v-9h27v68H0z" fill="#7362ae"/>
+    <path d="M0 164h20v5h33v6h45v7h96v-7h70v-10h24v-9h32v48H0Z" fill="#53478a"/>
+    <path d="M0 106H27v4h28v4h25v4h28v3h104v-3h25v-4h29v-4h27v-4h27" fill="none" stroke="#352950" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M0 119H27v4h28v4h25v4h28v3h104v-3h25v-4h29v-4h27v-4h27" fill="none" stroke="#60518a" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
+  </g>
+  <!-- Pixel bird sprites
+  MIT License
+
+  Copyright (c) 2026 Yomni
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+  -->
+  <image x="92.80" y="79.36" width="29.57" height="42.24" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAUCAYAAAC9BQwsAAACc0lEQVR4AY3BvU8TYRzA8e/z9Gg5UwQK7bXSxmCMBjYGCGgclMW3wdlZ/wGNOwQTjdE6GI1xFxlYnU18STQq0cqiMVESpVDBF+hJe9d7ft6ZNmkMRj8fWjJOQZxsQfhPmiYxAfWtKr09Kclkdgn/oGjT25MSRGixEjZfKsuKbahsbrcEDR+lNSZoEPh12imlidtJVspLijbaGEPD28KvuQR+nT+JGOo/N0inc0KbmOtuTCeT3VNiAv7m6LGj3Lx1g1rNn3r9+tU0IU1obX1VKaVpsSyLoaEh0uk0kTNnz5DL5njy6CEnTp4SQhZNSseQwOA4Dndn7zI8PIzne1y+dBnf80mlUkxOTmLvsInECDlOQRp+jcjMxRkOHznM/Pw8S0tLHDh4gDdvSoyMjDA6Norrujx99nLKIuTVXVomJsaJDOQHKF4rknUc+vr7OX3qOHs2FziSq7FvZzc64xQEEVo2q1V+EyGfz1O8XiQRVLmz5yFXxjZYWIvx9kccHbM6aDd3b47I+MQExetF6p7H/P0HzL6Pg4LHKx1UKp9VrLr5bbq7Nz0VNDwipVIJEWFwcJByeZnz5y+wuLjIo2WLdKfwzu3iXcWdVjTtKuyV2uY3RAwRrTUCiAggIBCzLNbWvyhCmiZvq4qIocWIIMaACAi/mcCQze0WQppQOjMggV+nxUrYbEdbHfjeFhFNyDR8BBAgbidBBET4k1IaRIhoQutfKyphJ0l0Jml4NRpeje1Y8QRxu4uIoo3j5GXvjipXx10W1mPMvOjk9qGfJONw7nkfpY9lRZOmzerqJ/Xkw3clKPb3GFa+fle9NnR1QOljWdHmFy/eDhbsha22AAAAAElFTkSuQmCC" style="image-rendering:pixelated"/>
+  <image x="131.78" y="58.10" width="56.45" height="63.50" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAbCAYAAABm409WAAAETklEQVR4Aa3BT2yTdRzA4c/3fd++b9t1W1dc13VjI8LGOMCQBD3QYSKJiSwaZ7xKMg4mclIvJoTDykhEEkmEi3hQDnjDCBcTPUFiwhAOKGE6EcxgbIW2pO3avv3ztj9btsU6Bszp87CSYEe34n8irMDf6leCYJhuTLePe3dvCmuksQJNd6EAp1Qgn0nQ3h5WrJHGCnTDpE6xoFyyafMHVKhzg+JfEhb5W9uUaBoulwfRdIp2BuFxhstNPDEnrJKwaF0gqCqVEiAIT6fpOh5fgJk7vwvPoLHIMN0IgtBAeExffx9DQxFUOUfX+k2KZ9BZlMumo16vbwyleEQAxT9EIhHOnz/Hzp0vAsLd6T9xefxj8+lklCfQaOCyvDwigILAugBuj4clo/tHcZkmk5OTfHHqFMPDe7HnkzyNQQOlqtQNRYaIHo4ysGWAcqnM2bNnOXToEG1tbdTtfnk34XCYRDzBjh07+PmXGyoenxVWoLMo1NmrinaWSGQXZ74+Q6u/FcdxsCyLrVu3EmwPEo/HGdw+iGVZ7NnzCn39fdi2zU+XJygUC1Fquns3K6/XN+YPhMYy6WTUoCbcvUnZ80kEGB8fx7RMDrx3gIsXLuJv8xMKhTh48CDHPz3OyMgIU1O/cenSBBMTE0xfv4ygCHX2qtjctORSD1CAkKG7Z7MyqCnkUtT19PYwMLCZuhMnTzB7b5Z97+xDE42NGzeSyWR4YXCQLc05Xu8tM95VIvOSxhvfNYGCUGevKuQzCAtKxTxGqHODKubT1DX7mlli2zajo/sZ3D7IsWPHsNwWLWqe71+NMxBwEGA6q/P2D16cqhCPTUtHqFcJCxQgomGAYsmt27fI5nL4fD5M0+SDD99neO8woglzc3Ncn7pNyyaFUKOEjy55iOU1dMOkrlzKU6eoU+iGCz2bTUe9nqYxUDiOg4gQGYpgGAb9/f2ICEopjhw+wsTVa1yN67z1fBmXDqen3MzkNNxNfizLGqs4JQQQQNdcPHgwIzo16zp6xpySDUpx5eoVKpUK27Ztw7Is0uk0Rz8+yumvTlM3m9O4mdF5bUOZL3+1SDoeKuUilXIR4W+mt4XsfCoqNGhvDyunZFPn9XoJdgSJxe5TsG2Wi4QdrsV1smVhOd1lkUjEhBphmWCwS5WLedZKRONhKiksMljU1dOvCvMPKRfzrJWI4Gl5DlJJlmjUdPX0q3w6QbVaoZGmu1gtTTdo8ndw786U0MCgppjPoFDUCQssbwulQo7V0F0micR9ST6Ms5xGjapWqRNANA1vc4BKuYiqVlgN093MkxjUuJv8OOUCIgIi2NkUSlV5FgWYbh+zM38ITyA06Frfp+z5JEopNIFdIQdN4Mc5g4oCjwG7w2Xu54VrCQPL20xs7o7wFMIKOjt71Lt9KQ5sySK68Pmkh5M3fJzalSLSUcJB+GyqnU8uxIT/4tsRtzo/YikanHvTUt+8bipW6S8B/aQSxpixNgAAAABJRU5ErkJggg==" style="image-rendering:pixelated"/>
+  <image x="197.63" y="83.58" width="29.57" height="38.02" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAASCAYAAABrXO8xAAACYUlEQVR4AYXBzUsUcRjA8e8zv5l9c3S3dafVgvKaCaZFBP0JXaJ/ocIuERhEdXIPei40ii6dOkS3ErIi6FLpJYsooQghKnN11y1d132ZeRpxJZNePh+2y3bs0c5dXcp/WGwT+A0q5e9k2rPKPwh/kEruUGFDJN7K/LdPwjZCU3vaU8syWLZDba0MqqxTwHFiLCzOCVtYbBKLRr1KrbKCqrJO2dCor5HJdChbWDQ50TibhA0CCGCMIeoYPK9TaTI0rSyXcomEO4QqiIAICNi2zZ27dxgeGWanl+HV65mhHz+WcoamTHtWA79BT08PY9fGGDw/yN49e1lYWODSpYsY26b3QC9zXz4zOTWZM4Q8r1P9epUW12V8/B7d+7tJpVL0H+zHdV26urpo+D6PHz3CGMPL6TdDNqF6rYIg9PUdINvRAQoITE9Pk0wluXLlKvl8Hs/zaG1tJQh8bEKWZdAgoLRUQlW5cf0Gs7OzFAoFTp0+xe2bo5w8dph9VonLo08QcbAJRRNJ1sol3r57y/j9cQbODFAsFmlra+PswGleHC+Rjk5waypKYdUlX8iLIbSyvJRzW9qGAt9n4sEEMzMzfHj/gZHhEZ49nyJqoDsdcOKhi5oYq6srOSGUTnsa+A1EBBELDXy2ihhloLvK6JsY62ItScTbuVvr1TIgxBJJqpXvoPydCE40gW2MQ2BHcCJxamvLoPxG+UUAJxIjP/9ZhKZMe1Z9v0buUIUj2QYXJuN8K1uMHV1lsSace+ZixZLMfZ0VQjZNi4V5IbRvR0RrgfD047IQijsR7XRgvlgUKLLpJ+WC6uPkWOEUAAAAAElFTkSuQmCC" style="image-rendering:pixelated"/>
+</svg>

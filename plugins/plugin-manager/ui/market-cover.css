@@ -1,0 +1,151 @@
+.market-cover,
+.market-cover-art,
+.market-cover-emblem {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.market-cover {
+  overflow: hidden;
+  border-radius: inherit;
+  background: var(--yomni-soft);
+  pointer-events: none;
+}
+
+.market-cover > .yomni-catalog-art {
+  object-fit: cover;
+  border-radius: 0;
+}
+
+.market-cover[data-detail="true"] > .yomni-catalog-art {
+  object-fit: contain;
+}
+
+.market-cover-art {
+  background-position: center;
+  background-size: cover;
+}
+
+.market-cover-art[data-artwork="assistant"] {
+  background-image: url("./market-art/assistant.svg");
+}
+.market-cover-art[data-artwork="blocks"] {
+  background-image: url("./market-art/blocks.svg");
+}
+.market-cover-art[data-artwork="branch"] {
+  background-image: url("./market-art/branch.svg");
+}
+.market-cover-art[data-artwork="companion"] {
+  background-image: url("./market-art/companion.svg");
+}
+.market-cover-art[data-artwork="design"] {
+  background-image: url("./market-art/design.svg");
+}
+.market-cover-art[data-artwork="diagram"] {
+  background-image: url("./market-art/diagram.svg");
+}
+.market-cover-art[data-artwork="film"] {
+  background-image: url("./market-art/film.svg");
+}
+.market-cover-art[data-artwork="landscape"] {
+  background-image: url("./market-art/landscape.svg");
+}
+.market-cover-art[data-artwork="library"] {
+  background-image: url("./market-art/library.svg");
+}
+.market-cover-art[data-artwork="media"] {
+  background-image: url("./market-art/media.svg");
+}
+.market-cover-art[data-artwork="memory"] {
+  background-image: url("./market-art/memory.svg");
+}
+.market-cover-art[data-artwork="timeline"] {
+  background-image: url("./market-art/timeline.svg");
+}
+.market-cover-art[data-artwork="timer"] {
+  background-image: url("./market-art/timer.svg");
+}
+.market-cover-art[data-artwork="tree"] {
+  background-image: url("./market-art/tree.svg");
+}
+.market-cover-art[data-artwork="wave"] {
+  background-image: url("./market-art/wave.svg");
+}
+
+.market-cover-emblem {
+  --ink: #5556c7;
+  --paper: #e6e5fc;
+  position: relative;
+  display: grid;
+  place-items: center;
+  color: var(--ink);
+  background:
+    radial-gradient(
+        color-mix(in srgb, currentColor 18%, transparent) 0.8px,
+        transparent 1px
+      )
+      0 0 / 11px 11px,
+    linear-gradient(
+      135deg,
+      var(--paper),
+      color-mix(in srgb, var(--paper) 64%, currentColor)
+    );
+}
+
+.market-cover-emblem[data-tint="1"] {
+  --ink: #187668;
+  --paper: #d6f6ec;
+}
+.market-cover-emblem[data-tint="2"] {
+  --ink: #b14a3a;
+  --paper: #fae7db;
+}
+.market-cover-emblem[data-tint="3"] {
+  --ink: #3260a6;
+  --paper: #dceafc;
+}
+.market-cover-emblem[data-tint="4"] {
+  --ink: #67449a;
+  --paper: #eee4fe;
+}
+.market-cover-emblem[data-tint="5"] {
+  --ink: #944068;
+  --paper: #fde0ec;
+}
+.market-cover-emblem[data-tint="6"] {
+  --ink: #59792a;
+  --paper: #edf2df;
+}
+.market-cover-emblem[data-tint="7"] {
+  --ink: #a06620;
+  --paper: #faefda;
+}
+
+.market-cover-emblem > svg {
+  position: absolute;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.market-cover-glyph {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 26%;
+  aspect-ratio: 1;
+  border-radius: 25%;
+  background: color-mix(in srgb, var(--paper), white 88%);
+  box-shadow: 0 5px 0 color-mix(in srgb, var(--ink) 20%, transparent);
+}
+
+.market-cover-glyph > svg {
+  width: 60%;
+  height: 60%;
+}
+
+:where([data-theme="dark"], :host([data-theme="dark"]))
+  .market-cover
+  :is(.market-cover-art, .market-cover-emblem) {
+  filter: saturate(0.92) brightness(0.91);
+}

@@ -47,6 +47,10 @@ export interface CatalogCardProps {
   icon: ReactNode;
   badge?: ReactNode;
   preview?: { src: string; alt: string };
+  /** Full-width media in gallery view. Row view uses the smaller icon instead. */
+  cover?: ReactNode;
+  byline?: ReactNode;
+  layout?: "cover" | "row";
   metadata?: ReactNode;
   action?: ReactNode;
   children?: ReactNode;
@@ -87,6 +91,9 @@ export function CatalogCard({
   icon,
   badge,
   preview,
+  cover,
+  byline,
+  layout,
   metadata,
   action,
   children,
@@ -94,6 +101,44 @@ export function CatalogCard({
   className,
   density = "default",
 }: CatalogCardProps) {
+  if (layout)
+    return (
+      <Card
+        id={id}
+        className={cx("yomni-catalog-card", "yomni-catalog-entry", className)}
+        data-layout={layout}
+      >
+        <button
+          type="button"
+          className="yomni-catalog-card-open"
+          onClick={onOpen}
+          aria-label={title}
+        >
+          {layout === "cover" ? (
+            <span className="yomni-catalog-card-cover" aria-hidden="true">
+              {cover ?? icon}
+            </span>
+          ) : (
+            <span className="yomni-catalog-card-icon" aria-hidden="true">
+              {icon}
+            </span>
+          )}
+          <span className="yomni-catalog-entry-copy">
+            <span className="yomni-card-title">{title}</span>
+            {byline && <span className="yomni-catalog-byline">{byline}</span>}
+            {description && (
+              <span className="yomni-card-description">{description}</span>
+            )}
+          </span>
+        </button>
+        <CardFooter>
+          <span className="yomni-catalog-card-metadata">{metadata}</span>
+          {badge}
+          {action}
+        </CardFooter>
+        {children}
+      </Card>
+    );
   if (density === "compact")
     return (
       <Card

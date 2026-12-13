@@ -604,13 +604,8 @@
   font-size: 23px;
   margin: 0 0 8px;
 }
-.plugin-market button {
-  font: inherit;
-}
 .plugin-market > .extension-heading > button,
 .market-source > button,
-.market-detail > button,
-.market-version button,
 .market-notice button {
   display: inline-flex;
   align-items: center;
@@ -655,8 +650,7 @@
   border: 1px solid var(--border);
   border-radius: 12px;
 }
-.market-source p,
-.market-detail p {
+.market-source p {
   color: var(--text-secondary);
   line-height: 1.65;
 }
@@ -940,12 +934,6 @@
   color: light-dark(#ba4343, #ed9191);
   background: light-dark(#fbeeee, #442e31);
 }
-.market-detail {
-  padding: 20px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--surface);
-}
 .market-detail-title {
   flex-wrap: wrap;
 }
@@ -1064,22 +1052,6 @@
   font-size: 13px;
 }
 
-/* Collection geometry is shared by catalog and management pages. */
-.plugin-market .market-catalog-grid {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
-  gap: 12px;
-}
-.market-categories {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.plugin-market .yomni-catalog-card-open {
-  font: inherit;
-}
-.market-installed-label {
-  margin-left: 10px;
-}
 .market-loading {
   padding: 36px 0;
   color: var(--yomni-muted);

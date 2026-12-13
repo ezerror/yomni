@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="bg" x2="0.65" y2="1">
+      <stop offset="0" stop-color="#f7ecd8"/>
+      <stop offset="0.5" stop-color="#f8e7cd"/>
+      <stop offset="1" stop-color="#f9d4b3"/>
+    </linearGradient>
+    <pattern id="dot" width="12" height="12" patternUnits="userSpaceOnUse">
+      <circle cx="6" cy="6" r="0.89" fill="#8f795138"/>
+    </pattern>
+  </defs>
+  <rect x="0" y="0" width="320" height="200" rx="0" fill="url(#bg)"/>
+  <rect x="0" y="0" width="320" height="200" rx="0" fill="url(#dot)"/>
+  <rect x="67" y="38" width="186" height="124" rx="5" fill="#fffaf398" stroke="#a19379" stroke-dasharray="3 3"/>
+  <path d="M31 154C108 163 123 4 213 76S311 71 330 35" fill="none" stroke="#3d62cd" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M83 128L146 48M115 40L244 99" fill="none" stroke="#725938" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="83" cy="128" r="4" fill="#fa8d45"/>
+  <circle cx="244" cy="99" r="4" fill="#fa8d45"/>
+  <g transform="translate(159 55) rotate(30)">
+    <rect x="-6" y="-6" width="12" height="12" rx="2" fill="#fff" stroke="#3960c7" stroke-width="2"/>
+  </g>
+  <path d="M181 89l12 47 10-16 19-4Z" fill="#26212c" stroke="#fff" stroke-width="2.5"/>
+</svg>

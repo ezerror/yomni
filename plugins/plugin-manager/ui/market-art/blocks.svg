@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="bg" x2="0.65" y2="1">
+      <stop offset="0" stop-color="#edf0fb"/>
+      <stop offset="1" stop-color="#ced2ed"/>
+    </linearGradient>
+    <pattern id="dot" width="12" height="12" patternUnits="userSpaceOnUse">
+      <circle cx="6" cy="6" r="0.89" fill="#6655ac38"/>
+    </pattern>
+  </defs>
+  <rect x="0" y="0" width="320" height="200" rx="0" fill="url(#bg)"/>
+  <rect x="0" y="0" width="320" height="200" rx="0" fill="url(#dot)"/>
+  <g transform="translate(118 95)">
+    <path d="M-35 0l35 17 35-17-35-17z" fill="#fff7ff"/>
+    <path d="M-35 0v35l35 17V17Z" fill="#d6cdea"/>
+    <path d="M35 0v35L0 52V17Z" fill="#b8b5e2"/>
+  </g>
+  <g transform="translate(201 95)">
+    <path d="M-35 0l35 17 35-17-35-17z" fill="#b7efe3"/>
+    <path d="M-35 0v35l35 17V17Z" fill="#65c7b7"/>
+    <path d="M35 0v35L0 52V17Z" fill="#25837c"/>
+  </g>
+  <g transform="translate(160 118)">
+    <path d="M-35 0l35 17 35-17-35-17z" fill="#ffdbb4"/>
+    <path d="M-35 0v35l35 17V17Z" fill="#fda478"/>
+    <path d="M35 0v35L0 52V17Z" fill="#eb8456"/>
+  </g>
+  <g transform="translate(160 52)">
+    <path d="M-35 0l35 17 35-17-35-17z" fill="#a2aaff"/>
+    <path d="M-35 0v35l35 17V17Z" fill="#6261db"/>
+    <path d="M35 0v35L0 52V17Z" fill="#4642ad"/>
+  </g>
+</svg>

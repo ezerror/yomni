@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="bg" x2="0" y2="1">
+      <stop offset="0" stop-color="#ec7580"/>
+      <stop offset="0.5" stop-color="#ffaf7b"/>
+      <stop offset="1" stop-color="#ffe8af"/>
+    </linearGradient>
+    <linearGradient id="sun" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff9e1"/>
+      <stop offset="1" stop-color="#fff3b9"/>
+    </linearGradient>
+    <linearGradient id="ridge" x2="1" y2="0.35">
+      <stop offset="0" stop-color="#813573"/>
+      <stop offset="1" stop-color="#ec897a"/>
+    </linearGradient>
+  </defs>
+  <rect x="0" y="0" width="320" height="200" rx="0" fill="url(#bg)"/>
+  <circle cx="208" cy="82" r="52" fill="#fff0c436"/>
+  <circle cx="208" cy="82" r="35" fill="url(#sun)"/>
+  <path d="M35 47H88M40 51H65M249 59H320M226 63H267M125 92H183" fill="none" stroke="#ffefca88" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M0 132Q53 131 112 108T221 110T320 78V200H0Z" fill="#e37370"/>
+  <path d="M0 93Q47 62 122 110T221 127T320 87V200H0Z" fill="#bc5365"/>
+  <path d="M0 72C96 71 115 168 195 132S260 92 320 67V200H0Z" fill="url(#ridge)"/>
+  <path d="M0 105C70 95 127 185 187 149S271 99 320 100V200H0Z" fill="#653072"/>
+  <path d="M0 135C79 128 111 201 193 171S260 117 320 114V200H0Z" fill="#2d215d"/>
+  <path d="M-2 76C91 74 115 169 195 136S265 92 323 72" fill="none" stroke="#ffddb07d" stroke-width="0.68" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M-2 81C91 78.2 115 173.9 195 139S265 96 323 75.5" fill="none" stroke="#ffddb07d" stroke-width="0.68" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M-2 86C91 82.4 115 178.8 195 142S265 100 323 79" fill="none" stroke="#ffddb07d" stroke-width="0.68" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M-2 91C91 86.6 115 183.7 195 145S265 104 323 82.5" fill="none" stroke="#ffddb07d" stroke-width="0.68" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M-2 96C91 90.8 115 188.6 195 148S265 108 323 86" fill="none" stroke="#ffddb07d" stroke-width="0.68" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M-2 101C91 95 115 193.5 195 151S265 112 323 89.5" fill="none" stroke="#ffddb07d" stroke-width="0.68" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M-2 106C91 99.2 115 198.4 195 154S265 116 323 93" fill="none" stroke="#ffddb07d" stroke-width="0.68" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M-2 111C91 103.4 115 203.3 195 157S265 120 323 96.5" fill="none" stroke="#ffddb07d" stroke-width="0.68" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M-2 116C91 107.6 115 208.2 195 160S265 124 323 100" fill="none" stroke="#ffddb07d" stroke-width="0.68" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M-2 121C91 111.800 115 213.1 195 163S265 128 323 103.5" fill="none" stroke="#ffddb07d" stroke-width="0.68" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M-2 126C91 116 115 218 195 166S265 132 323 107" fill="none" stroke="#ffddb07d" stroke-width="0.68" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M-2 131C91 120.2 115 222.9 195 169S265 136 323 110.5" fill="none" stroke="#ffddb07d" stroke-width="0.68" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M-2 136C91 124.4 115 227.8 195 172S265 140 323 114" fill="none" stroke="#ffddb07d" stroke-width="0.68" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M-2 141C91 128.6 115 232.7 195 175S265 144 323 117.5" fill="none" stroke="#ffddb07d" stroke-width="0.68" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M-2 146C91 132.8 115 237.600 195 178S265 148 323 121" fill="none" stroke="#ffddb07d" stroke-width="0.68" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M-2 151C91 137 115 242.5 195 181S265 152 323 124.5" fill="none" stroke="#ffddb07d" stroke-width="0.68" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M79 69q5-3 9 1q2-6 8-7M108 53q4-1 7 2q1-4 5-5M57 77q3-1 6 2q1-4 5-5" fill="none" stroke="#75394f" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

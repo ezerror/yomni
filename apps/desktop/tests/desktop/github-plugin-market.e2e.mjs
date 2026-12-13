@@ -5,7 +5,12 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parse, stringify } from "yaml";
 import { prepareBundledPlugins } from "../../../../tools/bundled-plugins.mjs";
-import { nativeContributionCall, workbenchPage } from "./native-services.mjs";
+import { localAuthFixture } from "./local-auth-fixture.mjs";
+import {
+  nativeContributionCall,
+  prepareAccount,
+  workbenchPage,
+} from "./native-services.mjs";
 import { resizeNativeWorkbench } from "./native-window.mjs";
 
 const host = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -23,7 +28,8 @@ const artifacts = join(
 const profile = join(artifacts, "profile");
 await mkdir(profile, { recursive: true });
 const config = parse(await readFile(join(host, "config/default.yml"), "utf8"));
-config.profiles.default.plugins["yomni.user-accounts"].enabled = false;
+const auth = await localAuthFixture();
+config.profiles.default.plugins["yomni.user-accounts"].config = auth.config;
 const configFile = join(artifacts, "fixture.yml");
 await writeFile(configFile, stringify(config));
 const plugins = await prepareBundledPlugins();
@@ -102,9 +108,18 @@ async function launch() {
     stream?.on("data", (chunk) => logs.push(String(chunk)));
   page = await workbenchPage(app);
   page.setDefaultTimeout(25_000);
+  await prepareAccount(page, auth.credentials);
   await expect(page.locator(".application-layout")).toBeVisible();
   await resizeNativeWorkbench(app, page, 1280, 850);
-  await page.locator('[data-workbench-id="plugins"]').click();
+  await call("appearance", "setMode", { mode: "light" });
+  // The initial workspace restoration may still be selecting the home tab.
+  await expect(async () => {
+    if (!(await page.locator(".plugin-settings-view").isVisible()))
+      await page.locator('[data-workbench-id="plugins"]').click();
+    await expect(page.locator(".plugin-settings-view")).toBeVisible({
+      timeout: 2500,
+    });
+  }).toPass({ timeout: 15_000 });
 }
 async function quit() {
   const closed = app.waitForEvent("close", { timeout: 10_000 });
@@ -115,7 +130,7 @@ async function quit() {
 async function capture(name) {
   if (name.startsWith("market-"))
     await page
-      .getByRole("heading", { name: /^(插件市场|Plugin market)$/ })
+      .getByRole("textbox", { name: /^(搜索市场|Search market)$/ })
       .scrollIntoViewIfNeeded();
   await page.mouse.move(5, 400);
   await page.waitForTimeout(500);
@@ -147,6 +162,11 @@ try {
     releases.map((item) => item.repository).sort(),
   );
   await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(cards().locator(".yomni-catalog-card-cover")).toHaveCount(
+    releases.length,
+  );
+  await capture("market-light");
+  await page.getByRole("button", { name: "列表视图", exact: true }).click();
   await expect(cards().locator(".yomni-catalog-card-icon img")).toHaveCount(
     releases.length,
   );
@@ -159,14 +179,18 @@ try {
       )
       .toBe(true);
   result.checks.push("generated-market-artwork-loaded");
-  await capture("market-light");
+  await page.getByRole("button", { name: "网格视图", exact: true }).click();
   const first = cards().filter({ hasText: releases[0].title });
   await first
     .getByRole("button", { name: releases[0].title, exact: true })
     .click();
-  await expect(page.locator(".market-detail")).toBeVisible();
+  await expect(
+    page.getByRole("dialog").locator(".market-detail-content"),
+  ).toBeVisible();
   await capture("detail-light");
-  await page.locator(".yomni-extension-back").click();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(first).toBeVisible();
   await page
     .getByRole("button", { name: "从其他来源安装", exact: true })
     .press("Enter");
@@ -179,7 +203,16 @@ try {
     const card = cards().filter({
       has: page.getByRole("button", { name, exact: true }),
     });
-    await card.getByRole("button", { name: "安装", exact: true }).click();
+    if (release === releases[0]) {
+      await card.locator(".yomni-catalog-card-cover").click();
+      await page
+        .getByRole("dialog", { name: "插件详情" })
+        .getByRole("button", { name: "安装", exact: true })
+        .click();
+      await expect(page.locator(".market-detail-content")).toHaveCount(0);
+    } else {
+      await card.getByRole("button", { name: "安装", exact: true }).click();
+    }
     await expect(page.getByRole("dialog")).toContainText(name, {
       timeout: 120_000,
     });
@@ -262,6 +295,7 @@ try {
   throw error;
 } finally {
   if (app) await app.close();
+  await auth.close();
   await writeFile(
     join(artifacts, "result.json"),
     JSON.stringify(result, null, 2),

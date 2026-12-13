@@ -28,6 +28,8 @@ import {
   pluginCatalogEntries,
 } from "./plugin-bundles";
 import "./plugins.css";
+import "./market-cover.css";
+import "./plugin-market.css";
 import { PluginMarketPage } from "./PluginMarketPage";
 import { PluginUninstallDialog } from "./PluginUninstallDialog";
 import { PluginDataRemovalOption } from "./PluginDataRemovalOption";
@@ -129,6 +131,7 @@ export function PluginSettingsPage({
       ) : (
         <PluginMarketPage
           key={page}
+          actionsHost={actionsHost}
           projectId={projectId}
           updates={page === "updates"}
           extensionFilter={page === "discover" ? discoverFilter : undefined}

@@ -94,7 +94,8 @@ export function PluginInformation({
   skills?: readonly SkillDefinition[];
   source?: string;
 }) {
-  const { t } = useTranslation("core");
+  const { t, i18n } = useTranslation("core");
+  const zh = i18n.language.startsWith("zh");
   return (
     <>
       <section>
@@ -141,7 +142,7 @@ export function PluginInformation({
         <h2>{t("extensions.information")}</h2>
         {manifest.declarations && (
           <>
-            <h3>提供的能力</h3>
+            <h3>{zh ? "提供的能力" : "Provided capabilities"}</h3>
             <ul>
               {manifest.declarations.provides?.capabilities?.map(
                 (capability) => (
@@ -167,11 +168,11 @@ export function PluginInformation({
               ))}
               {manifest.declarations.provides?.slots?.map((slot) => (
                 <li key={slot.id}>
-                  插槽 <code>{slot.id}</code> · {slot.kind.id}
+                  {zh ? "插槽" : "Slot"} <code>{slot.id}</code> · {slot.kind.id}
                 </li>
               ))}
             </ul>
-            <h3>使用的能力</h3>
+            <h3>{zh ? "使用的能力" : "Used capabilities"}</h3>
             <ul>
               {manifest.declarations.consumes?.capabilities?.map(
                 (capability) => (
@@ -183,9 +184,17 @@ export function PluginInformation({
               )}
               {manifest.declarations.consumes?.slots?.map((entry) => (
                 <li key={entry.id}>
-                  {typeof entry.content.description === "string" ? entry.content.description : entry.id}
-                  {" · "}<code>{"slot" in entry.target ? entry.target.slot : entry.target.kind}</code>
-                  {" · v"}{entry.target.version}
+                  {typeof entry.content.description === "string"
+                    ? entry.content.description
+                    : entry.id}
+                  {" · "}
+                  <code>
+                    {"slot" in entry.target
+                      ? entry.target.slot
+                      : entry.target.kind}
+                  </code>
+                  {" · v"}
+                  {entry.target.version}
                 </li>
               ))}
               {manifest.declarations.consumes?.commands?.map((command) => (

@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="bg" x2="0.65" y2="1">
+      <stop offset="0" stop-color="#ffebf1"/>
+      <stop offset="0.5" stop-color="#ffc6d9"/>
+      <stop offset="1" stop-color="#f096b8"/>
+    </linearGradient>
+    <pattern id="dot" width="11" height="11" patternUnits="userSpaceOnUse">
+      <circle cx="5.5" cy="5.5" r="0.89" fill="#f2689c40"/>
+    </pattern>
+  </defs>
+  <rect x="0" y="0" width="320" height="200" rx="0" fill="url(#bg)"/>
+  <rect x="0" y="0" width="320" height="200" rx="0" fill="url(#dot)"/>
+  <g transform="translate(48 52) scale(0.72)">
+    <path d="M-1-5H1V-1H5V1H1V5H-1V1H-5Z" fill="#ffffffaa"/>
+  </g>
+  <g transform="translate(264 128) scale(0.86)">
+    <path d="M-1-5H1V-1H5V1H1V5H-1V1H-5Z" fill="#ffffffaa"/>
+  </g>
+  <g transform="translate(216 36) scale(0.6)">
+    <path d="M-1-5H1V-1H5V1H1V5H-1V1H-5Z" fill="#ffffffaa"/>
+  </g>
+  <circle cx="83" cy="146" r="1.8" fill="#ffffffaa"/>
+  <circle cx="242" cy="73" r="1.3" fill="#ffffffaa"/>
+  <circle cx="67" cy="106" r="1" fill="#ffffffaa"/>
+  <g transform="rotate(-7 160 108)">
+    <path d="M125 36l30 31m16 0l28-31" fill="none" stroke="#b8436e" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/>
+    <rect x="86" y="64" width="148" height="100" rx="21" fill="#b7437199"/>
+    <rect x="86" y="58" width="148" height="100" rx="21" fill="#fc6fa2" stroke="#fff3f6" stroke-width="3.5"/>
+    <rect x="97" y="69" width="126" height="78" rx="14" fill="#fff8fb"/>
+    <path d="M120 99l17-7M183 92l16 7M148 114q6 10 12 0q7 10 13 0" fill="none" stroke="#e44984" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+    <rect x="110" y="157" width="15" height="8" rx="4" fill="#d35482"/>
+    <rect x="195" y="157" width="15" height="8" rx="4" fill="#d35482"/>
+  </g>
+</svg>

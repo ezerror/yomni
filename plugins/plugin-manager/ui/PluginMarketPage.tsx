@@ -2,16 +2,12 @@ import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
 import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
 
 import { readPluginCatalog } from "./catalog";
-import { PluginPresentation, PluginInformation } from "./PluginPresentation";
+import { PluginInformation } from "./PluginPresentation";
+import { PluginCapabilities } from "./PluginCapabilities";
+import { PluginAccessCatalog } from "./PluginAccessCatalog";
+import { createPortal } from "react-dom";
 import { useEffect, useState } from "react";
-import {
-  Download,
-  RefreshCw,
-  Package,
-  Search,
-  Check,
-  Trash2,
-} from "@yomni/ui/icons";
+import { Download, RefreshCw, Check, Trash2 } from "@yomni/ui/icons";
 import { useTranslation } from "react-i18next";
 import {
   localizeMetadata,
@@ -30,10 +26,8 @@ import {
 import { newlyInstalledPlugins } from "./plugin-install-result";
 import { PluginUninstallDialog } from "./PluginUninstallDialog";
 import { PluginOperationNotice } from "./PluginOperationNotice";
-import { ExtensionIcon } from "./ExtensionVisuals";
+import { MarketCatalog } from "./MarketCatalog";
 import { Button, Input } from "@yomni/ui/primitives";
-import { CatalogCard, CollectionToolbar } from "@yomni/ui/collection";
-import { CardGrid } from "@yomni/ui/card";
 import { Dialog, DialogNotice } from "@yomni/ui/dialog";
 import { Form, FormItem, SettingsPage } from "@yomni/ui/settings";
 import { Tooltip } from "@yomni/ui/tooltip";
@@ -50,7 +44,9 @@ export function PluginMarketPage({
   updates,
   onInstalled,
   extensionFilter,
+  actionsHost,
 }: {
+  actionsHost: HTMLDivElement | null;
   projectId: string;
   updates: boolean;
   onInstalled: (id?: string, prompt?: boolean) => void;
@@ -72,8 +68,6 @@ export function PluginMarketPage({
   const [loading, setLoading] = useState(false);
   const [failure, setFailure] = useState("");
   const [notice, setNotice] = useState("");
-  const [query, setQuery] = useState("");
-  const [category, setCategory] = useState("all");
   const [repository, setRepository] = useState("");
   const [addingRepository, setAddingRepository] = useState(false);
   const [selected, setSelected] = useState<PluginMarketEntry>();
@@ -81,30 +75,6 @@ export function PluginMarketPage({
   const [installPlan, setInstallPlan] = useState<PluginInstallPlan>();
   const packagePreparation = usePluginPackagePreparation();
   const [installingId, setInstallingId] = useState<string>();
-  const categoryLabel = (value?: string) => {
-    const labels: Record<string, string> = {
-      web: "网络",
-      knowledge: "知识与记忆",
-      development: "开发",
-      tasks: "任务管理",
-      productivity: "效率",
-      appearance: "外观",
-      files: "文件",
-      search: "搜索",
-      testing: "测试",
-      interaction: "用户交互",
-      media: "媒体",
-      personalization: "个性化",
-      developer: "开发",
-    };
-    return value
-      ? zh
-        ? (labels[value] ?? value)
-        : value
-      : zh
-        ? "扩展"
-        : "Extension";
-  };
   const sizeLabel = (bytes: number) =>
     bytes < 1024 * 1024
       ? `${Math.max(1, Math.round(bytes / 1024))} KB`
@@ -116,9 +86,14 @@ export function PluginMarketPage({
         .installationProgress()
         .then((installations) => {
           if (!disposed)
-            setCatalog((current) =>
-              current ? { ...current, installations } : current,
-            );
+            setCatalog((current) => {
+              if (
+                !current ||
+                (!current.installations?.length && !installations.length)
+              )
+                return current;
+              return { ...current, installations };
+            });
         })
         .catch(() => {});
     }, 500);
@@ -147,14 +122,18 @@ export function PluginMarketPage({
       <div className="market-install-progress" role="status">
         <span>
           {labels[progress.phase]}
-          {progress.phase === "downloading"
+          {progress.phase === "downloading" && progress.total > 0
             ? ` · ${sizeLabel(progress.received)} / ${sizeLabel(progress.total)}`
             : ""}
         </span>
         {!["completed", "failed"].includes(progress.phase) && (
           <progress
-            max={progress.total || 1}
-            value={progress.phase === "queued" ? 0 : progress.received}
+            max={progress.total || undefined}
+            value={
+              progress.phase === "downloading" && progress.total > 0
+                ? progress.received
+                : undefined
+            }
             aria-label={labels[progress.phase]}
           />
         )}
@@ -182,11 +161,19 @@ export function PluginMarketPage({
   }, []);
   useEffect(() => {
     setHistory([]);
-    if (selected)
-      void pluginMarketApi
-        .versions(selected.manifest.id)
-        .then(setHistory)
-        .catch((cause) => setFailure(String(cause)));
+    if (!selected) return;
+    let disposed = false;
+    void pluginMarketApi
+      .versions(selected.manifest.id)
+      .then((versions) => {
+        if (!disposed) setHistory(versions);
+      })
+      .catch((cause) => {
+        if (!disposed) setFailure(String(cause));
+      });
+    return () => {
+      disposed = true;
+    };
   }, [selected]);
   const compatible = (entry: PluginMarketEntry) =>
     !!catalog &&
@@ -199,34 +186,29 @@ export function PluginMarketPage({
   const pendingUpdates = catalog?.pendingUpdates ?? [];
   const pendingFor = (id: string) =>
     pendingUpdates.find((item) => item.id === id);
-  const entries = (catalog?.entries ?? []).filter((entry) => {
-    const item = find(entry.manifest.id),
-      localized = localizeMetadata(entry.manifest, i18n.language);
-    return (
-      (!updates ||
-        (item &&
+  const entries = updates
+    ? (catalog?.entries ?? []).filter(({ manifest }) => {
+        const item = find(manifest.id);
+        const pending = pendingFor(manifest.id);
+        return (
+          item &&
           (item.package || item.origin === "bundled") &&
-          version(entry.manifest.version, item.manifest.version) > 0 &&
-          (!pendingFor(entry.manifest.id) ||
-            version(
-              entry.manifest.version,
-              pendingFor(entry.manifest.id)!.version,
-            ) > 0))) &&
-      (category === "all" || entry.manifest.category === category) &&
-      [localized.name, localized.description, entry.manifest.id]
-        .join(" ")
-        .toLowerCase()
-        .includes(query.toLowerCase())
-    );
-  });
+          version(manifest.version, item.manifest.version) > 0 &&
+          (!pending || version(manifest.version, pending.version) > 0)
+        );
+      })
+    : (catalog?.entries ?? []);
   const install = (entry: PluginMarketEntry) => {
     if (busy || installingId || activeInstall) return;
     setInstallingId(entry.manifest.id);
     void perform(async () => {
       setNotice("");
-      setInstallPlan(
-        await pluginMarketApi.planInstall(entry.manifest.id, entry.sha256),
+      const plan = await pluginMarketApi.planInstall(
+        entry.manifest.id,
+        entry.sha256,
       );
+      setSelected(undefined);
+      setInstallPlan(plan);
     }).finally(() => setInstallingId(undefined));
   };
   const confirmInstall = () => {
@@ -240,7 +222,6 @@ export function PluginMarketPage({
     void perform(async () => {
       await pluginMarketApi.confirmInstall(plan.token);
       setInstallPlan(undefined);
-      setHistory(await pluginMarketApi.versions(entry.manifest.id));
       const next = await services.plugins.marketSnapshot();
       setCatalog(next);
       if (!find(entry.manifest.id)) {
@@ -269,15 +250,15 @@ export function PluginMarketPage({
       (!!item && ((!item.package && item.origin !== "bundled") || !newer));
     if (item)
       return (
-        <div className="market-actions">
+        <div className="market-entry-actions">
           {newer && (item.package || item.origin === "bundled") && (
             <Button
-              variant="primary"
+              variant={compact ? "outline" : "primary"}
               loading={installingId === entry.manifest.id}
               disabled={disabled}
               onClick={() => install(entry)}
             >
-              <Download size={14} />
+              {!compact && <Download size={14} />}
               {awaitingRestart
                 ? zh
                   ? "待重启生效"
@@ -309,8 +290,10 @@ export function PluginMarketPage({
                   ? `卸载 ${item.manifest.name}`
                   : `Uninstall ${item.manifest.name}`
               }
-              title={zh ? "卸载插件" : "Uninstall plugin"}
-              onClick={() => setUninstallId(item.manifest.id)}
+              onClick={() => {
+                setSelected(undefined);
+                setUninstallId(item.manifest.id);
+              }}
             >
               <Trash2 size={14} />
               {zh ? "卸载" : "Uninstall"}
@@ -320,12 +303,12 @@ export function PluginMarketPage({
       );
     return (
       <Button
-        variant="primary"
+        variant={compact ? "outline" : "primary"}
         loading={installingId === entry.manifest.id}
         disabled={disabled}
         onClick={() => install(entry)}
       >
-        <Download size={14} />
+        {!compact && <Download size={14} />}
         {!compatible(entry)
           ? zh
             ? "版本不兼容"
@@ -340,7 +323,9 @@ export function PluginMarketPage({
     selected && localizeMetadata(selected.manifest, i18n.language);
   return (
     <SettingsPage
-      className="plugin-market"
+      className={
+        updates ? "plugin-market" : "plugin-market plugin-market-discover"
+      }
       title={
         updates
           ? zh
@@ -350,9 +335,10 @@ export function PluginMarketPage({
             ? "插件市场"
             : "Plugin market"
       }
-      actions={
-        !selected ? (
-          <div className="market-header-actions">
+    >
+      {actionsHost &&
+        createPortal(
+          <div className="market-global-actions">
             {!updates && (
               <Button
                 variant="outline"
@@ -382,10 +368,9 @@ export function PluginMarketPage({
                       : "Refresh")}
               </Button>
             </Tooltip>
-          </div>
-        ) : undefined
-      }
-    >
+          </div>,
+          actionsHost,
+        )}
       <PluginOperationNotice
         cause={errorCause ?? (failure || null)}
         locale={i18n.language}
@@ -513,7 +498,7 @@ export function PluginMarketPage({
           </FormItem>
         </Form>
       </Dialog>
-      {updates && !selected && (
+      {updates && (
         <div className="market-management">
           {catalog && (
             <div className="market-update-controls market-header-actions">
@@ -631,214 +616,95 @@ export function PluginMarketPage({
           </details>
         </section>
       )}
-      {selected && selectedManifest ? (
-        <div className="market-detail extension-detail yomni-extension-detail">
-          {!!selected.compatibilityIssues?.length && (
-            <DialogNotice tone="error">
-              {selected.compatibilityIssues.join("; ")}
-            </DialogNotice>
-          )}
-          <PluginPresentation
-            installed={installed.plugins}
-            manifest={{
-              ...selectedManifest,
-              ...(selectedManifest.banner ||
-              !find(selected.manifest.id)?.manifest.banner
-                ? {}
-                : { banner: find(selected.manifest.id)!.manifest.banner! }),
-            }}
-            onBack={() => setSelected(undefined)}
-            backLabel={zh ? "返回目录" : "Back"}
-            actions={action(selected)}
-          />
-          <PluginInformation
-            manifest={selectedManifest}
-            source={zh ? "插件市场" : "Marketplace"}
-          />
-          <h3>{zh ? "更新说明" : "Release notes"}</h3>
-          <p className="market-notes">
-            {selected.notes || (zh ? "暂无说明" : "No release notes")}
-          </p>
-          <p>
-            {zh ? "支持主程序版本" : "Host versions"}：{selected.minHostVersion}{" "}
-            ≤ v · {(selected.bytes / 1024 / 1024).toFixed(1)} MB
-          </p>
-          <h3>{zh ? "请求的权限" : "Requested permissions"}</h3>
-          <p>
-            {selected.manifest.permissions.join(" · ") ||
-              (zh ? "无额外权限" : "No additional permissions")}
-          </p>
-          {history.length > 0 && (
-            <>
-              <h3>{zh ? "本机保留版本" : "Retained versions"}</h3>
-              {history.map((item) => (
-                <div className="market-version" key={item.digest}>
-                  <span>
-                    {item.version} ·{" "}
-                    {new Date(item.installedAt).toLocaleDateString()}
-                  </span>
-                  <button
-                    disabled={
-                      busy ||
-                      find(selected.manifest.id)?.package?.digest ===
-                        item.digest
-                    }
-                    onClick={() =>
-                      void perform(async () => {
-                        await pluginMarketApi.rollback(
-                          selected.manifest.id,
-                          item.digest,
-                        );
-                        setNotice(
-                          zh
-                            ? "版本已恢复，请重新确认权限并启用。代码回退不会还原业务数据。"
-                            : "Version restored. Review permissions to enable. Data is not rolled back.",
-                        );
-                      })
-                    }
-                  >
-                    {zh ? "恢复此版本" : "Restore"}
-                  </button>
-                </div>
-              ))}
-            </>
-          )}
-        </div>
-      ) : (
-        <>
-          <CollectionToolbar
-            search={
-              <Input
-                label={zh ? "搜索市场" : "Search market"}
-                hideLabel
-                leftIcon={<Search size={16} />}
-                placeholder={
-                  zh ? "搜索插件名称或功能" : "Search plugins or features"
-                }
-                value={query}
-                onChange={setQuery}
+      <MarketCatalog
+        entries={entries}
+        installed={installed.plugins}
+        updates={updates}
+        pendingCount={pendingUpdates.length}
+        loading={loading}
+        extensionFilter={extensionFilter}
+        selected={selected}
+        onSelect={setSelected}
+        action={action}
+        progress={renderProgress}
+      >
+        {selected && selectedManifest && (
+          <>
+            {!!selected.compatibilityIssues?.length && (
+              <DialogNotice tone="error">
+                {selected.compatibilityIssues.join("; ")}
+              </DialogNotice>
+            )}
+            {!selectedManifest.bundle && (
+              <PluginAccessCatalog
+                compact
+                installed={installed.plugins}
+                manifest={selectedManifest}
               />
-            }
-            filters={
+            )}
+            {selected.notes && (
+              <section>
+                <h3>{zh ? "更新说明" : "Release notes"}</h3>
+                <p className="market-notes">{selected.notes}</p>
+              </section>
+            )}
+            <details className="market-package-info">
+              <summary>
+                {zh ? "版本与技术声明" : "Version and technical declarations"}
+              </summary>
+              <p>
+                {zh ? "最低主程序版本" : "Minimum host version"} ·{" "}
+                {selected.minHostVersion} · {sizeLabel(selected.bytes)}
+              </p>
+              {!selectedManifest.bundle && (
+                <PluginCapabilities manifest={selectedManifest} />
+              )}
+              <PluginInformation
+                manifest={selectedManifest}
+                source={zh ? "插件市场" : "Marketplace"}
+              />
+            </details>
+            {history.length > 0 && (
               <>
-                {extensionFilter}
-                <div
-                  className="market-categories"
-                  role="group"
-                  aria-label={zh ? "插件分类" : "Category"}
-                >
-                  {[
-                    "all",
-                    ...new Set(
-                      (catalog?.entries ?? [])
-                        .map((entry) => entry.manifest.category)
-                        .filter((value): value is string => !!value),
-                    ),
-                  ].map((value) => (
+                <h3>{zh ? "本机保留版本" : "Retained versions"}</h3>
+                {history.map((item) => (
+                  <div className="market-version" key={item.digest}>
+                    <span>
+                      {item.version} ·{" "}
+                      {new Date(item.installedAt).toLocaleDateString()}
+                    </span>
                     <Button
-                      key={value}
-                      variant={category === value ? "primary" : "quiet"}
-                      aria-pressed={category === value}
-                      onClick={() => setCategory(value)}
+                      variant="outline"
+                      size="small"
+                      disabled={
+                        busy ||
+                        find(selected.manifest.id)?.package?.digest ===
+                          item.digest
+                      }
+                      onClick={() =>
+                        void perform(async () => {
+                          await pluginMarketApi.rollback(
+                            selected.manifest.id,
+                            item.digest,
+                          );
+                          setSelected(undefined);
+                          setNotice(
+                            zh
+                              ? "版本已恢复，请重新确认权限并启用。代码回退不会还原业务数据。"
+                              : "Version restored. Review permissions to enable. Data is not rolled back.",
+                          );
+                        })
+                      }
                     >
-                      {value === "all"
-                        ? zh
-                          ? "全部"
-                          : "All"
-                        : categoryLabel(value)}
+                      {zh ? "恢复此版本" : "Restore"}
                     </Button>
-                  ))}
-                </div>
+                  </div>
+                ))}
               </>
-            }
-          />
-          <div className="market-results-label">
-            {updates
-              ? zh
-                ? `${entries.length} 个可下载更新 · ${pendingUpdates.length} 个待应用`
-                : `${entries.length} available updates · ${pendingUpdates.length} ready to apply`
-              : zh
-                ? `${entries.length} 个插件`
-                : `${entries.length} plugins`}
-            <span>
-              {updates
-                ? zh
-                  ? "让已安装插件保持最新"
-                  : "Keep installed plugins up to date"
-                : zh
-                  ? "为你的工作台添加新能力"
-                  : "Make your workspace your own"}
-            </span>
-          </div>
-          <CardGrid className="market-catalog-grid">
-            {entries.map((entry) => {
-              const manifest = localizeMetadata(entry.manifest, i18n.language);
-              return (
-                <CatalogCard
-                  key={manifest.id}
-                  title={manifest.name}
-                  description={manifest.description}
-                  icon={
-                    <ExtensionIcon
-                      kind={manifest.kind === "skill" ? "skill" : "plugin"}
-                      bare
-                      icon={manifest.icon}
-                      {...(manifest.category
-                        ? { category: manifest.category }
-                        : {})}
-                    />
-                  }
-                  badge={
-                    find(manifest.id)?.origin === "bundled"
-                      ? zh
-                        ? "内置"
-                        : "Built-in"
-                      : undefined
-                  }
-                  metadata={
-                    <>
-                      {categoryLabel(manifest.category)}
-                      {find(manifest.id) && (
-                        <span className="market-installed-label">
-                          {zh ? "已安装" : "Installed"}
-                        </span>
-                      )}
-                    </>
-                  }
-                  action={action(entry, true)}
-                  onOpen={() => setSelected(entry)}
-                >
-                  {renderProgress(manifest.id)}
-                </CatalogCard>
-              );
-            })}
-          </CardGrid>
-          {!loading && !entries.length && (
-            <DialogNotice>
-              <Package size={20} />
-              <span>
-                {updates
-                  ? query.trim() || category !== "all"
-                    ? zh
-                      ? "没有匹配的可下载更新，请调整搜索或分类。"
-                      : "No matching updates. Adjust the search or category."
-                    : pendingUpdates.length
-                      ? zh
-                        ? "已下载的更新等待重启生效，暂无其他可下载更新。"
-                        : "Downloaded updates await restart. No other updates are available."
-                      : zh
-                        ? "暂无可下载更新，点击“检查更新”获取最新版本。"
-                        : "No updates available. Select Check updates to check for new versions."
-                  : zh
-                    ? query.trim() || category !== "all"
-                      ? "没有匹配的插件，请调整搜索或分类。"
-                      : "目录暂无插件，请刷新目录或添加插件来源。"
-                    : "No matches. Refresh the catalog."}
-              </span>
-            </DialogNotice>
-          )}
-        </>
-      )}
+            )}
+          </>
+        )}
+      </MarketCatalog>
     </SettingsPage>
   );
 }

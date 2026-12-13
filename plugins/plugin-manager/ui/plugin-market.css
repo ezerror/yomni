@@ -1,0 +1,266 @@
+.yomni-scope.plugin-settings-view.yomni-settings-codex:has(
+    > .plugin-market-discover
+  ) {
+  --yomni-settings-content-width: 1088px;
+}
+.market-global-actions,
+.market-entry-actions,
+.market-pagination,
+.market-view-switch,
+.market-location,
+.market-toolbar,
+.market-section {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 6px;
+}
+.market-global-actions,
+.market-entry-actions {
+  flex-wrap: wrap;
+}
+.market-browser {
+  min-width: 0;
+  container: market / inline-size;
+  scroll-margin-top: 18px;
+}
+.market-browser .yomni-collection-toolbar {
+  margin-bottom: 10px;
+  gap: 10px;
+}
+.market-browser .yomni-collection-search {
+  max-width: 360px;
+  margin-left: auto;
+  flex-basis: 180px;
+}
+.market-browser .yomni-collection-actions {
+  margin-left: 0;
+}
+.market-browser .yomni-input-shell {
+  height: 32px;
+  min-height: 32px;
+}
+.market-browser input.yomni-input {
+  min-height: 0;
+  height: 30px;
+  font-size: 13px;
+}
+.market-view-switch {
+  background: var(--yomni-soft);
+  padding: 3px;
+  gap: 2px;
+  border-radius: 9px;
+}
+.market-view-switch .yomni-button {
+  width: 27px;
+  height: 26px;
+  min-height: 26px;
+  color: var(--yomni-muted);
+}
+.market-view-switch .yomni-button[aria-pressed="true"] {
+  color: var(--yomni-ink);
+  background: var(--yomni-card);
+  box-shadow: 0 1px 4px color-mix(in srgb, var(--yomni-ink) 10%, transparent);
+}
+.market-toolbar {
+  justify-content: space-between;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--yomni-line);
+}
+.market-toolbar > .yomni-tabs {
+  min-width: 0;
+}
+.market-toolbar > .yomni-button {
+  flex: none;
+  font-size: 12px;
+  color: var(--yomni-muted);
+}
+.market-toolbar small,
+.market-section small,
+.market-count {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--yomni-muted);
+}
+.market-browser .market-section {
+  margin: 0 0 9px;
+  color: var(--yomni-ink);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+}
+.market-browser .market-section svg {
+  color: var(--yomni-accent);
+}
+.market-browser .market-catalog-grid + .market-section {
+  margin-top: 20px;
+}
+.market-browser .market-catalog-grid {
+  gap: 16px;
+  min-width: 0;
+}
+.market-browser .market-catalog-grid:has([data-layout="row"]) {
+  gap: 8px;
+}
+.market-browser .market-entry-actions {
+  flex: none;
+}
+.market-location > span {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.market-location > svg,
+.market-location > small {
+  flex: none;
+}
+.market-location > small {
+  font-size: 11px;
+}
+.market-browser .market-install-progress {
+  margin: 0 14px 12px;
+  flex-basis: 100%;
+}
+.market-pagination {
+  justify-content: center;
+  margin-top: 20px;
+  gap: 14px;
+  font-size: 13px;
+  color: var(--yomni-muted);
+}
+.market-detail-content {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+}
+.market-detail-cover {
+  aspect-ratio: 16 / 10;
+  width: 100%;
+  margin-inline: auto;
+  border-radius: 10px;
+  overflow: hidden;
+}
+.market-detail-content p,
+.market-detail-content h3 {
+  margin: 0;
+  line-height: 1.55;
+  font-size: 13px;
+}
+.market-detail-meta {
+  color: var(--yomni-muted);
+}
+.market-detail-content summary {
+  cursor: pointer;
+  color: var(--yomni-ink);
+  font-size: 13px;
+}
+.market-detail-content details[open] > summary {
+  margin-bottom: 10px;
+}
+.market-detail-content pre {
+  overflow: auto;
+}
+.market-toolbar small {
+  margin-inline-start: 5px;
+  font-size: 11px;
+}
+.market-toolbar [aria-selected="true"] small {
+  color: inherit;
+}
+.market-browser .yomni-catalog-card .yomni-card-footer .yomni-button {
+  min-width: 72px;
+  padding-block: 3px;
+  min-height: 26px;
+  height: auto;
+}
+.yomni-dialog.market-detail {
+  width: min(528px, calc(100vw - 36px));
+}
+.market-detail-count {
+  min-width: 46px;
+  font-size: 12px;
+  color: var(--yomni-muted);
+  text-align: center;
+}
+.market-detail-identity {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.market-detail-identity > :first-child {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+}
+.market-detail-identity h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.market-detail-content .market-detail-meta {
+  font-size: 12px;
+}
+.market-detail-content .yomni-extension-access-catalog,
+.market-locations {
+  padding-block-start: 14px;
+  border-top: 1px solid var(--yomni-line);
+  margin-top: 2px;
+}
+.market-locations > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 10px;
+}
+.market-locations > div > svg {
+  width: 118px;
+  padding: 4px;
+  border: 1px solid var(--yomni-line);
+  border-radius: 8px;
+  color: color-mix(in srgb, var(--yomni-ink) 11%, var(--yomni-page));
+}
+.market-locations > div > div {
+  display: flex;
+  flex: 1 1 180px;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.market-detail-content .market-package-info {
+  min-width: 0;
+  padding-block-end: 6px;
+}
+.market-detail-content .market-package-info > section {
+  margin-top: 14px;
+}
+.market-package-info h2,
+.market-package-info h4 {
+  font-size: 13px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .market-browser .market-catalog-grid,
+  .market-detail-content {
+    animation: market-fade calc(150ms * var(--yomni-motion-time-scale, 1))
+      ease-out;
+  }
+}
+@keyframes market-fade {
+  from {
+    opacity: 0.65;
+  }
+}
+@container market (max-width: 520px) {
+  .market-browser .yomni-collection-filters {
+    flex: 1 1 100%;
+  }
+  .market-browser .yomni-collection-search {
+    max-width: none;
+    flex-basis: 100px;
+  }
+  .market-browser .market-catalog-grid {
+    gap: 12px;
+  }
+}

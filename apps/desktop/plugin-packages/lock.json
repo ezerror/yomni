@@ -113,17 +113,17 @@
       "id": "yomni.app-shell",
       "version": "1.0.0",
       "directory": "app-shell",
-      "package": "yomni.app-shell-1.0.0-win32-x64-149-54c96aaa3284.yomni.tgz",
+      "package": "yomni.app-shell-1.0.0-win32-x64-149-cacdcc12a77b.yomni.tgz",
       "packageName": "@yomni/plugin-workbench",
-      "sha256": "10728b591991914e4d1df5ab54fa4985ff2db297a9677addb403de65d16913e9",
-      "generation": "54c96aaa3284325ce18abff3cc1edace4cef482caae1d9e075661401dccb5bf2",
+      "sha256": "1f82b189b2047561eac95ec819958495ae2eabe738bd7429e4b1622e9aef8f95",
+      "generation": "cacdcc12a77b300f4ac4b557352c7fd1b9deacbc019a776a93a40026f9a1ee9f",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/workbench",
-        "commit": "ea7707c4c00b6c6e31f2e1d7442a5d143a6db7cd",
+        "commit": "7d69cf988ceabd8dd593d8a4a06d52388c48fbf1",
         "dirty": true
       }
     },
@@ -815,17 +815,17 @@
       "id": "yomni.plugin-manager",
       "version": "1.0.0",
       "directory": "plugin-manager",
-      "package": "yomni.plugin-manager-1.0.0-win32-x64-149-b3e4f1cc7268.yomni.tgz",
+      "package": "yomni.plugin-manager-1.0.0-win32-x64-149-1ed23a25f10d.yomni.tgz",
       "packageName": "@yomni/plugin-plugin-manager",
-      "sha256": "b5eadf99e8b3651690ffa7ba2bee65265e0f938bab80029d6a4d9a0fa38fcd32",
-      "generation": "b3e4f1cc726859a1c91684bc88f466fd2b47f74e71e4f6234dc58e6b3dcb176d",
+      "sha256": "2accebe92dc76dd3940267b43fb4d5a86985e57e89d13177b6d18d23e661e395",
+      "generation": "1ed23a25f10d27817d0b8c76d67de90fe1db6ec7b8bd9fd6866a7375d82b8e9b",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/plugin-manager",
-        "commit": "67990f3b9184d8fd6ceb1cc80d0ae8a0719157fa",
+        "commit": "7d69cf988ceabd8dd593d8a4a06d52388c48fbf1",
         "dirty": true
       }
     },
