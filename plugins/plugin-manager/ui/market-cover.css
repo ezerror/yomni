@@ -28,54 +28,80 @@
 }
 
 .market-cover-art[data-artwork="assistant"] {
+  --art-field: linear-gradient(158deg, #e2dfff, #c3c0fb, #a29dea);
+  --art-dot: #5752ad32;
   background-image: url("./market-art/assistant.svg");
 }
 .market-cover-art[data-artwork="blocks"] {
+  --art-field: linear-gradient(158deg, #edf0fb, #ced2ed);
+  --art-dot: #6655ac38;
   background-image: url("./market-art/blocks.svg");
 }
 .market-cover-art[data-artwork="branch"] {
+  --art-field: linear-gradient(158deg, #d8eee2, #97d5bf);
+  --art-dot: #117b6436;
   background-image: url("./market-art/branch.svg");
 }
 .market-cover-art[data-artwork="companion"] {
+  --art-field: linear-gradient(180deg, #8279ea, #c9c0ff, #ffe4e5, #ffbdc8);
   background-image: url("./market-art/companion.svg");
 }
 .market-cover-art[data-artwork="design"] {
+  --art-field: linear-gradient(158deg, #f7ecd8, #f8e7cd, #f9d4b3);
+  --art-dot: #8f795138;
   background-image: url("./market-art/design.svg");
 }
 .market-cover-art[data-artwork="diagram"] {
+  --art-field: linear-gradient(158deg, #242994, #4746e7, #7f76ff);
+  --art-dot: #ffffff40;
   background-image: url("./market-art/diagram.svg");
 }
 .market-cover-art[data-artwork="film"] {
+  --art-field: linear-gradient(158deg, #232432, #403853, #252334);
+  --art-dot: #ffffff22;
   background-image: url("./market-art/film.svg");
 }
 .market-cover-art[data-artwork="globe"] {
+  --art-field: linear-gradient(149deg, #c6f1ff, #6e9bea);
   background-image: url("./market-art/globe.svg");
 }
 .market-cover-art[data-artwork="landscape"] {
   background-image: url("./market-art/landscape.svg");
 }
 .market-cover-art[data-artwork="library"] {
+  --art-field: linear-gradient(158deg, #d5f1de, #88dac7, #5ab6ae);
+  --art-dot: #22765e36;
   background-image: url("./market-art/library.svg");
 }
 .market-cover-art[data-artwork="media"] {
+  --art-field: linear-gradient(158deg, #ffebf1, #ffc6d9, #f096b8);
+  --art-dot: #f2689c40;
   background-image: url("./market-art/media.svg");
 }
 .market-cover-art[data-artwork="memory"] {
+  --art-field: linear-gradient(158deg, #eddefc, #ccbbef, #cfa9df);
   background-image: url("./market-art/memory.svg");
 }
 .market-cover-art[data-artwork="messages"] {
+  --art-field: linear-gradient(149deg, #ffedd7, #ffb4a0);
   background-image: url("./market-art/messages.svg");
 }
 .market-cover-art[data-artwork="runtime"] {
+  --art-field: linear-gradient(149deg, #12333e, #115e60);
   background-image: url("./market-art/runtime.svg");
 }
 .market-cover-art[data-artwork="timeline"] {
+  --art-field: linear-gradient(158deg, #101d35, #283a55);
+  --art-dot: #cafffe40;
   background-image: url("./market-art/timeline.svg");
 }
 .market-cover-art[data-artwork="timer"] {
+  --art-field: linear-gradient(158deg, #fff0d9, #ffd2ba, #ffb19a);
   background-image: url("./market-art/timer.svg");
 }
 .market-cover-art[data-artwork="tree"] {
+  --art-field: linear-gradient(158deg, #dbe6f9, #adc0f0);
+  --art-dot: #4659b236;
   background-image: url("./market-art/tree.svg");
 }
 .market-cover-art[data-artwork="wave"] {
