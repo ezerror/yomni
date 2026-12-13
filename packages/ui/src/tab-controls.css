@@ -1,0 +1,132 @@
+/* One stationary rule across the available width. Only the tabs scroll. */
+.yomni-tabs-underline[data-size] > .yomni-tabs-nav {
+  --yomni-tab-rule: var(--yomni-ui-edge, var(--yomni-line));
+  background: linear-gradient(var(--yomni-tab-rule), var(--yomni-tab-rule)) left
+    bottom / 100% 1px no-repeat;
+}
+
+.yomni-tabs-underline[data-size] > .yomni-tabs-nav .yomni-tabs-list {
+  gap: 24px;
+  padding: 0;
+  border: 0;
+}
+
+.yomni-tabs-underline.yomni-tabs-stretch > .yomni-tabs-nav .yomni-tabs-list {
+  width: max-content;
+  min-width: 100%;
+  gap: 0;
+}
+
+.yomni-tabs-underline.yomni-tabs-stretch > .yomni-tabs-nav .yomni-tabs-item {
+  min-width: max-content;
+}
+
+.yomni-tabs-underline > .yomni-tabs-nav .yomni-tabs-item {
+  display: flex;
+}
+
+/* Align the first label with the page title. Keep the measured text width
+   stable when the active mark travels between labels of different lengths. */
+.yomni-tabs-underline[data-size] > .yomni-tabs-nav .yomni-tabs-trigger {
+  min-height: 40px;
+  min-width: 24px;
+  padding: 0;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 20px;
+}
+
+.yomni-tabs-underline[data-size="large"] > .yomni-tabs-nav .yomni-tabs-trigger {
+  min-height: 44px;
+  font-size: 14px;
+}
+
+.yomni-tabs-underline > .yomni-tabs-nav .yomni-tabs-indicator {
+  height: 2px;
+  bottom: 0;
+  border-radius: 2px 2px 0 0;
+  background: var(--yomni-accent);
+  box-shadow: none;
+  pointer-events: none;
+}
+
+.yomni-tabs-underline > .yomni-tabs-nav .yomni-tabs-trigger .yomni-tabs-count {
+  margin-inline-start: 6px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.yomni-tabs-underline
+  > .yomni-tabs-nav
+  .yomni-tabs-trigger[aria-selected="true"]
+  .yomni-tabs-count {
+  color: inherit;
+}
+
+.yomni-tabs[data-size] .yomni-tabs-trigger:focus-visible:not(:disabled) {
+  color: var(--yomni-ink);
+}
+
+.yomni-tabs-underline
+  > .yomni-tabs-nav
+  .yomni-tabs-trigger[aria-selected="false"]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+  border-radius: 2px 2px 0 0;
+  background: color-mix(in srgb, var(--yomni-ink) 19%, transparent);
+  opacity: 0;
+  transform: scaleX(0.75);
+}
+
+.yomni-tabs-underline
+  > .yomni-tabs-nav
+  .yomni-tabs-trigger[aria-selected="false"]:is(:hover, :focus-visible):not(
+    :disabled
+  )::after {
+  opacity: 1;
+  transform: scaleX(1);
+}
+
+.yomni-tabs:is(.yomni-tabs-segment, .yomni-tabs-quiet)
+  > .yomni-tabs-nav
+  :is(.yomni-tabs-trigger, .yomni-tabs-indicator) {
+  border-radius: var(--yomni-ui-radius, 8px);
+}
+
+.yomni-tabs:not(.yomni-tabs-underline)
+  > .yomni-tabs-nav
+  .yomni-tabs-trigger[aria-selected="false"]:is(:hover, :focus-visible):not(
+    :disabled
+  ) {
+  background-color: var(--yomni-ui-hover, var(--yomni-soft));
+}
+
+.yomni-tabs .yomni-tabs-scroll-button {
+  color: var(--yomni-muted);
+}
+
+.yomni-tabs .yomni-tabs-scroll-button:is(:hover, :focus-visible) {
+  color: var(--yomni-ink);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .yomni-tabs[data-size]
+    :is(.yomni-tabs-trigger, .yomni-tabs-scroll-button, .yomni-tabs-count) {
+    transition:
+      color var(--yomni-ui-fast) var(--yomni-ui-ease),
+      background-color var(--yomni-ui-fast) var(--yomni-ui-ease);
+  }
+  .yomni-tabs-underline .yomni-tabs-trigger::after {
+    transition:
+      opacity var(--yomni-ui-fast) var(--yomni-ui-ease),
+      transform var(--yomni-ui-enter) var(--yomni-ui-ease);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .yomni-tabs[data-size] .yomni-tabs-trigger {
+    transition: none;
+  }
+}

@@ -229,7 +229,11 @@ try {
       .poll(
         async () => {
           const positions = await page.evaluate(() =>
-            [...document.querySelectorAll(".yomni-popover-morph, .yomni-dialog")]
+            [
+              ...document.querySelectorAll(
+                ".yomni-popover-morph, .yomni-dialog",
+              ),
+            ]
               .filter((element) => element.getBoundingClientRect().width > 0)
               .map((element) => {
                 const rect = element.getBoundingClientRect();
@@ -346,6 +350,7 @@ try {
         ink,
         page,
         radius: style.borderRadius,
+        controlRadius: style.getPropertyValue("--yomni-ui-radius").trim(),
       };
     });
   assert.equal(
@@ -354,7 +359,11 @@ try {
     "form primary action uses the shared theme ink",
   );
   assert.equal(saveStyle.text, saveStyle.page);
-  assert.equal(saveStyle.radius, "6px");
+  assert.equal(saveStyle.controlRadius, "8px");
+  assert.equal(saveStyle.radius, saveStyle.controlRadius);
+  await expect(
+    page.locator(".scheduler-editor .yomni-choice-trigger").first(),
+  ).toHaveCSS("height", "30px");
   assert(
     await page
       .getByLabel("任务内容", { exact: true })
@@ -458,7 +467,9 @@ try {
   const repeatBounds = await page
     .getByRole("combobox", { name: "重复", exact: true })
     .evaluate((input) => {
-      const rect = input.closest(".yomni-choice-trigger").getBoundingClientRect();
+      const rect = input
+        .closest(".yomni-choice-trigger")
+        .getBoundingClientRect();
       return { y: rect.y, height: rect.height };
     });
   const timeBounds = await page

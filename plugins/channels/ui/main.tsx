@@ -801,7 +801,12 @@ function Editor({
           >
             {t("Test connection", "测试连接")}
           </Button>
-          <Button size="small" disabled={busy} onClick={() => void submit()}>
+          <Button
+            size="small"
+            variant="primary"
+            disabled={busy}
+            onClick={() => void submit()}
+          >
             {t("Save", "保存")}
           </Button>
         </>

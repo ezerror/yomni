@@ -689,7 +689,7 @@
 .yomni-scope.yomni-settings-codex .yomni-input,
 .yomni-scope.yomni-settings-codex .yomni-select-trigger,
 .yomni-scope.yomni-settings-codex .yomni-color-picker-trigger {
-  background-color: var(--yomni-settings-input-surface) !important;
+  background-color: var(--yomni-settings-input-surface);
   border-color: var(--yomni-settings-control-border);
   color: var(--yomni-ink);
 }

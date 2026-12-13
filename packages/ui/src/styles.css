@@ -41,6 +41,8 @@
 @import "./agent-forms.css";
 @import "./collection.css";
 @import "./collection-workspace.css";
+@import "./tab-controls.css";
+@import "./overlay-controls.css";
 .yomni-select-item-label{display:inline-flex;align-items:center;gap:8px}.yomni-select-item-icon{display:grid;place-items:center;flex:none;color:var(--yomni-muted)}@keyframes yomni-model-reset{to{transform:rotate(360deg)}}.yomni-color-picker-presets{display:grid;grid-template-columns:repeat(6,1fr);gap:7px;margin-bottom:10px}.yomni-color-picker-presets button{width:100%;aspect-ratio:1;border:2px solid var(--yomni-page);border-radius:50%;box-shadow:none;cursor:pointer}.yomni-color-picker-presets button:hover,.yomni-color-picker-presets button[aria-pressed=true]{border-color:var(--yomni-ink)}
 .yomni-select-content,.yomni-input-suggestion-content{z-index:calc(var(--yomni-z-popup) + 20)!important}
 .yomni-manage-item-openable{cursor:pointer}.yomni-manage-item>img{display:block;flex:none;width:36px;height:36px;object-fit:contain}

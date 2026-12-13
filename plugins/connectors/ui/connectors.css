@@ -3,28 +3,8 @@
   min-width: 0;
   container: connector-page / inline-size;
 }
-.connector-settings .yomni-settings-heading-actions .yomni-button {
-  white-space: nowrap;
-}
 .connector-tabs {
   margin-bottom: 22px;
-}
-.connector-tabs .yomni-tabs-nav {
-  border-bottom: 1px solid var(--yomni-line);
-}
-.connector-tabs.yomni-tabs-underline .yomni-tabs-list {
-  gap: 20px;
-  border-bottom: 0;
-}
-.connector-tabs.yomni-tabs-underline .yomni-tabs-trigger {
-  min-height: 40px;
-  font-size: 13px;
-}
-.connector-tabs.yomni-tabs-underline .yomni-tabs-indicator {
-  bottom: 0;
-}
-.connector-tabs .yomni-tabs-count {
-  font-variant-numeric: tabular-nums;
 }
 .connector-toolbar > :first-child:not(.connector-back) {
   flex: 1 1 180px;
@@ -44,7 +24,6 @@
 }
 .connector-settings .connector-scope .yomni-select-trigger {
   min-width: 138px;
-  font-size: 12px;
 }
 .connector-toolbar-detail {
   margin-bottom: 20px;
@@ -120,18 +99,6 @@
   color: var(--yomni-muted);
   font-size: 12px;
   border: 0;
-}
-.connector-settings .connector-grid .yomni-card-footer .yomni-button {
-  padding: 3px 7px;
-  min-height: 26px;
-  gap: 4px;
-  background: var(--yomni-soft);
-}
-.connector-settings
-  .connector-grid
-  .yomni-card-footer
-  .yomni-button:is(:hover, :focus-visible) {
-  background: var(--yomni-line);
 }
 .connector-rows .connector-tool-count {
   font-size: 12px;
@@ -432,9 +399,6 @@
 }
 .connector-lifecycle h3 {
   margin-bottom: 5px;
-}
-.connector-lifecycle .yomni-button {
-  justify-content: center;
 }
 .connector-remove {
   margin-top: 6px;

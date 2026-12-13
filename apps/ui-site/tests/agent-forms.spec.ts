@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 test("original question flow: single choice advances, multiple choice, back, skip and retry", async ({
   page,
 }) => {
-  await page.goto("/agent-forms.html");
+  await page.goto("/agent-forms.html?locale=en");
   const card = page.locator(".yomni-reference-ask");
   await card.getByRole("radio", { name: /Designer/ }).click();
   await expect(card).toContainText("Question 2 of 3");
@@ -56,7 +56,7 @@ test("original todo completion folds and new work reopens; narrow viewport fits"
 test("number shortcuts, supplemental answers and free text keep the original flow", async ({
   page,
 }) => {
-  await page.goto("/agent-forms.html");
+  await page.goto("/agent-forms.html?locale=en");
   const card = page.locator(".yomni-reference-ask");
   await page.keyboard.press("2");
   await expect(card).toContainText("Question 2 of 3");

@@ -1,3 +1,32 @@
+.yomni-scope {
+  --yomni-ui-height: 30px;
+  --yomni-ui-small-height: 28px;
+  --yomni-ui-large-height: 34px;
+  --yomni-ui-icon: 26px;
+  --yomni-ui-font-size: 13px;
+  --yomni-ui-radius: 8px;
+  --yomni-ui-popup-radius: 12px;
+  --yomni-ui-edge: color-mix(in srgb, var(--yomni-ink) 4%, var(--yomni-line));
+  --yomni-ui-hover: color-mix(in srgb, var(--yomni-ink) 7%, transparent);
+  --yomni-ui-popup-shadow:
+    0 2px 5px light-dark(rgb(0 0 0 / 5%), rgb(0 0 0 / 15%)),
+    0 10px 30px light-dark(rgb(0 0 0 / 9%), rgb(0 0 0 / 25%));
+  --yomni-ui-fast: calc(120ms * var(--yomni-motion-time-scale, 1));
+  --yomni-ui-enter: calc(165ms * var(--yomni-motion-time-scale, 1));
+  --yomni-ui-ease: cubic-bezier(0.2, 0.75, 0.25, 1);
+}
+.yomni-scope[data-motion="reduced"],
+[data-motion="reduced"] .yomni-scope {
+  --yomni-ui-fast: 0ms;
+  --yomni-ui-enter: 0ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  .yomni-scope {
+    --yomni-ui-fast: 0ms;
+    --yomni-ui-enter: 0ms;
+  }
+}
+
 /* Layout defaults stay overridable by navigation, records and card buttons. */
 :where(.yomni-control-button) {
   display: inline-flex;
@@ -6,11 +35,15 @@
 }
 .yomni-control-button {
   flex: none;
-  gap: 6px;
-  padding: 0 9px;
+  height: fit-content;
 }
-:is(.yomni-spin, .yomni-control-button[aria-busy="true"] > :is(.yomni-refresh-icon, [data-icon="refresh-cw"])) {
-  animation: yomni-control-spin calc(800ms * var(--yomni-motion-time-scale, 1)) linear infinite;
+:is(
+  .yomni-spin,
+  .yomni-control-button[aria-busy="true"]
+    > :is(.yomni-refresh-icon, [data-icon="refresh-cw"])
+) {
+  animation: yomni-control-spin calc(800ms * var(--yomni-motion-time-scale, 1))
+    linear infinite;
   transform-origin: center;
 }
 
@@ -21,12 +54,20 @@
 }
 
 [data-motion="reduced"]
-  :is(.yomni-spin, .yomni-control-button[aria-busy="true"] > :is(.yomni-refresh-icon, [data-icon="refresh-cw"])) {
+  :is(
+    .yomni-spin,
+    .yomni-control-button[aria-busy="true"]
+      > :is(.yomni-refresh-icon, [data-icon="refresh-cw"])
+  ) {
   animation: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :is(.yomni-spin, .yomni-control-button[aria-busy="true"] > :is(.yomni-refresh-icon, [data-icon="refresh-cw"])) {
+  :is(
+    .yomni-spin,
+    .yomni-control-button[aria-busy="true"]
+      > :is(.yomni-refresh-icon, [data-icon="refresh-cw"])
+  ) {
     animation: none;
   }
 }
@@ -35,26 +76,30 @@
 :is(.yomni-scope, .yomni-scope .yomni-dialog)
   .yomni-button.yomni-control-button[type] {
   --button-face: var(--yomni-card);
-  --button-edge: var(--yomni-line);
+  --button-edge: var(--yomni-ui-edge);
   --button-ink: var(--yomni-ink);
-  --button-hover: var(--yomni-soft);
-  --button-height: 30px;
+  --button-hover: color-mix(in srgb, var(--yomni-ink) 5%, var(--yomni-card));
+  --button-height: var(--yomni-ui-height);
+  padding: 0 10px;
+  gap: 6px;
   position: relative;
   isolation: isolate;
   box-sizing: border-box;
   min-width: 0;
   min-height: var(--button-height);
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--yomni-ui-radius);
   corner-shape: superellipse(1.5);
   background: transparent;
   color: var(--button-ink);
   box-shadow: none;
   outline: none;
-  font: 400 12px/18px var(--yomni-font);
+  font: var(--yomni-font-ui-weight, 430) var(--yomni-ui-font-size) / 18px
+    var(--yomni-font);
+  letter-spacing: normal;
   white-space: nowrap;
   cursor: pointer;
-  transition: color calc(120ms * var(--yomni-motion-time-scale, 1)) ease;
+  transition: color var(--yomni-ui-fast) var(--yomni-ui-ease);
 }
 .yomni-control-button::before {
   content: "";
@@ -67,9 +112,9 @@
   background: var(--button-face);
   pointer-events: none;
   transition:
-    inset calc(100ms * var(--yomni-motion-time-scale, 1)) ease,
-    background-color calc(120ms * var(--yomni-motion-time-scale, 1)) ease,
-    border-color calc(120ms * var(--yomni-motion-time-scale, 1)) ease;
+    inset var(--yomni-ui-fast) var(--yomni-ui-ease),
+    background-color var(--yomni-ui-fast) var(--yomni-ui-ease),
+    border-color var(--yomni-ui-fast) var(--yomni-ui-ease);
 }
 :is(.yomni-scope, .yomni-scope .yomni-dialog)
   .yomni-control-button.yomni-button-primary[type] {
@@ -81,27 +126,31 @@
 :is(.yomni-scope, .yomni-scope .yomni-dialog)
   .yomni-control-button:is(.yomni-button-quiet, .yomni-button-ghost)[type] {
   --button-face: transparent;
+  --button-hover: var(--yomni-ui-hover);
   --button-edge: transparent;
 }
 :is(.yomni-scope, .yomni-scope .yomni-dialog)
   .yomni-control-button.yomni-button-secondary[type] {
   --button-face: var(--yomni-soft);
+  --button-hover: color-mix(in srgb, var(--yomni-ink) 6%, var(--yomni-soft));
   --button-edge: transparent;
 }
 :is(.yomni-scope, .yomni-scope .yomni-dialog)
   .yomni-control-button:is(.yomni-button-small, .yomni-button-sm)[type] {
-  --button-height: 28px;
+  --button-height: var(--yomni-ui-small-height);
+  font-size: 12px;
   padding-inline: 8px;
 }
 :is(.yomni-scope, .yomni-scope .yomni-dialog)
   .yomni-control-button:is(.yomni-button-large, .yomni-button-lg)[type] {
-  --button-height: 34px;
+  --button-height: var(--yomni-ui-large-height);
   padding-inline: 12px;
 }
 :is(.yomni-scope, .yomni-scope .yomni-dialog)
   .yomni-control-button:is(.yomni-button-icon, .yomni-icon-button)[type] {
-  --button-height: 26px;
-  width: 26px;
+  --button-height: var(--yomni-ui-icon);
+  width: var(--button-height);
+  height: var(--button-height);
   padding: 0;
 }
 .yomni-control-button:is(:hover, :focus-visible):not(:disabled)::before {
@@ -123,7 +172,9 @@
   corner-shape: round;
   transition-property: scale, background-color, border-color;
 }
-.yomni-control-button:is(.yomni-button-icon, .yomni-icon-button):active:not(:disabled)::before {
+.yomni-control-button:is(.yomni-button-icon, .yomni-icon-button):active:not(
+    :disabled
+  )::before {
   inset: 50% auto auto 50%;
   scale: 0.92;
 }
@@ -141,32 +192,79 @@
 :is(.yomni-scope, .yomni-scope .yomni-settings-page, .yomni-scope .yomni-dialog)
   :is(
     .yomni-input.yomni-control-input,
-    .yomni-select-trigger.yomni-control-select
+    .yomni-select-trigger.yomni-control-select,
+    .yomni-input.yomni-textarea,
+    .yomni-choice-field .yomni-choice-trigger
   ) {
   box-sizing: border-box;
   min-width: 0;
-  height: 30px;
-  min-height: 30px;
+  min-height: var(--yomni-ui-height);
   padding: 0 9px;
-  border: 1px solid var(--yomni-line);
-  border-radius: 6px;
+  border: 1px solid var(--yomni-ui-edge);
+  border-radius: var(--yomni-ui-radius);
   corner-shape: superellipse(1.5);
-  background: var(--yomni-control);
+  background: var(--yomni-settings-input-surface, var(--yomni-control));
   color: var(--yomni-ink);
   box-shadow: none;
   outline: none;
-  font: 400 12px/18px var(--yomni-font);
+  font: var(--yomni-font-ui-weight, 430) var(--yomni-ui-font-size) / 18px
+    var(--yomni-font);
+  letter-spacing: normal;
   transition:
-    border-color calc(120ms * var(--yomni-motion-time-scale, 1)) ease,
-    background-color calc(120ms * var(--yomni-motion-time-scale, 1)) ease;
+    border-color var(--yomni-ui-fast) var(--yomni-ui-ease),
+    background-color var(--yomni-ui-fast) var(--yomni-ui-ease);
+}
+.yomni-scope
+  :is(
+    .yomni-input.yomni-control-input,
+    .yomni-select-trigger.yomni-control-select
+  ) {
+  height: var(--yomni-ui-height);
+}
+.yomni-scope .yomni-field textarea.yomni-input.yomni-textarea {
+  height: auto;
+  min-height: 80px;
+  padding: 7px 9px;
+  line-height: 20px;
+}
+.yomni-scope .yomni-choice-field[data-size] .yomni-choice-trigger {
+  padding-block: 3px;
+}
+.yomni-scope .yomni-choice-field[data-size] .yomni-choice-trigger input {
+  height: 20px;
+  font: inherit;
+}
+.yomni-scope .yomni-choice-field.yomni-choice-multiple .yomni-choice-trigger {
+  padding-inline-end: 32px;
+}
+.yomni-scope .yomni-choice-field[data-size="small"] .yomni-choice-trigger {
+  min-height: var(--yomni-ui-small-height);
+  font-size: 12px;
+}
+.yomni-scope .yomni-choice-field[data-size="large"] .yomni-choice-trigger {
+  min-height: var(--yomni-ui-large-height);
+  padding-inline-start: 11px;
 }
 :is(.yomni-scope, .yomni-scope .yomni-settings-page, .yomni-scope .yomni-dialog)
-  :is(.yomni-control-input, .yomni-control-select):is(
-    :hover,
-    :focus,
-    [data-state="open"]
-  ):not(:disabled) {
-  border-color: color-mix(in srgb, var(--yomni-ink) 28%, var(--yomni-line));
+  :is(
+    .yomni-control-input,
+    .yomni-control-select,
+    .yomni-textarea,
+    .yomni-choice-trigger
+  ):hover:not(:disabled, :has(input:disabled)) {
+  border-color: color-mix(in srgb, var(--yomni-ink) 18%, var(--yomni-line));
+}
+:is(.yomni-scope, .yomni-scope .yomni-settings-page, .yomni-scope .yomni-dialog)
+  :is(
+    .yomni-control-input,
+    .yomni-control-select,
+    .yomni-textarea,
+    .yomni-choice-trigger
+  ):is(:focus-within, [data-state="open"]):not(
+    :disabled,
+    :has(input:disabled)
+  ) {
+  border-color: color-mix(in srgb, var(--yomni-ink) 38%, var(--yomni-line));
 }
 :is(.yomni-scope, .yomni-scope .yomni-settings-page, .yomni-scope .yomni-dialog)
   .yomni-input-shell:has(.yomni-input-icon)
@@ -184,7 +282,10 @@
   line-height: 18px;
 }
 :is(.yomni-scope, .yomni-scope .yomni-settings-page, .yomni-scope .yomni-dialog)
-  .yomni-input.yomni-control-input[aria-invalid="true"] {
+  :is(
+    .yomni-input.yomni-control-input,
+    .yomni-input.yomni-textarea
+  )[aria-invalid="true"]:not(:disabled) {
   border-color: var(--yomni-danger);
 }
 .yomni-control-select > span:first-child {
@@ -196,6 +297,45 @@
 .yomni-control-select > span:last-child {
   display: inline-flex;
   flex: none;
+}
+
+.yomni-scope .yomni-control-select > span:last-child svg {
+  transition: rotate var(--yomni-ui-enter) var(--yomni-ui-ease);
+}
+.yomni-scope .yomni-control-select[data-state="open"] > span:last-child svg {
+  rotate: 180deg;
+}
+
+/* Use the track's content box so compact tracks and RTL get equal end gaps. */
+.yomni-scope .yomni-switch.yomni-control-switch {
+  box-sizing: border-box;
+  padding: 0
+    calc((var(--yomni-switch-height) - var(--yomni-switch-thumb-size)) / 2);
+  transition: background-color var(--yomni-ui-enter) var(--yomni-ui-ease);
+}
+.yomni-scope .yomni-control-switch .yomni-switch-thumb {
+  position: relative;
+  inset-inline-start: 0;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 16%);
+  transition:
+    inset-inline-start var(--yomni-ui-enter) var(--yomni-ui-ease),
+    background-color var(--yomni-ui-fast) ease,
+    scale var(--yomni-ui-fast) var(--yomni-ui-ease);
+}
+.yomni-scope .yomni-control-switch[data-state="checked"] .yomni-switch-thumb {
+  inset-inline-start: calc(100% - var(--yomni-switch-thumb-size));
+}
+.yomni-scope
+  .yomni-control-switch:focus-visible:not(:disabled)
+  .yomni-switch-thumb {
+  scale: 1.1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .yomni-scope:not([data-motion="reduced"])
+    .yomni-control-switch:active:not(:disabled)
+    .yomni-switch-thumb {
+    scale: 1.14 1;
+  }
 }
 
 .yomni-scope .yomni-settings-row.yomni-form-item-inline {
@@ -238,8 +378,7 @@
 .yomni-scope .yomni-select-content[data-state="open"],
 .yomni-scope .yomni-dropdown-content[data-state="open"],
 .yomni-scope .yomni-input-suggestion-content[data-state="open"] {
-  animation: yomni-control-reveal
-    calc(120ms * var(--yomni-motion-time-scale, 1)) ease-out;
+  animation: yomni-control-reveal var(--yomni-ui-enter) var(--yomni-ui-ease);
 }
 @keyframes yomni-control-reveal {
   from {
@@ -269,6 +408,9 @@
 }
 
 @media (pointer: coarse) {
+  .yomni-scope .yomni-choice-field[data-size] .yomni-choice-trigger {
+    min-height: 44px;
+  }
   :is(.yomni-scope, .yomni-scope .yomni-dialog)
     .yomni-control-button.yomni-button[type] {
     --button-height: 44px;

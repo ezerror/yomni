@@ -18,22 +18,6 @@
   grid-column: 1/-1;
   min-width: 0;
 }
-.inbox-workbench .yomni-tabs-underline .yomni-tabs-nav {
-  margin: 0;
-  border-bottom: 1px solid var(--yomni-line);
-}
-.inbox-workbench .yomni-tabs-underline .yomni-tabs-list {
-  gap: 20px;
-  padding: 0;
-  border: 0;
-}
-.inbox-workbench .yomni-tabs-underline .yomni-tabs-trigger {
-  min-height: 40px;
-  font-size: 13px;
-}
-.inbox-workbench .yomni-tabs-indicator {
-  bottom: 0;
-}
 .inbox-workbench > .yomni-management-content {
   overflow: hidden;
   padding: 18px var(--yomni-management-inset) 22px;

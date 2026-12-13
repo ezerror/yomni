@@ -34,42 +34,15 @@
   width: 26px;
   height: 26px;
 }
-.yomni-dialog.yomni-dialog-compact .yomni-input {
-  min-height: 28px;
-  border-radius: 5px;
-  font-size: 12px;
-}
 .yomni-dialog.yomni-dialog-compact .yomni-form {
   gap: 12px;
-}
-.yomni-dialog.yomni-dialog-compact .yomni-button {
-  min-height: 28px;
-  padding: 4px 9px;
-  border-radius: 5px;
 }
 .yomni-collection-workspace > .yomni-collection-toolbar {
   gap: 8px;
   margin-bottom: 12px;
 }
-.yomni-collection-workspace > .yomni-collection-toolbar .yomni-button {
-  min-height: 28px;
-  height: 28px;
-  padding: 0 9px;
-  border-radius: 5px;
-  font-size: 12px;
-}
 .yomni-collection-workspace .yomni-collection-search {
   flex-basis: 180px;
-}
-.yomni-collection-workspace .yomni-input-shell {
-  min-height: 28px;
-  height: 28px;
-  border-radius: 5px;
-}
-.yomni-collection-workspace .yomni-input {
-  min-height: 0;
-  height: 26px;
-  font-size: 12px;
 }
 .yomni-collection-workspace .yomni-collection-actions {
   flex-wrap: wrap;
@@ -107,11 +80,6 @@
   border-bottom: 1px solid var(--yomni-line);
   color: var(--yomni-muted);
 }
-.yomni-collection-selection .yomni-button {
-  min-height: 26px;
-  height: 26px;
-  font-size: 12px;
-}
 .yomni-checkbox {
   display: inline-flex;
   align-items: center;
@@ -121,11 +89,60 @@
   vertical-align: middle;
 }
 .yomni-checkbox input {
+  appearance: none;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
   margin: 0;
-  width: 14px;
-  height: 14px;
-  accent-color: var(--yomni-ink);
+  width: 15px;
+  height: 15px;
+  background: var(--yomni-control);
+  border: 1px solid color-mix(in srgb, var(--yomni-ink) 28%, var(--yomni-line));
+  border-radius: 4px;
   cursor: pointer;
+  transition:
+    background-color var(--yomni-ui-fast) var(--yomni-ui-ease),
+    border-color var(--yomni-ui-fast) var(--yomni-ui-ease);
+}
+.yomni-checkbox input::before {
+  content: "";
+  width: 9px;
+  height: 7px;
+  background: var(--yomni-page);
+  clip-path: polygon(0 48%, 14% 30%, 38% 60%, 86% 0, 100% 18%, 38% 98%);
+  scale: 0;
+  transition: scale var(--yomni-ui-fast) var(--yomni-ui-ease);
+}
+.yomni-checkbox input:is(:checked, :indeterminate) {
+  background: var(--yomni-ink);
+  border-color: transparent;
+}
+.yomni-checkbox input:is(:checked, :indeterminate)::before {
+  scale: 1;
+}
+.yomni-checkbox input:indeterminate::before {
+  height: 2px;
+  clip-path: none;
+}
+.yomni-checkbox:hover input:enabled,
+.yomni-checkbox input:focus-visible {
+  border-color: var(--yomni-ink);
+}
+.yomni-checkbox:hover input:enabled:is(:indeterminate, :checked),
+.yomni-checkbox input:focus-visible:is(:indeterminate, :checked) {
+  background: color-mix(in srgb, var(--yomni-ink) 82%, var(--yomni-page));
+}
+.yomni-checkbox input:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+@media (forced-colors: active) {
+  .yomni-checkbox input {
+    appearance: auto;
+  }
+  .yomni-checkbox input::before {
+    content: none;
+  }
 }
 .yomni-collection-table-scroll {
   overflow: auto;

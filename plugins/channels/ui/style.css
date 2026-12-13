@@ -25,9 +25,6 @@
   height: 36px;
   background: transparent;
 }
-.channels-grid .yomni-catalog-card .yomni-card-footer .yomni-button {
-  min-height: 28px;
-}
 .channels-grid .yomni-catalog-card-open:hover .yomni-card-title {
   color: var(--yomni-ink);
 }
@@ -218,11 +215,6 @@
 .channels-select-field > span {
   color: var(--yomni-muted);
   font-size: 12px;
-}
-.channels-editor .yomni-select-trigger {
-  min-height: 30px;
-  height: 30px;
-  padding-block: 4px;
 }
 .channels-editor .yomni-dialog-form-grid > .yomni-switch-with-label {
   min-height: 32px;

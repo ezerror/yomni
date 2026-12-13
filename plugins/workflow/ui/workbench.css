@@ -12,9 +12,6 @@
   margin-bottom: 16px;
   flex: none;
 }
-.yomni-wf-workbench .yomni-management-header-actions .yomni-button {
-  white-space: nowrap;
-}
 .yomni-wf-workbench .yomni-collection-toolbar-split {
   margin-top: 0;
 }

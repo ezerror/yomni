@@ -2,8 +2,7 @@
 import { createContext, useCallback, useContext, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight, SelectedIconProvider } from "./icons.js";
 import { cancelFrame, frame, motion, MotionConfig } from "motion/react";
-import { cx, useUi } from "./provider.js";
-import { useUiMotion } from "./provider.js";
+import { cx, useUi, useUiMotion } from "./provider.js";
 
 export type TabsVariant = "pill" | "segment" | "underline" | "quiet";
 interface TabsContextValue { value: string; setValue: (value: string) => void; variant: TabsVariant; layoutId: string; baseId: string; }
@@ -15,18 +14,18 @@ export interface TabsProps { stretch?: boolean; tone?: "accent" | "neutral"; siz
 export function Tabs({ stretch = false, tone = "accent", size = "medium", defaultValue, value, onValueChange, variant = "pill", children, className }: TabsProps) {
   const [internal, setInternal] = useState(defaultValue ?? "");
   const id = useId();
-  const { reduced, spring } = useUiMotion();
+  const { spring } = useUiMotion();
   const current = value ?? internal;
   const setValue = useCallback((next: string) => { if (value === undefined) setInternal(next); onValueChange?.(next); }, [value, onValueChange]);
   const context = useMemo(() => ({ value: current, setValue, variant, layoutId: `${id}-indicator`, baseId: id }), [current, setValue, variant, id]);
-  return <MotionConfig transition={reduced ? { duration: 0 } : spring(245, 36, 1.2)}><TabsContext.Provider value={context}><motion.div layoutRoot data-size={size} className={cx("yomni-tabs", `yomni-tabs-${variant}`, stretch && "yomni-tabs-stretch", tone === "neutral" && "yomni-tabs-neutral", className)}>{children}</motion.div></TabsContext.Provider></MotionConfig>;
+  return <MotionConfig transition={variant === "underline" ? spring(560, 47, 1) : spring(390, 40, 1)}><TabsContext.Provider value={context}><motion.div layoutRoot data-size={size} className={cx("yomni-tabs", `yomni-tabs-${variant}`, stretch && "yomni-tabs-stretch", tone === "neutral" && "yomni-tabs-neutral", className)}>{children}</motion.div></TabsContext.Provider></MotionConfig>;
 }
 
 export interface TabsListProps { children: ReactNode; className?: string; wrapperClassName?: string; "aria-label"?: string; }
 export function TabsList({ children, className, wrapperClassName, "aria-label": label }: TabsListProps) {
   const { value, variant } = useTabs();
   const { locale } = useUi();
-  const { reduced, spring } = useUiMotion();
+  const { reduced } = useUiMotion();
   const viewportRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const measureEdgesRef = useRef<(() => void) | undefined>(undefined);
@@ -113,10 +112,10 @@ export function TabsList({ children, className, wrapperClassName, "aria-label": 
     event.preventDefault();
     const at = tabs.findIndex((tab) => tab.getAttribute("aria-selected") === "true");
     const next = event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : (at + (event.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length;
-    tabs[next]?.focus();
+    tabs[next]?.focus({ preventScroll: true });
     tabs[next]?.click();
   };
-  const scroll = (direction: number) => { const viewport = viewportRef.current; if (viewport) viewport.scrollBy({ left: direction * viewport.clientWidth * .8, behavior: "smooth" }); };
+  const scroll = (direction: number) => { const viewport = viewportRef.current; if (viewport) viewport.scrollBy({ left: direction * viewport.clientWidth * .8, behavior: reduced ? "instant" : "smooth" }); };
   return <div className={cx("yomni-tabs-nav", wrapperClassName)}>
     {edges.left && <button type="button" className="yomni-tabs-scroll-button yomni-tabs-scroll-left" aria-label={locale === "en" ? "Scroll tabs left" : "向左滚动标签"} onClick={() => scroll(-1)}><ChevronLeft size={15} /></button>}
     <div ref={viewportRef} className="yomni-tabs-scroll" style={edges.overflow ? { maskImage: `linear-gradient(to right, ${edges.left ? "transparent, black 36px" : "black, black 0px"}, ${edges.right ? "black calc(100% - 36px), transparent" : "black 100%"})` } : undefined} onFocusCapture={(event) => { const target = event.target; if (target instanceof HTMLElement && target.getAttribute("role") === "tab") { const viewport = viewportRef.current; if (!viewport) return; const frame = viewport.getBoundingClientRect(); const item = target.getBoundingClientRect(); const left = frame.left + (viewport.scrollLeft > 1 ? 36 : 0); const right = frame.right - (viewport.scrollLeft < viewport.scrollWidth - viewport.clientWidth - 1 ? 36 : 0); const delta = item.left < left ? item.left - left : item.right > right ? item.right - right : 0; if (delta) viewport.scrollBy({ left: delta, behavior: reduced ? "instant" : "smooth" }); } }}><div ref={listRef} role="tablist" aria-label={label} onKeyDown={onKeyDown} className={cx("yomni-tabs-list", className)}>{children}</div></div>

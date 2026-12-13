@@ -15,7 +15,14 @@ function Preview() {
   const [fail, setFail] = useState(true);
   const [error, setError] = useState("");
   return (
-    <UiProvider theme={dark ? "dark" : "light"}>
+    <UiProvider
+      theme={dark ? "dark" : "light"}
+      locale={
+        new URLSearchParams(location.search).get("locale") === "en"
+          ? "en"
+          : "zh-CN"
+      }
+    >
       <main
         style={{
           minHeight: "100dvh",

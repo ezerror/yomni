@@ -410,9 +410,6 @@
     transition: transform calc(140ms * var(--yomni-motion-time-scale, 1)) ease;
   }
 }
-.scheduler-form .yomni-switch-with-label {
-  font-size: 12px;
-}
 .scheduler-recurrence {
   display: grid;
   gap: 12px;
@@ -430,10 +427,6 @@
 .scheduler-weekdays button {
   flex: 1;
   min-width: 28px;
-}
-.scheduler-weekdays button[aria-pressed="true"] {
-  color: var(--yomni-ink);
-  background: var(--yomni-soft);
 }
 @media (prefers-reduced-motion: reduce) {
   .scheduler-scope * {

@@ -4,7 +4,6 @@ import { Tooltip, hasTextLabel } from "./tooltip.js";
 import { forwardRef, useEffect, useLayoutEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ForwardedRef, type InputHTMLAttributes, type PointerEvent, type TextareaHTMLAttributes, type ReactNode } from "react";
 import { Popover, Select as RSelect, Switch as RSwitch } from "radix-ui";
 import { Check, ChevronDown, LoaderCircle, SelectedIconProvider } from "./icons.js";
-import { motion } from "motion/react";
 import { cx, useUi } from "./provider.js";
 import { useUiReducedMotion as useReducedMotion } from "./provider.js";
 
@@ -165,12 +164,19 @@ export function SelectContent({ children, className }: { children: ReactNode; cl
 export function SelectItem({ value, children, disabled, className }: { value: string; children: ReactNode; disabled?: boolean; className?: string }) { return <RSelect.Item value={value} disabled={disabled} className={cx("yomni-select-item", className)}><RSelect.ItemText>{children}</RSelect.ItemText><RSelect.ItemIndicator><Check size={14} aria-hidden /></RSelect.ItemIndicator></RSelect.Item>; }
 export interface SwitchProps { label: string; checked: boolean; onCheckedChange: (checked: boolean) => void; disabled?: boolean; id?: string; showLabel?: boolean; }
 export function Switch({ label, checked, onCheckedChange, disabled, id: givenId, showLabel = false }: SwitchProps) {
-  const [pressed, setPressed] = useState(false);
-  const reduced = useReducedMotion();
   const autoId = useId(), id = givenId ?? autoId;
-  const control = <RSwitch.Root id={id} aria-label={label} checked={checked} onCheckedChange={onCheckedChange} disabled={disabled} className="yomni-switch" onPointerDown={() => setPressed(true)} onPointerUp={() => setPressed(false)} onPointerCancel={() => setPressed(false)} onPointerLeave={() => setPressed(false)} onBlur={() => setPressed(false)}>
-    <RSwitch.Thumb asChild><motion.span className="yomni-switch-thumb" animate={{ scaleX: pressed && !disabled && !reduced ? 1.18 : 1, x: checked ? 16 : 0 }} transition={reduced ? { duration: 0 } : { type: "spring", stiffness: 650, damping: 40, mass: .7 }} /></RSwitch.Thumb>
-  </RSwitch.Root>;
+  const control = (
+    <RSwitch.Root
+      id={id}
+      aria-label={label}
+      checked={checked}
+      onCheckedChange={onCheckedChange}
+      disabled={disabled}
+      className="yomni-switch yomni-control-switch"
+    >
+      <RSwitch.Thumb className="yomni-switch-thumb" />
+    </RSwitch.Root>
+  );
   return showLabel ? <span className="yomni-switch-with-label">{control}<label htmlFor={id}>{label}</label></span> : control;
 }
 export interface ToggleRowProps extends SwitchProps { description?: ReactNode; icon?: ReactNode; className?: string; }

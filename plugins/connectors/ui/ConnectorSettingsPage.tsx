@@ -512,7 +512,8 @@ export function ConnectorSettingsPage({
                             }
                             action={
                               <Button
-                                variant="quiet"
+                                variant="secondary"
+                                size="small"
                                 disabled={busy}
                                 onClick={open}
                               >

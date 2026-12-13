@@ -1403,7 +1403,6 @@ function ScheduleEditor({
                   />
                 )}
                 <Combobox
-                  size="small"
                   label={t("Repeat", "重复")}
                   value={repeatMode}
                   onValueChange={setRepeatMode}
@@ -1448,7 +1447,6 @@ function ScheduleEditor({
                     onChange={setEvery}
                   />
                   <Combobox
-                    size="small"
                     label={t("Unit", "单位")}
                     value={unit}
                     onValueChange={(value) => setUnit(value as typeof unit)}
@@ -1517,7 +1515,6 @@ function ScheduleEditor({
           <div className="scheduler-form-fields">
             <DialogFormGrid>
               <Combobox
-                size="small"
                 label={t("Project", "归属项目")}
                 value={projectId}
                 onValueChange={setProjectId}
@@ -1533,7 +1530,6 @@ function ScheduleEditor({
                 ]}
               />
               <Combobox
-                size="small"
                 label={t("Model", "执行模型")}
                 value={choice?.key ?? ""}
                 onValueChange={setModelChoice}
@@ -1559,7 +1555,6 @@ function ScheduleEditor({
             </DialogFormGrid>
             <DialogFormGrid>
               <Combobox
-                size="small"
                 label={t("Reasoning effort", "思考强度")}
                 value={reasoningEffort}
                 onValueChange={(value) =>

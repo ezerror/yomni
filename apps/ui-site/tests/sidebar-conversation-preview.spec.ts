@@ -9,7 +9,8 @@ for (const theme of ["light", "dark"]) {
     await title.hover();
     const preview = page.locator('.yomni-tooltip[data-variant="preview"]');
     await expect(preview).toBeVisible();
-    await expect(row).toHaveCSS("border-radius", "12px");
+    await expect(row).toHaveCSS("--yomni-sidebar-row-radius", "10px");
+    await expect(row).toHaveCSS("border-radius", "10px");
     await expect(row).toHaveCSS("corner-shape", "superellipse(1.5)");
     await expect(row).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
     await expect(preview).toHaveAttribute("data-side", "right");

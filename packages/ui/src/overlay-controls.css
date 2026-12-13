@@ -1,0 +1,135 @@
+/* Include external portal roots as well as settings' nested UI scope. */
+:is(.yomni-scope, .yomni-scope.yomni-settings-codex)
+  :is(
+    .yomni-select-content,
+    .yomni-input-suggestion-content,
+    .yomni-dropdown-content
+  ),
+.yomni-dialog-layer .yomni-dialog {
+  box-sizing: border-box;
+  border: 1px solid var(--yomni-ui-edge, var(--yomni-line));
+  border-radius: var(--yomni-ui-popup-radius, 12px);
+  corner-shape: superellipse(1.5);
+  background: var(--yomni-page);
+  color: var(--yomni-ink);
+  box-shadow: var(
+    --yomni-ui-popup-shadow,
+    0 2px 5px rgb(0 0 0 / 5%),
+    0 8px 22px rgb(0 0 0 / 10%)
+  );
+}
+:is(.yomni-scope, .yomni-scope.yomni-settings-codex)
+  :is(.yomni-select-content, .yomni-input-suggestion-content) {
+  padding: 4px;
+}
+:is(.yomni-scope, .yomni-scope.yomni-settings-codex)
+  :is(.yomni-select-item, .yomni-input-suggestion-option) {
+  min-height: 29px;
+  padding: 5px 9px;
+  border-radius: calc(var(--yomni-ui-radius, 8px) - 1px);
+  gap: 10px;
+  font-size: 13px;
+  line-height: 18px;
+  outline: none;
+  box-shadow: none;
+}
+.yomni-select-item .yomni-select-item-label {
+  min-width: 0;
+  max-width: 100%;
+  vertical-align: middle;
+}
+.yomni-select-item .yomni-select-item-text,
+.yomni-select-item > span:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.yomni-select-content .yomni-select-item small {
+  font-size: 11px;
+  line-height: 16px;
+  overflow-wrap: anywhere;
+}
+:is(.yomni-scope, .yomni-scope.yomni-settings-codex)
+  :is(
+    .yomni-select-item[data-state="checked"],
+    .yomni-input-suggestion-option[aria-selected="true"]
+  ) {
+  background: color-mix(in srgb, var(--yomni-ink) 4%, transparent);
+  color: var(--yomni-ink);
+}
+:is(.yomni-scope, .yomni-scope.yomni-settings-codex)
+  :is(
+    .yomni-select-item[data-highlighted],
+    .yomni-input-suggestion-option:is(
+      :hover,
+      :focus-visible,
+      [data-active="true"]
+    )
+  ) {
+  background: var(--yomni-ui-hover, var(--yomni-soft));
+  color: var(--yomni-ink);
+}
+.yomni-dialog-overlay[data-state] {
+  background: light-dark(rgb(12 14 20 / 24%), rgb(0 0 0 / 44%));
+}
+.yomni-dialog-layer .yomni-dialog:not(.yomni-dialog-inline) {
+  border-radius: var(--yomni-ui-popup-radius, 12px);
+}
+.yomni-dialog-layer .yomni-dialog-close {
+  width: 26px;
+  height: 26px;
+  align-self: center;
+  outline: none;
+}
+.yomni-dialog-layer .yomni-dialog-close:is(:hover, :focus-visible) {
+  color: var(--yomni-ink);
+  background: var(--yomni-ui-hover, var(--yomni-soft));
+  box-shadow: none;
+}
+.yomni-dialog-layer .yomni-dialog-icon {
+  border-radius: var(--yomni-ui-radius, 8px);
+}
+.yomni-dialog-layer .yomni-dialog-body {
+  overscroll-behavior: contain;
+}
+.yomni-dialog-layer
+  .yomni-dialog:not(
+    .yomni-dialog-wide,
+    .yomni-dialog-form,
+    .yomni-dialog-compact
+  )
+  > .yomni-dialog-header {
+  padding: 16px 18px 12px;
+}
+.yomni-dialog-layer .yomni-dialog .yomni-dialog-footer .yomni-button {
+  border-radius: var(--yomni-ui-radius, 8px);
+}
+.yomni-dialog-layer .yomni-dialog-footer-actions {
+  min-width: 0;
+  gap: 6px;
+}
+
+/* Only animate entry. Radix retains closing layers until exit animations
+   finish, which can intercept a second Escape or keep scrolling locked. */
+@media (prefers-reduced-motion: no-preference) {
+  .yomni-dialog-overlay[data-state="open"] {
+    animation: yomni-overlay-in var(--yomni-ui-enter, 165ms)
+      var(--yomni-ui-ease, ease-out);
+  }
+  .yomni-dialog-close,
+  .yomni-select-item,
+  .yomni-input-suggestion-option {
+    transition: background-color var(--yomni-ui-fast, 120ms)
+      var(--yomni-ui-ease, ease-out);
+  }
+}
+@keyframes yomni-overlay-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (pointer: coarse) {
+  :is(.yomni-scope, .yomni-scope.yomni-settings-codex)
+    :is(.yomni-select-item, .yomni-input-suggestion-option) {
+    min-height: 44px;
+  }
+}

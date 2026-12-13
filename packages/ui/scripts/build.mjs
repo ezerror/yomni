@@ -37,6 +37,8 @@ for (const file of [
   "model-picker.css",
   "model-provider-catalog.css",
   "shared-controls.css",
+  "tab-controls.css",
+  "overlay-controls.css",
   "tokens.css",
   "styles.css",
   "chat.css",
