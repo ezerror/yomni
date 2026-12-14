@@ -1,3 +1,4 @@
+import { useThemeSweep } from "@yomni/ui";
 import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
 import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
 import { scopedCommands } from "@yomni/plugin-sdk/application-clients";
@@ -63,6 +64,7 @@ export function AccountMenu({
   statusTrigger?: RefObject<HTMLButtonElement | null>;
 }) {
   const platform = useApplicationPlatform();
+  const sweep = useThemeSweep();
   const services = useApplicationServices();
   const text = useAccountText();
   const skipSignIn = useSkipSignIn();
@@ -191,10 +193,7 @@ export function AccountMenu({
         ][index]!,
         checked: preferences.mode === value,
         onSelect: () =>
-          saveThemePreferences(
-            { ...readThemePreferences(), mode: value },
-            platform,
-          ),
+          sweep(() => saveThemePreferences({ ...readThemePreferences(), mode: value }, platform)),
       })),
     },
     {
@@ -208,7 +207,7 @@ export function AccountMenu({
             : preferences.lightThemeId) === theme.id,
         onSelect: () => {
           const current = readThemePreferences();
-          saveThemePreferences(
+          sweep(() => saveThemePreferences(
             {
               ...current,
               ...(mode === "dark"
@@ -224,7 +223,7 @@ export function AccountMenu({
                   }),
             },
             platform,
-          );
+          ));
         },
       })),
     },

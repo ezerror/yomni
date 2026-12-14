@@ -811,7 +811,7 @@ body:has(.native-workbench) {
 }
 .workspace.new-conversation .composer textarea,
 .workspace.new-conversation .composer-rich-input {
-  min-height: 65px;
+  min-height: 48px;
 }
 .run-error,
 .form-status.error {

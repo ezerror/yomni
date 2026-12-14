@@ -797,3 +797,6 @@
     border: none;
   }
 }
+
+.model-connections-v2 .model-connection-detail-heading.yomni-workspace-heading {padding:16px;min-height:88px;background:linear-gradient(120deg,color-mix(in srgb,var(--yomni-accent) 9%,var(--yomni-card)),var(--yomni-page));border:1px solid var(--yomni-line);border-radius:var(--yomni-theme-radius,14px)}
+.model-connection-detail-heading .yomni-tide {inset:auto 0 0 auto;width:72%;height:60%;opacity:.22}

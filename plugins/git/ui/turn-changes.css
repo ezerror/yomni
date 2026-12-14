@@ -18,7 +18,7 @@
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 8px;
-  padding: 10px var(--turn-changes-inset);
+  padding: 3px var(--turn-changes-inset);
   border-bottom: 1px solid var(--yomni-line);
   background: var(--turn-changes-header-face);
   transition: background-color calc(120ms * var(--yomni-motion-time-scale, 1)) ease;
@@ -75,34 +75,7 @@
 .turn-changes-subtitle > span {
   grid-area: 1 / 1;
 }
-.turn-changes-review-hint {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  color: var(--yomni-muted);
-  font: 400 13px/18px var(--turn-changes-font);
-  opacity: 0;
-}
-.turn-changes-header:has(.turn-changes-open:focus-visible) {
-  background: color-mix(in srgb, var(--yomni-ink) 9%, var(--turn-changes-header-face));
-}
-.turn-changes-header:has(:focus-visible) .turn-changes-subtitle > .turn-changes-counts {
-  opacity: 0;
-}
-.turn-changes-header:has(:focus-visible) .turn-changes-review-hint {
-  opacity: 1;
-}
-@media (hover: hover) {
-  .turn-changes-header:hover:not(:has(.turn-changes-open:focus-visible)) {
-    background: color-mix(in srgb, var(--yomni-ink) 2.5%, var(--turn-changes-header-face));
-  }
-  .turn-changes-header:hover .turn-changes-subtitle > .turn-changes-counts {
-    opacity: 0;
-  }
-  .turn-changes-header:hover .turn-changes-review-hint {
-    opacity: 1;
-  }
-}
+.turn-changes-header:has(.turn-changes-open:focus-visible),.turn-changes-header:hover{background:var(--turn-changes-hover)}
 .turn-changes-actions {
   position: relative;
   z-index: 1;
@@ -110,7 +83,7 @@
   align-items: center;
   justify-content: flex-end;
   gap: 6px;
-  pointer-events: none;
+  pointer-events: auto;
 }
 .turn-changes-actions > button > svg {
   width: 14px;
@@ -130,18 +103,8 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.turn-changes .added {
-  color: #248354;
-}
-.turn-changes .removed {
-  color: #c34e54;
-}
-.yomni-scope[data-theme="dark"] .turn-changes .added {
-  color: #6bc798;
-}
-.yomni-scope[data-theme="dark"] .turn-changes .removed {
-  color: #ec8990;
-}
+.turn-changes .added {color:color-mix(in srgb,var(--yomni-success,light-dark(#248354,#6bc798)) 77%,var(--yomni-ink))}
+.turn-changes .removed {color:color-mix(in srgb,var(--yomni-danger,light-dark(#c34e54,#ec8990)) 77%,var(--yomni-ink))}
 .turn-changes :is(.turn-changes-file, .turn-changes-toggle).yomni-button.yomni-control-button[type] {
   --button-hover: var(--turn-changes-hover);
 }
@@ -223,8 +186,7 @@
   font-size: 12px;
 }
 .turn-changes-preview-content:focus-visible {
-  outline: 2px solid var(--yomni-accent);
-  outline-offset: -2px;
+  outline: none;
 }
 
 .turn-changes-preview-content {
@@ -302,3 +264,13 @@
 :where(.turn-changes, .turn-changes-icon, .turn-changes-preview-popover) {
   corner-shape: superellipse(1.5);
 }
+
+.turn-changes-files[data-layout=grid]{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,174px),1fr));gap:7px;padding:9px;}
+.turn-changes-files[data-layout=grid] .turn-changes-file.yomni-button.yomni-control-button[type]{display:grid;grid-template-columns:auto minmax(0,1fr) auto;height:auto;gap:9px 6px;background:var(--yomni-soft);border-radius:9px;padding:11px;}
+.turn-changes-files[data-layout=grid] .turn-changes-file.yomni-button.yomni-control-button[type]:hover{background:var(--yomni-line)}
+.turn-changes-files[data-layout=grid] .turn-changes-path{grid-column:2/-1}
+.turn-changes-files[data-layout=grid] .yomni-change-meter{grid-column:1/3;width:100%}
+.turn-changes-files .yomni-file-type-icon{flex:none;width:16px;height:16px;}
+.turn-changes-files[data-layout=grid] small{grid-column:3}
+@container turn-changes (min-width:440px){.turn-changes-summary{display:flex;gap:10px;align-items:center}.turn-changes-summary strong{min-width:0}.turn-changes-subtitle{flex:none}.turn-changes-icon{width:20px;height:20px;background:transparent}}
+@container turn-changes (max-width:439px){.turn-changes-files[data-layout=list] .yomni-change-meter{display:none}}

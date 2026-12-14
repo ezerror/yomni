@@ -1,4 +1,8 @@
 import {
+  findNativeWindow,
+  withNativeWindow,
+} from "../platform/native-window-context";
+import {
   BrowserWindow,
   ipcMain,
   screen,
@@ -21,6 +25,8 @@ interface Entry {
   owner: string;
   id: string;
   window: BrowserWindow;
+  app: boolean;
+  origin?: BrowserWindow;
   interactive: boolean;
   drag?: { x: number; y: number };
   listeners: Set<(message: unknown) => void>;
@@ -46,11 +52,17 @@ export class DesktopWindowService {
       }
       for (const listener of entry.listeners) {
         try {
-          listener(value);
+          const origin = entry.origin;
+          if (origin) {
+            if (!origin.isDestroyed())
+              withNativeWindow(origin, () => listener(value));
+          } else listener(value);
         } catch (error) {
           console.warn("Desktop window listener failed", error);
         }
       }
+    } else if (entry.app) {
+      if (operation === "close") entry.dispose();
     } else if (operation === "interactive" && typeof value === "boolean") {
       entry.interactive = value;
       if (!entry.drag)
@@ -97,6 +109,9 @@ export class DesktopWindowService {
       callback({ cancel: !details.url.startsWith("data:") }),
     );
     const area = screen.getPrimaryDisplay().workArea;
+    const app = options.presentation === "app";
+    // Only the host can bind an app to the window that opened it.
+    const origin = app ? findNativeWindow() : undefined;
     const window = new BrowserWindow({
       title: options.title,
       width: options.width,
@@ -104,17 +119,17 @@ export class DesktopWindowService {
       x: area.x + Math.max(0, area.width - options.width - 24),
       y: area.y + Math.max(0, area.height - options.height - 24),
       show: false,
-      transparent: true,
-      backgroundColor: "#00000000",
-      frame: false,
-      resizable: false,
-      minimizable: false,
-      maximizable: false,
+      transparent: !app,
+      ...(app ? { autoHideMenuBar: true } : { backgroundColor: "#00000000" }),
+      frame: app,
+      resizable: app,
+      minimizable: app,
+      maximizable: app,
       fullscreenable: false,
-      alwaysOnTop: true,
-      skipTaskbar: true,
-      focusable: false,
-      hasShadow: false,
+      alwaysOnTop: !app,
+      skipTaskbar: !app,
+      focusable: app,
+      hasShadow: app,
       webPreferences: {
         preload: join(__dirname, "../preload/desktop-window.cjs"),
         session: partition,
@@ -128,7 +143,7 @@ export class DesktopWindowService {
         navigateOnDragDrop: false,
       },
     });
-    window.setIgnoreMouseEvents(true, { forward: true });
+    if (!app) window.setIgnoreMouseEvents(true, { forward: true });
     window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
     window.webContents.on("will-navigate", (event) => event.preventDefault());
     window.webContents.on("will-frame-navigate", (event) =>
@@ -140,63 +155,69 @@ export class DesktopWindowService {
     let timer: ReturnType<typeof setInterval> | undefined;
     const entry: Entry = {
       owner,
+      ...(origin ? { origin } : {}),
       id: options.id,
       window,
-      interactive: false,
+      app,
+      interactive: app,
       listeners: new Set(),
       dispose: () => {
         if (!this.entries.delete(entry)) return;
         if (timer) clearInterval(timer);
         signal.removeEventListener("abort", entry.dispose);
+        origin?.removeListener("closed", entry.dispose);
         entry.listeners.clear();
         if (!window.isDestroyed()) window.destroy();
       },
     };
     this.entries.add(entry);
+    origin?.once("closed", entry.dispose);
     signal.addEventListener("abort", entry.dispose, { once: true });
     window.once("closed", entry.dispose);
     window.webContents.once("render-process-gone", entry.dispose);
     try {
       await window.loadURL(
-        `data:text/html;charset=utf-8,${encodeURIComponent(desktopDocument(options.html))}`,
+        `data:text/html;charset=utf-8,${encodeURIComponent(desktopDocument(options.html, app))}`,
       );
       signal.throwIfAborted();
       if (window.isDestroyed())
         throw new Error("Desktop window closed during loading");
-      window.showInactive();
-      timer = setInterval(() => {
-        if (window.isDestroyed()) return entry.dispose();
-        const point = screen.getCursorScreenPoint();
-        const bounds = window.getBounds();
-        if (entry.drag) {
-          const workArea = screen.getDisplayNearestPoint(point).workArea;
-          window.setPosition(
-            Math.round(
-              Math.max(
-                workArea.x,
-                Math.min(
-                  point.x - entry.drag.x,
-                  workArea.x + Math.max(0, workArea.width - bounds.width),
+      if (app) window.show();
+      else window.showInactive();
+      if (!app)
+        timer = setInterval(() => {
+          if (window.isDestroyed()) return entry.dispose();
+          const point = screen.getCursorScreenPoint();
+          const bounds = window.getBounds();
+          if (entry.drag) {
+            const workArea = screen.getDisplayNearestPoint(point).workArea;
+            window.setPosition(
+              Math.round(
+                Math.max(
+                  workArea.x,
+                  Math.min(
+                    point.x - entry.drag.x,
+                    workArea.x + Math.max(0, workArea.width - bounds.width),
+                  ),
                 ),
               ),
-            ),
-            Math.round(
-              Math.max(
-                workArea.y,
-                Math.min(
-                  point.y - entry.drag.y,
-                  workArea.y + Math.max(0, workArea.height - bounds.height),
+              Math.round(
+                Math.max(
+                  workArea.y,
+                  Math.min(
+                    point.y - entry.drag.y,
+                    workArea.y + Math.max(0, workArea.height - bounds.height),
+                  ),
                 ),
               ),
-            ),
-          );
-        }
-        const current = window.getBounds();
-        window.webContents.send("desktop-window:pointer", {
-          x: point.x - current.x,
-          y: point.y - current.y,
-        });
-      }, 33);
+            );
+          }
+          const current = window.getBounds();
+          window.webContents.send("desktop-window:pointer", {
+            x: point.x - current.x,
+            y: point.y - current.y,
+          });
+        }, 33);
     } catch (error) {
       entry.dispose();
       throw error;

@@ -238,7 +238,7 @@
 }
 
 .desktop-appearance:not(.theme-plugin-active) .application-layout {
-  background: var(--yomni-chrome-under);
+  background: linear-gradient(155deg,color-mix(in srgb,var(--yomni-accent) 10%,transparent),transparent 34%), var(--yomni-chrome-under);
 }
 .desktop-appearance:not(.theme-plugin-active) .application-layout > .shell {
   background: transparent;
@@ -301,3 +301,5 @@
   visibility: hidden;
   pointer-events: none;
 }
+
+.desktop-appearance:not(.theme-plugin-active) .yomni-chat-app[data-variant=workspace]>.yomni-chat-app-sidebar {background-image:linear-gradient(165deg,color-mix(in srgb,var(--yomni-accent) 12%,transparent),transparent 40%)}

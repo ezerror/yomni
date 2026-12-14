@@ -371,7 +371,7 @@
   min-height: 0;
   padding: 0;
   border: 1px solid var(--yomni-line);
-  border-radius: 14px;
+  border-radius: var(--yomni-theme-radius,14px);
   overflow: hidden;
   background: var(--yomni-card);
   transition:
@@ -394,7 +394,7 @@
   display: grid;
   overflow: hidden;
   aspect-ratio: 16 / 10;
-  background: var(--yomni-soft);
+  background: radial-gradient(ellipse at 20% 0%,color-mix(in srgb,var(--yomni-accent) 12%,transparent),transparent 75%),var(--yomni-soft);
 }
 .yomni-catalog-card-cover > * {
   min-width: 0;

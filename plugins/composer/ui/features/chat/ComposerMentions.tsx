@@ -26,13 +26,14 @@ export function ComposerMentions({
   onSelect,
   listTurnAgents,
   onClose,
-  navigation,
+  agentsOnly=false, navigation,
   editor,
 }: {
   editor: React.RefObject<HTMLElement | null>;
   navigation: Ref<MentionNavigation>;
   projectId: string;
   sessionId?: string | undefined;
+  agentsOnly?:boolean;
   query: string;
   listTurnAgents?: ChatComposerProps["listTurnAgents"];
   onSelect: (item: ComposerContextReference | ComposerTurnAgent) => void;
@@ -51,7 +52,7 @@ export function ComposerMentions({
     const dismiss = (event: PointerEvent) => {
       const path = event.composedPath();
       if ((popup.current && path.includes(popup.current)) ||
-          (editor.current && path.includes(editor.current))) return;
+          (editor.current && path.includes(editor.current)) || path.some(node=>node instanceof Element && node.matches(".composer-invite"))) return;
       onClose();
     };
     doc.addEventListener("pointerdown", dismiss, true);
@@ -229,6 +230,7 @@ export function ComposerMentions({
     setError("");
     setItems([]);
     setSelected(0);
+    if(agentsOnly){setLoading(false);return;}
     const timer = setTimeout(() => {
       void (async () => {
         const providers = (
@@ -277,7 +279,7 @@ export function ComposerMentions({
       clearTimeout(timer);
       previewVersion.current++;
     };
-  }, [projectId, sessionId, query, i18n.language, t]);
+  }, [projectId, sessionId, query, i18n.language, t,agentsOnly]);
   return (
     <div
       ref={popup}

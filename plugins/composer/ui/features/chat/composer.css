@@ -82,37 +82,9 @@
   content: "";
   position: absolute;
   inset: 0;
-  border: 1px solid #ffffff24;
-  border-radius: var(--yomni-theme-radius, var(--yomni-control-radius, 16px));
-  background:
-    repeating-linear-gradient(
-      0deg,
-      #ffffff04 0 1px,
-      #00000008 1px 2px,
-      transparent 2px 4px
-    ),
-    linear-gradient(
-      180deg,
-      #00000070 24px,
-      transparent 34px,
-      #ffffff0a 43px,
-      #00000018 100%
-    ),
-    linear-gradient(
-      105deg,
-      transparent 5%,
-      #ffffff06 24%,
-      #ffffff18 38%,
-      #ffffff04 52%,
-      transparent 66%,
-      #ffffff09 88%,
-      transparent
-    ),
-    light-dark(#292b2f, #202226);
-  box-shadow:
-    inset 0 -1px 0 #ffffff28,
-    inset 1px 0 0 #ffffff0a,
-    inset -1px 0 0 #00000030;
+  border:1px solid var(--yomni-line);
+  border-radius:inherit;
+  background:linear-gradient(105deg,color-mix(in srgb,var(--yomni-accent) 6%,transparent),transparent 70%),var(--yomni-card);
 }
 .composer-run-panel-closing {
   animation: composer-run-panel-retract 480ms cubic-bezier(0.4, 0, 0.2, 1) both;
@@ -126,7 +98,7 @@
   place-items: center;
   height: 32px;
   width: 8px;
-  color: #bec6d2;
+  color: var(--yomni-muted);
 }
 .composer-run-status-dot {
   width: 5px;
@@ -140,13 +112,13 @@
 }
 .composer-run-panel[data-status="generating"] .composer-run-status,
 .composer-run-panel[data-status="completed"] .composer-run-status {
-  color: #95d3b0;
+  color: var(--yomni-success);
 }
 .composer-run-panel[data-status="tool"] .composer-run-status {
-  color: #eac78a;
+  color: var(--yomni-ink);
 }
 .composer-run-panel[data-status="failed"] .composer-run-status {
-  color: #efa59c;
+  color: var(--yomni-danger);
 }
 .composer-run-panel .run-statistics {
   position: relative;
@@ -173,7 +145,7 @@
   border-radius: 0;
   background: transparent;
   box-shadow: none;
-  color: #eef0f4;
+  color: var(--yomni-ink);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -209,7 +181,7 @@
   padding-right: 0;
 }
 .run-statistics.compact svg {
-  color: #ffc3a6;
+  color: var(--yomni-danger);
 }
 @keyframes composer-run-panel-drop {
   from {
@@ -357,13 +329,8 @@
   height: 20px;
   padding: 0;
   border-radius: 50%;
-  background: #171717;
-  color: white;
-}
-:root[data-theme="dark"] .attachment-chip-pasted-text .attachment-remove,
-:root[data-theme="dark"] .attachment-chip-image .attachment-remove {
-  background: #f4f4f4;
-  color: #171717;
+  background: var(--yomni-ink);
+  color:var(--yomni-page);
 }
 .attachment-chip-image {
   position: relative;
@@ -1300,3 +1267,8 @@
     display: none;
   }
 }
+
+.yomni-scope .yomni-prompt-input.composer .composer-invite.yomni-button.yomni-control-button[type] {position:absolute; top:10px; inset-inline-end:12px; z-index:1; padding:3px 7px; min-height:26px; gap:5px;font-size:12px; color:var(--yomni-ink)}
+.composer-invite svg {color:var(--yomni-accent-text,var(--yomni-muted))}
+.composer:has(.composer-invite) .yomni-prompt-textarea {padding-inline-end:96px}
+@container conversation (max-width:350px){.yomni-scope .yomni-prompt-input.composer .composer-invite.yomni-button.yomni-control-button[type] {display:none}.composer:has(.composer-invite) .yomni-prompt-textarea{padding-inline-end:0}}

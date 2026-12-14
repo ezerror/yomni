@@ -12,7 +12,10 @@
       "description": "组合工作区、项目脚本、Git 操作与其他插件提供的入口。"
     }
   },
+  "optionalPermissions": ["yomni.composer.write"],
   "permissions": [
+    "yomni.composer.write",
+    "yomni.desktop.windows",
     "yomni.worktrees.manage", "yomni.app-workspaces.write",
     "yomni.workspace-resources.read-folders", "yomni.workspace-resources.manage-folders",
     "yomni.conversations.read",
@@ -30,6 +33,7 @@
   ],
   "tools": [],
   "consumes": {
+    "draftEdits": {"contract":"yomni.composer.draft-edits","apiVersion":1,"transport":"clone","autoBind":true,"optional":true,"bindingMode":"dynamic"},
     "groupWorktrees": { "contract": "yomni.worktrees.resources", "apiVersion": 1, "optional": true, "autoBind": true, "bindingMode": "dynamic" },
     "groupBindings": { "contract": "yomni.conversations.workspaces", "apiVersion": 1, "optional": true, "autoBind": true, "bindingMode": "dynamic" },
     "conversationFolders": {"contract":"yomni.workspaces.conversation-folders", "apiVersion":1, "optional":true, "autoBind":true, "bindingMode":"dynamic"},
@@ -40,6 +44,7 @@
     "comparisonResources": { "contract": "yomni.workspaces.resources", "apiVersion": 1, "autoBind": true, "optional": true, "bindingMode": "dynamic" }
   },
   "frontends": {
+    "quick": { "root": "dist/ui", "entry": "quick.html" },
     "worktree-group": { "root": "dist/ui", "entry": "worktree-group.html" },
     "comparison": { "root": "dist/ui", "entry": "comparison.html" }
   },
@@ -195,6 +200,7 @@
       ]
     },
     "consumes": {
+      "access": [{"id":"yomni.composer.draft-edits.apply","optional":true,"reason":"Append a selected project item to the originating conversation draft"}],
       "commands": [
         {"id":"yomni.git.project.repositories","reason":"Select a repository for project Git actions","optional":true},
         {"id":"yomni.picker.directory","reason":"Select a directory to attach to this conversation","optional":true},
@@ -248,6 +254,8 @@
         }
       ],
       "slots": [
+        { "id": "yomni.project-actions.clips", "target": { "slot": "yomni.app-conversations.panels", "version": 1 }, "content": { "renderer": "yomni.project-actions.clips" } },
+        { "id": "yomni.project-actions.checklist", "target": { "slot": "yomni.app-conversations.panels", "version": 1 }, "content": { "renderer": "yomni.project-actions.checklist" } },
         { "id": "yomni.project-actions.worktree-group", "target": { "slot": "yomni.app-conversations.panels", "version": 1 }, "content": { "renderer": "yomni.project-actions.worktree-group" } },
         { "id": "yomni.project-actions.model-comparison", "target": { "slot": "yomni.app-conversations.panels", "version": 1 }, "content": { "renderer": "yomni.project-actions.model-comparison" } },
         {

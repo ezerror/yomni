@@ -1,3 +1,4 @@
+import { quickPanels } from "./quick-panels";
 import type { PluginContext } from "@yomni/contracts/plugin";
 import type { AgentPluginCapabilities } from "@yomni/plugin-sdk/agent";
 
@@ -26,7 +27,7 @@ import { agentSupportContributions } from "@yomni/plugin-sdk/agent-support-provi
 import type { TaskHandle } from "@yomni/contracts";
 import { ConversationFoldersClient, WorkspaceResourceClient, type ConversationFolder } from "@yomni/plugin-sdk/workspace-resources";
 
-type DomainPluginContext = PluginContext & AgentPluginCapabilities & Pick<DesktopPluginCapabilities, "panels">;
+type DomainPluginContext = PluginContext & AgentPluginCapabilities & Pick<DesktopPluginCapabilities, "panels" | "desktopWindows">;
 
 export interface ProjectState {
   workspace: string;
@@ -372,6 +373,7 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
           },
         },
         comparison.renderer, groups.renderer,
+        ...quickPanels(host),
       ],
     };
   };

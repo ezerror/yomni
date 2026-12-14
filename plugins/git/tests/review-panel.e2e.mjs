@@ -251,7 +251,7 @@ try {
     await card.screenshot({ path: join(artifacts, `turn-card-${mode}.png`) });
   }
   await preview.hover();
-  await expect(card.locator(".turn-changes-review-hint")).toHaveCSS("opacity", "1");
+  await expect(card.locator(".turn-changes-summary .turn-changes-counts")).toHaveCSS("opacity", "1");
   await preview.press("Enter");
   await expect.poll(() => page.evaluate(() => window.commandCalls.at(-1))).toEqual({
     id: "yomni.git.review.open",
@@ -302,11 +302,11 @@ try {
         rowHeight: files[0].getBoundingClientRect().height,
         rowFont: getComputedStyle(files[0]).fontSize,
         toggleFont: getComputedStyle(button).fontSize,
-        actionFont: getComputedStyle(node.querySelector(".turn-changes-actions button")).fontSize,
+        actionFont: getComputedStyle(node.querySelector(".turn-changes-actions button:last-child")).fontSize,
         labelLeft: label.getBoundingClientRect().left,
-        pathsLeft: files.map((file) => file.querySelector(".turn-changes-path").getBoundingClientRect().left),
+        pathsLeft: files.map((file) => file.querySelector(".yomni-file-type-icon").getBoundingClientRect().left),
         countsRight: files.map((file) => file.querySelector(".turn-changes-counts").getBoundingClientRect().right),
-        reviewRight: node.querySelector(".turn-changes-actions button").getBoundingClientRect().right,
+        reviewRight: node.querySelector(".turn-changes-actions button:last-child").getBoundingClientRect().right,
         cardRight: bounds.right,
       };
     });
@@ -320,16 +320,21 @@ try {
 
     const header = card.locator(".turn-changes-header");
     const summary = card.locator(".turn-changes-open");
-    const hint = summary.locator(".turn-changes-review-hint");
+    const switcher=card.locator(".yomni-layout-toggle");
+    await switcher.click();
+    await expect(card.locator(".turn-changes-files")).toHaveAttribute("data-layout","grid");
+    await expect(card.locator(".yomni-change-meter").first()).toBeVisible();
+    await card.screenshot({path:join(artifacts,"grid-"+mode+".png")});
+    await switcher.press("Enter");
+    await expect(card.locator(".turn-changes-files")).toHaveAttribute("data-layout","list");
+    await page.mouse.move(2,2); await page.waitForTimeout(250);
     const totals = summary.locator(".turn-changes-counts");
     const headerFace = await header.evaluate((node) => getComputedStyle(node).backgroundColor);
     const buttonFace = (button) => scrollStyle(button, "::before", "backgroundColor");
     const reviewFace = await buttonFace(viewChanges);
-    await expect(hint).toHaveCSS("opacity", "0");
     await expect(totals).toHaveCSS("opacity", "1");
     await header.hover({ position: { x: 3, y: 3 } });
-    await expect(hint).toHaveCSS("opacity", "1");
-    await expect(totals).toHaveCSS("opacity", "0");
+    await expect(totals).toHaveCSS("opacity", "1");
     await expect(header).not.toHaveCSS("background-color", headerFace);
     assert.equal(await buttonFace(summary), "rgba(0, 0, 0, 0)");
     assert.equal(await buttonFace(viewChanges), reviewFace);
@@ -339,7 +344,6 @@ try {
     });
     await viewChanges.hover();
     await expect.poll(() => buttonFace(viewChanges)).not.toBe(reviewFace);
-    await expect(hint).toHaveCSS("opacity", "1");
     await header.click({ position: { x: 3, y: 3 } });
     await expect.poll(() => page.evaluate(() => window.commandCalls.at(-1))).toEqual({
       id: "yomni.git.review.open",
@@ -362,16 +366,18 @@ try {
 
     await summary.focus();
     await page.keyboard.press("Tab");
+    await expect(switcher).toBeFocused();
+    await page.keyboard.press("Tab");
     await expect(viewChanges).toBeFocused();
-    await expect(hint).toHaveCSS("opacity", "1");
+    await page.keyboard.press("Shift+Tab");
     await page.keyboard.press("Shift+Tab");
     await expect(summary).toBeFocused();
     await expect(header).not.toHaveCSS("background-color", headerFace);
     await expect(summary).toHaveAccessibleName(/795.*435/);
     await page.keyboard.press("Tab");
     await page.keyboard.press("Tab");
+    await page.keyboard.press("Tab");
     await expect(row).toBeFocused();
-    await expect(hint).toHaveCSS("opacity", "0");
     await expect.poll(() => buttonFace(row)).not.toBe(rest);
     await page.keyboard.press("Escape");
 
@@ -667,12 +673,7 @@ try {
     ) <= 1,
   );
 
-  assert.notEqual(
-    await scopeTrigger.evaluate(
-      (node) => getComputedStyle(node).backgroundColor,
-    ),
-    idleScopeBackground,
-  );
+  await expect.poll(() => scopeTrigger.evaluate(node=>getComputedStyle(node).backgroundColor)).not.toBe(idleScopeBackground);
   await scopeTrigger.click();
   await page.getByRole("menuitem", { name: "提交", exact: true }).hover();
   await expect(

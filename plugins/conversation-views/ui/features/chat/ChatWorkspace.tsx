@@ -184,6 +184,7 @@ interface Props {
   readonly composerEdge?: React.ReactNode;
   readonly conversationPending?: boolean | undefined;
   readonly projectName?: string | undefined;
+  readonly resumeList?: React.ReactNode;
   readonly attentionTarget?: { sessionId: string; key: number } | undefined;
   readonly workbenchView?:
     | import("@yomni/contracts").PluginUiDescriptor
@@ -265,6 +266,7 @@ export function ChatWorkspace({
   presentation = {},
   conversationPending = false,
   projectName,
+  resumeList,
   workbenchView,
   workbenchBusy = false,
   onOpenConversation,
@@ -2572,7 +2574,7 @@ export function ChatWorkspace({
     renderConversationTabs && (conversation || activeMainPanel) && !sidePanel && !workbenchView && !stageMode,
   );
   const placePaneActions = (actions: React.ReactNode) =>
-    usePaneActions ? paneActionTarget && createPortal(actions, paneActionTarget) : actions;
+    !usePaneActions ? actions : activeMainPanel ? paneActionTarget && createPortal(actions,paneActionTarget) : <CapsuleGroup className="conversation-inline-actions" aria-label={t("conversation.tabs.quickActions")}>{actions}</CapsuleGroup>;
   const findBar = findOpen && (
     <ConversationFindBar
       messages={visibleMessages}
@@ -2774,9 +2776,11 @@ export function ChatWorkspace({
       {centered && <ConversationBackgroundMenu />}
       {!sidePanel && <ChatTopbar
         className={renderConversationTabs ? "topbar conversation-tab-topbar" : "topbar"}
-        titleContent={renderConversationTabs?.(pending, selection, Boolean(
+        titleContent={renderConversationTabs && <>
+          {projectName && !activeMainPanel && !workbenchView && <span className="conversation-project-crumb"><Folder size={14}/><span>{projectName}</span></span>}
+          {renderConversationTabs(pending, selection, Boolean(
           conversation?.messages.some(({ role }) => role === "assistant") && !running,
-        ), surfaceActionTarget)}
+        ), surfaceActionTarget)}</>}
         titleIcon={
           presentation.icon && !workbenchView ? (
             presentation.icon
@@ -3044,19 +3048,9 @@ export function ChatWorkspace({
           {!panels.layout.visible.right && <PanelLayoutControls />}
         </>)}
       />}
-      {usePaneActions && (activeMainPanel ? (
-        <div className="conversation-pane-actions" ref={setPaneActionTarget} />
-      ) : (
-        <div className="conversation-pane-overlay">
-          <CapsuleGroup
-            aria-label={t("conversation.tabs.quickActions")}
-            ref={setPaneActionTarget}
-          />
-          {findBar}
-        </div>
-      ))}
+      {usePaneActions && activeMainPanel && <div className="conversation-pane-actions" ref={setPaneActionTarget} />}
       {activeMainPanel && <MainPanelContent labelledBy={`main-tool-tab-${activeMainPanel}`} />}
-      {!usePaneActions && findBar}
+      {usePaneActions ? findBar && <div className="conversation-pane-overlay">{findBar}</div> : findBar}
       {embedded && stageDescriptor && (
         <aside
           ref={stageHome}
@@ -4011,6 +4005,7 @@ export function ChatWorkspace({
                     .catch((cause: unknown) => setError(String(cause)));
               }}
             />
+            {centered && !nativeEmpty && !presentation.welcomeActions && !presentation.welcomeIcon && !activeComposerDraft && resumeList}
           </ChatComposerDock>
         </WorkbenchComposerPlacement>
       )}

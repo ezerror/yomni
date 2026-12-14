@@ -3,7 +3,7 @@ import { CodeReviewAnnotations } from "@yomni/ui-runtime";
 import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
 import { domainProjectId } from "../../app/project-scope";
 import { useStableEvent } from "./useStableEvent";
-import { IconButton } from "@yomni/ui/primitives";
+import { Button, IconButton } from "@yomni/ui/primitives";
 import { FileTypeIcon } from "@yomni/ui";
 import { Tooltip } from "@yomni/ui/tooltip";
 import {
@@ -20,7 +20,7 @@ import {
 } from "@yomni/ui/chat";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import {
-  Bot,
+  Bot, AtSign,
   ArrowUp,
   Play,
   Square,
@@ -279,15 +279,17 @@ export function ChatComposer({
   const mentionNavigation = useRef<MentionNavigation>(null);
   const mention = /(?:^|\s)@([^\s@]*)$/.exec(beforeCaret);
   const [mentionDismissed, setMentionDismissed] = useState<string | null>(null);
-  const mentionOpen = !!mention && mentionDismissed !== input && !pending;
+  const [inviting,setInviting]=useState(false);
+  const mentionOpen = (inviting || (!!mention && mentionDismissed !== input)) && !pending;
+  function closeMentions(){setInviting(false);setMentionDismissed(input);}
   useEffect(() => {
-    setMentionDismissed(null);
-  }, [input]);
+    setMentionDismissed(null);setInviting(false);
+  }, [input,sessionId,projectId,pending]);
   function handleMentionKey(event: React.KeyboardEvent) {
     if (turnAgent && !input && event.key === "Backspace" && !pending) {
       onTurnAgent?.(undefined);
     } else if (mentionOpen && event.key === "Escape") {
-      setMentionDismissed(input);
+      closeMentions();
     } else if (
       mentionOpen && !event.shiftKey &&
       ["ArrowUp", "ArrowDown", "Enter"].includes(event.key)
@@ -939,6 +941,7 @@ export function ChatComposer({
             {pasteNotice}
           </p>
         )}
+        {listTurnAgents && onTurnAgent && !turnAgent && !pending && !input && !skill && !voice && !attachments.length && !references.length && !pasteNotice && <Button className="composer-invite" type="button" variant="ghost" size="small" aria-expanded={inviting} disabled={commandBusy || uploading} onClick={()=>{ setInviting(!inviting); textarea.current?.focus(); }}><AtSign size={14}/>{t("conversation.inviteBot")}</Button>}
         {!skill && (
           <PromptInputTextarea
             disabled={waitForCompletion && pending}
@@ -1362,8 +1365,9 @@ export function ChatComposer({
             editor={textarea}
             projectId={projectId}
             sessionId={sessionId}
-            query={mention![1]!}
-            onClose={() => setMentionDismissed(input)}
+            agentsOnly={inviting}
+            query={inviting ? "" : mention?.[1] ?? ""}
+            onClose={closeMentions}
             listTurnAgents={onTurnAgent ? listTurnAgents : undefined}
             onSelect={(item) => {
               if ("reference" in item) onTurnAgent?.(item);
@@ -1376,6 +1380,7 @@ export function ChatComposer({
                 );
                 onReferences([...next.values()]);
               }
+              if(inviting){closeMentions();textarea.current?.focus();return;}
               const position = beforeCaret.lastIndexOf("@");
               onInput(input.slice(0, position) + input.slice(caret));
               setCaret(position);

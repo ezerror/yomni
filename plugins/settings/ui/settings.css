@@ -76,7 +76,7 @@
   padding: 0;
   gap: 0;
   border-right: 1px solid var(--yomni-settings-divider);
-  background: color-mix(
+  background: linear-gradient(155deg,color-mix(in srgb,var(--yomni-accent) 10%,transparent), transparent 45%), color-mix(
     in srgb,
     var(--yomni-ink) 2.2%,
     var(
@@ -92,8 +92,8 @@
 .settings-nav-title {
   padding: 4px 6px 14px;
   color: var(--yomni-ink);
-  font-size: 16px;
-  line-height: 24px;
+  font-size: var(--yomni-settings-title-size);
+  line-height: 26px;
   font-weight: 600;
   letter-spacing: -0.02em;
 }

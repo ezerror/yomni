@@ -1,7 +1,6 @@
 import React, { useId, useState } from "react";
-import { Button } from "@yomni/ui";
+import { Button, LayoutToggle, ChangeMeter, FileTypeIcon } from "@yomni/ui";
 import {
-  ArrowUpRight,
   ChevronDown,
   FileDiff,
   FileMinus2,
@@ -38,6 +37,7 @@ export function TurnChangesCard({
   const { controller, panels } = useReviewController(summary.reviewScope);
   const t = reviewTranslator(snapshot.locale);
   const filesId = useId();
+  const [grid, setGrid] = useState(false);
   const [all, setAll] = useState(false);
   const open = async (path?: string, view?: "preview") => {
     try {
@@ -46,10 +46,8 @@ export function TurnChangesCard({
         ...(path ? { path } : {}),
         ...(view ? { view } : {}),
       };
-      await controller.navigate(
-        target,
-        () =>
-          api.command.execute("yomni.git.review.open", target),
+      await controller.navigate(target, () =>
+        api.command.execute("yomni.git.review.open", target),
       );
     } catch {
       await api.toast
@@ -60,7 +58,7 @@ export function TurnChangesCard({
   if (!summary.files.length) return null;
   const single = summary.files.length === 1 ? summary.files[0] : undefined;
   const presentation = single
-    ? singleFilePresentation[single.status] ?? singleFilePresentation.modified
+    ? (singleFilePresentation[single.status] ?? singleFilePresentation.modified)
     : undefined;
   const ChangeIcon = presentation?.icon ?? FileDiff;
   return (
@@ -99,15 +97,19 @@ export function TurnChangesCard({
                   <span className="added">+{summary.added}</span>
                   <span className="removed">−{summary.removed}</span>
                 </span>
-                <span className="turn-changes-review-hint" aria-hidden="true">
-                  {t("review.summary.view")}
-                  <ArrowUpRight size={13} />
-                </span>
               </span>
             </span>
           </Button>
         </TurnChangePreview>
         <div className="turn-changes-actions">
+          {!single && (
+            <LayoutToggle
+              grid={grid}
+              onChange={setGrid}
+              listLabel={t("review.summary.list")}
+              gridLabel={t("review.summary.grid")}
+            />
+          )}
           {summary.artifact && (
             <Button
               variant="outline"
@@ -124,7 +126,11 @@ export function TurnChangesCard({
         </div>
       </header>
       {!single && (
-        <div className="turn-changes-files" id={filesId}>
+        <div
+          className="turn-changes-files"
+          data-layout={grid ? "grid" : "list"}
+          id={filesId}
+        >
           {(all ? summary.files : summary.files.slice(0, 3)).map((file) => (
             <TurnChangePreview
               disabled={panels > 0}
@@ -140,6 +146,7 @@ export function TurnChangesCard({
                 className="turn-changes-file"
                 onClick={() => void open(file.path)}
               >
+                <FileTypeIcon path={file.path} />
                 <span className="turn-changes-path" aria-label={file.path}>
                   {/[\\/]/.test(file.path) && (
                     <span className="turn-changes-directory" aria-hidden="true">
@@ -151,6 +158,9 @@ export function TurnChangesCard({
                   </span>
                 </span>
 
+                {!file.unavailable && (
+                  <ChangeMeter added={file.added} removed={file.removed} />
+                )}
                 {file.unavailable ? (
                   <small>—</small>
                 ) : (

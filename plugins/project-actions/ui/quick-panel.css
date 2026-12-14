@@ -1,0 +1,78 @@
+body {
+  margin: 0;
+}
+.quick-panel {
+  box-sizing: border-box;
+  min-height: 100dvh;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: var(--yomni-ink);
+  background: var(--yomni-page);
+  font-size: 13px;
+}
+.quick-panel header,
+.quick-panel article,
+.quick-panel form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.quick-panel header {
+  min-height: 28px;
+  margin-bottom: 6px;
+}
+.quick-panel header small {
+  margin-inline-end: auto;
+  color: var(--yomni-muted);
+}
+.quick-panel article {
+  align-items: flex-start;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  padding: 10px 12px;
+  border-radius: var(--yomni-control-radius, 10px);
+  background: var(--yomni-soft);
+  line-height: 1.7;
+  user-select: text;
+}
+.quick-panel article[data-done="true"] > span {
+  text-decoration: line-through;
+  color: var(--yomni-muted);
+}
+.quick-panel article .yomni-button[type] {
+  padding: 0;
+  width: 20px;
+  height: 22px;
+  min-height: 0;
+  flex: none;
+}
+.quick-panel [role="checkbox"] span {
+  border: 1px solid var(--yomni-muted);
+  border-radius: 4px;
+  width: 13px;
+  height: 13px;
+}
+.quick-panel form {
+  position: relative;
+  margin-bottom: 8px;
+}
+.quick-panel form .yomni-button {
+  flex: none;
+  align-self: center;
+}
+.quick-panel form .yomni-field {
+  flex: 1;
+}
+.quick-panel form .yomni-field textarea.yomni-input {
+  resize: vertical;
+  min-height: 42px;
+  padding: 10px;
+  font-size: 13px;
+}
+
+.quick-panel .quick-stage {
+  margin-inline-start: auto;
+  color: var(--yomni-muted);
+}

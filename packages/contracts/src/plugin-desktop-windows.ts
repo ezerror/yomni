@@ -1,4 +1,6 @@
 export interface PluginDesktopWindowOptions {
+  /** Defaults to a non-focusable overlay. Apps get a normal, resizable desktop window. */
+  presentation?: "overlay" | "app";
   id: string;
   title: string;
   /** Self-contained document: inline scripts/styles and data images only. */

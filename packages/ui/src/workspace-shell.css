@@ -140,7 +140,7 @@
 }
 .yomni-chat-app[data-variant="workspace"] > .yomni-chat-app-main {
   border: 1px solid var(--yomni-line);
-  border-radius: 9px;
+  border-radius: var(--yomni-theme-radius,14px);
   background: color-mix(in srgb, var(--yomni-page) 99%, var(--yomni-ink));
 }
 .yomni-chat-app[data-variant="workspace"] .yomni-workspace-sidebar {

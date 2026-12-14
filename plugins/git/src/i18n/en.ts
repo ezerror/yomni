@@ -17,6 +17,8 @@ export const en = {
   "review.summary.changed_other": "$ files changed",
   "review.summary.edited_one": "Edited $ file",
   "review.summary.edited_other": "Edited $ files",
+  "review.summary.grid": "Show as cards",
+  "review.summary.list": "Show as list",
   "review.summary.view": "View changes",
   "review.summary.openPage": "Preview page",
   "review.tab.preview": "Preview · $",

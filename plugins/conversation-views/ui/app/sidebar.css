@@ -1001,3 +1001,10 @@
 .yomni-chat-app .app-sidebar .yomni-animated-sidebar-header > button {
   color: color-mix(in srgb, var(--yomni-ink) 50%, transparent);
 }
+
+.app-sidebar .app-sidebar-new.yomni-sidebar-navigation-button { background:var(--yomni-soft); border:1px solid var(--yomni-line); }
+.app-sidebar .app-sidebar-search.yomni-sidebar-navigation-button { flex:none; margin-block:2px; }
+.app-sidebar-search kbd {margin-inline-start:auto;font:inherit;font-size:.85em;color:var(--yomni-muted)}
+.app-sidebar .app-sidebar-work-scroll{padding-top:13px;margin-top:9px;border-top:1px solid var(--yomni-line)}
+.app-sidebar .conversation-row.active {position:relative;}
+.app-sidebar .conversation-row.active::before {content:"";position:absolute;inset-inline-start:2px;top:calc(50% - 6px);height:12px;width:3px;border-radius:3px;background:var(--yomni-accent);pointer-events:none;}

@@ -1,3 +1,8 @@
+import { EventEmitter as WindowEvents } from "node:events";
+import {
+  withNativeWindow,
+  findNativeWindow,
+} from "../src/main/platform/native-window-context";
 import { afterEach, expect, test, vi } from "vitest";
 import {
   desktopDocument,
@@ -21,6 +26,7 @@ vi.mock("electron", async () => {
     }
     setIgnoreMouseEvents = vi.fn();
     loadURL = vi.fn(async () => {});
+    show = vi.fn();
     showInactive = vi.fn();
     getBounds() {
       return this.bounds;
@@ -80,6 +86,70 @@ test("rejects invalid dimensions and constrains document networking before plugi
   );
   expect(html).toContain("connect-src 'none'");
   expect(html).toContain("img-src data:");
+});
+
+test("app windows accept keyboard input without pointer forwarding and remain owner bound", async () => {
+  const service = new DesktopWindowService();
+  services.push(service);
+  const controller = new AbortController();
+  await service.open(
+    "tools",
+    { ...options, presentation: "app" },
+    controller.signal,
+  );
+  const [{ window: app }] = [
+    ...(service as unknown as { entries: Set<{ window: any }> }).entries,
+  ] as [{ window: any }];
+  expect(app.options).toMatchObject({
+    focusable: true,
+    resizable: true,
+    alwaysOnTop: false,
+    frame: true,
+    webPreferences: {
+      sandbox: true,
+      nodeIntegration: false,
+      contextIsolation: true,
+    },
+  });
+  expect(app.show).toHaveBeenCalledOnce();
+  expect(app.setIgnoreMouseEvents).not.toHaveBeenCalled();
+  controller.abort();
+  expect(app.destroyed).toBe(true);
+});
+
+test("app replies target only the originating window and close with it", async () => {
+  const service = new DesktopWindowService();
+  services.push(service);
+  const origin = Object.assign(new WindowEvents(), {
+    isDestroyed: () => false,
+  }) as unknown as import("electron").BrowserWindow;
+  const handle = await withNativeWindow(origin, () =>
+    service.open(
+      "tools",
+      { ...options, presentation: "app" },
+      new AbortController().signal,
+    ),
+  );
+  const [entry] = [
+    ...(
+      service as unknown as {
+        entries: Set<{ window: import("electron").BrowserWindow }>;
+      }
+    ).entries,
+  ];
+  const sender = entry!.window.webContents;
+  const received = vi.fn(() => findNativeWindow());
+  handle.onMessage(received);
+  ipcMain.emit(
+    "desktop-window:command",
+    { sender, senderFrame: sender.mainFrame },
+    "message",
+    "stage",
+  );
+  expect(received).toHaveReturnedWith(origin);
+  expect(findNativeWindow()).toBeUndefined();
+  origin.emit("closed");
+  expect(entry!.window.isDestroyed()).toBe(true);
 });
 
 test("owner-bound windows isolate messages and close on revocation; image updates support large sprites", async () => {

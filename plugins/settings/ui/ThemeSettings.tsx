@@ -1,3 +1,4 @@
+import {useThemeSweep} from "@yomni/ui";
 import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
 
 import { observePluginChanges } from "@yomni/plugin-sdk/application-clients";
@@ -130,13 +131,14 @@ export function ThemeSettings(): React.JSX.Element {
       unsubscribe();
     };
   }, []);
+  const sweep=useThemeSweep();
   const update = (patch: Partial<ThemePreferences>) => {
     const next = { ...readThemePreferences(), ...patch };
     setPreferences(next);
     saveThemePreferences(next, platform);
   };
   const choose = (mode: "light" | "dark", id: string) => {
-    update({
+    const change = () => update({
       ...(mode === "light"
         ? {
             lightThemeId: id,
@@ -151,6 +153,7 @@ export function ThemeSettings(): React.JSX.Element {
             darkRadiusOverride: undefined,
           }),
     });
+    if (mode===resolvedThemeMode(preferences.mode)) sweep(change); else change();
   };
   const catalog: ThemeEntry[] = [
     ...builtins.map((entry) =>
@@ -235,7 +238,7 @@ export function ThemeSettings(): React.JSX.Element {
                   { value: "dark", label: t("theme.mode.dark") },
                 ]}
                 onValueChange={(value) =>
-                  update({ mode: value as ThemePreferences["mode"] })
+                  sweep(()=>update({ mode: value as ThemePreferences["mode"] }))
                 }
               />
             </FormItem>

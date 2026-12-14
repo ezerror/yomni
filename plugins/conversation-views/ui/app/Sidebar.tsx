@@ -6,7 +6,8 @@ import { useSidebarLayout } from "./sidebar-preferences";
 import { domainProjectId } from "./project-scope";
 import { AnimatedSidebarHeader } from "@yomni/ui/animated-sidebar";
 import { Tooltip } from "@yomni/ui/tooltip";
-import { MessageSquarePlus, Search } from "@yomni/ui/icons";
+import { Tide } from "@yomni/ui";
+import { Columns2, SquarePen, Plus, Search } from "@yomni/ui/icons";
 import { YomniBrand } from "@yomni/ui/yomni-brand";
 import { useTranslation } from "react-i18next";
 import { useState } from "react";
@@ -28,7 +29,8 @@ import {
   type ConversationListProps,
 } from "../features/conversations/ConversationList";
 import "./sidebar.css";
-type SidebarSections = readonly import("@yomni/ui-runtime").WorkspaceSidebarSection[];
+type SidebarSections =
+  readonly import("@yomni/ui-runtime").WorkspaceSidebarSection[];
 export interface SidebarProjectPresentation {
   readonly sections?: SidebarSections | undefined;
   readonly layout: string;
@@ -39,6 +41,8 @@ export interface SidebarProjectPresentation {
   readonly after: React.ReactNode;
 }
 interface Props extends Omit<ConversationListProps, "activeId"> {
+  readonly rail: boolean;
+  readonly onToggleRail?: (() => void) | undefined;
   readonly modeControl?: React.ReactNode;
   readonly workspaceContent?: React.ReactNode;
   readonly sections?: SidebarSections | undefined;
@@ -63,6 +67,8 @@ interface Props extends Omit<ConversationListProps, "activeId"> {
   readonly onCollapse: () => void;
 }
 export function Sidebar({
+  rail,
+  onToggleRail,
   modeControl,
   workspaceContent,
   sections,
@@ -95,7 +101,7 @@ export function Sidebar({
   const platform = useApplicationPlatform();
   const [layout, setLayout] = useSidebarLayout();
   const [showProjectChats, setShowProjectChats] = useState(
-    () => localStorage.getItem("yomni.sidebar.recent-projects") !== "false",
+    () => localStorage.getItem("yomni.sidebar.recent-projects") === "true",
   );
   const personal = items.filter(
     (item) =>
@@ -119,23 +125,31 @@ export function Sidebar({
   };
   return (
     <>
-      <AnimatedSidebarHeader>
+      <AnimatedSidebarHeader className="yomni-workspace-heading">
+        <Tide />
         <div className="app-sidebar-brand">
           {modeControl ?? <YomniBrand className="app-sidebar-logo" />}
         </div>
         {showNotifications && (
           <NotificationEntry anchored clientId={notificationClientId} />
         )}
-        <Tooltip content={t("navigation.searchConversations") + " (Ctrl K)"}>
-          <button
-            type="button"
-            className="app-sidebar-header-action"
-            aria-label={t("navigation.searchConversations")}
-            onClick={onSearch}
+        {onToggleRail && (
+          <Tooltip
+            content={t(rail ? "navigation.hideRail" : "navigation.showRail")}
           >
-            <Search size={15} />
-          </button>
-        </Tooltip>
+            <button
+              type="button"
+              className="app-sidebar-header-action"
+              aria-label={t(
+                rail ? "navigation.hideRail" : "navigation.showRail",
+              )}
+              aria-pressed={rail}
+              onClick={onToggleRail}
+            >
+              <Columns2 size={15} />
+            </button>
+          </Tooltip>
+        )}
       </AnimatedSidebarHeader>
       <Tooltip
         content={
@@ -152,10 +166,25 @@ export function Sidebar({
             if (!busy) onNew();
           }}
         >
-          <MessageSquarePlus size={15} aria-hidden="true" />
+          <SquarePen size={15} aria-hidden="true" />
           <span>{t("conversation.new")}</span>
+          <Plus
+            size={13}
+            aria-hidden="true"
+            style={{ marginInlineStart: "auto" }}
+          />
         </button>
       </Tooltip>
+      <button
+        type="button"
+        className="app-sidebar-search yomni-sidebar-navigation-button"
+        aria-label={t("navigation.searchConversations")}
+        onClick={onSearch}
+      >
+        <Search size={15} />
+        <span>{t("navigation.quickSearch")}</span>
+        <kbd>Ctrl K</kbd>
+      </button>
       {navigation}
       <div className="app-sidebar-work-scroll">
         {workspaceContent !== undefined ? (
@@ -196,10 +225,13 @@ export function Sidebar({
                         flat
                         scopeLabel={t("navigation.recentWork")}
                         scrollActive={(id) =>
-                          items.find((item) => item.id === id)?.projectId === "independent"
+                          items.find((item) => item.id === id)?.projectId ===
+                          "independent"
                         }
                         onNew={onNew}
-                        onConversationStyle={layout === "merged" ? onConversationStyle : undefined}
+                        onConversationStyle={
+                          layout === "merged" ? onConversationStyle : undefined
+                        }
                         layout={layout}
                         onLayout={setLayout}
                         showProjectChats={showProjectChats}

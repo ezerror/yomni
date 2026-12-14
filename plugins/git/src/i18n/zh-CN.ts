@@ -17,6 +17,8 @@ export const zhCN: ReviewMessages = {
   "review.summary.changed_other": "$ 个文件已变更",
   "review.summary.edited_one": "已编辑 $ 个文件",
   "review.summary.edited_other": "已编辑 $ 个文件",
+  "review.summary.grid": "切换为卡片",
+  "review.summary.list": "切换为列表",
   "review.summary.view": "查看变更",
   "review.summary.openPage": "预览页面",
   "review.tab.preview": "预览 · $",

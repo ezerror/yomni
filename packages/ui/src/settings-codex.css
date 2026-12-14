@@ -24,7 +24,7 @@
     var(--yomni-ink) 2.6%,
     var(--yomni-page)
   );
-  --yomni-settings-radius: 10px;
+  --yomni-settings-radius: var(--yomni-theme-radius,13px);
   --yomni-settings-row-hover: color-mix(
     in srgb,
     var(--yomni-ink) 3.5%,
@@ -195,7 +195,7 @@
 }
 .yomni-scope.yomni-settings-codex .yomni-settings-panel-body {
   padding: 0 var(--yomni-settings-group-inset);
-  border: 0;
+  border: 1px solid var(--yomni-line);
   border-radius: var(--yomni-settings-radius);
   background: var(--yomni-settings-group-surface);
   overflow: visible;

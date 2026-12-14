@@ -1,3 +1,4 @@
+import {Tide} from "@yomni/ui";
 import {
   Fragment,
   useEffect,
@@ -506,11 +507,12 @@ function ModelConnections({
           >
             {current ? (
               <>
-                <header className="model-connection-detail-heading">
+                <header className="model-connection-detail-heading yomni-workspace-heading yomni-workspace-reveal">
+                  <Tide/>
                   {current.kind === "local" ? (
                     <Cpu size={24} />
                   ) : (
-                    <ModelBrandIcon model={current.brand} size={26} />
+                    <ModelBrandIcon model={current.brand} size={32} />
                   )}
                   <div className="model-connection-identity">
                     <h2>{current.name}</h2>

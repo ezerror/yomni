@@ -1,3 +1,5 @@
+// @ts-expect-error Shared motion and change meter styles for isolated messages.
+import motionCss from "@yomni/ui/workspace-motion.css";
 // @ts-expect-error Shared capsule styles are embedded into the panel ShadowRoot.
 import capsuleCss from "@yomni/ui/capsule-toolbar.css";
 // @ts-expect-error Shared button styles are embedded into the message ShadowRoot.
@@ -41,7 +43,7 @@ export default function ReviewPanel(props: React.ComponentProps<typeof App>) {
             .replaceAll(":root", ":host")
             .replace(/html,\s*body,\s*#root/g, ":host, .review-root") +
           capsuleCss +
-          (message ? controlsCss : "") +
+          (message ? controlsCss + motionCss : "") +
           cardCss +
           variables}
       </style>

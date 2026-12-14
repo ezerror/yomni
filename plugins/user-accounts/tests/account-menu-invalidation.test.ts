@@ -58,6 +58,9 @@ vi.mock("@yomni/plugin-sdk/application-clients", async () => ({
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ i18n: { language: "en" } }),
 }));
+vi.mock("@yomni/ui", () => ({
+  useThemeSweep: () => (apply: () => void) => apply(),
+}));
 vi.mock("@yomni/ui/menu", () => ({ Menu: () => null }));
 vi.mock("@yomni/ui/icons", () =>
   Object.fromEntries(

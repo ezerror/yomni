@@ -371,3 +371,8 @@
     mask-size: calc(100% + var(--sidebar-title-fade-end)) 100%;
   }
 }
+
+.yomni-sidebar-navigation .yomni-navigation-disclosure{padding-inline-end:8px}
+.yomni-sidebar-navigation .yomni-navigation-disclosure>span {display:inline-flex;margin-inline-start:auto;align-items:center;gap:7px;color:var(--yomni-muted);}
+.yomni-navigation-disclosure>span>span {display:flex;opacity:.78}
+.yomni-navigation-disclosure>span>span svg{width:13px;height:13px}

@@ -1,3 +1,5 @@
+export * from "./workspace-motion.js";
+export * from "./workspace-controls.js";
 "use client";
 export * from "./provider.js";
 export * from "./yomni-logo.js";

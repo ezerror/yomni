@@ -45,19 +45,19 @@
   pointer-events: none;
 }
 
-.conversation-pane-overlay > .yomni-capsule-group {
-  max-inline-size: 100%;
-  height: auto;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  pointer-events: auto;
+.conversation-project-crumb{display:flex;align-items:center;gap:7px;max-width:24%;padding-inline-start:8px;color:var(--yomni-muted);font-size:12px;}
+.conversation-project-crumb>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.conversation-project-crumb svg {flex:none}
+.conversation-project-crumb::after{content:"";width:5px;height:5px;flex:none;border-top:1px solid currentColor;border-right:1px solid currentColor;rotate:45deg;margin-inline:5px;}
+@container conversation (min-width:641px){
+.conversation-tab-topbar .conversation-inline-actions.yomni-capsule-group {border:0;padding:0;background:transparent;gap:4px}
 }
-
-.conversation-pane-overlay > .yomni-capsule-group:not(:has(:is(button, a))) {
-  display: none;
+@container conversation (max-width:640px){
+.conversation-project-crumb{display:none}
+.conversation-tab-topbar .conversation-inline-actions.yomni-capsule-group {position:absolute;inset-inline-end:12px;inset-block-start:calc(var(--workspace-header-height,44px) + 6px);z-index:6; flex-wrap:wrap;justify-content:flex-end;max-width:calc(100% - 24px);height:auto;}
+.workspace:has(.conversation-inline-actions) .conversation-pane-overlay{margin-top:36px}
 }
-
-.conversation-pane-overlay .yomni-chat-toolbar-button:not([data-icon-only]) {
+.conversation-inline-actions .yomni-chat-toolbar-button:not([data-icon-only]) {
   width: auto;
   padding-inline: 6px;
   border-radius: 999px;

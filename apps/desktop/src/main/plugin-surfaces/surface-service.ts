@@ -2159,12 +2159,11 @@ export class SurfaceService {
               entry.request.locale,
               entry.request.sessionId,
             )
-          : this.requestUi(
-              {
-                ...request,
-                ...(action ? { action } : {}),
-              },
-              lease?.signal,
+          : withNativeWindow(entry.parent, () =>
+              this.requestUi(
+                { ...request, ...(action ? { action } : {}) },
+                lease?.signal,
+              ),
             );
       const view = await (lease
         ? cancellable(Promise.resolve(operation), lease.signal)

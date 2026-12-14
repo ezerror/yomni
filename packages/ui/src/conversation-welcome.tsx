@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
+import { Tide } from "./workspace-motion.js";
 import { Button } from "./primitives.js";
 import { Check, ChevronDown } from "./icons.js";
 import { MenuAction, MenuPanel, MenuSurface } from "./menu.js";
@@ -43,10 +44,15 @@ export function ConversationWelcomeIdentity({
   icon: ReactNode;
   brand?: ReactNode;
 }) {
-  return brand != null ? (
-    <span className="yomni-welcome-brand">{brand}</span>
-  ) : (
-    <span className="yomni-chat-empty-icon">{icon}</span>
+  return (
+    <span className="yomni-workspace-identity">
+      <Tide />
+      {brand != null ? (
+        <span className="yomni-welcome-brand">{brand}</span>
+      ) : (
+        <span className="yomni-chat-empty-icon">{icon}</span>
+      )}
+    </span>
   );
 }
 export interface InlineChoiceOption {

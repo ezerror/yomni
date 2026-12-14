@@ -6,7 +6,13 @@ import {
   type DragEvent,
   type ReactNode,
 } from "react";
-import { ChevronDown, ChevronRight, Folder } from "./icons.js";
+import {
+  ChevronDown,
+  ChevronRight,
+  ChevronUp,
+  Layers,
+  Folder,
+} from "./icons.js";
 import { Menu, type MenuItem } from "./menu.js";
 import { SidebarNameEditor } from "./animated-sidebar.js";
 import { cx, useUi } from "./provider.js";
@@ -47,6 +53,7 @@ const sourceOf = (node: SidebarNavigationNode): SidebarNavigationSource => ({
 
 /** Controlled desktop navigation. Owners supply contribution data and persist layout. */
 export function SidebarNavigation({
+  disclosure,
   zone,
   nodes,
   groups,
@@ -61,6 +68,14 @@ export function SidebarNavigation({
   zone: SidebarNavigationZone;
   nodes: readonly SidebarNavigationNode[];
   groups: readonly (SidebarNavigationGroup & { zone: SidebarNavigationZone })[];
+  disclosure?:
+    | {
+        expanded: boolean;
+        onChange: (expanded: boolean) => void;
+        limit: number;
+        pinned?: readonly string[];
+      }
+    | undefined;
   activeId?: string | undefined;
   onSelect(id: string): void;
   onDrop(drop: SidebarNavigationDrop, newGroupName: string): string | undefined;
@@ -306,6 +321,15 @@ export function SidebarNavigation({
       </Menu>
     </div>
   );
+  const keep = (node: SidebarNavigationNode, index: number) =>
+    !disclosure ||
+    index < disclosure.limit ||
+    disclosure.pinned?.includes(node.id) ||
+    node.id === activeId ||
+    (isGroup(node) && node.items.some((item) => item.id === activeId));
+  const extra = nodes.filter((node, index) => !keep(node, index));
+  const visible =
+    disclosure && !disclosure.expanded ? nodes.filter(keep) : nodes;
   return (
     <nav
       ref={root}
@@ -375,7 +399,7 @@ export function SidebarNavigation({
         }
       }}
     >
-      {nodes.map((node) =>
+      {visible.map((node) =>
         !isGroup(node) ? (
           row(node, nodes)
         ) : (
@@ -442,6 +466,38 @@ export function SidebarNavigation({
             )}
           </section>
         ),
+      )}
+      {disclosure && extra.length > 0 && (
+        <button
+          type="button"
+          aria-expanded={disclosure.expanded}
+          className="yomni-sidebar-navigation-button yomni-navigation-disclosure"
+          onClick={() => disclosure.onChange(!disclosure.expanded)}
+        >
+          <Layers size={15} />
+          {disclosure.expanded
+            ? locale === "en"
+              ? "Show fewer tools"
+              : "收起工具"
+            : locale === "en"
+              ? "More tools"
+              : "更多工具"}
+          <span aria-hidden="true">
+            {!disclosure.expanded &&
+              extra
+                .slice(0, 3)
+                .map((item) => (
+                  <span key={item.id}>
+                    {isGroup(item) ? <Folder size={13} /> : item.icon}
+                  </span>
+                ))}
+            {disclosure.expanded ? (
+              <ChevronUp size={13} />
+            ) : (
+              <ChevronDown size={13} />
+            )}
+          </span>
+        </button>
       )}
       {over && over.position !== "inside" && (
         <span

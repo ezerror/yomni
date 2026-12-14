@@ -1,3 +1,5 @@
+import {AppearanceIcon} from "@yomni/ui/icon-appearance";
+import {ProjectRail, ResumeList} from "@yomni/ui";
 import { ConversationActivityProvider } from "../features/conversations/useConversationActivity";
 import type { ComposerPreparation } from "../features/chat/ChatComposer";
 import { NativeConversationList } from "../features/conversations/NativeConversationList";
@@ -1459,6 +1461,10 @@ function ProjectApp({
     "connectors",
   ];
   const navigationLayout = useNavigationLayout(navigationIds);
+  const [toolsExpanded, setToolsExpanded] = useState(() => {
+    const saved = localStorage.getItem("yomni.sidebar.tools-expanded");
+    return saved === null ? !!localStorage.getItem("yomni.sidebar.navigation-layout") : saved === "true";
+  });
   const navigationEntry = (id: string) => {
     if (id === AUTOMATION_OVERVIEW_PAGE)
       return {
@@ -1509,6 +1515,7 @@ function ProjectApp({
   const renderNavigation = (zone: "top" | "bottom") => (
     <SidebarNavigation
       zone={zone}
+      disclosure={zone==="top"?{limit:1,pinned:["plugins"],expanded:toolsExpanded,onChange:(expanded)=>{localStorage.setItem("yomni.sidebar.tools-expanded",String(expanded)); setToolsExpanded(expanded);}}:undefined}
       nodes={zone === "top" ? topNavigation : bottomNavigation}
       groups={navigationGroups}
       className={
@@ -1769,6 +1776,8 @@ function ProjectApp({
   const [sidebarManuallyCollapsed, setSidebarManuallyCollapsed] =
     useState(false);
   const [sidebarDragWidth, setSidebarDragWidth] = useState<number | null>(null);
+  const [rail, setRail] = useState(()=>localStorage.getItem("yomni.sidebar.rail")==="true");
+  const toggleRail=()=>{ localStorage.setItem("yomni.sidebar.rail",String(!rail)); setRail(!rail); };
   const [sidebarWidth, setSidebarWidth] = useState(() => {
     const stored = Number(localStorage.getItem("yomni.sidebar.width"));
     // Previous builds persisted their 232px default as soon as the sidebar mounted.
@@ -2417,7 +2426,19 @@ function ProjectApp({
           defaultSelection: presentation.defaultSelection ?? modeContext?.defaultSelection,
           contextKey: customMode ? `mode:${modeId}:${modeContext?.key ?? ""}` : presentation.contextKey,
         }}
-        projectName={projectItems.find((item) => item.id === active?.projectId)?.name}
+        projectName={projectItems.find((item) => item.id === (active?.projectId??projectId))?.name}
+        resumeList={!customMode && !retained && !active && (
+          <ResumeList title={t("conversation.resumeWork")} items={conversations.items
+            .filter(item => item.projectId === domainProjectId(projectId) && !item.hidden && !item.archived && !item.deletedAt && item.title)
+            .sort((a,b) => b.updatedAt.localeCompare(a.updatedAt))
+            .slice(0,3)
+            .map(item => ({
+              id: item.id,
+              title: item.title,
+              time: new Date(item.updatedAt).toLocaleDateString(i18n.language,{month:"short",day:"numeric"}),
+              open: () => void onOpenConversation(item),
+            }))} />
+        )}
         workbenchView={
           activeWorkbench?.conversationView?.placement === "workbench" ? activeWorkbench : undefined
         }
@@ -2721,6 +2742,14 @@ function ProjectApp({
       className: `shell${sidebarCollapsed && sidebarDragWidth === null ? " sidebar-collapsed" : ""}${sidebarDragWidth !== null ? " sidebar-dragging" : ""}${activeWorkbench || pageSettings || builtinWorkbenchPage ? " workbench-mode" : ""}${pageSettings ? " settings-page-mode" : ""}`,
       navigation: (
         <>
+          {rail && sidebarVisible && projectItems.length > 0 && <ProjectRail
+            items={projectItems.map(item=>({id:item.id,name:item.name,icon:<AppearanceIcon size={18} {...(item.appearance ? {value:item.appearance}: {})}/>}))} activeId={projectId} disabled={projectBusy}
+            label={t("navigation.projectWork")} closeLabel={t("navigation.hideRail")}
+            onClose={toggleRail} onSelect={id=>{
+              const recent=conversations.items.find(item=>item.projectId===id&&!item.hidden&&!item.archived&&!item.deletedAt);
+              if(recent) void onOpenConversation(recent,false,undefined,id);
+              else newProjectDraft(id);
+            }}/>}
           {showActivityBar && (
             <ActivityBar
               footer={
@@ -2794,6 +2823,7 @@ function ProjectApp({
       ),
       sidebar: (
         <Sidebar
+          rail={rail} onToggleRail={projectItems.length ? toggleRail : undefined}
           workspaceContent={inSection ? undefined : content?.sidebar}
           sections={sections}
           modeControl={modeSwitcher}

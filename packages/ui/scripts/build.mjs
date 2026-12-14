@@ -7,6 +7,7 @@ import "./verify-reference.mjs";
 await import("./build-assistant-avatar-art.mjs");
 await import("./build-component-loaders.mjs");
 for (const file of [
+  "workspace-motion.css",
   "yomni-brand.css",
   "identity-badge.css",
   "inbox.css",

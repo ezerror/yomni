@@ -99,6 +99,8 @@ export function Pane({
   const available = descriptors.filter(
     (item) => uiDescriptorSlotId(item) === "yomni.app-conversations.panels" && item.launcher,
   );
+  const standalone = (item: (typeof available)[number]) => item.requiredPermissions?.includes("yomni.desktop.windows") ?? false;
+  const entries=region==="right"?[...available.filter(standalone), ...available.filter(item=>!standalone(item))]:available;
   const otherRegion: DockRegion = region === "right" ? "bottom" : "right";
   return (
     <PanelDockSurface
@@ -390,13 +392,16 @@ export function Pane({
         </div>
       )}
       {!active && (
-        <PanelDockLauncher heading={zh ? "打开面板" : "Open a panel"}>
-          {available.map((item, index) => {
+        <PanelDockLauncher className={region==="right"?"panel-launcher yomni-quick-tools":"panel-launcher"} heading={region==="right"?(zh?"随手用":"Quick access"):(zh ? "打开面板" : "Open a panel")}>
+          {entries.map((item, index) => {
             const label = localizeMetadata(item.launcher!, i18n.language);
             const Icon = panelIcon(item.launcher!.icon);
+            const app=standalone(item);
             return (
+              <div key={item.id} style={{display:"contents"}}>
+              {region==="right" && (!index||app!==standalone(entries[index-1]!))&&<h4>{app?(zh?"小应用":"Apps"):(zh?"项目工具":"Project tools")}</h4>}
               <PanelDockLauncherItem
-                key={item.id}
+                data-app={app||undefined}
                 onClick={() => launch(item.id, label.title)}
                 icon={
                   item.launcher!.image ? (
@@ -413,7 +418,7 @@ export function Pane({
                 shortcut={index < 9 ? String(index + 1) : undefined}
               >
                 {label.title}
-              </PanelDockLauncherItem>
+              </PanelDockLauncherItem></div>
             );
           })}
         </PanelDockLauncher>
