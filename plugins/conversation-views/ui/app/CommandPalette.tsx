@@ -1,3 +1,4 @@
+import { keyChord, readInputPreferences } from "@yomni/ui-runtime/preference-storage";
 import { scopedCommands } from "@yomni/plugin-sdk/application-clients";
 import { scopedPlugins } from "@yomni/plugin-sdk/application-clients";
 import { observePluginChanges } from "@yomni/plugin-sdk/application-clients";
@@ -84,11 +85,10 @@ export function CommandPalette({
       if (
         !event.defaultPrevented &&
         (event.ctrlKey || event.metaKey) &&
-        !event.altKey &&
         !event.isComposing &&
         !event.repeat &&
-        (event.key.toLowerCase() === "p" ||
-          (!event.shiftKey && event.key.toLowerCase() === "k"))
+        ((!event.altKey && event.key.toLowerCase() === "p") ||
+          keyChord(event) === readInputPreferences().palette)
       ) {
         event.preventDefault();
         event.stopPropagation();

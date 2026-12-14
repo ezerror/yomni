@@ -1,3 +1,4 @@
+import { matchesSend, useInputPreferences } from "@yomni/ui-runtime/preference-storage";
 import { useComposerServices } from "../../services";
 import { CodeReviewAnnotations } from "@yomni/ui-runtime";
 import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
@@ -368,6 +369,7 @@ export function ChatComposer({
       return rank(a.id) - rank(b.id);
     });
   const [commandBusy, setCommandBusy] = useState(false);
+  const inputPreferences = useInputPreferences();
   const [voice, setVoice] = useState<AudioPreview | null>(null);
   const voiceInput = useRef({ input, onInput });
   voiceInput.current = { input, onInput };
@@ -1107,13 +1109,7 @@ export function ChatComposer({
                 );
                 return;
               }
-              if (
-                event.key === "Enter" &&
-                !event.shiftKey &&
-                !event.altKey &&
-                !event.ctrlKey &&
-                !event.metaKey
-              ) {
+              if (matchesSend(event, inputPreferences.send)) {
                 event.preventDefault();
                 if (!voice && !pluginModes.busy) onSend();
               } else if (
@@ -1351,11 +1347,7 @@ export function ChatComposer({
                 return;
               }
               if (
-                event.key === "Enter" &&
-                !event.shiftKey &&
-                !event.altKey &&
-                !event.ctrlKey &&
-                !event.metaKey &&
+                matchesSend(event, inputPreferences.send) &&
                 !event.nativeEvent.isComposing
               ) {
                 event.preventDefault();
@@ -1673,16 +1665,18 @@ export function ChatComposer({
                   <ArrowUp size={17} />
                 </ChatToolbarButton>
               )}
-            <PluginComposerActionsSlot
-              disabled={pending || uploading || commandBusy}
-              onVoiceChange={setVoice}
-              onInsertText={(text) => {
-                const current = voiceInput.current;
-                current.onInput(
-                  current.input + (current.input ? "\n" : "") + text,
-                );
-              }}
-            />
+            {(inputPreferences.voice || voice) && (
+              <PluginComposerActionsSlot
+                disabled={pending || uploading || commandBusy}
+                onVoiceChange={setVoice}
+                onInsertText={(text) => {
+                  const current = voiceInput.current;
+                  current.onInput(
+                    current.input + (current.input ? "\n" : "") + text,
+                  );
+                }}
+              />
+            )}
             <ModelMenu
               profiles={profiles}
               selection={selection}

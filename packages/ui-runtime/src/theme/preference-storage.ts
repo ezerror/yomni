@@ -2,6 +2,7 @@ export type PreferenceName =
   | "theme"
   | "locale"
   | "modelSelection"
+  | "inputPreferences"
   | "settingsPresentation";
 
 export function preferenceKey(name: PreferenceName): string {

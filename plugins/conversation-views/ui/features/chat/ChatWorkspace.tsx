@@ -1,3 +1,4 @@
+import { useInputPreferences } from "@yomni/ui-runtime/preference-storage";
 import { ComposerProjectTools } from "./ComposerProjectTools";
 import { YomniLogo } from "@yomni/ui/yomni-logo";
 import { scopedComposer as scopedComposerForPlatform } from "@yomni/plugin-sdk/application-clients";
@@ -1252,16 +1253,18 @@ export function ChatWorkspace({
         target.getBoundingClientRect().top -
         messagesRef.current.getBoundingClientRect().top;
   }, [focusedNativeMessage, conversation?.id]);
+  const { follow } = useInputPreferences();
   const scrollToPending = useCallback(() => {
     const element = messagesRef.current;
     if (
       element &&
+      follow &&
       !readingHistory.current &&
       stickToBottom.current &&
       element.scrollHeight - element.scrollTop - element.clientHeight > 1
     )
       element.scrollTop = element.scrollHeight;
-  }, []);
+  }, [follow]);
   const isCurrentTranscript = useStableEvent(
     (sessionId: string | undefined) => sessionId === conversation?.id,
   );

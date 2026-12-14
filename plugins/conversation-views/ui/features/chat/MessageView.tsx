@@ -1,3 +1,4 @@
+import { useInputPreferences } from "@yomni/ui-runtime/preference-storage";
 import { MessageMarkdown } from "./MessageMarkdown";
 import { unified } from "unified";
 import remarkParse from "remark-parse";
@@ -169,6 +170,7 @@ export const MessageView = memo(function MessageView({
     : label(`思考用时 ${Math.floor(thinkingDuration / 1000)} 秒`, `Thought for ${Math.floor(thinkingDuration / 1000)}s`);
   const [copied, setCopied] = useState<"content" | "link">();
   const link = useContext(MessageLinkContext)?.(message.id);
+  const { collapse } = useInputPreferences();
   const [reasoningExpanded, setReasoningExpanded] = useState<boolean>();
   const savedReasoningOpen = cliReasoningId ? disclosures?.get("reasoning", message.id) ??
     disclosures?.get("reasoning", cliReasoningId) : undefined;
@@ -271,7 +273,7 @@ export const MessageView = memo(function MessageView({
       {message.thinking && (
         <AgentReasoning
           {...(cliReasoningId ? { variant: "standard" } : {})}
-          defaultOpen={cliReasoningId ? false : reasoningOpen ?? false}
+          defaultOpen={cliReasoningId ? !collapse : reasoningOpen ?? !collapse}
           open={reasoningExpanded ?? savedReasoningOpen}
           onOpenChange={(open) => {
             setReasoningExpanded(open);

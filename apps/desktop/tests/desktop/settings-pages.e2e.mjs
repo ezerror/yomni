@@ -418,6 +418,30 @@ try {
   await open("modal");
   if (!appearanceOnly) {
     if (atlas) {
+      await attempt("input preferences", async () => {
+        const s = await select("常规");
+        await page.getByRole("button", { name: "快捷键", exact: true }).click();
+        const dialog = page.locator(".atlas-input-dialog");
+        const row = dialog.getByRole("button", { name: "新对话", exact: true });
+        await row.click();
+        await row.press("Control+j");
+        await expect(row).toHaveText("Ctrl + J");
+        await capture("常规", "shortcuts", s);
+        await dialog.getByRole("button", { name: "恢复默认" }).click();
+        await expect(row).toHaveText("Ctrl + N");
+        await page.keyboard.press("Escape");
+        await expect(dialog).toBeHidden();
+        await page
+          .getByRole("button", { name: "会话与输入", exact: true })
+          .click();
+        const voice = dialog.getByRole("switch", { name: "显示语音输入" });
+        await voice.click();
+        await expect(voice).toHaveAttribute("aria-checked", "false");
+        await capture("常规", "composer", s);
+        await voice.click();
+        await page.keyboard.press("Escape");
+        await expect(dialog).toBeHidden();
+      });
       await attempt("usage keyboard inspection", async () => {
         const s = await select("用量统计");
         const chart = s.page.locator(".atlas-chart");

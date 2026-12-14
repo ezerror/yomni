@@ -342,6 +342,7 @@ export function SettingsPage(props: SettingsProps) {
         <header className="studio-crumb">
           <Tooltip
             content={zh ? "设置导航" : "Settings navigation"}
+            side="right"
             open={navigationTip && !drawer}
             onOpenChange={(open) => {
               if (

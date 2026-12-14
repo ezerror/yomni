@@ -1,3 +1,7 @@
+import {
+  keyChord,
+  readInputPreferences,
+} from "@yomni/ui-runtime/preference-storage";
 type ShortcutEvent = Pick<
   KeyboardEvent,
   | "key"
@@ -33,22 +37,21 @@ export function windowShortcut(event: ShortcutEvent): string | undefined {
   if (
     event.defaultPrevented ||
     !(event.ctrlKey || event.metaKey) ||
-    event.altKey ||
-    event.shiftKey ||
     event.isComposing ||
     event.repeat
   )
     return undefined;
+  const prefs = readInputPreferences();
+  const chord = keyChord(event);
+  if (chord === prefs.newChat) return "yomni.new-conversation";
+  if (chord === prefs.settings) return "yomni.open-settings";
+  if (chord === prefs.sidebar)
+    return isEditing(event) ? undefined : "yomni.toggle-sidebar";
+  if (event.altKey || event.shiftKey) return undefined;
   if (event.code === "Backquote") return "yomni.toggle-bottom-panel";
   switch (event.key.toLowerCase()) {
     case "`":
       return "yomni.toggle-bottom-panel";
-    case "n":
-      return "yomni.new-conversation";
-    case ",":
-      return "yomni.open-settings";
-    case "b":
-      return isEditing(event) ? undefined : "yomni.toggle-sidebar";
     case "r":
       return "reload";
     case "y":

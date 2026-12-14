@@ -1,3 +1,4 @@
+import { useInputPreferences } from "@yomni/ui-runtime/preference-storage";
 import {
   ApplicationPlatformProvider,
   useApplicationPlatform,
@@ -97,6 +98,7 @@ export function Sidebar({
   onDelete,
   busy,
 }: Props): React.JSX.Element {
+  const { palette } = useInputPreferences();
   const { t } = useTranslation("core");
   const platform = useApplicationPlatform();
   const [layout, setLayout] = useSidebarLayout();
@@ -183,7 +185,7 @@ export function Sidebar({
       >
         <Search size={15} />
         <span>{t("navigation.quickSearch")}</span>
-        <kbd>Ctrl K</kbd>
+        <kbd>{palette.split("+").join(" ")}</kbd>
       </button>
       <div className="app-sidebar-work-scroll">
         {navigation}

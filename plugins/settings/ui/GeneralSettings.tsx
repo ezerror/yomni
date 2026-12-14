@@ -19,6 +19,7 @@ import {
   useSettingsPresentation,
   type SettingsPresentation,
 } from "./settings-presentation";
+import { InputSettings } from "./InputSettings";
 import { useWorkPower } from "./use-work-power";
 const languages = [
   { value: "en", label: "English" },
@@ -113,6 +114,7 @@ export function GeneralSettings({
               }}
             />
           </FormItem>
+          <InputSettings zh={zh} />
         </Form>
       </SettingsPanel>
       <WorkPowerSettings />

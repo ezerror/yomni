@@ -476,3 +476,38 @@
     animation: none;
   }
 }
+
+.yomni-scope .atlas-preference-link {
+  font: inherit;
+  color: var(--studio-ink);
+  background: none;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  text-align: left;
+  width: 100%;
+  cursor: pointer;
+  padding: 0;
+  min-height: var(--studio-row-height);
+  border: 0;
+  border-top: 1px solid var(--studio-hair);
+}
+.atlas-preference-link svg {
+  color: var(--studio-sub);
+}
+.atlas-preference-link svg:last-child {
+  margin-inline-start: auto;
+  transition: translate calc(0.2s * var(--yomni-motion-time-scale, 1))
+    var(--studio-ease);
+}
+.atlas-preference-link:hover svg:last-child {
+  translate: 3px;
+}
+.atlas-input-dialog kbd {
+  font: inherit;
+  color: var(--studio-sub);
+}
+.atlas-input-dialog [role="alert"] {
+  color: var(--yomni-danger);
+  padding: 6px 0;
+}

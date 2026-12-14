@@ -1,3 +1,4 @@
+import { useInputPreferences } from "@yomni/ui-runtime/preference-storage";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -11,6 +12,7 @@ import { windowShortcut } from "./window-shortcuts";
 import "./window-titlebar.css";
 
 export function WindowTitlebar(): React.JSX.Element {
+  const shortcuts = useInputPreferences();
   const { t } = useTranslation("core");
   const [navigation, setNavigation] = useState({
     back: false,
@@ -55,12 +57,12 @@ export function WindowTitlebar(): React.JSX.Element {
       items: [
         {
           label: t("titlebar.newConversation"),
-          shortcut: "Ctrl+N",
+          shortcut: shortcuts.newChat,
           action: () => emit("yomni.new-conversation"),
         },
         {
           label: t("titlebar.settings"),
-          shortcut: "Ctrl+,",
+          shortcut: shortcuts.settings,
           action: () => emit("yomni.open-settings"),
         },
       ],
@@ -90,14 +92,14 @@ export function WindowTitlebar(): React.JSX.Element {
       items: [
         {
           label: t("titlebar.commandPalette"),
-          shortcut: "Ctrl+Shift+P",
+          shortcut: shortcuts.palette,
           action: () => emit("yomni.open-command-palette"),
         },
         ...(navigation.sidebar
           ? [
               {
                 label: t("titlebar.toggleSidebar"),
-                shortcut: "Ctrl+B",
+                shortcut: shortcuts.sidebar,
                 action: () => emit("yomni.toggle-sidebar"),
               },
             ]
