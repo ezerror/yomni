@@ -84,7 +84,14 @@
   max-block-size: min(360px, var(--radix-popover-content-available-height, calc(100dvh - 44px)));
   border-radius: 15px;
   border: 1px solid var(--yomni-line);
-  background: var(--yomni-page);
+  background:
+    radial-gradient(
+      ellipse 105% 136px at 0 -12px,
+      color-mix(in srgb, var(--yomni-accent) 10%, transparent),
+      color-mix(in srgb, var(--yomni-accent) 3%, transparent) 54%,
+      transparent
+    ),
+    var(--yomni-page);
   box-shadow: 0 14px 42px light-dark(#1d22321f, #0006);
 }
 
@@ -95,9 +102,8 @@
   gap: 6px;
   box-sizing: border-box;
   min-block-size: 42px;
-  background: linear-gradient(115deg, color-mix(in srgb, var(--yomni-accent) 9%, transparent), transparent);
   padding: 6px var(--yomni-status-bar-card-gutter);
-  border-block-end: 1px solid var(--yomni-line);
+  border-block-end: 0;
 }
 
 .yomni-status-bar-compact-card > .yomni-status-bar-card-header > strong {
