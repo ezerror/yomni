@@ -4,7 +4,7 @@ import {
   useComposerShortcuts,
 } from "@yomni/ui-runtime/preference-storage";
 import { usePluginUi } from "@yomni/ui-runtime";
-import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
+import { domainProjectId, useApplicationServices } from "@yomni/plugin-sdk/application-clients";
 
 import { useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -60,8 +60,9 @@ export function ConnectorSettingsPage({
   const services = useApplicationServices();
   const { i18n } = useTranslation();
   const zh = i18n.language.startsWith("zh");
+  const currentProject = domainProjectId(projectId) ?? null;
   const [level, setLevel] = useState<"global" | "project">(
-    projectId === "independent" && !sessionId ? "global" : "project",
+    !currentProject && !sessionId ? "global" : "project",
   );
   const [tab, setTab] = useState("added");
   const [query, setQuery] = useState("");
@@ -91,7 +92,7 @@ export function ConnectorSettingsPage({
     error,
     clearError,
     perform,
-  } = useConnectors(route ? route.projectId : projectId, sessionId, level);
+  } = useConnectors(currentProject, sessionId, level);
   const workspace = usePluginUi();
   const shortcuts = composerConnectorDirectory(catalog, instances, zh);
   const { preferences, save } = useComposerShortcuts(
@@ -452,13 +453,13 @@ export function ConnectorSettingsPage({
             disabled={busy}
             width="compact"
             options={[
-              ...(projectId === "independent" && !sessionId
+              ...(!currentProject && !sessionId
                 ? []
                 : [
                     {
                       value: "project",
                       label:
-                        projectId === "independent"
+                        !currentProject
                           ? zh
                             ? "当前对话"
                             : "Current conversation"

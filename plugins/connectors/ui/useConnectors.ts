@@ -20,7 +20,7 @@ export function useConnectors(
   const scope = useMemo(
     () => ({
       projectId: level === "global" ? null : projectId,
-      ...(sessionId ? { sessionId } : {}),
+      ...(level !== "global" && sessionId ? { sessionId } : {}),
     }),
     [level, projectId, sessionId],
   );
