@@ -5,7 +5,7 @@ import { SettingsPreview } from "./settings-atlas.js";
 
 interface Metric {
   label: string;
-  format: (n: number) => string;
+  format: (n: number, index?: number) => string;
   values: readonly number[];
 }
 interface TrendProps {
@@ -21,7 +21,7 @@ export function SettingsTrend({ dates, metrics, onInspect }: TrendProps) {
   const current = metrics[metric] ?? metrics[0],
     count = dates.length;
   if (!current || !count) return null;
-  const max = Math.max(1, ...current.values) * 1.1,
+  const max = (Math.max(0, ...current.values) || 1) * 1.1,
     selected = Math.min(day ?? count - 1, count - 1),
     pct = (selected / Math.max(count - 1, 1)) * 100;
   const points = dates.map((_, i) => ({
@@ -36,7 +36,7 @@ export function SettingsTrend({ dates, metrics, onInspect }: TrendProps) {
       return "C" + mid + " " + last.y + " " + mid + " " + y + " " + x + " " + y;
     })
     .join(" ");
-  const detail = current.format(current.values[selected] ?? 0);
+  const detail = current.format(current.values[selected] ?? 0, selected);
   return (
     <SettingsPreview className="atlas-stats">
       <div className="atlas-numbers">

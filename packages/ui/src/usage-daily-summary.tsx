@@ -4,7 +4,38 @@ import { ModelBrandIcon } from "./model-brand-icon.js";
 import { IconButton } from "./primitives.js";
 import { Tooltip } from "./tooltip.js";
 
+export interface UsageValue {
+  usd: number;
+  priced: number;
+  unpriced: number;
+}
+
+/** Reference USD equivalent only. Never render missing rates as zero. */
+export function formatUsageValue(
+  value: UsageValue | undefined,
+  locale: string,
+) {
+  if (!value || (!value.priced && !value.unpriced)) return "—";
+  const zh = locale.startsWith("zh");
+  if (!value.priced) return zh ? "未定价" : "Unpriced";
+  const usd = value.usd;
+  const formatted =
+    usd > 0 && usd < 0.0001
+      ? "<$0.0001"
+      : new Intl.NumberFormat(locale, {
+          style: "currency",
+          currency: "USD",
+          currencyDisplay: "narrowSymbol",
+          minimumFractionDigits: 2,
+          maximumFractionDigits: usd < 1 ? 4 : 2,
+        }).format(usd);
+  return value.unpriced
+    ? formatted + (zh ? " · 部分" : " · Partial")
+    : formatted;
+}
+
 export interface UsageToday {
+  value?: UsageValue;
   date?: string;
   tokens: number;
   inputTokens: number;
@@ -23,8 +54,9 @@ const messages = {
   en: {
     today: "Today",
     total: "Total tokens",
-    cost: "Cost",
-    costUnavailable: "No billing data",
+    cost: "Est. API value",
+    costHint:
+      "Standard USD rates for priced models. Subscription value is not an additional charge.",
     input: "Input",
     output: "Output",
     read: "Cache read",
@@ -40,8 +72,8 @@ const messages = {
   zh: {
     today: "今日",
     total: "Token 总量",
-    cost: "费用",
-    costUnavailable: "暂无账单数据",
+    cost: "API 估值",
+    costHint: "按已定价模型的标准美元单价折算。订阅用量不代表额外扣款。",
     input: "输入",
     output: "输出",
     read: "缓存读取",
@@ -150,10 +182,11 @@ export function UsageDailySummary({
               <div className="yomni-usage-cost">
                 <dt>{copy.cost}</dt>
                 <dd>
-                  <span aria-hidden="true">—</span>
-                  <span className="yomni-visually-hidden">
-                    {copy.costUnavailable}
-                  </span>
+                  <Tooltip content={copy.costHint}>
+                    <span tabIndex={0}>
+                      {formatUsageValue(today.value, language)}
+                    </span>
+                  </Tooltip>
                 </dd>
               </div>
             </dl>

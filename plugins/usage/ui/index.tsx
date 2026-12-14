@@ -11,6 +11,8 @@ import {
   UiProvider,
   UsageRankList,
   UsageStat,
+  formatUsageValue,
+  type UsageValue,
 } from "@yomni/ui";
 import { Dialog } from "@yomni/ui/dialog";
 import { ModelBrandIcon } from "@yomni/ui/model-brand-icon";
@@ -27,7 +29,10 @@ import "./usage-extra.css";
 import { mountPlugin, usePluginSnapshot } from "@yomni/plugin-sdk/react";
 import { yomni } from "@yomni/plugin-sdk";
 
+import type { Rates } from "../src/valuation";
+
 interface Day {
+  value: UsageValue;
   durationMs: number;
   date: string;
   tokens: number;
@@ -36,11 +41,15 @@ interface Day {
   runs: number;
 }
 interface Ranked {
+  value: UsageValue;
+  rates?: Rates;
   name: string;
   tokens: number;
   runs: number;
 }
 interface Data {
+  value: UsageValue;
+  priceSource: string;
   totalTokens: number;
   peakTokens: number;
   longestDurationMs: number;
@@ -149,6 +158,7 @@ function UsageSettings() {
       return (
         byDate.get(date) ?? {
           date,
+          value: { usd: 0, priced: 0, unpriced: 0 },
           durationMs: 0,
           runs: 0,
           tokens: 0,
@@ -158,6 +168,43 @@ function UsageSettings() {
       );
     });
   }, [data?.daily, range]);
+  const priceLabel = t("API 估值", "Est. API value");
+  const valuation = (v?: UsageValue) => formatUsageValue(v, locale);
+  const coverage = (v: UsageValue): [string, string][] =>
+    v.unpriced
+      ? [
+          [
+            t("未定价请求", "Unpriced requests"),
+            v.unpriced.toLocaleString(locale),
+          ],
+        ]
+      : [];
+  const rangeValue = days.reduce(
+    (sum, d) => ({
+      usd: sum.usd + (d.value?.usd ?? 0),
+      priced: sum.priced + (d.value?.priced ?? 0),
+      unpriced: sum.unpriced + (d.value?.unpriced ?? 0),
+    }),
+    { usd: 0, priced: 0, unpriced: 0 },
+  );
+  const modelRows = (r: Ranked): [string, string][] => {
+    const result: [string, string][] = [
+      [t("请求次数", "Requests"), String(r.runs)],
+      ["Tokens", r.tokens.toLocaleString(locale)],
+      [priceLabel, valuation(r.value)],
+      ...coverage(r.value),
+    ];
+    if (r.rates) {
+      const unit = (n: number) => (n ? "$" + n + " / 1M" : "—");
+      result.push(
+        [t("普通输入", "Uncached input"), unit(r.rates.input)],
+        [t("缓存读取", "Cache read"), unit(r.rates.read)],
+        [t("缓存写入", "Cache write"), unit(r.rates.write)],
+        [t("输出（含推理）", "Output incl. reasoning"), unit(r.rates.output)],
+      );
+    }
+    return result;
+  };
   const series = (
     [
       ["tokens", "Tokens"],
@@ -179,7 +226,18 @@ function UsageSettings() {
           : compact(n, locale),
     duration: key === "durationMs",
   }));
-  const ranking =
+  const metrics = [
+    ...series,
+    {
+      label: priceLabel,
+      values: days.map((day) => day.value?.usd ?? 0),
+      format: (_: number, index?: number) =>
+        valuation(index === undefined ? rangeValue : days[index]?.value),
+    },
+  ];
+  const ranking:
+    | (Ranked | { name: string; runs: number; tokens: number })[]
+    | undefined =
     dimension === "tools"
       ? data?.tools.map((tool) => ({
           name: friendly(tool.tool),
@@ -253,7 +311,7 @@ function UsageSettings() {
         {data && (
           <>
             <SettingsTrend
-              metrics={series}
+              metrics={metrics}
               dates={days.map((day) =>
                 new Date(day.date + "T12:00:00").toLocaleDateString(locale, {
                   month: "short",
@@ -263,12 +321,16 @@ function UsageSettings() {
               onInspect={(i) =>
                 inspect({
                   name: days[i]!.date,
-                  rows: series.map((m) => [
-                    m.label,
-                    m.duration
-                      ? m.format(m.values[i]!)
-                      : m.values[i]!.toLocaleString(locale),
-                  ]),
+                  rows: [
+                    ...series.map((m): [string, string] => [
+                      m.label,
+                      m.duration
+                        ? m.format(m.values[i]!)
+                        : m.values[i]!.toLocaleString(locale),
+                    ]),
+                    [priceLabel, valuation(days[i]!.value)],
+                    ...coverage(days[i]!.value),
+                  ],
                 })
               }
             />
@@ -309,12 +371,9 @@ function UsageSettings() {
                       inspect({
                         name: r.name,
                         rows:
-                          field === "runs"
-                            ? [[t("调用", "Calls"), String(r.runs)]]
-                            : [
-                                [t("请求次数", "Requests"), String(r.runs)],
-                                ["Tokens", r.tokens.toLocaleString(locale)],
-                              ],
+                          "value" in r
+                            ? modelRows(r)
+                            : [[t("调用", "Calls"), String(r.runs)]],
                       })
                     }
                   />
@@ -451,6 +510,7 @@ function UsageSettings() {
                       <th>{t("模型", "Model")}</th>
                       <th>{t("请求", "Requests")}</th>
                       <th>{t("总量", "Total")}</th>
+                      <th>{priceLabel}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -459,6 +519,21 @@ function UsageSettings() {
                         <td>{item.name}</td>
                         <td>{item.runs.toLocaleString(locale)}</td>
                         <td>{compact(item.tokens, locale)}</td>
+                        <td>
+                          <Button
+                            variant="quiet"
+                            size="small"
+                            aria-label={priceLabel + " · " + item.name}
+                            onClick={() =>
+                              inspect({
+                                name: item.name,
+                                rows: modelRows(item),
+                              })
+                            }
+                          >
+                            {valuation(item.value)}
+                          </Button>
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -496,8 +571,15 @@ function UsageSettings() {
             <SettingsDisclosure title={t("统计口径", "Accounting details")}>
               <p className="usage-footnote">
                 {t(
-                  "仅统计服务端返回的 usage；缓存量属于输入量，不重复计入总数。新增分析维度从升级后的请求开始记录。",
-                  "Provider-reported usage only; cache is a subset of input. New dimensions accumulate after this update.",
+                  "按当前价表的标准美元单价重算历史用量，仅供比较。订阅用量不代表额外扣款。未计入分时优惠、长上下文加价或渠道差价。未定价请求只统计 Token。",
+                  "API estimates use the current standard USD reference rates, including for past usage. Subscription value is not an extra charge. Time discounts, long-context premiums and reseller rates are excluded. Unpriced runs count toward tokens only.",
+                )}{" "}
+                {data.priceSource}
+              </p>
+              <p className="usage-footnote">
+                {t(
+                  "仅统计服务端返回的用量。输入已包含缓存，输出已包含推理。",
+                  "Only provider-reported usage is counted. Input includes cache tokens and output includes reasoning.",
                 )}
               </p>
             </SettingsDisclosure>

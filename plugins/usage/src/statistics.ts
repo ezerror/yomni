@@ -1,3 +1,13 @@
+import {
+  addValue,
+  emptyValue,
+  estimate,
+  referenceRates,
+  type Rates,
+  type Valuation,
+} from "./valuation";
+import { priceSource } from "./prices";
+
 export interface UsageRecord {
   projectId?: string;
   sessionId: string;
@@ -16,6 +26,7 @@ export interface UsageRecord {
   tools?: { owner: string; tool: string }[];
 }
 export interface DailyUsage {
+  value: Valuation;
   durationMs: number;
   date: string;
   tokens: number;
@@ -25,6 +36,7 @@ export interface DailyUsage {
 }
 
 export interface TodayUsage {
+  value: Valuation;
   date: string;
   tokens: number;
   inputTokens: number;
@@ -51,6 +63,7 @@ export function aggregate(records: readonly UsageRecord[], now = new Date()) {
   const daily = new Map<string, DailyUsage>();
   const today = dayKey(now.toISOString());
   const todayUsage: Omit<TodayUsage, "groups"> = {
+    value: emptyValue(),
     date: today,
     tokens: 0,
     inputTokens: 0,
@@ -69,11 +82,17 @@ export function aggregate(records: readonly UsageRecord[], now = new Date()) {
   >();
   const models = new Map<
     string,
-    { name: string; tokens: number; runs: number }
+    {
+      name: string;
+      tokens: number;
+      runs: number;
+      value: Valuation;
+      rates?: Rates;
+    }
   >();
   const profiles = new Map<
     string,
-    { name: string; tokens: number; runs: number }
+    { name: string; tokens: number; runs: number; value: Valuation }
   >();
   const efforts = new Map<string, number>();
   const tools = new Map<
@@ -83,6 +102,7 @@ export function aggregate(records: readonly UsageRecord[], now = new Date()) {
   const sessions = new Set<string>();
   const hours = Array.from({ length: 24 }, () => 0);
   const weekdays = Array.from({ length: 7 }, () => 0);
+  const value = emptyValue();
   let totalTokens = 0,
     peakTokens = 0,
     longestDurationMs = 0,
@@ -111,18 +131,25 @@ export function aggregate(records: readonly UsageRecord[], now = new Date()) {
     }
     const model = models.get(record.model) ?? {
       name: record.model,
+      value: emptyValue(),
+      rates: referenceRates(record.model),
       tokens: 0,
       runs: 0,
     };
+    const usd = estimate(record, model.rates);
+    addValue(value, usd);
+    addValue(model.value, usd);
     model.tokens += tokens;
     model.runs += 1;
     models.set(record.model, model);
     const profileName = record.profileName || record.profileId || "default";
     const profile = profiles.get(profileName) ?? {
       name: profileName,
+      value: emptyValue(),
       tokens: 0,
       runs: 0,
     };
+    addValue(profile.value, usd);
     profile.tokens += tokens;
     profile.runs += 1;
     profiles.set(profileName, profile);
@@ -136,6 +163,7 @@ export function aggregate(records: readonly UsageRecord[], now = new Date()) {
     }
     const date = dayKey(record.createdAt);
     const current = daily.get(date) ?? {
+      value: emptyValue(),
       durationMs: 0,
       date,
       tokens: 0,
@@ -143,6 +171,7 @@ export function aggregate(records: readonly UsageRecord[], now = new Date()) {
       outputTokens: 0,
       runs: 0,
     };
+    addValue(current.value, usd);
     current.tokens += tokens;
     current.inputTokens += record.inputTokens;
     current.outputTokens += record.outputTokens;
@@ -150,6 +179,7 @@ export function aggregate(records: readonly UsageRecord[], now = new Date()) {
     current.durationMs += record.durationMs;
     daily.set(date, current);
     if (date === today) {
+      addValue(todayUsage.value, usd);
       // Cached input and reasoning output are already included in provider totals.
       const read = Math.max(
         0,
@@ -211,6 +241,8 @@ export function aggregate(records: readonly UsageRecord[], now = new Date()) {
     }
   }
   return {
+    value,
+    priceSource,
     totalTokens,
     peakTokens,
     longestDurationMs,

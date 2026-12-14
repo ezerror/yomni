@@ -15,7 +15,11 @@ import { StatusBarButton } from "./status-bar.js";
 import { Tooltip } from "./tooltip.js";
 import { UsageDailySummary, type UsageToday } from "./usage-daily-summary.js";
 
-export type { UsageToday } from "./usage-daily-summary.js";
+export {
+  formatUsageValue,
+  type UsageValue,
+  type UsageToday,
+} from "./usage-daily-summary.js";
 
 export interface UsageQuotaAccount {
   id: string;

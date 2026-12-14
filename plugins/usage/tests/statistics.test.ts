@@ -51,7 +51,9 @@ describe("usage statistics", () => {
     expect(result.currentStreak).toBe(3);
     expect(result.longestStreak).toBe(3);
     expect(result.longestDurationMs).toBe(90_000);
-    expect(result.daily.reduce((sum, day) => sum + day.durationMs, 0)).toBe(result.totalDurationMs);
+    expect(result.daily.reduce((sum, day) => sum + day.durationMs, 0)).toBe(
+      result.totalDurationMs,
+    );
     expect(result.models.map((item) => item.name)).toEqual([
       "model",
       "model-pro",
@@ -98,6 +100,7 @@ describe("usage statistics", () => {
       now,
     );
     expect(result.today).toEqual({
+      value: { usd: 45.6, priced: 1, unpriced: 1 },
       date: "2026-10-19",
       tokens: 131_915_400,
       inputTokens: 671_000,
@@ -149,5 +152,85 @@ describe("usage statistics", () => {
       ],
     });
     expect(aggregate([], now).today).toMatchObject({ tokens: 0, groups: [] });
+  });
+});
+
+describe("API reference value", () => {
+  const now = new Date("2026-12-14T12:00:00");
+  const today = { createdAt: "2026-12-14T10:00:00" };
+
+  it("uses separate input, cache read, cache write and inclusive output rates", () => {
+    const result = aggregate(
+      [
+        record({
+          ...today,
+          model: "openai-codex/gpt-6.2-sol",
+          inputTokens: 100_000,
+          cacheReadTokens: 40_000,
+          cacheWriteTokens: 10_000,
+          outputTokens: 20_000,
+          reasoningTokens: 14_000,
+        }),
+      ],
+      now,
+    );
+    // (50k × 2 + 40k × 0.1 + 10k × 2.5 + 20k × 10) / 1M
+    expect(result.value).toEqual({ usd: 0.329, priced: 1, unpriced: 0 });
+    for (const group of [
+      result.today,
+      result.daily[0],
+      result.models[0],
+      result.profiles[0],
+    ])
+      expect(group?.value).toEqual(result.value);
+  });
+
+  it("keeps unpriced requests visible and splits days without changing history", () => {
+    const known = record({
+      ...today,
+      model: "DeepSeek-Flash",
+      inputTokens: 10000,
+      cacheReadTokens: 5000,
+      outputTokens: 1000,
+    });
+    const missing = record({ ...today, model: "deepseek-flash-custom" });
+    const records = [known, missing, record({ model: "my-proxy/gpt-6.2-sol" })];
+    const result = aggregate(records, now);
+    expect(result.today.value).toEqual({
+      usd: 0.00273,
+      priced: 1,
+      unpriced: 1,
+    });
+    expect(result.value.unpriced).toBe(2);
+    expect(result.daily[0]?.value).toEqual({ usd: 0, priced: 0, unpriced: 1 });
+    expect(aggregate(records, now)).toEqual(result);
+    expect(known).not.toHaveProperty("value");
+  });
+
+  it("rejects missing rates and impossible cache counters, retaining very small values", () => {
+    const day = (overrides: Partial<UsageRecord>) =>
+      aggregate(
+        [
+          record({
+            ...today,
+            model: "deepseek-flash",
+            ...overrides,
+          }),
+        ],
+        now,
+      ).today.value;
+    expect(day({ cacheReadTokens: 101 }).unpriced).toBe(1);
+    expect(day({ cacheWriteTokens: 5 }).unpriced).toBe(1);
+    expect(
+      day({
+        inputTokens: 1,
+        cacheReadTokens: 1,
+        outputTokens: 0,
+        reasoningTokens: 0,
+      }).usd,
+    ).toBeCloseTo(0.000000006, 12);
+    expect(day({ model: "gpt-6.2-sol-2026-12-14" }).priced).toBe(1);
+    expect(day({ model: "gpt-6.2-sol-fast" }).unpriced).toBe(1);
+    expect(day({ model: "constructor" }).unpriced).toBe(1);
   });
 });
