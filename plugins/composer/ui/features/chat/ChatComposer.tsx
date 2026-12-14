@@ -310,7 +310,7 @@ export function ChatComposer({
   const changeExecutionMode = (mode: "default" | "goal") =>
     changeComposerModes(mode === "goal" ? disableActiveModes() : [], mode);
   const mentionNavigation = useRef<MentionNavigation>(null);
-  const mention = /(?:^|\s)@([^\s@]*)$/.exec(beforeCaret);
+  const mention = /(?:^|[\s\p{Script=Han}，。；：、！？\uFFFB])@([^\s@\uFFFB]*)$/u.exec(beforeCaret);
   const [mentionDismissed, setMentionDismissed] = useState<string | null>(null);
   const [inviting,setInviting]=useState(false);
   const mentionOpen = (inviting || (!!mention && mentionDismissed !== input)) && !pending;
@@ -705,14 +705,18 @@ export function ChatComposer({
     const entry = inline.find(item => item.ref.providerId === ref.providerId && item.ref.resourceId === ref.resourceId);
     const selection = mentionStart !== undefined ? {start:mentionStart,end:caret} :
       lastSelection.current?.value === input ? lastSelection.current : {start:input.length,end:input.length};
-    const token = composerInlineToken(ref);
+    // A repeated display name must never share the editable range of a different account.
+    let candidate = ref;
+    for (let i = 2; !entry && inline.some(item => item.token === composerInlineToken(candidate)); ++i)
+      candidate = {...ref, title: ref.title + " · " + i};
+    const token = composerInlineToken(candidate);
     const remove = !!entry && mentionStart === undefined;
     const start = remove ? input.indexOf(entry.token) : selection.start;
     const end = remove ? start + entry.token.length : selection.end;
     const insert = entry ? "" : token;
     const next = start < 0 ? input : input.slice(0,start) + insert + input.slice(end);
     const keep = references.filter(item => !describeReference?.(item) || (next.includes(composerInlineToken(item)) && (!remove || item !== entry.ref)));
-    if (!entry) keep.push(ref);
+    if (!entry) keep.push(candidate);
     onReferences(keep);
     pendingCaret.current = start < 0 ? next.length : start + insert.length;
     setCaret(pendingCaret.current);
@@ -970,7 +974,7 @@ export function ChatComposer({
         {slots.map(({token,element},index) => {
           const item = inline.find(i => i.token === token);
           return item && createPortal(<Tooltip content={item.status ?? item.label}>
-            <span className="yomni-inline-content" data-unavailable={item.status ? true : undefined}>{item.icon}<span>{item.label}</span></span>
+            <span className="yomni-inline-content" data-unavailable={item.status ? true : undefined}>{item.icon}<span>{item.ref.title}</span></span>
           </Tooltip>, element, String(index));
         })}
         {(turnAgent || !!ordinary.length) && (
@@ -1323,6 +1327,19 @@ export function ChatComposer({
             onKeyDown={(event) => {
               if (event.nativeEvent.isComposing || uploading || commandBusy)
                 return;
+              if ((event.key === "Backspace" || event.key === "Delete") && !event.metaKey && !event.ctrlKey && !event.altKey) {
+                const { start, end } = richSelection(event.currentTarget);
+                if (start === end) {
+                  const token = inline.find(item => event.key === "Backspace"
+                    ? input.slice(0,start).endsWith(item.token)
+                    : input.startsWith(item.token, start));
+                  if (token) {
+                    event.preventDefault();
+                    if (!event.repeat) pickReference(token.ref);
+                    return;
+                  }
+                }
+              }
               if (event.key === "Enter" && event.shiftKey) {
                 event.preventDefault();
                 const selection = richSelection(event.currentTarget);
@@ -1451,6 +1468,7 @@ export function ChatComposer({
         {mentionOpen && !commandBusy && (
           <ComposerMentions
             navigation={mentionNavigation}
+            describeReference={describeReference}
             editor={textarea}
             projectId={projectId}
             sessionId={sessionId}

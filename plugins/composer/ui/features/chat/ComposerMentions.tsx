@@ -24,6 +24,7 @@ export function ComposerMentions({
   sessionId,
   query,
   onSelect,
+  describeReference,
   listTurnAgents,
   onClose,
   agentsOnly=false, navigation,
@@ -35,6 +36,7 @@ export function ComposerMentions({
   sessionId?: string | undefined;
   agentsOnly?:boolean;
   query: string;
+  describeReference?: ChatComposerProps["describeReference"];
   listTurnAgents?: ChatComposerProps["listTurnAgents"];
   onSelect: (item: ComposerContextReference | ComposerTurnAgent) => void;
   onClose: () => void;
@@ -150,6 +152,10 @@ export function ComposerMentions({
   const previewVersion = useRef(0);
   const [previewLoading, setPreviewLoading] = useState(false);
   async function inspect(reference: ComposerContextReference) {
+    if (describeReference?.(reference)) {
+      onSelect(reference);
+      return;
+    }
     const version = ++previewVersion.current;
     setPreviewLoading(true);
     setError("");
@@ -215,6 +221,7 @@ export function ComposerMentions({
       agentsLoading,
       selected,
       onSelect,
+      describeReference,
       preview,
       previewLoading,
     ],
@@ -341,7 +348,7 @@ export function ComposerMentions({
             key={JSON.stringify([item.providerId, item.resourceId])}
             onClick={() => void inspect(item)}
           >
-            <AtSign size={15} aria-hidden="true" />
+            {describeReference?.(item)?.icon ?? <AtSign size={15} aria-hidden="true" />}
             <span>
               <strong>{item.title}</strong>
             </span>
