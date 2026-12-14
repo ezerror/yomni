@@ -81,6 +81,7 @@ const compact = (value: number, locale: string) =>
 const friendly = (value: string) => value.replace(/[_\.]/g, " ");
 const effortName = (value: string, zh: boolean) =>
   ({
+    unknown: zh ? "未指定" : "Unspecified",
     none: zh ? "关闭" : "Off",
     minimal: zh ? "最小" : "Minimal",
     low: zh ? "低" : "Low",
@@ -229,10 +230,15 @@ function UsageSettings() {
   const metrics = [
     ...series,
     {
-      label: priceLabel,
+      label:
+        rangeValue.priced && rangeValue.unpriced
+          ? t("API 估值 · 部分", "API est. · Partial")
+          : priceLabel,
       values: days.map((day) => day.value?.usd ?? 0),
       format: (_: number, index?: number) =>
-        valuation(index === undefined ? rangeValue : days[index]?.value),
+        index === undefined
+          ? formatUsageValue(rangeValue, locale, "compact")
+          : valuation(days[index]?.value),
     },
   ];
   const ranking:

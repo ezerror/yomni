@@ -14,6 +14,7 @@ export interface UsageValue {
 export function formatUsageValue(
   value: UsageValue | undefined,
   locale: string,
+  display: "full" | "compact" = "full",
 ) {
   if (!value || (!value.priced && !value.unpriced)) return "—";
   const zh = locale.startsWith("zh");
@@ -26,10 +27,12 @@ export function formatUsageValue(
           style: "currency",
           currency: "USD",
           currencyDisplay: "narrowSymbol",
+          notation:
+            display === "compact" && usd >= 1000 ? "compact" : "standard",
           minimumFractionDigits: 2,
           maximumFractionDigits: usd < 1 ? 4 : 2,
         }).format(usd);
-  return value.unpriced
+  return value.unpriced && display === "full"
     ? formatted + (zh ? " · 部分" : " · Partial")
     : formatted;
 }
