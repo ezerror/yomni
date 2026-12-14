@@ -85,12 +85,14 @@ export function SettingsNavigation({
   onSelect,
   ready = true,
   drawer,
+  drawerReturnFocus,
   setDrawer,
   organize,
   projectActions,
   onBack,
 }: {
   drawer: boolean;
+  drawerReturnFocus: import("react").RefObject<HTMLElement | null>;
   setDrawer(open: boolean): void;
   organize: number;
   entries: readonly SettingsNavigationItem[];
@@ -358,6 +360,7 @@ export function SettingsNavigation({
           open
           onOpenChange={setDrawer}
           className="atlas-navigation-drawer"
+          returnFocusRef={drawerReturnFocus}
           onEscapeKeyDown={(event) => {
             if (query) {
               event.preventDefault();

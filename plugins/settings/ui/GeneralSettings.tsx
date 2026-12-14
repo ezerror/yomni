@@ -86,6 +86,7 @@ export function GeneralSettings({
           >
             <Tabs
               variant="quiet"
+              className="atlas-segment"
               value={presentation}
               onValueChange={(v) =>
                 saveSettingsPresentation(v as SettingsPresentation)

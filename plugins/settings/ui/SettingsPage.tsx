@@ -93,8 +93,7 @@ export function SettingsPage(props: SettingsProps) {
         : { section: next, sectionPage: undefined },
     );
   }, [props.section]);
-  const drawerButton = useRef<HTMLButtonElement>(null);
-  const [navigationTip, setNavigationTip] = useState(false);
+  const breadcrumb = useRef<HTMLElement>(null);
   const [drawer, setDrawer] = useState(false);
   const choose = (next: string, page?: string) => {
     setDrawer(false);
@@ -295,6 +294,7 @@ export function SettingsPage(props: SettingsProps) {
   const sidebar = (
     <SettingsNavigation
       drawer={drawer}
+      drawerReturnFocus={breadcrumb}
       setDrawer={setDrawer}
       organize={organize}
       projectActions={props.projectActions}
@@ -339,22 +339,13 @@ export function SettingsPage(props: SettingsProps) {
         {...(close ? { onClose: close } : {})}
         closeLabel={t("settings.back")}
       >
-        <header className="studio-crumb">
+        <header className="studio-crumb" ref={breadcrumb} tabIndex={-1}>
           <Tooltip
             content={zh ? "设置导航" : "Settings navigation"}
             side="right"
-            open={navigationTip && !drawer}
-            onOpenChange={(open) => {
-              if (
-                !open ||
-                drawerButton.current?.matches(":hover, :focus-visible")
-              )
-                setNavigationTip(open);
-            }}
           >
             <button
               type="button"
-              ref={drawerButton}
               className="studio-tool atlas-nav-trigger"
               aria-label={zh ? "设置导航" : "Settings navigation"}
               aria-expanded={drawer}

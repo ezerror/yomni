@@ -1,3 +1,4 @@
+import { YomniLogo } from "@yomni/ui/yomni-logo";
 import { SettingsPreview } from "@yomni/ui/settings";
 import {
   useApplicationServices,
@@ -193,7 +194,11 @@ function ProfileCard({ user, api }: AccountPanelProps & { user: UserAccount }) {
           disabled={busy || editing}
           onClick={() => void run(() => chooseUserAvatar(platform))}
         >
-          <UserAvatar user={user} />
+          {user.avatar ? (
+            <UserAvatar user={user} />
+          ) : (
+            <YomniLogo width={48} height={48} />
+          )}
           <span className="account-avatar-overlay">
             <Camera size={17} />
           </span>

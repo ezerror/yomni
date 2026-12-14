@@ -1213,3 +1213,53 @@
     height: 23px;
   }
 }
+
+/* Short fields wrap their value, leaving full-width fields for paths and IDs. */
+.yomni-scope.yomni-settings-codex
+  .yomni-form-item-control
+  .yomni-select-trigger.yomni-select-trigger-compact {
+  width: max-content;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 31px;
+  gap: 8px;
+  border-radius: 8px;
+  padding: 0 10px;
+  font-size: 13px;
+}
+.yomni-scope.yomni-settings-codex
+  .yomni-select-trigger-compact
+  > span:first-child {
+  flex: 0 1 auto;
+}
+.yomni-scope.yomni-settings-codex .atlas-segment .yomni-tabs-list {
+  background: var(--studio-hover);
+  border-radius: 9px;
+  padding: 3px;
+  gap: 0;
+}
+.yomni-scope.yomni-settings-codex .atlas-segment .yomni-tabs-trigger {
+  min-height: 26px;
+  padding: 0 12px;
+  font-size: 12px;
+  color: var(--studio-sub);
+}
+.yomni-scope.yomni-settings-codex .atlas-segment .yomni-tabs-active-label {
+  font-weight: 550;
+  color: var(--studio-ink);
+}
+.yomni-scope.yomni-settings-codex .atlas-segment .yomni-tabs-indicator {
+  background: var(--studio-float);
+  border-radius: 7px;
+  box-shadow:
+    0 1px 5px #070a1814,
+    inset 0 0 0 1px var(--studio-hair);
+}
+@media (pointer: coarse) {
+  .yomni-scope.yomni-settings-codex .atlas-segment .yomni-tabs-trigger,
+  .yomni-scope.yomni-settings-codex
+    .yomni-form-item-control
+    .yomni-select-trigger.yomni-select-trigger-compact {
+    min-height: 44px;
+  }
+}
