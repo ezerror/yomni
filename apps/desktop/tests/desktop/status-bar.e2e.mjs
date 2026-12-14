@@ -350,7 +350,12 @@ try {
     exact: true,
   });
   await expect(memoryOverview).toContainText("Yomni");
-  await expect(memoryOverview).toContainText("Agent");
+  // This fixture opens one terminal and no agent process.
+  await expect(memoryOverview).not.toContainText("Agent");
+  await expect(memoryOverview.locator(".yomni-resource-total strong")).toHaveText(
+    /\d+(?:[.,]\d+)?\s*(?:MB|GB)/,
+  );
+  await expect(memoryOverview.locator("circle[data-kind]")).toHaveCount(2);
   await expect(memoryOverview).toContainText("Terminal");
   const resourceGroups = resourceTable.locator("tbody");
   const application = resourceTable
