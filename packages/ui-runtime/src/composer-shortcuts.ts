@@ -6,12 +6,22 @@ import type {
 import type { ShortcutPreferences } from "@yomni/ui";
 
 export const composerShortcutKey = (accountKey: string, projectId: string) =>
-  JSON.stringify(["yomni.composer.connectors.v1", accountKey, projectId]);
+  JSON.stringify(["yomni.composer.connectors.v1", accountKey, projectId || "independent"]);
+
+// The first workspace of a projectless profile used an empty draft scope.
+// Both settings and chat now use the independent scope, keeping old pin orders.
+function legacyKey(key: string) {
+  const [namespace, account, scope] = JSON.parse(key);
+  return scope === "independent" ? JSON.stringify([namespace, account, ""]) : null;
+}
 const eventName = "yomni.composer-shortcuts-changed";
 
 function stored(key: string): ShortcutPreferences | null {
   try {
-    const value = JSON.parse(localStorage.getItem(key) ?? "null");
+    const legacy = legacyKey(key);
+    const value = JSON.parse(
+      localStorage.getItem(key) ?? (legacy && localStorage.getItem(legacy)) ?? "null",
+    );
     const ids = (v: unknown): v is string[] =>
       Array.isArray(v) && v.every((x) => typeof x === "string");
     if (ids(value?.order) && ids(value?.pins)) return value;
@@ -97,8 +107,10 @@ export function useComposerShortcuts(
   }, [key]);
   function save(value: ShortcutPreferences | null) {
     try {
+      const legacy = legacyKey(key);
       if (value) localStorage.setItem(key, JSON.stringify(value));
       else localStorage.removeItem(key);
+      if (legacy) localStorage.removeItem(legacy);
       window.dispatchEvent(new CustomEvent(eventName, { detail: { key } }));
       return true;
     } catch {

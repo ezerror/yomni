@@ -224,6 +224,23 @@ test("owns durable projectless history, concurrent deduplication and preferences
   ).toBe(false);
 });
 
+test("timed quiet mode resumes delivery without resetting event filters", async () => {
+  const f = await fixture();
+  const { preferences } = await f.ui().snapshot();
+  await f.ui().preferences({
+    ...preferences,
+    doNotDisturb: true,
+    quietUntil: Date.now() + 80,
+    mutedKinds: ["question"],
+  });
+  await expect
+    .poll(async () => (await f.ui().snapshot()).preferences.doNotDisturb)
+    .toBe(false);
+  const resumed = (await f.ui().snapshot()).preferences;
+  expect(resumed.quietUntil).toBeUndefined();
+  expect(resumed.mutedKinds).toEqual(["question"]);
+});
+
 test("invokes source-owned actions through a clone service and reports stopped sources", async () => {
   const f = await fixture(),
     sessionId = "00000000-0000-4000-8000-000000000001";
