@@ -3,9 +3,20 @@
   gap: 12px;
   grid-template-columns: minmax(0, 1fr);
 }
-.composer-connector-fields .yomni-select-trigger {
-  min-width: 0;
-  max-width: 100%;
+.composer-connector-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+  max-block-size: min(35vh, 260px);
+  overflow: auto;
+}
+.composer-connector-actions .yomni-button[type] {
+  justify-content: start;
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  height: auto;
+  min-height: 29px;
 }
 .composer-connector-dialog [role="status"] {
   color: var(--yomni-muted);

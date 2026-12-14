@@ -1,22 +1,18 @@
 .yomni-popover-morph.yomni-resource-manager {
-  --resource-inset: 12px;
+  --resource-inset: 15px;
   --resource-divider: color-mix(
     in srgb,
     var(--yomni-line) 75%,
     var(--yomni-page)
   );
-  --resource-application: var(--yomni-accent);
-  --resource-agent: color-mix(in srgb, var(--yomni-ink) 75%, var(--yomni-page));
-  --resource-terminal: color-mix(
+  --resource-application: color-mix(
     in srgb,
-    var(--yomni-ink) 45%,
-    var(--yomni-page)
+    var(--yomni-accent) 65%,
+    var(--yomni-ink)
   );
-  --resource-process: color-mix(
-    in srgb,
-    var(--yomni-ink) 25%,
-    var(--yomni-page)
-  );
+  --resource-agent: color-mix(in srgb, #2ab59f 82%, var(--yomni-ink));
+  --resource-terminal: color-mix(in srgb, #e6a444 82%, var(--yomni-ink));
+  --resource-process: var(--yomni-muted);
   width: min(356px, calc(100vw - 16px));
   min-width: 0;
   color: var(--yomni-ink);
@@ -35,11 +31,11 @@
   flex: none;
   align-items: center;
   gap: 8px;
-  padding: 4px var(--resource-inset);
+  padding: 7px var(--resource-inset);
 }
 
 .yomni-resource-manager header {
-  min-height: 36px;
+  min-height: 28px;
 }
 
 .yomni-resource-manager header > h2 {
@@ -80,28 +76,56 @@
 
 .yomni-resource-memory {
   flex: none;
-  margin: 0 var(--resource-inset) 6px;
-  padding: 8px 10px;
-  border-radius: 7px;
-  background: color-mix(in srgb, var(--yomni-soft) 78%, var(--yomni-page));
-}
-
-.yomni-resource-memory-bar {
   display: flex;
-  height: 4px;
-  gap: 2px;
-  margin-block-start: 7px;
-  border-radius: 3px;
-  background: var(--yomni-page);
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 4px var(--resource-inset) 10px;
+  padding: 12px;
+  border: 1px solid var(--resource-divider);
+  border-radius: 12px;
+  background: linear-gradient(
+    115deg,
+    color-mix(in srgb, var(--resource-application) 8%, transparent),
+    transparent 70%
+  );
+  font-variant-numeric: tabular-nums;
+  color: var(--yomni-muted);
+  font-size: 11px;
 }
-
-.yomni-resource-memory-bar > span {
-  flex-basis: 0;
-  min-inline-size: 0;
-  border-radius: inherit;
-  background: var(--resource-color);
+.yomni-resource-total {
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
-
+.yomni-resource-total strong {
+  display: block;
+  font-size: 19px;
+  line-height: 1.3;
+  color: var(--yomni-ink);
+  font-weight: 550;
+}
+.yomni-resource-chart {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  color: var(--resource-application);
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+.yomni-resource-chart svg:first-child:not(:only-child) {
+  position: absolute;
+  inset: 0;
+  transform: rotate(-90deg);
+  fill: none;
+  stroke-width: 4;
+}
+.yomni-resource-chart circle {
+  stroke: var(--resource-color);
+}
 .yomni-resource-memory [data-kind="application"] {
   --resource-color: var(--resource-application);
 }
@@ -120,11 +144,15 @@
 
 .yomni-resource-memory dl {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 68px), 1fr));
-  gap: 6px 8px;
+  gap: 4px;
   margin: 0;
 }
-
+.yomni-resource-memory dl > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+}
 .yomni-resource-memory dt {
   display: flex;
   align-items: center;
@@ -133,7 +161,7 @@
   font-size: 11px;
 }
 
-.yomni-resource-memory dt::before {
+.yomni-resource-memory [data-kind] dt::before {
   width: 6px;
   height: 6px;
   flex: none;
@@ -143,9 +171,9 @@
 }
 
 .yomni-resource-memory dd {
-  margin: 2px 0 0;
-  margin-inline-start: 10px;
-  font-size: 14px;
+  margin: 0;
+  color: var(--yomni-ink);
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
   font-weight: 600;
   line-height: 1.3;
@@ -179,7 +207,7 @@
 
 .yomni-resource-rows th,
 .yomni-resource-rows td {
-  height: 28px;
+  height: 32px;
   padding: 0 5px;
 }
 

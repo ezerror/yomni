@@ -59,6 +59,15 @@ export function SearchSettings() {
               options={searchEngines.map((id) => ({
                 value: id,
                 label: engineNames[id],
+                icon: (
+                  <img
+                    alt=""
+                    src={
+                      "engine-logos/" + id + (id === "bing" ? ".svg" : ".png")
+                    }
+                    draggable={false}
+                  />
+                ),
               }))}
               onToggle={(value, checked) => {
                 const id = searchEngines.find((engine) => engine === value);

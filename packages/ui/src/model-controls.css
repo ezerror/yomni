@@ -1020,6 +1020,10 @@
   font-variant-numeric: tabular-nums;
 }
 
+.yomni-usage-popover.yomni-status-bar-compact-card {
+  --status-card-limit: 464px;
+}
+
 .yomni-usage-popover.yomni-status-bar-compact-card .yomni-usage-body {
   grid-template-columns: minmax(0, 1fr);
   gap: 0;
@@ -1041,8 +1045,8 @@
 }
 
 .yomni-status-bar-compact-card :is(.yomni-usage-quotas, .yomni-usage-today) {
-  gap: 6px;
-  padding: 8px var(--yomni-status-bar-card-gutter);
+  gap: 13px;
+  padding: 12px var(--yomni-status-bar-card-gutter) 15px;
   border-radius: 0;
   background: transparent;
 }
@@ -1051,12 +1055,16 @@
   border-block-start: 1px solid var(--yomni-line);
 }
 
+.yomni-status-bar-compact-card .yomni-account-quota-row {
+  gap: 7px;
+}
+
 .yomni-status-bar-compact-card .yomni-usage-account {
-  gap: 6px;
+  gap: 10px;
 }
 
 .yomni-status-bar-compact-card .yomni-usage-account + .yomni-usage-account {
-  padding-block-start: 6px;
+  padding-block-start: 13px;
 }
 
 .yomni-status-bar-compact-card .yomni-usage-account > header {
@@ -1087,7 +1095,7 @@
 }
 
 .yomni-status-bar-compact-card .yomni-usage-today-content:not([hidden]) {
-  gap: 7px;
+  gap: 11px;
 }
 
 .yomni-status-bar-compact-card .yomni-usage-total dd {
@@ -1111,7 +1119,7 @@
 }
 
 .yomni-status-bar-compact-card .yomni-usage-token-breakdown {
-  gap: 4px 8px;
+  gap: 8px 14px;
   overflow-wrap: anywhere;
 }
 

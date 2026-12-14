@@ -17,6 +17,9 @@ export function ConnectorIcon({
       className={`connector-logo${brand ? " connector-logo-brand" : ""}${large ? " connector-logo-large" : ""}`}
       aria-hidden="true"
       data-brand={brand ? definitionId : undefined}
+      data-symbol={
+        !brand && icon && !icon.startsWith("data:") ? icon : undefined
+      }
     >
       <ConnectorBrandIcon
         definitionId={definitionId}

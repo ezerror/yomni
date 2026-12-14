@@ -1,4 +1,8 @@
 {
+  "icon": "puzzle",
+  "locales": {
+    "zh-CN": { "name": "插件管理", "description": "管理已安装的插件与技能。" }
+  },
   "title": "Plugin manager",
   "category": "system",
   "permissions": [

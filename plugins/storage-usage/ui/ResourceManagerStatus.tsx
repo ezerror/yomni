@@ -346,7 +346,7 @@ export function ResourceManagerStatus({
   const memoryTotals = snapshot
     ? Object.entries(memoryCategories).flatMap(([kind, label]) => {
         const rows = snapshot.processes.filter((row) => row.kind === kind);
-        if (kind === "process" && rows.length === 0) return [];
+        if (kind !== "application" && rows.length === 0) return [];
         const bytes =
           kind === "application"
             ? snapshot.application.memoryBytes
@@ -354,9 +354,9 @@ export function ResourceManagerStatus({
         return [{ kind, label, bytes }];
       })
     : [];
-  const totalMemory = memoryTotals.reduce(
-    (total, { bytes }) => total + (bytes ?? 0),
-    0,
+  const totalMemory = memoryTotals.reduce<number | undefined>(
+    (sum, { bytes }) => (bytes === undefined ? sum : (sum ?? 0) + bytes),
+    undefined,
   );
   const changeOpen = (next: boolean) => {
     // The popover retains the panel while its exit animation finishes.
@@ -577,7 +577,7 @@ export function ResourceManagerStatus({
         onOpenChange={changeOpen}
         anchor={anchor}
         placement="above-end"
-        className="yomni-resource-manager"
+        className="yomni-resource-manager yomni-status-bar-surface"
       >
         <section
           ref={dialog}
@@ -641,30 +641,63 @@ export function ResourceManagerStatus({
                     role="group"
                     aria-label={text("Measured memory")}
                   >
-                    <dl>
-                      {memoryTotals.map(({ kind, label, bytes }) => (
-                        <div key={kind} data-kind={kind}>
-                          <dt>{text(label)}</dt>
-                          <dd
-                            data-unmeasured={bytes === undefined || undefined}
-                          >
-                            {memory(bytes)}
-                          </dd>
-                        </div>
-                      ))}
-                    </dl>
-                    <div className="yomni-resource-memory-bar" aria-hidden>
-                      {memoryTotals.map(
-                        ({ kind, bytes }) =>
-                          !!bytes && (
-                            <span
-                              key={kind}
-                              data-kind={kind}
-                              style={{ flexGrow: bytes / totalMemory }}
-                            />
-                          ),
-                      )}
+                    <div className="yomni-resource-total">
+                      <div className="yomni-resource-chart" aria-hidden>
+                        {totalMemory && memoryTotals.length > 1 ? (
+                          <svg viewBox="0 0 44 44">
+                            {memoryTotals.map(({ kind, bytes }, index) => {
+                              const offset = memoryTotals
+                                .slice(0, index)
+                                .reduce(
+                                  (sum, row) => sum + (row.bytes ?? 0),
+                                  0,
+                                );
+                              const share = (100 * (bytes ?? 0)) / totalMemory;
+                              return (
+                                share > 0 && (
+                                  <circle
+                                    key={kind}
+                                    data-kind={kind}
+                                    cx="22"
+                                    cy="22"
+                                    r="19"
+                                    pathLength="100"
+                                    strokeDasharray={share + " 100"}
+                                    strokeDashoffset={
+                                      (-100 * offset) / totalMemory
+                                    }
+                                  />
+                                )
+                              );
+                            })}
+                          </svg>
+                        ) : null}
+                        <Layers size={17} />
+                      </div>
+                      <div>
+                        <span>{text("Measured memory")}</span>
+                        <strong>{memory(totalMemory)}</strong>
+                      </div>
                     </div>
+                    <dl>
+                      {memoryTotals.length === 1 ? (
+                        <div>
+                          <dt>{text("CPU")}</dt>
+                          <dd>{cpu(snapshot.application.cpuPercent)}</dd>
+                        </div>
+                      ) : (
+                        memoryTotals.map(({ kind, label, bytes }) => (
+                          <div key={kind} data-kind={kind}>
+                            <dt>{text(label)}</dt>
+                            <dd
+                              data-unmeasured={bytes === undefined || undefined}
+                            >
+                              {memory(bytes)}
+                            </dd>
+                          </div>
+                        ))
+                      )}
+                    </dl>
                   </div>
                   {renderTable(snapshot.processes, snapshot.application)}
                 </>

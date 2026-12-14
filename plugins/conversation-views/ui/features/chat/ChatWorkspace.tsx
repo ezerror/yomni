@@ -3906,7 +3906,15 @@ export function ChatWorkspace({
                   sessionId={workspaceSessionId}
                   preferenceKey={composerShortcutKey(accountKey, projectId)}
                   manage={onOpenConnectors}
-                  insert={(text) => setInput(input ? input + "\n" + text : text)}
+                  insert={(update) => {
+                    setInput(update(input));
+                    setComposerCollapsed(false);
+                    requestAnimationFrame(() => {
+                      const field = composerRef.current?.querySelector<HTMLTextAreaElement>("textarea:not([data-editor-active=false] *)");
+                      field?.focus({ preventScroll: true });
+                      field?.setSelectionRange(field.value.length, field.value.length);
+                    });
+                  }}
                 />}
               preparationRef={composerPreparation}
               restored={{ sessionId: restoredSessionId, contribution: restoredComposer }}

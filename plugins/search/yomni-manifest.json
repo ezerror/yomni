@@ -1,4 +1,5 @@
 {
+  "icon": "search",
   "title": "Search",
   "workspaceTargets": ["local", "ssh"],
   "author": "Yomni",

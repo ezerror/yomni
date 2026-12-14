@@ -79,9 +79,14 @@
 .yomni-status-bar-compact-card[role="dialog"] {
   --yomni-status-bar-card-gutter: 14px;
   box-sizing: border-box;
-  inline-size: min(302px, calc(100vw - 24px));
+  inline-size: min(324px, calc(100vw - 24px));
   min-inline-size: 0;
-  max-block-size: min(360px, var(--radix-popover-content-available-height, calc(100dvh - 44px)));
+  max-block-size: min(var(--status-card-limit, 360px), var(--radix-popover-content-available-height, calc(100dvh - 44px)));
+}
+
+.yomni-popover-morph.yomni-status-bar-surface[popover],
+.yomni-menu-popover.yomni-status-bar-compact-card[popover],
+.yomni-status-bar-compact-card[role="dialog"] {
   border-radius: 15px;
   border: 1px solid var(--yomni-line);
   background:

@@ -10,8 +10,9 @@ import {
 } from "@yomni/plugin-sdk/application-clients";
 import { ConnectorBrandIcon, WorkspaceShortcuts } from "@yomni/ui";
 import { Dialog } from "@yomni/ui/dialog";
-import { Button, Input, Select } from "@yomni/ui/primitives";
-import { Plus, Settings2 } from "@yomni/ui/icons";
+import { Button, Input } from "@yomni/ui/primitives";
+import { connectorActions, connectorDraft } from "./connector-actions";
+import { Settings2 } from "@yomni/ui/icons";
 import "./composer-project-tools.css";
 
 type Entry = ReturnType<typeof composerConnectorDirectory>[number];
@@ -32,7 +33,7 @@ export function ComposerProjectTools({
   preferenceKey: string;
   projectId: string | undefined;
   sessionId: string | undefined;
-  insert: (text: string) => void;
+  insert: (update: (input: string) => string) => void;
   manage: (page?: string) => void;
 }) {
   const { i18n } = useTranslation("core");
@@ -40,7 +41,6 @@ export function ComposerProjectTools({
   const [entries, setEntries] = useState<Entry[]>([]);
   const { preferences, save } = useComposerShortcuts(preferenceKey, entries);
   const [active, setActive] = useState("");
-  const [tool, setTool] = useState("");
   const [query, setQuery] = useState("");
   const [failed, setFailed] = useState(false);
   const scope = useMemo(
@@ -74,30 +74,54 @@ export function ComposerProjectTools({
       stop();
     };
   }, [connectors, scope, zh, preferenceKey]);
-  const items = useMemo(
-    () =>
-      entries.map((entry) => ({
-        ...entry,
-        configured: !!entry.instance,
-        icon: ({ size }: { size?: number }) => mark(entry.brand, size),
-        run: () => {
-          setTool("");
-          setQuery("");
-          setActive(entry.id);
-        },
-      })),
-    [entries],
-  );
+  function ready({ instance }: Entry) {
+    return (
+      !failed &&
+      !!instance?.enabled &&
+      instance.authState !== "signed-out" &&
+      (instance.state === "connected" || instance.onDemand) &&
+      instance.tools.length > 0
+    );
+  }
+  function stage(entry: Entry, action?: string) {
+    setActive("");
+    insert((input) =>
+      connectorDraft(
+        input,
+        entry.label,
+        zh,
+        action,
+        connectorActions(entry.label, entry.instance?.tools ?? [], zh).map(
+          ({ label }) => label,
+        ),
+      ),
+    );
+  }
+  const items = entries.map((entry) => {
+    const open = () => {
+      setQuery("");
+      setActive(entry.id);
+    };
+    return {
+      ...entry,
+      configured: !!entry.instance,
+      icon: ({ size }: { size?: number }) => mark(entry.brand, size),
+      ...(ready(entry)
+        ? { run: () => stage(entry), chooseAction: open }
+        : { run: open }),
+    };
+  });
   const entry = entries.find((e) => e.id === active);
   const instance = entry?.instance;
-  const tools = instance?.tools ?? [];
-  const usable =
-    !failed &&
-    instance?.enabled &&
-    instance.authState !== "signed-out" &&
-    (instance.state === "connected" || instance.onDemand) &&
-    tools.length > 0;
-  const chosen = tools.includes(tool) ? tool : tools[0];
+  const usable = entry && ready(entry);
+  const actions = usable
+    ? connectorActions(entry.label, instance?.tools ?? [], zh).filter(
+        ({ name, label }) =>
+          (label + " " + name)
+            .toLowerCase()
+            .includes(query.trim().toLowerCase()),
+      )
+    : [];
   function configure() {
     setActive("");
     manage(
@@ -107,15 +131,6 @@ export function ComposerProjectTools({
           ? "add:" + entry.id
           : undefined,
     );
-  }
-  function stage() {
-    if (!entry || !usable || !chosen) return;
-    // Use the exact human-readable tool title provided by the MCP catalog.
-    const title = entry.label + " / " + chosen;
-    insert(
-      (zh ? "使用「" + title + "」：" : "Use “" + title + "”: ") + query.trim(),
-    );
-    setActive("");
   }
   if (failed && !items.length)
     return (
@@ -151,12 +166,7 @@ export function ComposerProjectTools({
             ) : undefined
           }
           footer={
-            usable ? (
-              <Button size="small" onClick={stage}>
-                <Plus size={14} />
-                {zh ? "加入草稿" : "Add to draft"}
-              </Button>
-            ) : (
+            usable ? undefined : (
               <Button size="small" onClick={configure}>
                 {instance
                   ? zh
@@ -171,20 +181,29 @@ export function ComposerProjectTools({
         >
           {usable ? (
             <div className="composer-connector-fields">
-              <Select
-                label={zh ? "MCP 工具" : "MCP tool"}
-                value={chosen ?? ""}
-                options={tools.map((name) => ({ label: name, value: name }))}
-                onValueChange={setTool}
-              />
               <Input
-                label={zh ? "链接或任务" : "Link or task"}
-                placeholder={
-                  zh ? "粘贴链接或描述任务" : "Paste a link or describe a task"
-                }
+                label={zh ? "指定操作" : "Choose action"}
+                placeholder={zh ? "搜索操作" : "Search actions"}
                 value={query}
                 onChange={setQuery}
               />
+              <div className="composer-connector-actions">
+                {actions.map(({ name, label }) => (
+                  <Button
+                    key={name}
+                    variant="quiet"
+                    size="small"
+                    onClick={() => stage(entry, label)}
+                  >
+                    {label}
+                  </Button>
+                ))}
+                {!actions.length && (
+                  <div role="status">
+                    {zh ? "没有匹配的操作" : "No matching actions"}
+                  </div>
+                )}
+              </div>
             </div>
           ) : (
             <div role="status">
@@ -194,8 +213,8 @@ export function ComposerProjectTools({
                   : "Could not load tools. Check the connection."
                 : !instance
                   ? zh
-                    ? "连接后可选择工具并加入当前草稿。"
-                    : "Connect to choose tools for this draft."
+                    ? "连接后即可在对话中使用此服务。"
+                    : "Connect to use this service in chat."
                   : !instance.enabled
                     ? zh
                       ? "请先在连接设置中启用此服务。"

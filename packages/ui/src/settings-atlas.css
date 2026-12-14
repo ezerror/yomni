@@ -619,6 +619,20 @@
   font-weight: 600;
   color: color-mix(in srgb, var(--t) 66%, var(--studio-ink));
 }
+.atlas-engines i[data-logo] {
+  background: color-mix(in srgb, var(--studio-ink) 4%, var(--studio-surface));
+  flex: none;
+}
+.atlas-engines i[data-logo] img {
+  display: block;
+  width: 19px;
+  height: 19px;
+  object-fit: contain;
+  border-radius: 4px;
+}
+.atlas-engines i[data-logo] svg {
+  margin: 0;
+}
 .atlas-wall1 {
   background:
     radial-gradient(ellipse at 17% 95%, #fff9ee 0 26%, transparent 27%),

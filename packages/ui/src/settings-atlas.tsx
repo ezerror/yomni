@@ -219,7 +219,7 @@ export function SettingsChoices({
   label,
   disabled,
 }: {
-  options: readonly { value: string; label: string }[];
+  options: readonly { value: string; label: string; icon?: ReactNode }[];
   selected: readonly string[];
   onToggle: (value: string, next: boolean) => void;
   label: string;
@@ -227,7 +227,7 @@ export function SettingsChoices({
 }) {
   return (
     <div className="atlas-engines" role="group" aria-label={label}>
-      {options.map(({ value, label: name }) => {
+      {options.map(({ value, label: name, icon }) => {
         const checked = selected.includes(value);
         return (
           <button
@@ -237,7 +237,9 @@ export function SettingsChoices({
             onClick={() => onToggle(value, !checked)}
             key={value}
           >
-            <i aria-hidden>{name[0]}</i>
+            <i aria-hidden data-logo={icon ? true : undefined}>
+              {icon ?? name[0]}
+            </i>
             {name}
             {checked && <Check size={15} />}
           </button>

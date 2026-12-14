@@ -151,6 +151,24 @@
   color: var(--yomni-muted);
   overflow: hidden;
 }
+.connector-logo[data-symbol] {
+  --glyph: var(--yomni-accent);
+  color: color-mix(in srgb, var(--glyph) 70%, var(--yomni-ink));
+  background: linear-gradient(145deg,
+    color-mix(in srgb, var(--glyph) 20%, transparent),
+    color-mix(in srgb, var(--glyph) 7%, transparent));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--glyph) 12%, transparent);
+  border-radius: 11px;
+}
+.connector-logo:is([data-symbol="bot"],[data-symbol="terminal"],[data-symbol="workflow"]) { --glyph: #8279ec; }
+.connector-logo:is([data-symbol="user"],[data-symbol="brain"],[data-symbol="sparkles"]) { --glyph: #db689a; }
+.connector-logo:is([data-symbol="compass"],[data-symbol="folder"],[data-symbol="globe"],[data-symbol="search"]) { --glyph: #409bf2; }
+.connector-logo:is([data-symbol="book"],[data-symbol="bell"],[data-symbol="clock"],[data-symbol="puzzle"]) { --glyph: #e69a37; }
+.connector-logo:is([data-symbol="monitor"],[data-symbol="tasks"],[data-symbol="message"],[data-symbol="git-branch"]) { --glyph: #26b398; }
+.connector-logo:is([data-symbol="blocks"],[data-symbol="chart-column"]) { --glyph: #eb7751; }
+.connector-logo[data-symbol] svg {
+  fill: color-mix(in srgb, currentColor 12%, transparent);
+}
 .connector-logo-brand {
   background: transparent;
 }
