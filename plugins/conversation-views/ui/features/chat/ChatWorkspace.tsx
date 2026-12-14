@@ -1,4 +1,5 @@
 import { composerShortcutKey, useInputPreferences } from "@yomni/ui-runtime/preference-storage";
+import { composerInlineToken, visibleComposerText } from "@yomni/plugin-sdk/composer-ui";
 import { connectorTarget } from "./connector-actions";
 import { useComposerProjectTools } from "./ComposerProjectTools";
 import { YomniLogo } from "@yomni/ui/yomni-logo";
@@ -1671,12 +1672,12 @@ export function ChatWorkspace({
         }).catch((cause) => {
           if (!connectorTarget(reference)) throw cause;
           throw new Error(i18n.language.startsWith("zh")
-            ? "请检查「" + reference.title + "」的连接和操作，或移除标签后重试。"
-            : "Check the connection and action for “" + reference.title + "” or remove the tag and retry.");
+            ? "请检查「" + reference.title + "」的连接，或移除标签后重试。"
+            : "Check the connection for “" + reference.title + "” or remove the tag and retry.");
         });
         if (!result || Array.isArray(result) || !("text" in result))
           throw new Error(t("conversation.contextUnavailable"));
-        return result;
+        return connectorTarget(reference) ? { ...result, inlineToken: composerInlineToken(reference) } : result;
       },
       {
         unavailable: t("conversation.contextUnavailable"),
@@ -1911,7 +1912,7 @@ export function ChatWorkspace({
       : (override ?? input).replaceAll(composerSkillMarker, "");
     if (
       ((draft || !running) && !modelAvailable(profiles, selection)) ||
-      (!(override ?? input).trim() &&
+      (!(override ?? input).replace(/\uFFF9[^\uFFFB]*\uFFFB/g, "").trim() &&
         !attachments.length &&
         !references.some((ref) => !connectorTarget(ref)) &&
         !selectedSkill) ||
@@ -1952,7 +1953,7 @@ export function ChatWorkspace({
           id: `sending:${crypto.randomUUID()}`,
           role: "user",
           ...(sendingAgent ? { turnAgent: sendingAgent } : {}),
-          content,
+          content: visibleComposerText(content),
           createdAt: new Date().toISOString(),
           ...(sendingAttachments.length
             ? { attachments: sendingAttachments }
@@ -2594,15 +2595,6 @@ export function ChatWorkspace({
     preferenceKey: composerShortcutKey(accountKey, projectId),
     manage: (page) => onOpenConnectors?.(page),
     references,
-    change: (next) => {
-      void changeReferences(next);
-      setComposerCollapsed(false);
-      requestAnimationFrame(() => {
-        composerRef.current?.querySelector<HTMLElement>(
-          "textarea:not([data-editor-active=false] *), [contenteditable=true]:not([data-editor-active=false] *)",
-        )?.focus({ preventScroll: true });
-      });
-    },
   });
   const headerProject =
     centered && showComposerContextBar && !!renderConversationTabs && !activeMainPanel && !immersive;
@@ -3923,7 +3915,8 @@ export function ChatWorkspace({
                 </div>
               )}
             <ChatComposer
-              toolbarContext={projectTools.toolbar}
+              renderReferenceTools={projectTools.toolbar}
+              inlineChoices={projectTools.inlineChoices}
               describeReference={projectTools.describeReference}
               preparationRef={composerPreparation}
               restored={{ sessionId: restoredSessionId, contribution: restoredComposer }}

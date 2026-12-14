@@ -479,71 +479,67 @@ button:hover .yomni-folder-flap {
   background: color-mix(in srgb, var(--yomni-ink) 9%, transparent);
   box-shadow: inset 0 0 0 1px var(--yomni-line);
 }
-.yomni-draft-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-  padding: 9px 10px 2px;
-  max-block-size: 102px;
-  min-inline-size: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
-}
-.yomni-draft-tags:empty { display: none; }
-.yomni-draft-tag {
-  display: inline-flex;
-  align-items: center;
-  min-inline-size: 0;
-  max-inline-size: min(100%, 260px);
-  box-sizing: border-box;
-  border: 1px solid var(--yomni-line);
-  border-radius: 9px;
-  padding: 2px;
-  background: linear-gradient(115deg, color-mix(in srgb, var(--yomni-ink) 5%, transparent), transparent), var(--yomni-page);
-  color: var(--yomni-ink);
-  font-size: 12px;
-  line-height: 16px;
-}
-.yomni-draft-tag .yomni-draft-tag-main,
-.yomni-draft-tag .yomni-button.yomni-control-button[type] {
-  --button-height: 21px;
-  display: inline-flex;
-  align-items: center;
-  min-height: 21px;
-  height: 21px;
+
+.yomni-inline-choices {
   min-width: 0;
-  gap: 6px;
-  padding: 0 5px;
-  border-radius: 6px;
-  font: inherit;
+  padding: 4px 0;
 }
-.yomni-draft-tag .yomni-icon-button.yomni-button.yomni-control-button[type] {
-  flex: none;
-  width: 21px;
-  padding: 0;
+.yomni-inline-choices > div {
+  padding: 6px 9px 4px;
+  font-size: 11px;
   color: var(--yomni-muted);
 }
-.yomni-draft-tag .yomni-icon-button.yomni-button.yomni-control-button[type]:hover { color: var(--yomni-ink); }
-.yomni-draft-tag-main > :is(span:not(.yomni-draft-mark), small) {
-  overflow: hidden;
+.yomni-inline-choices .yomni-button.yomni-control-button[type] {
+  justify-content: start;
+  min-width: 0;
+  min-height: 30px;
+  height: 30px;
+  width: 100%;
+  padding: 0 9px;
+  gap: 8px;
+  font-size: 13px;
+  border-radius: 8px;
+}
+.yomni-inline-choices button > :is(svg, img) {flex: none;}
+.yomni-inline-choices button > svg:last-child {margin-inline-start:auto;}
+.yomni-inline-choices button > :is(span,small) {
   white-space: nowrap;
   text-overflow: ellipsis;
+  overflow: hidden;
 }
-.yomni-draft-tag-main > :is(small, svg) { color: var(--yomni-muted); font-size: 11px; }
-.yomni-draft-mark {
-  position: relative;
-  flex: none;
+.yomni-inline-choices button > span {max-width: 55%; flex: none;}
+.yomni-inline-choices button > small {font: inherit; color: var(--yomni-muted);}
+.yomni-inline-reference {
   display: inline-flex;
+  align-items: center;
+  vertical-align: baseline;
+  gap: .27em;
+  margin-inline: .12em;
+  font-weight: 550;
+  line-height: inherit;
+  color: var(--yomni-accent-text, color-mix(in srgb, var(--yomni-accent) 56%, var(--yomni-ink)));
+  white-space: nowrap;
+  user-select: all;
+  cursor: text;
 }
-.yomni-draft-mark::after {
-  content: "";
-  position: absolute;
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: var(--yomni-success, var(--yomni-ink));
-  box-shadow: 0 0 0 1px var(--yomni-page);
-  inset: auto -2px -1px auto;
+.yomni-inline-content,
+.yomni-inline-reference > span:first-child {
+  gap: .27em;
+  display: inline-flex;
+  align-self: center;
+  align-items: center;
+  line-height: 1;
 }
-.yomni-draft-tag[data-status="attention"] .yomni-draft-mark::after { background: var(--yomni-warning, var(--yomni-muted)); }
+.yomni-inline-content[data-unavailable] {
+  text-decoration: underline dotted var(--yomni-muted);
+  text-underline-offset: 3px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .yomni-inline-reference[data-new] {
+    animation: yomni-inline-enter calc(190ms * var(--yomni-motion-time-scale, 1)) cubic-bezier(.16,1,.3,1);
+  }
+  @keyframes yomni-inline-enter {
+    from {opacity: 0; transform: translateY(2px) scale(.96);}
+    to {opacity: 1; transform: none;}
+  }
+}

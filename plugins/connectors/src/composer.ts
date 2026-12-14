@@ -26,7 +26,6 @@ export function connectorMentions(
     requiredPermissions: ["yomni.connectors.read"],
     async search(request, context) {
       const query = request.query.trim().toLowerCase();
-      if (!query) return { items: [] };
       const rows = await list(context);
       return {
         items: rows
@@ -47,22 +46,14 @@ export function connectorMentions(
       const row =
         ref && (await list(context)).find((item) => item.id === ref.instance);
       const zh = request.locale.startsWith("zh");
-      if (
-        !ref ||
-        !row ||
-        !canReferenceConnector(row) ||
-        (ref.tool && !row.tools.includes(ref.tool))
-      )
+      if (!ref || !row || !canReferenceConnector(row))
         throw new Error(
           zh
-            ? "连接器或操作不可用，请检查连接或移除标签。"
+            ? "连接器不可用，请检查连接或移除标签。"
             : "Check the connection or remove the unavailable tag.",
         );
-      const target = ref.tool ? row.name + " / " + ref.tool : row.name;
       return {
-        text: zh
-          ? "本轮请使用连接器「" + target + "」。"
-          : "Use the “" + target + "” connector for this turn.",
+        text: "@" + row.name,
         truncated: false,
       };
     },

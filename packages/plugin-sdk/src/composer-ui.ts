@@ -9,6 +9,10 @@ import type {
   NativeComposerDraftBinding,
 } from "@yomni/contracts";
 export type ComposerSkill = { id: string; name: string };
+// Draft-only delimiters keep literal mentions distinct from bound references.
+export const composerInlineToken = (ref: ComposerContextReference) =>
+  "\uFFF9@" + ref.title.replace(/[\uFFF9\uFFFB\r\n]/g, " ") + "\uFFFB";
+export const visibleComposerText = (input: string) => input.replace(/[\uFFF9\uFFFB]/g, "");
 export const composerSkillMarker = "\uFFFC";
 export type ComposerTurnAgent = NonNullable<ChatMessage["turnAgent"]>;
 export type ComposerDraft = {
@@ -261,11 +265,14 @@ export interface ChatComposerProps {
   readonly describeReference?: (reference: ComposerContextReference) => {
     icon: import("react").ReactNode;
     label: string;
-    detail?: string | undefined;
     status?: string | undefined;
-    requiresPrompt?: boolean;
-    edit?: (() => void) | undefined;
   } | undefined;
+  readonly inlineChoices?: readonly {
+    reference: ComposerContextReference;
+    icon: import("react").ReactNode;
+    detail: string;
+  }[];
+  readonly renderReferenceTools?: (select: (ref: ComposerContextReference) => void) => import("react").ReactNode;
   readonly launchApprovalMode?: import("@yomni/contracts").ApprovalMode | undefined;
   /** Native conversation settings can bind an unsent draft and track writes before send. */
   readonly modeSettings?: {

@@ -311,7 +311,6 @@ export interface WorkspaceShortcut {
   configured?: boolean;
   icon: import("react").ComponentType<{ size?: number }>;
   run: () => void;
-  chooseAction?: () => void;
   selected?: boolean | undefined;
 }
 export interface ShortcutPreferences {
@@ -363,7 +362,6 @@ export function WorkspaceShortcuts(
     : ordered.filter(
         (item, i) => i < 4 || item.configured || pins.includes(item.id),
       );
-  const choices = ordered.filter((item) => item.chooseAction);
   const others = ordered.filter((item) => !quick.includes(item));
   const action = ({ label, icon, run, selected }: WorkspaceShortcut) => ({
     ...(selected ? { checked: true } : {}),
@@ -442,19 +440,6 @@ export function WorkspaceShortcuts(
                   label: zh ? "更多连接器" : "More connectors",
                   icon: LayoutGrid,
                   children: others.map(action),
-                },
-              ]
-            : []),
-          ...(choices.length
-            ? [
-                {
-                  label: zh ? "指定操作" : "Choose action",
-                  icon: List,
-                  children: choices.map(({ label, icon, chooseAction }) => ({
-                    label,
-                    icon,
-                    onSelect: () => chooseAction?.(),
-                  })),
                 },
               ]
             : []),

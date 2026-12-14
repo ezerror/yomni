@@ -96,8 +96,8 @@ export interface McpInstallResult {
 
 /** Stable draft identity. Display names and tool availability may change between turns. */
 export const CONNECTOR_MENTION = "yomni.connectors.mention";
-export function connectorResourceId(instance: string, tool?: string) {
-  return JSON.stringify(tool ? [instance, tool] : [instance]);
+export function connectorResourceId(instance: string) {
+  return JSON.stringify([instance]);
 }
 export function readConnectorResource(id: string) {
   try {
@@ -109,7 +109,6 @@ export function readConnectorResource(id: string) {
     ) {
       return {
         instance: parts[0] as string,
-        tool: parts[1] as string | undefined,
       };
     }
   } catch {

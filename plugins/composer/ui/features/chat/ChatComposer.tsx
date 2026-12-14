@@ -5,7 +5,8 @@ import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-cont
 import { domainProjectId } from "../../app/project-scope";
 import { useStableEvent } from "./useStableEvent";
 import { Button, IconButton } from "@yomni/ui/primitives";
-import { DraftTags, FileTypeIcon } from "@yomni/ui";
+import { createPortal } from "react-dom";
+import { InlineReferenceList, FileTypeIcon } from "@yomni/ui";
 import { Tooltip } from "@yomni/ui/tooltip";
 import {
   ChatAttachments,
@@ -19,7 +20,7 @@ import {
   ComposerModeIndicator,
   useActionBarLayoutMenu,
 } from "@yomni/ui/chat";
-import { useEffect, useRef, useState, type MouseEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
 import {
   Bot, AtSign,
   ArrowUp,
@@ -52,7 +53,7 @@ import { ComposerModeSettings } from "./ComposerModeSettings";
 import { ComposerMentions, type MentionNavigation } from "./ComposerMentions";
 import { modelAvailable } from "./model-availability";
 import { ComposerRunPanel, type RunPanelActivity } from "./ComposerRunPanel";
-import { composerSkillMarker as skillMarker } from "@yomni/plugin-sdk/composer-ui";
+import { composerInlineToken, composerSkillMarker as skillMarker } from "@yomni/plugin-sdk/composer-ui";
 import { ScheduleMessageAction } from "./ScheduleMessageAction";
 
 const clipboardExtension: Readonly<Record<string, string>> = {
@@ -73,6 +74,7 @@ const clipboardExtension: Readonly<Record<string, string>> = {
 
 function richText(node: Node): string {
   if (node.nodeType === Node.TEXT_NODE) return node.textContent ?? "";
+  if (node instanceof HTMLElement && node.dataset.composerInline) return node.dataset.composerInline;
   if (node instanceof HTMLElement && node.dataset.composerSkill)
     return skillMarker;
   if (node.nodeName === "BR") return "\n";
@@ -141,33 +143,42 @@ function placeComposerCaret(root: HTMLElement, position: number): void {
   else placeRichCaret(root, position);
 }
 
+type InlineSlot = { token: string; element: HTMLSpanElement };
 function renderRichInput(
-  root: HTMLElement,
-  value: string,
+  root: HTMLElement, value: string, tokens: readonly string[],
   skill?: { id: string; name: string },
-): void {
-  if (
-    readRichInput(root) === value &&
-    root
-      .querySelector("[data-composer-skill]")
-      ?.getAttribute("data-composer-skill") === (skill?.id ?? null)
-  )
-    return;
+): InlineSlot[] | undefined {
+  const current = Array.from(root.querySelectorAll<HTMLElement>("[data-composer-inline]"));
+  if (readRichInput(root) === value &&
+      root.querySelector<HTMLElement>("[data-composer-skill]")?.dataset.composerSkill === skill?.id &&
+      current.length === tokens.length &&
+      current.every(node => tokens.includes(node.dataset.composerInline!))) return;
   const oldCaret = richSelection(root).start;
+  const slots: InlineSlot[] = [];
   root.replaceChildren();
-  for (const [index, part] of value.split(skillMarker).entries()) {
-    if (index) {
+  for (const part of value.split(/(\uFFFC|\uFFF9[^\uFFFB]*\uFFFB)/g)) {
+    if (!part) continue;
+    if (part === skillMarker && skill) {
       const token = document.createElement("span");
       token.className = "composer-inline-skill";
       token.contentEditable = "false";
-      token.dataset.composerSkill = skill?.id ?? "";
-      token.textContent = skill?.name ?? "";
+      token.dataset.composerSkill = skill.id;
+      token.textContent = skill.name;
       root.append(token);
-    }
-    if (part) root.append(document.createTextNode(part));
+    } else if (tokens.includes(part)) {
+      const token = document.createElement("span");
+      token.className = "yomni-inline-reference";
+      token.contentEditable = "false";
+      token.dataset.composerInline = part;
+      if (!current.some(node => node.dataset.composerInline === part)) token.dataset.new = "";
+      const element = document.createElement("span");
+      token.append(element);
+      slots.push({token:part, element});
+      root.append(token);
+    } else root.append(document.createTextNode(part));
   }
-  if (document.activeElement === root)
-    placeRichCaret(root, Math.min(oldCaret, value.length));
+  if (root.ownerDocument.activeElement === root) placeRichCaret(root, Math.min(oldCaret, value.length));
+  return slots;
 }
 
 function uploadName(file: File, index: number): string {
@@ -180,6 +191,8 @@ import type { ChatComposerProps as Props } from "@yomni/plugin-sdk/composer-ui";
 export function ChatComposer({
   toolbarContext,
   describeReference,
+  renderReferenceTools,
+  inlineChoices = [],
   launchApprovalMode,
   modeSettings,
   showMetrics = true,
@@ -207,7 +220,7 @@ export function ChatComposer({
   runOutcome,
   compacting = false,
   input,
-  onInput,
+  onInput: updateInput,
   selection,
   selectionLocked = false,
   onSelection,
@@ -232,6 +245,23 @@ export function ChatComposer({
   const { services, scopedComposer, scopedPlugins, observePluginChanges } =
     useComposerServices();
   const { t, i18n } = useTranslation("core");
+  const ordinary: Array<Props["references"][number]> = [];
+  const inline = references.flatMap(ref => {
+    const info = describeReference?.(ref);
+    if (!info) { ordinary.push(ref); return []; }
+    return [{...info, ref, token:composerInlineToken(ref)}];
+  });
+  const rich = !!skill || inline.length > 0;
+  const [slots, setSlots] = useState<InlineSlot[]>([]);
+  const pendingCaret = useRef<number | null>(null);
+  const lastSelection = useRef<{start:number;end:number;value:string} | null>(null);
+  function onInput(next:string) {
+    if (inline.some(item => !next.includes(item.token))) {
+      onReferences(references.filter(ref => !describeReference?.(ref) || next.includes(composerInlineToken(ref))));
+      if (!skill && !inline.some(item => next.includes(item.token))) pendingCaret.current = textarea.current ? richSelection(textarea.current).start : next.length;
+    }
+    updateInput(next);
+  }
   const [caret, setCaret] = useState(input.length);
   const beforeCaret = input.slice(0, caret);
   const slashMatch = /(?:^|\s)\/([^\s/]*)$/.exec(beforeCaret);
@@ -289,9 +319,7 @@ export function ChatComposer({
     setMentionDismissed(null);setInviting(false);
   }, [input,sessionId,projectId,pending]);
   function handleMentionKey(event: React.KeyboardEvent) {
-    if (!input && event.key === "Backspace" && !event.nativeEvent.isComposing && !pending && !commandBusy && tags.length) {
-      if (!event.repeat) tags.at(-1)?.remove();
-    } else if (turnAgent && !input && event.key === "Backspace" && !pending && !event.nativeEvent.isComposing && !event.repeat) {
+    if (turnAgent && !input && event.key === "Backspace" && !pending && !event.nativeEvent.isComposing && !event.repeat) {
       onTurnAgent?.(undefined);
     } else if (mentionOpen && event.key === "Escape") {
       closeMentions();
@@ -664,10 +692,49 @@ export function ChatComposer({
     });
     return () => cancelAnimationFrame(frame);
   }, [autoFocus, focusRequest]);
-  useEffect(() => {
-    if (textarea.current instanceof HTMLDivElement)
-      renderRichInput(textarea.current, input, skill);
-  }, [input, skill?.id, skill?.name]);
+  function rememberSelection(editor: HTMLElement) {
+    const selection = editor instanceof HTMLTextAreaElement
+      ? {start: editor.selectionStart, end: editor.selectionEnd}
+      : richSelection(editor);
+    lastSelection.current = {...selection, value:input};
+    setCaret(selection.start);
+  }
+  function pickReference(ref: Props["references"][number], mentionStart?: number) {
+    if (pending || commandBusy || uploading) return;
+    if (utilityMenu.current) utilityMenu.current.open = false;
+    const entry = inline.find(item => item.ref.providerId === ref.providerId && item.ref.resourceId === ref.resourceId);
+    const selection = mentionStart !== undefined ? {start:mentionStart,end:caret} :
+      lastSelection.current?.value === input ? lastSelection.current : {start:input.length,end:input.length};
+    const token = composerInlineToken(ref);
+    const remove = !!entry && mentionStart === undefined;
+    const start = remove ? input.indexOf(entry.token) : selection.start;
+    const end = remove ? start + entry.token.length : selection.end;
+    const insert = entry ? "" : token;
+    const next = start < 0 ? input : input.slice(0,start) + insert + input.slice(end);
+    const keep = references.filter(item => !describeReference?.(item) || (next.includes(composerInlineToken(item)) && (!remove || item !== entry.ref)));
+    if (!entry) keep.push(ref);
+    onReferences(keep);
+    pendingCaret.current = start < 0 ? next.length : start + insert.length;
+    setCaret(pendingCaret.current);
+    updateInput(next);
+  }
+  const signature = JSON.stringify(inline.map(item=>item.token));
+  useLayoutEffect(() => {
+    const editor = textarea.current;
+    if (!editor) return;
+    if (editor instanceof HTMLDivElement) {
+      const changed = renderRichInput(editor,input,inline.map(item=>item.token),skill);
+      if (changed) setSlots(changed);
+    } else if (slots.length) setSlots([]);
+    if (pendingCaret.current !== null) {
+      const position = Math.min(pendingCaret.current,input.length);
+      pendingCaret.current = null;
+      editor.focus({preventScroll:true});
+      placeComposerCaret(editor,position);
+      lastSelection.current={start:position,end:position,value:input};
+    }
+  }, [input, skill?.id, skill?.name, signature]);
+
   useEffect(() => {
     if (!pasteNotice) return;
     const timer = window.setTimeout(() => setPasteNotice(""), 3000);
@@ -788,22 +855,8 @@ export function ChatComposer({
       onInput(original.slice(0, start) + text + original.slice(end));
     }
   }
-  const ordinary: Array<Props["references"][number]> = [];
-  const tags = references.flatMap(item => {
-    const info = describeReference?.(item);
-    if (!info) { ordinary.push(item); return []; }
-    return [{
-      ...info,
-      id: JSON.stringify([item.providerId, item.resourceId]),
-      removeLabel: t("attachments.remove", { name: info.label }),
-      remove: () => {
-        onReferences(references.filter(ref => ref !== item));
-        textarea.current?.focus();
-      },
-    }];
-  });
-  const hasDraft = !!(input.trim() || attachments.length || ordinary.length || tags.some(tag => !tag.requiresPrompt) || skill);
-  const resume = !running && executionMode !== "goal" && !hasDraft && !tags.length ? onResume : undefined;
+  const hasDraft = !!(input.replace(/\uFFF9[^\uFFFB]*\uFFFB/g, "").trim() || attachments.length || ordinary.length || skill);
+  const resume = !running && executionMode !== "goal" && !hasDraft && !inline.length ? onResume : undefined;
   const submitLabel = t(
     pending && !running ? "conversation.sending"
       : running ? "conversation.stop"
@@ -914,7 +967,12 @@ export function ChatComposer({
           file={previewImage}
           onClose={() => setPreviewImage(null)}
         />
-        <DraftTags items={tags} disabled={pending || commandBusy} />
+        {slots.map(({token,element},index) => {
+          const item = inline.find(i => i.token === token);
+          return item && createPortal(<Tooltip content={item.status ?? item.label}>
+            <span className="yomni-inline-content" data-unavailable={item.status ? true : undefined}>{item.icon}<span>{item.label}</span></span>
+          </Tooltip>, element, String(index));
+        })}
         {(turnAgent || !!ordinary.length) && (
           <div className="attachment-list">
             {turnAgent && (
@@ -981,8 +1039,9 @@ export function ChatComposer({
               {t("conversation.inviteBot")}
             </Button>
           )}
-        {!skill && (
+        {!rich && (
           <PromptInputTextarea
+            onBlur={event => rememberSelection(event.currentTarget)}
             disabled={waitForCompletion && pending}
             onSelect={(event) => setCaret(event.currentTarget.selectionStart)}
             aria-controls={commands.open ? "composer-command-list" : undefined}
@@ -1151,8 +1210,9 @@ export function ChatComposer({
             }}
           />
         )}
-        {skill && (
+        {rich && (
           <div
+            onBlur={event => rememberSelection(event.currentTarget)}
             className="composer-rich-input"
             role="textbox"
             aria-multiline="true"
@@ -1399,6 +1459,11 @@ export function ChatComposer({
             onClose={closeMentions}
             listTurnAgents={onTurnAgent ? listTurnAgents : undefined}
             onSelect={(item) => {
+              if (!("reference" in item) && describeReference?.(item)) {
+                pickReference(item,beforeCaret.lastIndexOf("@"));
+                closeMentions();
+                return;
+              }
               if ("reference" in item) onTurnAgent?.(item);
               else {
                 const next = new Map(
@@ -1539,8 +1604,28 @@ export function ChatComposer({
         <PromptInputToolbar>
           <details
             ref={utilityMenu}
+            onToggle={event => {
+              const menu = event.currentTarget;
+              const box = menu.closest(".composer");
+              if (!menu.open || !box) return;
+              const bounds = box.getBoundingClientRect();
+              const origin = menu.getBoundingClientRect();
+              menu.style.setProperty("--add-width", bounds.width + "px");
+              menu.style.setProperty("--add-left", bounds.left - origin.left + "px");
+              menu.style.setProperty("--add-offset", origin.bottom - bounds.top + 5 + "px");
+              menu.style.setProperty("--add-height", Math.max(96, bounds.top - 48) + "px");
+            }}
             className="composer-utility-menu"
             onKeyDown={(event) => {
+              if (["ArrowDown","ArrowUp"].includes(event.key) && event.currentTarget.open) {
+                const buttons = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>("button:not(:disabled)"));
+                if (buttons.length) {
+                  event.preventDefault();
+                  const index = buttons.indexOf(event.target as HTMLButtonElement);
+                  const delta = event.key === "ArrowDown" ? 1 : -1;
+                  buttons[index < 0 && delta < 0 ? buttons.length - 1 : (index + delta + buttons.length) % buttons.length]?.focus();
+                }
+              }
               if (event.key === "Escape") {
                 event.currentTarget.open = false;
                 event.currentTarget.querySelector("summary")?.focus();
@@ -1601,6 +1686,15 @@ export function ChatComposer({
                 />
               ))}
               {modeSettings && <div ref={setModeMenu} />}
+              <InlineReferenceList
+                title={i18n.language.startsWith("zh") ? "连接器" : "Connectors"}
+                disabled={pending || uploading || commandBusy}
+                rows={inlineChoices.map(({reference,icon,detail}) => ({
+                  key: reference.resourceId, icon, detail, label:reference.title,
+                  selected:inline.some(item=>item.ref.resourceId === reference.resourceId && item.ref.providerId === reference.providerId),
+                  onSelect:()=>pickReference(reference),
+                }))}
+              />
               {inputLayout.hasGroups && (
                 <button
                   type="button"
@@ -1619,6 +1713,7 @@ export function ChatComposer({
             </div>
           </details>
           {toolbarContext}
+          {renderReferenceTools?.(pickReference)}
           <ApplicationContribution
             slot="yomni.composer.approval-menu"
             ownerProps={launchApprovalMode ? { launchApprovalMode } : undefined}

@@ -10,6 +10,7 @@ export async function resolveContextReferences(
     text: string;
     revision?: string;
     truncated?: boolean;
+    inlineToken?: string;
     consumedReferences?: readonly ComposerConsumedReference[];
   }>,
   errors: {
@@ -60,6 +61,11 @@ export async function resolveContextReferences(
       ).size !== consumed.length
     )
       throw new Error(errors.unavailable);
+    if (value.inlineToken) {
+      if (result.includes(value.inlineToken)) result = result.replace(value.inlineToken, () => value.text);
+      else result = (result + " " + value.text).trim();
+      continue;
+    }
     resolved.set(key, {
       text: value.text,
       ...(value.revision !== undefined ? { revision: value.revision } : {}),
@@ -92,7 +98,7 @@ export async function resolveContextReferences(
   };
   for (const key of resolved.keys()) visit(key);
   for (const [key, reference] of unique) {
-    if (represented.has(key)) continue;
+    if (represented.has(key) || !resolved.has(key)) continue;
     const addition = `\n\n[Context: ${reference.title}]\n${resolved.get(key)!.text}`;
     result += addition;
   }

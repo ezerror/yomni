@@ -113,4 +113,4 @@ export * from "./model-controls.js";
 export { FileTypeIcon } from "./lazy-file-icon.js";
 export { parseFileReference, type FileLocation } from "./file-location.js";
 export * from "./account-usage.js";
-export * from "./draft-tags.js";
+export * from "./inline-references.js";

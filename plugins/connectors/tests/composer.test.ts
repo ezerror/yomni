@@ -19,19 +19,19 @@ const instance: ConnectorInstance = {
 const request = {
   locale: "en",
   query: "wiki",
-  resourceId: connectorResourceId("wiki", "wiki-read"),
+  resourceId: connectorResourceId("wiki"),
 };
 const context = { projectId: "project", sessionId: "chat" } as Parameters<
   NonNullable<ReturnType<typeof connectorMentions>["resolve"]>
 >[1];
 
-it("uses the scoped instance and exact tool when resolving a saved connector tag", async () => {
+it("uses only the scoped instance when resolving a saved connector tag", async () => {
   const list = vi.fn(async () => [instance]);
   const source = connectorMentions({ list });
   const search = await source.search!(request, context);
   expect(search.items[0]?.id).toBe(connectorResourceId("wiki"));
   const explicit = await source.resolve!(request, context);
-  expect(explicit.text).toContain("Wiki / wiki-read");
+  expect(explicit.text).toBe("@Wiki");
   const auto = await source.resolve!(
     { ...request, resourceId: search.items[0]!.id },
     context,
@@ -48,7 +48,7 @@ it.each([
   { id: "other" },
   { enabled: false },
   { state: "error" as const },
-  { tools: ["wiki-search"] },
+  { tools: [] },
   { authState: "signed-out" as const },
 ])("rejects stale or unavailable choices %o", async (change) => {
   const source = connectorMentions({

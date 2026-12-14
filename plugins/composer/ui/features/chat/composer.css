@@ -661,6 +661,29 @@
   color: var(--yomni-ink);
   box-shadow: 0 12px 32px #0003;
 }
+.composer-utility-popover:has(.yomni-inline-choices) {
+  box-sizing: border-box;
+  inset-inline-start: var(--add-left, 0px);
+  bottom: var(--add-offset, calc(100% + 9px));
+  width: var(--add-width, min(360px, calc(100vw - 24px)));
+  max-height: min(320px, var(--add-height, 36vh));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  border-radius: 15px;
+  padding: 7px;
+}
+.composer-utility-popover button:focus-visible { background: var(--yomni-soft); }
+@media (prefers-reduced-motion: no-preference) {
+  .composer-utility-menu[open] .composer-utility-popover:has(.yomni-inline-choices) {
+    transform-origin: bottom left;
+    animation: composer-add-enter calc(150ms * var(--yomni-motion-time-scale, 1)) ease-out;
+  }
+  @keyframes composer-add-enter {
+    from { opacity: 0; transform: translateY(4px) scale(.99); }
+    to { opacity: 1; transform: none; }
+  }
+}
 .composer-utility-popover button {
   display: flex;
   align-items: center;

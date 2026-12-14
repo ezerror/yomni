@@ -1,43 +1,32 @@
 import { expect, it } from "vitest";
 import {
-  connectorActions,
-  selectConnector,
+  connectorReference,
   connectorTarget,
 } from "../ui/features/chat/connector-actions";
+import { resolveContextReferences } from "../ui/features/chat/resolve-context-references";
+import { composerInlineToken } from "@yomni/plugin-sdk/composer-ui";
 
-it("keeps separate connectors and file references, replacing only the selected action", () => {
-  const file = { providerId: "file", resourceId: "readme", title: "README" };
-  const first = selectConnector([file], "alpha", "Notion");
-  const both = selectConnector(first, "beta", "GitHub");
-  const edited = selectConnector(both, "alpha", "Notion", "notion-search");
-  expect(edited).toHaveLength(3);
-  expect(edited[0]).toBe(file);
-  expect(edited[2]).toBe(both[2]);
-  expect(connectorTarget(edited[1]!)).toEqual({
-    instance: "alpha",
-    tool: "notion-search",
-  });
-  expect(selectConnector(edited, "alpha", "Notion")).toEqual(both);
-  expect(connectorTarget(file)).toBeUndefined();
-  expect(selectConnector(both, "gamma", "Notion")).toHaveLength(4);
-});
-
-it("keeps unknown actions readable and actions with the same translation distinct", () => {
-  const tools = [
-    "notion-search",
-    "notion-fetch",
-    "notion-readProject_notes",
-    "notion-create-page",
-    "notion-create-pages",
-  ];
-  const labels = connectorActions("Notion", tools, true).map(
-    ({ label }) => label,
+it("resolves two inline connectors in sentence order without appending context blocks", async () => {
+  const notes = connectorReference("notes", "Notion");
+  const repo = connectorReference("repo", "GitHub");
+  const input =
+    "从" + composerInlineToken(repo) + "同步到" + composerInlineToken(notes);
+  const result = await resolveContextReferences(
+    input,
+    [notes, repo],
+    async (ref) => ({
+      inlineToken: composerInlineToken(ref),
+      text: "@" + ref.title,
+    }),
+    { changed: () => "", limit: "", unavailable: "" },
   );
-  expect(labels.slice(0, 3)).toEqual([
-    "搜索内容",
-    "读取内容",
-    "Read Project notes",
-  ]);
-  expect(new Set(labels).size).toBe(tools.length);
-  expect(connectorActions("Notion", tools, false)[0]?.label).toBe("Search");
+  expect(result).toBe("从@GitHub同步到@Notion");
+  expect(connectorTarget(notes)).toEqual({ instance: "notes" });
+});
+it("uses only the connector when restoring an earlier action-specific draft", () => {
+  const legacy = {
+    ...connectorReference("a", "Wiki"),
+    resourceId: JSON.stringify(["a", "wiki-search"]),
+  };
+  expect(connectorTarget(legacy)).toEqual({ instance: "a" });
 });
