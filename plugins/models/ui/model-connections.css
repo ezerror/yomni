@@ -59,6 +59,8 @@
   display: block;
   max-height: none;
   overflow: visible;
+}
+.model-connection-editor-v2 .service-model-list:not(.studio-catalog) {
   border: 0;
   border-radius: 0;
   background: none;
