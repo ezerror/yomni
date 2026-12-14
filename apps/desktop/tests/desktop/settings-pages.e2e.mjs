@@ -418,6 +418,91 @@ try {
   await open("modal");
   if (!appearanceOnly) {
     if (atlas) {
+      await attempt("catalog covers and rows", async () => {
+        const s = await select("插件");
+        const grid = page.locator(".market-catalog-grid").first();
+        const covers = grid.locator(".yomni-catalog-card-cover");
+        await expect(covers.first()).toBeVisible();
+        expect(
+          await covers
+            .first()
+            .evaluate((n) => n.getBoundingClientRect().height),
+        ).toBeGreaterThan(50);
+        await capture("插件", "installed-covers", s);
+        await page
+          .getByRole("button", { name: "列表视图", exact: true })
+          .click();
+        await expect(grid.locator('[data-layout="row"]').first()).toBeVisible();
+        await expect(covers).toHaveCount(0);
+        await capture("插件", "installed-list", s);
+        await page
+          .getByRole("button", { name: "网格视图", exact: true })
+          .click();
+        await expect(covers.first()).toBeVisible();
+      });
+      await attempt("notification preferences", async () => {
+        const s = await select("通知");
+        const approval = page.getByRole("switch", {
+          name: "需要批准",
+          exact: true,
+        });
+        await approval.click();
+        await expect(approval).toHaveAttribute("aria-checked", "false");
+        await page.getByRole("button", { name: "预览提醒 · 需要批准" }).click();
+        await expect(page.locator(".atlas-notice")).toContainText("需要批准");
+        const quiet = page.getByRole("switch", { name: "免打扰", exact: true });
+        await quiet.click();
+        const end = page.getByRole("combobox", { name: "结束时间" });
+        await end.click();
+        await page.getByRole("option", { name: "1 小时后" }).click();
+        await expect(end).not.toContainText("手动结束");
+        await capture("通知", "events", s);
+        await select("常规");
+        await select("通知");
+        await expect(approval).toHaveAttribute("aria-checked", "false");
+        await expect(quiet).toHaveAttribute("aria-checked", "true");
+        await quiet.click();
+        await expect(end).toBeHidden();
+        await approval.click();
+        await expect(approval).toHaveAttribute("aria-checked", "true");
+      });
+      await attempt("connector pins", async () => {
+        const s = await select("连接器");
+        await page.getByRole("tab", { name: /连接器目录/ }).click();
+        await page
+          .locator(".connector-settings .yomni-catalog-card-open")
+          .filter({ hasText: "Notion" })
+          .first()
+          .click();
+        const pin = page.getByRole("switch", { name: "固定到输入框" });
+        await expect(pin).toBeVisible();
+        if (await pin.isChecked()) await pin.click();
+        await pin.click();
+        await expect(pin).toBeChecked();
+        await capture("连接器", "connector-pin", s);
+        await page
+          .locator(".settings-dialog .yomni-dialog-close")
+          .first()
+          .click();
+        const shortcut = page
+          .locator(".composer .yomni-workspace-shortcuts")
+          .getByRole("button", { name: "Notion", exact: true });
+        try {
+          await expect(shortcut).toBeVisible();
+          await page.reload();
+          await expect(shortcut).toBeVisible({ timeout: 30000 });
+          await page.waitForTimeout(500);
+          await page.screenshot({
+            path: join(output, "pinned-after-reload.png"),
+            animations: "disabled",
+          });
+          await shortcut.click();
+          await expect(page.locator(".composer-connector-dialog")).toBeVisible();
+          await page.keyboard.press("Escape");
+        } finally {
+          await open("modal");
+        }
+      });
       await attempt("input preferences", async () => {
         const s = await select("常规");
         await page.getByRole("button", { name: "快捷键", exact: true }).click();
@@ -434,6 +519,13 @@ try {
         await page
           .getByRole("button", { name: "会话与输入", exact: true })
           .click();
+        for (const name of ["显示工具调用", "保留未发送草稿"]) {
+          const flag = dialog.getByRole("switch", { name });
+          await flag.click();
+          await expect(flag).not.toBeChecked();
+          await flag.click();
+          await expect(flag).toBeChecked();
+        }
         const voice = dialog.getByRole("switch", { name: "显示语音输入" });
         await voice.click();
         await expect(voice).toHaveAttribute("aria-checked", "false");
@@ -445,6 +537,8 @@ try {
       await attempt("usage keyboard inspection", async () => {
         const s = await select("用量统计");
         const chart = s.page.locator(".atlas-chart");
+        await s.page.getByRole("button", { name: /运行时长/ }).click();
+        await expect(chart).toHaveAttribute("aria-label", "运行时长");
         await chart.press("Home");
         await expect(chart).toHaveAttribute("aria-valuenow", "1");
         await chart.press("ArrowRight");
