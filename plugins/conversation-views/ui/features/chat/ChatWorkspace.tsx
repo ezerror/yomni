@@ -68,7 +68,7 @@ import {
 import { ConversationQuestionSearch } from "./ConversationQuestionSearch";
 import { ConversationTerminalOutputContext, ConversationTerminalOutputStore } from "./terminal-find-output";
 import { ToolApprovalScope } from "./ToolApprovalScope";
-import { CapsuleButton } from "@yomni/ui/capsule-toolbar";
+import { CapsuleButton, CapsuleGroup } from "@yomni/ui/capsule-toolbar";
 import { Button } from "@yomni/ui/primitives";
 import {
   ActionBarLayoutProvider,
@@ -2573,6 +2573,17 @@ export function ChatWorkspace({
   );
   const placePaneActions = (actions: React.ReactNode) =>
     usePaneActions ? paneActionTarget && createPortal(actions, paneActionTarget) : actions;
+  const findBar = findOpen && (
+    <ConversationFindBar
+      messages={visibleMessages}
+      running={running}
+      liveMessage={liveMessage}
+      liveResults={stream.toolResults}
+      input={findInput}
+      onMatch={setFindMatch}
+      onClose={closeFind}
+    />
+  );
   const conversationViewSwitch =
     !workbenchView && conversationViews.length > 0 ? (
       <div
@@ -3033,19 +3044,19 @@ export function ChatWorkspace({
           {!panels.layout.visible.right && <PanelLayoutControls />}
         </>)}
       />}
-      {usePaneActions && <div className="conversation-pane-actions" ref={setPaneActionTarget} />}
+      {usePaneActions && (activeMainPanel ? (
+        <div className="conversation-pane-actions" ref={setPaneActionTarget} />
+      ) : (
+        <div className="conversation-pane-overlay">
+          <CapsuleGroup
+            aria-label={t("conversation.tabs.quickActions")}
+            ref={setPaneActionTarget}
+          />
+          {findBar}
+        </div>
+      ))}
       {activeMainPanel && <MainPanelContent labelledBy={`main-tool-tab-${activeMainPanel}`} />}
-      {findOpen && (
-        <ConversationFindBar
-          messages={visibleMessages}
-          running={running}
-          liveMessage={liveMessage}
-          liveResults={stream.toolResults}
-          input={findInput}
-          onMatch={setFindMatch}
-          onClose={closeFind}
-        />
-      )}
+      {!usePaneActions && findBar}
       {embedded && stageDescriptor && (
         <aside
           ref={stageHome}

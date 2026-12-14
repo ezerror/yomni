@@ -33,17 +33,40 @@
   block-size: 28px;
 }
 
-.workspace:has(> .conversation-pane-actions :is(button, a)) {
-  --conversation-actions-height: 32px;
+.conversation-pane-overlay {
+  position: absolute;
+  inset-block-start: calc(var(--workspace-header-height, 52px) + 6px);
+  inset-inline: 12px;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  pointer-events: none;
 }
 
-.workspace:not([data-main-panel-active]):has(> .conversation-pane-actions) {
-  --conversation-header-row: calc(var(--workspace-header-height, 52px) + var(--conversation-actions-height, 0px));
-  grid-template-rows: var(--conversation-header-row) minmax(0, 1fr) auto;
+.conversation-pane-overlay > .yomni-capsule-group {
+  max-inline-size: 100%;
+  height: auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  pointer-events: auto;
 }
 
-.workspace.new-conversation:not([data-main-panel-active]):has(> .conversation-pane-actions) {
-  grid-template-rows: var(--conversation-header-row) minmax(0, 1fr);
+.conversation-pane-overlay > .yomni-capsule-group:not(:has(:is(button, a))) {
+  display: none;
+}
+
+.conversation-pane-overlay .yomni-chat-toolbar-button:not([data-icon-only]) {
+  width: auto;
+  padding-inline: 6px;
+  border-radius: 999px;
+}
+
+.conversation-pane-overlay > .conversation-find-bar {
+  position: static;
+  width: min(336px, 100%);
+  pointer-events: auto;
 }
 
 .conversation-pane-actions {
@@ -185,6 +208,10 @@
       1fr
     );
   overflow: hidden;
+}
+
+.workspace[data-main-panel-active="true"]:has(> .conversation-pane-actions :is(button, a)) {
+  --conversation-actions-height: 32px;
 }
 
 .workspace[data-main-panel-active="true"] > :not(.topbar, .conversation-pane-actions, .panel-main-content) {
