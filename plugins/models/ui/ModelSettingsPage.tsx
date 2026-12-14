@@ -508,12 +508,14 @@ function ModelConnections({
             {current ? (
               <>
                 <header className="model-connection-detail-heading yomni-workspace-heading yomni-workspace-reveal">
-                  <Tide/>
-                  {current.kind === "local" ? (
-                    <Cpu size={24} />
-                  ) : (
-                    <ModelBrandIcon model={current.brand} size={32} />
-                  )}
+                  <Tide />
+                  <span className="model-connection-emblem">
+                    {current.kind === "local" ? (
+                      <Cpu size={28} />
+                    ) : (
+                      <ModelBrandIcon model={current.brand} size={36} />
+                    )}
+                  </span>
                   <div className="model-connection-identity">
                     <h2>{current.name}</h2>
                     <div className="model-connection-summary">

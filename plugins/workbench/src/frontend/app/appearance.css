@@ -302,4 +302,4 @@
   pointer-events: none;
 }
 
-.desktop-appearance:not(.theme-plugin-active) .yomni-chat-app[data-variant=workspace]>.yomni-chat-app-sidebar {background-image:linear-gradient(165deg,color-mix(in srgb,var(--yomni-accent) 12%,transparent),transparent 40%)}
+.desktop-appearance:not(.theme-plugin-active) .yomni-chat-app[data-variant=workspace]>.yomni-chat-app-sidebar {background-image:linear-gradient(165deg,color-mix(in srgb,var(--yomni-accent) 17%,var(--yomni-soft)),color-mix(in srgb,var(--yomni-ink) 3%,transparent) 47%,transparent)}

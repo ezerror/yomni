@@ -78,24 +78,24 @@
   font-size: calc(var(--yomni-ui-size, 14px) - 1px);
 }
 .yomni-chat-app[data-variant="workspace"] .yomni-prompt-input {
-  padding: 16px 14px 11px;
-  border-radius: 12px;
-  box-shadow: 0 3px 12px rgb(0 0 0 / 0.025);
+  padding: 12px 12px 8px;
+  border-radius: var(--yomni-theme-radius, 18px);
+  box-shadow: none;
 }
 .yomni-chat-app[data-variant="workspace"] .yomni-prompt-input-toolbar {
   gap: 5px;
-  margin-top: 12px;
+  margin-top: 3px;
   flex-wrap: wrap;
 }
 .yomni-chat-app[data-variant="workspace"] .yomni-prompt-input-submit {
-  width: 28px;
-  height: 28px;
-  border-radius: 7px;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
 }
 .yomni-chat-app[data-variant="workspace"] .yomni-prompt-input-submit:disabled {
-  opacity: 1;
-  color: var(--yomni-muted);
-  background: var(--yomni-soft);
+  opacity: .64;
+  color: var(--yomni-page);
+  background: color-mix(in srgb, var(--yomni-accent) 33%,var(--yomni-ink));
 }
 @container (max-width: 800px) {
   .yomni-chat-app[data-variant="workspace"] .yomni-conversation-welcome h2 {
@@ -159,7 +159,7 @@
   box-sizing: border-box;
   overflow: hidden;
   gap: 0;
-  padding: 0 8px;
+  padding: 0 13px;
 }
 .yomni-chat-app[data-variant="workspace"]
   .yomni-workspace-sidebar
@@ -209,4 +209,28 @@
   .yomni-chat-app[data-variant="workspace"] > .yomni-chat-app-sidebar {
     transition: none;
   }
+}
+
+/* Keep turn attribution and long-form answers distinct from intermediate tool rows. */
+.yomni-chat-app[data-variant="workspace"] .conversation-agent-identity {
+  font-size: var(--yomni-content-size, 14px);
+  gap: 8px;
+  margin-block: 2px 16px;
+}
+.yomni-chat-app[data-variant="workspace"] .conversation-turn .message-row.user[data-variant="bubble"] .message-content {
+  border-radius: 17px 17px 5px 17px;
+  background: color-mix(in srgb,var(--yomni-ink) 6%,var(--yomni-page));
+  padding: 12px 17px;
+}
+.yomni-chat-app[data-variant="workspace"] .process-turn:not([data-compact]) .message-row.assistant:not(.tool-turn) .message-content.markdown {
+  line-height: var(--yomni-content-line-height,1.65);
+}
+.yomni-chat-app[data-variant="workspace"] .message-content.markdown :is(h1,h2,h3) {
+  margin-bottom: .55em;
+}
+.yomni-chat-app[data-variant="workspace"] .message-content.markdown :is(ul,ol) > li + li {
+  margin-top: .45em;
+}
+.yomni-chat-app[data-variant="workspace"] .message-content.markdown p + :is(ul,ol) {
+  margin-top: .9em;
 }

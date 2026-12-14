@@ -24,11 +24,19 @@
 .yomni-workspace-identity > .yomni-tide {
   z-index: -1;
   left: 50%;
-  top: -10%;
+  top: -18%;
   width: min(86cqw, 712px);
-  height: 144px;
+  height: clamp(116px, 18vh, 170px);
+  mask-image: linear-gradient(
+    90deg,
+    transparent,
+    black 29%,
+    #0006 50%,
+    black 72%,
+    transparent
+  );
   transform: translate(-50%, -50%);
-  opacity: 0.43;
+  opacity: 0.6;
 }
 .yomni-project-rail {
   display: flex;
@@ -80,30 +88,49 @@
 }
 .yomni-change-meter {
   display: inline-flex;
+  align-items: center;
   gap: 2px;
-  width: 84px;
-  height: 10px;
-  border-radius: 2px;
-  overflow: hidden;
-  mask: repeating-linear-gradient(to right, black 0 4px, transparent 4px 6px);
+  flex: none;
+  width: 88px;
+  height: 16px;
 }
-.yomni-change-meter span:first-child {
+.yomni-change-meter i {
+  flex: 1;
+  height: 4px;
+  border-radius: 1px;
+  background: var(--yomni-line);
+}
+.yomni-change-meter i[data-kind="added"] {
+  height: 10px;
   background: var(--yomni-success, light-dark(#248354, #6bc798));
 }
-.yomni-change-meter span:last-child {
+.yomni-change-meter i[data-kind="deleted"] {
+  height: 14px;
   background: var(--yomni-danger, light-dark(#c34e54, #ec8990));
 }
-.yomni-scope .yomni-prompt-input.composer {
-  background: color-mix(in srgb, var(--yomni-ink) 4%, var(--yomni-page));
-  border: 1px solid color-mix(in srgb, var(--yomni-ink) 16%, transparent);
-  border-radius: var(--yomni-theme-radius, 17px);
-  transition:
-    background-color 0.2s ease,
-    border-color 0.2s ease;
+.yomni-chat-app[data-variant="workspace"] .yomni-prompt-input.composer {
+  --prompt-face: color-mix(in srgb, var(--yomni-ink) 3.5%, var(--yomni-page));
+  --prompt-edge: color-mix(in srgb, var(--yomni-accent) 30%, var(--yomni-line));
+  border: 1px solid transparent;
+  background:
+    linear-gradient(
+        112deg,
+        color-mix(in srgb, var(--yomni-accent) 3%, var(--prompt-face)),
+        var(--prompt-face) 36%
+      )
+      padding-box,
+    linear-gradient(
+        118deg,
+        var(--prompt-edge),
+        var(--yomni-line) 34% 62%,
+        var(--prompt-edge)
+      )
+      border-box;
+  box-shadow: inset 0 1px color-mix(in srgb, var(--yomni-ink) 4%, transparent);
 }
-.yomni-scope .yomni-prompt-input.composer:focus-within {
-  border-color: color-mix(in srgb, var(--yomni-ink) 26%, transparent);
-  background: color-mix(in srgb, var(--yomni-ink) 3%, var(--yomni-page));
+.yomni-chat-app[data-variant="workspace"]
+  .yomni-prompt-input.composer:focus-within {
+  --prompt-face: color-mix(in srgb, var(--yomni-ink) 4.5%, var(--yomni-page));
   box-shadow: none;
 }
 @keyframes yomni-surface-enter {
@@ -245,6 +272,12 @@
   align-items: center;
   text-align: center;
 }
+.yomni-workspace-identity .yomni-welcome-brand {
+  border-radius: 11px;
+  box-shadow:
+    0 0 0 7px var(--yomni-page),
+    0 0 46px color-mix(in srgb, var(--yomni-accent) 18%, transparent);
+}
 .yomni-workspace-identity .yomni-brand-wordmark {
   display: none;
 }
@@ -255,9 +288,20 @@
   gap: 2px;
   min-width: 0;
 }
+.yomni-resume-list header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+.yomni-resume-list header .yomni-button.yomni-control-button[type] {
+  color: var(--yomni-muted);
+  font-size: 12px;
+  height: 26px;
+}
 .yomni-resume-list strong {
   font-size: 13px;
-  margin: 0 10px 6px;
+  margin: 0 10px;
 }
 .yomni-resume-list .yomni-button.yomni-control-button[type] {
   display: flex;
@@ -275,6 +319,7 @@
   min-width: 0;
 }
 .yomni-resume-list time {
+  flex: none;
   margin-inline-start: auto;
   font-size: 12px;
   color: var(--yomni-muted);
@@ -287,4 +332,30 @@
   .yomni-resume-list {
     display: none;
   }
+}
+
+.yomni-workspace-folder {
+  flex: none;
+  overflow: visible;
+}
+.yomni-folder-flap {
+  transform-origin: 50% 90%;
+}
+.yomni-workspace-folder[data-open="true"] .yomni-folder-flap,
+button:hover .yomni-folder-flap {
+  transform: scaleY(0.85) skewX(-8deg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .yomni-folder-flap,
+  .yomni-resume-list button > svg:last-child {
+    transition: transform calc(220ms * var(--yomni-motion-time-scale, 1))
+      cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .yomni-resume-list button:hover > svg:last-child {
+    transform: translate(2px, -2px);
+  }
+}
+[data-motion="reduced"]
+  :is(.yomni-folder-flap, .yomni-resume-list button > svg:last-child) {
+  transition: none;
 }

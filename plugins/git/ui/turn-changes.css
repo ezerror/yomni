@@ -274,3 +274,14 @@
 .turn-changes-files[data-layout=grid] small{grid-column:3}
 @container turn-changes (min-width:440px){.turn-changes-summary{display:flex;gap:10px;align-items:center}.turn-changes-summary strong{min-width:0}.turn-changes-subtitle{flex:none}.turn-changes-icon{width:20px;height:20px;background:transparent}}
 @container turn-changes (max-width:439px){.turn-changes-files[data-layout=list] .yomni-change-meter{display:none}}
+
+@container turn-changes (min-width: 510px) {
+  .turn-changes-files[data-layout=list] .turn-changes-path {gap:14px;}
+  .turn-changes-files[data-layout=list] .turn-changes-directory {order:1;font-size:12px;}
+  .turn-changes-files[data-layout=list] .turn-changes-filename {max-width:65%;min-width:min(34%,152px);}
+  .turn-changes-files[data-layout=list] .turn-changes-counts {min-width:66px;justify-content:end;}
+}
+.turn-changes-files[data-layout=list] .turn-changes-file.yomni-button.yomni-control-button[type] {
+  --button-height:39px;
+  border-block-end:1px solid color-mix(in srgb,var(--yomni-line) 45%,transparent);
+}

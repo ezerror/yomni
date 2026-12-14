@@ -1008,3 +1008,33 @@
 .app-sidebar .app-sidebar-work-scroll{padding-top:13px;margin-top:9px;border-top:1px solid var(--yomni-line)}
 .app-sidebar .conversation-row.active {position:relative;}
 .app-sidebar .conversation-row.active::before {content:"";position:absolute;inset-inline-start:2px;top:calc(50% - 6px);height:12px;width:3px;border-radius:3px;background:var(--yomni-accent);pointer-events:none;}
+
+.app-sidebar .project-conversations .conversation-row.active::before {inset-inline-start:14px;}
+.app-sidebar .project-conversations {position:relative;}
+.app-sidebar .project-conversations::before {
+  content:"";position:absolute;inset-block:4px;inset-inline-start:15px;
+  width:1px;pointer-events:none;background:var(--yomni-line);
+}
+.app-sidebar .conversation-row-time {
+  margin-inline-start:auto;flex:none;
+  font-size:calc(var(--font-sidebar,14px) - 2px);
+  font-variant-numeric:tabular-nums;
+  color:var(--yomni-muted);white-space:nowrap;
+}
+.app-sidebar .conversation-row:is(:hover,:focus-within,:has([aria-expanded=true])) .conversation-row-time {display:none;}
+.app-sidebar .project-select .yomni-sidebar-overflow-text {font-weight:550;}
+.app-sidebar .project-tree .conversation-row .conversation {
+  display:flex;align-items:center;gap:6px;
+}
+.app-sidebar .conversation-row-title {min-width:0;flex:1;}
+.app-sidebar .project-tree .conversation-row:not(.active) .conversation-row-title {
+  color:color-mix(in srgb,var(--yomni-ink) 78%,var(--yomni-muted));
+}
+.app-sidebar .project-select[aria-expanded]::after {
+  content:""; width:5px;height:5px;flex:none;rotate:-45deg;
+  margin-inline: auto 5px;border:solid var(--yomni-muted);border-width:0 1px 1px 0;
+  transition:rotate calc(180ms * var(--yomni-motion-time-scale,1)) ease;
+}
+.app-sidebar .project-select[aria-expanded=true]::after {rotate:45deg;}
+.app-sidebar .project-row:is(:hover,:focus-within,:has(.sidebar-row-status)) .project-select::after {display:none;}
+.app-sidebar .yomni-workspace-heading > .yomni-tide {inset:0 -13px auto auto;width:86%;height:124%;opacity:.46;}

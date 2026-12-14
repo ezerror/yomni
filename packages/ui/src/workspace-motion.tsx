@@ -90,7 +90,7 @@ export function Tide({
           style={{
             stroke:
               "color-mix(in srgb,var(--yomni-accent) " +
-              (100 - j * 3.85) +
+              (78 - j * 2.65) +
               "%,var(--yomni-ink))",
             opacity: 1 - Math.abs(j - 12) * 0.04,
           }}

@@ -1,7 +1,7 @@
-import { AppearanceIcon } from "@yomni/ui/icon-appearance";
+import { ProjectMark } from "@yomni/ui";
 import { ProjectCreateDialog } from "./ProjectCreateDialog";
 import { useRef, useState } from "react";
-import { Check, Folder, Server, Plus, Search } from "@yomni/ui/icons";
+import { Check, Folder, Plus, Search } from "@yomni/ui/icons";
 import { InlineChoiceTrigger } from "@yomni/ui/conversation-welcome";
 import { PopoverMorph } from "@yomni/ui/popover-morph";
 import { MenuAction, MenuPanel, MenuSurface } from "@yomni/ui/menu";
@@ -50,17 +50,7 @@ export function ComposerProjectPicker({
       variant={variant === "composer" ? "compact" : "inline"}
       icon={
         variant === "composer" ? (
-          <AppearanceIcon
-            value={active?.appearance}
-            size={15}
-            fallback={
-              active?.source === "ssh" ? (
-                <Server size={15} />
-              ) : (
-                <Folder size={15} />
-              )
-            }
-          />
+          <ProjectMark project={active} size={15} />
         ) : undefined
       }
       open={open}
@@ -93,17 +83,7 @@ export function ComposerProjectPicker({
           <MenuAction
             key={project.id}
             icon={
-              <AppearanceIcon
-                value={project.appearance}
-                size={15}
-                fallback={
-                  project.source === "ssh" ? (
-                    <Server size={15} />
-                  ) : (
-                    <Folder size={15} />
-                  )
-                }
-              />
+              <ProjectMark project={project} open={project.id === snapshot.activeId} size={15} />
             }
             trailing={
               project.id === snapshot.activeId ? <Check size={14} /> : undefined

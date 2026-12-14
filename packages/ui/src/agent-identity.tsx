@@ -19,6 +19,7 @@ export type AgentAvatarIcon =
   | "book"
   | "sparkles";
 export interface AgentIdentityProps {
+  avatar?: ReactNode;
   name: string;
   icon?: AgentAvatarIcon | undefined;
   role?: string | undefined;
@@ -46,13 +47,14 @@ export function AgentAvatar({
 }
 export function AgentIdentity({
   name,
+  avatar,
   icon,
   role,
   className,
 }: AgentIdentityProps) {
   return (
     <div className={cx("yomni-agent-identity", className)}>
-      <AgentAvatar icon={icon} />
+      {avatar ?? <AgentAvatar icon={icon} />}
       <strong>{name}</strong>
       {role && <span className="yomni-agent-role">{role}</span>}
     </div>

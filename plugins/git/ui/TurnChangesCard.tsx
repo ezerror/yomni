@@ -56,6 +56,7 @@ export function TurnChangesCard({
     }
   };
   if (!summary.files.length) return null;
+  const maximum = summary.files.reduce((max,file)=>file.unavailable?max:Math.max(max,file.added+file.removed),0);
   const single = summary.files.length === 1 ? summary.files[0] : undefined;
   const presentation = single
     ? (singleFilePresentation[single.status] ?? singleFilePresentation.modified)
@@ -159,7 +160,7 @@ export function TurnChangesCard({
                 </span>
 
                 {!file.unavailable && (
-                  <ChangeMeter added={file.added} removed={file.removed} />
+                  <ChangeMeter added={file.added} removed={file.removed} maximum={maximum} />
                 )}
                 {file.unavailable ? (
                   <small>—</small>

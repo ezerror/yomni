@@ -1,14 +1,11 @@
-import { AppearanceIcon } from "@yomni/ui/icon-appearance";
 import { Tooltip } from "@yomni/ui/tooltip";
-import { SidebarOverflowTitle } from "@yomni/ui";
+import { SidebarOverflowTitle, ProjectMark } from "@yomni/ui";
 import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
 import { relocateProject } from "../../app/project-actions";
 import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
 import { SidebarRowStatus } from "../../app/SidebarRowStatus";
 import { useEffect, useState, useRef } from "react";
 import {
-  Folder,
-  Server,
   FolderOpen,
   Pencil,
   X,
@@ -200,22 +197,7 @@ export function ProjectRow({
               : void perform(() => projectApi(services).select(project.id))
           }
         >
-          <AppearanceIcon
-            value={project.appearance}
-            fallback={
-              (expanded ?? active) ? (
-                project.source === "ssh" ? (
-                  <Server size={16} />
-                ) : (
-                  <FolderOpen size={16} />
-                )
-              ) : project.source === "ssh" ? (
-                <Server size={16} />
-              ) : (
-                <Folder size={16} />
-              )
-            }
-          />
+          <ProjectMark project={project} open={expanded ?? active} />
           <SidebarOverflowTitle>{project.name}</SidebarOverflowTitle>
         </button>
         {unread && (

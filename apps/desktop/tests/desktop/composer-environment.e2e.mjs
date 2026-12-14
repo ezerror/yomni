@@ -81,7 +81,7 @@ try {
         }),
       );
     }, sessionId);
-  const bar = page.locator(".composer-project-bar:visible");
+  const bar = page.locator(".conversation-tab-topbar:visible, .composer-project-bar:visible").filter({ has: page.locator(".composer-project-trigger") });
   const chooser = page.locator(".yomni-composer-mode-picker:visible");
   const background = page.locator(".conversation-background-menu");
   const backgroundButton = background.getByRole("button", { name: "切换背景" });

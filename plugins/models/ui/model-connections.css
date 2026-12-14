@@ -798,5 +798,43 @@
   }
 }
 
-.model-connections-v2 .model-connection-detail-heading.yomni-workspace-heading {padding:16px;min-height:88px;background:linear-gradient(120deg,color-mix(in srgb,var(--yomni-accent) 9%,var(--yomni-card)),var(--yomni-page));border:1px solid var(--yomni-line);border-radius:var(--yomni-theme-radius,14px)}
-.model-connection-detail-heading .yomni-tide {inset:auto 0 0 auto;width:72%;height:60%;opacity:.22}
+.model-connections-v2 .model-connection-detail-heading.yomni-workspace-heading {
+  overflow: hidden;
+  padding: 22px 22px 50px;
+  min-height: 140px;
+  gap: 14px 20px;
+  background: linear-gradient(120deg,color-mix(in srgb,var(--yomni-accent) 11%,var(--yomni-card)),var(--yomni-page));
+  border: 1px solid var(--yomni-line);
+  border-radius: var(--yomni-theme-radius,16px);
+  margin-bottom: 24px;
+}
+.model-connection-emblem {
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  border: 1px solid var(--yomni-line);
+  border-radius: 18px;
+  background: color-mix(in srgb,var(--yomni-page) 78%,transparent);
+  box-shadow: 0 0 0 4px var(--yomni-soft);
+}
+.model-connection-detail-heading .model-connection-identity h2 {
+  font-size: 22px;
+  letter-spacing: -.025em;
+  margin-bottom: 5px;
+}
+.model-connection-detail-heading .yomni-tide {
+  inset: auto -8% -14px;
+  width: 116%;
+  height: 88px;
+  opacity: .42;
+  mask-image: linear-gradient(90deg,#0008,black 40%,#0008);
+}
+@container settings-split (max-width: 460px) {
+  .model-connections-v2 .model-connection-detail-heading.yomni-workspace-heading {
+    padding: 14px 14px 38px;
+    min-height: 100px;
+  }
+  .model-connection-emblem {width: 44px;height:44px;border-radius:12px;}
+  .model-connection-detail-heading .model-connection-identity h2 {font-size: 17px;}
+}

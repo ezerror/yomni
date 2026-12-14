@@ -1,5 +1,4 @@
-import {AppearanceIcon} from "@yomni/ui/icon-appearance";
-import {ProjectRail, ResumeList} from "@yomni/ui";
+import { ProjectRail, ResumeList, ProjectMark, workspaceAge } from "@yomni/ui";
 import { ConversationActivityProvider } from "../features/conversations/useConversationActivity";
 import type { ComposerPreparation } from "../features/chat/ChatComposer";
 import { NativeConversationList } from "../features/conversations/NativeConversationList";
@@ -2321,6 +2320,7 @@ function ProjectApp({
     presentation: NativeConversationPresentation<React.ReactNode>,
     retained = false,
   ) => {
+    const currentProject = projectItems.find((item) => item.id === (active?.projectId ?? projectId));
     const sessionId = scopedUiSession(domainProjectId(projectId) ?? "", active);
     const selectedTabId = active?.id ?? "";
     const renderTabs = showConversationTabs && !presentation.contextKey
@@ -2426,16 +2426,21 @@ function ProjectApp({
           defaultSelection: presentation.defaultSelection ?? modeContext?.defaultSelection,
           contextKey: customMode ? `mode:${modeId}:${modeContext?.key ?? ""}` : presentation.contextKey,
         }}
-        projectName={projectItems.find((item) => item.id === (active?.projectId??projectId))?.name}
+        projectName={currentProject?.name}
+        projectMark={currentProject && <ProjectMark project={currentProject} />}
         resumeList={!customMode && !retained && !active && (
-          <ResumeList title={t("conversation.resumeWork")} items={conversations.items
+          <ResumeList title={t("conversation.resumeWork")} action={
+            <Button type="button" variant="ghost" onClick={()=>window.dispatchEvent(new Event("yomni.open-command-palette"))}>
+              {t("navigation.searchConversations")} <span aria-hidden="true">›</span>
+            </Button>
+          } items={conversations.items
             .filter(item => item.projectId === domainProjectId(projectId) && !item.hidden && !item.archived && !item.deletedAt && item.title)
             .sort((a,b) => b.updatedAt.localeCompare(a.updatedAt))
             .slice(0,3)
             .map(item => ({
               id: item.id,
               title: item.title,
-              time: new Date(item.updatedAt).toLocaleDateString(i18n.language,{month:"short",day:"numeric"}),
+              time: workspaceAge(item.updatedAt,i18n.language)?.label ?? "",
               open: () => void onOpenConversation(item),
             }))} />
         )}
@@ -2743,7 +2748,7 @@ function ProjectApp({
       navigation: (
         <>
           {rail && sidebarVisible && projectItems.length > 0 && <ProjectRail
-            items={projectItems.map(item=>({id:item.id,name:item.name,icon:<AppearanceIcon size={18} {...(item.appearance ? {value:item.appearance}: {})}/>}))} activeId={projectId} disabled={projectBusy}
+            items={projectItems.map(item=>({id:item.id,name:item.name,icon:<ProjectMark project={item} size={18} open={item.id === projectId} />}))} activeId={projectId} disabled={projectBusy}
             label={t("navigation.projectWork")} closeLabel={t("navigation.hideRail")}
             onClose={toggleRail} onSelect={id=>{
               const recent=conversations.items.find(item=>item.projectId===id&&!item.hidden&&!item.archived&&!item.deletedAt);

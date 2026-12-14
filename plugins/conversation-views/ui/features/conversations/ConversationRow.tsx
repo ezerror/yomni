@@ -18,6 +18,7 @@ import {
 } from "@yomni/ui/icons";
 import type { MenuItem } from "@yomni/ui/menu";
 import {
+  workspaceAge,
   SidebarConversationCardContent,
   SidebarConversationPreview,
   SidebarConversationRow,
@@ -65,28 +66,6 @@ interface Props {
   readonly onAction: (action: ConversationAction) => void;
 }
 
-const relativeTime = {
-  en: new Intl.RelativeTimeFormat("en", { numeric: "auto", style: "short" }),
-  zh: new Intl.RelativeTimeFormat("zh", { numeric: "auto", style: "short" }),
-};
-const ageUnits = [
-  [365 * 86400, "year"],
-  [30 * 86400, "month"],
-  [7 * 86400, "week"],
-  [86400, "day"],
-  [3600, "hour"],
-  [60, "minute"],
-] as const;
-
-function conversationAge(value: string, locale: string, now: number) {
-  const time = Date.parse(value);
-  if (!Number.isFinite(time)) return;
-  const age = Math.max(0, Math.floor((now - time) / 1000));
-  const [unitSeconds, unit] = ageUnits.find(([size]) => age >= size) ?? [60, "minute"];
-  const formatter = relativeTime[locale.startsWith("zh") ? "zh" : "en"];
-  return { value, label: formatter.format(-Math.floor(age / unitSeconds), unit) };
-}
-
 export function ConversationRow({
   detailed,
   pinScopeEnabled = true,
@@ -122,7 +101,7 @@ export function ConversationRow({
   const descriptionId = useId();
   const [menuOpen, setMenuOpen] = useState(false);
   const [linkFeedback, setLinkFeedback] = useState<"copied" | "failed">();
-  const time = conversationAge(item.updatedAt, i18n.language, now);
+  const time = workspaceAge(item.updatedAt, i18n.language, now);
   const cardProjectLabel = showCardProject ? projectLabel : undefined;
   const workspace = worktree && {
     name: worktree.primary && (worktree.branch || worktree.commit) ? undefined : worktree.name,
@@ -208,7 +187,12 @@ export function ConversationRow({
                 statusLabel={statusLabel}
                 detail={detail}
                 descriptionId={descriptionId}
-              /> : <SidebarOverflowTitle className="conversation-row-title">{title}</SidebarOverflowTitle>}
+              /> : <>
+                <SidebarOverflowTitle className="conversation-row-title">{title}</SidebarOverflowTitle>
+                {time && !selecting && !activity && !unread && !background.length && !backgroundFailures.length && (
+                  <time className="conversation-row-time" dateTime={time.value}>{time.label}</time>
+                )}
+              </>}
             </button>
           </SidebarConversationPreview>
         </>

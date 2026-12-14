@@ -59,7 +59,7 @@ const call = (alias, method, input = {}) =>
     method,
     input,
   );
-const bar = () => page.locator(".composer-project-bar:visible");
+const bar = () => page.locator(".conversation-tab-topbar:visible").filter({has: page.locator(".composer-project-trigger")});
 const executor = () =>
   bar().getByRole("button", {
     name: /选择智能体或团队|Choose an assistant or team/,
@@ -79,9 +79,11 @@ async function expectHome(name) {
     .poll(async () => {
       const header = await bar().boundingBox();
       const input = await page.locator(".composer-stack:visible").boundingBox();
-      return Math.abs(input.y - header.y - header.height);
+      return input.y - header.y - header.height;
     })
-    .toBeLessThanOrEqual(1);
+    .toBeGreaterThan(0);
+  await expect(page.locator(".composer-project-bar-context:visible")).toHaveCount(0);
+  await expect(bar().locator(".composer-environment-trigger")).toBeVisible();
   await expect(
     page.locator(".yomni-welcome-context").getByRole("button", {
       name: /选择智能体或团队|Choose an assistant or team/,

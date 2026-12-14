@@ -1,3 +1,4 @@
+import { YomniLogo } from "@yomni/ui/yomni-logo";
 import { scopedComposer as scopedComposerForPlatform } from "@yomni/plugin-sdk/application-clients";
 import { AGENT_SESSION_HISTORY_DRAG_TYPE, AGENT_SESSION_HISTORY_PANEL } from "@yomni/contracts/model-cli";
 import { reportOperationError } from "../errors/operation-error-events";
@@ -184,6 +185,7 @@ interface Props {
   readonly composerEdge?: React.ReactNode;
   readonly conversationPending?: boolean | undefined;
   readonly projectName?: string | undefined;
+  readonly projectMark?: React.ReactNode;
   readonly resumeList?: React.ReactNode;
   readonly attentionTarget?: { sessionId: string; key: number } | undefined;
   readonly workbenchView?:
@@ -266,6 +268,7 @@ export function ChatWorkspace({
   presentation = {},
   conversationPending = false,
   projectName,
+  projectMark,
   resumeList,
   workbenchView,
   workbenchBusy = false,
@@ -2570,6 +2573,8 @@ export function ChatWorkspace({
     };
   }, [contextPreviewOpen, previewKey]);
   useEffect(() => setContextPreviewOpen(false), [previewScope]);
+  const headerProject =
+    centered && showComposerContextBar && !!renderConversationTabs && !activeMainPanel && !immersive;
   const usePaneActions = Boolean(
     renderConversationTabs && (conversation || activeMainPanel) && !sidePanel && !workbenchView && !stageMode,
   );
@@ -2777,7 +2782,12 @@ export function ChatWorkspace({
       {!sidePanel && <ChatTopbar
         className={renderConversationTabs ? "topbar conversation-tab-topbar" : "topbar"}
         titleContent={renderConversationTabs && <>
-          {projectName && !activeMainPanel && !workbenchView && <span className="conversation-project-crumb"><Folder size={14}/><span>{projectName}</span></span>}
+          {headerProject ? (
+            <div className="conversation-picker-crumb">
+              {projectSelector?.("composer")}
+              {!conversation && <strong>{t("conversation.new")}</strong>}
+            </div>
+          ) : projectName && !activeMainPanel && !workbenchView && <span className="conversation-project-crumb">{projectMark ?? <Folder size={14}/>}<span>{projectName}</span></span>}
           {renderConversationTabs(pending, selection, Boolean(
           conversation?.messages.some(({ role }) => role === "assistant") && !running,
         ), surfaceActionTarget)}</>}
@@ -2836,6 +2846,7 @@ export function ChatWorkspace({
           </>
         }
         actions={placePaneActions(<>
+          {headerProject && <ComposerEnvironment projectId={domainProjectId(projectId) ?? ""} disabled={running || pending} />}
           {activeMainPanel ? (
           <>
             {activeMainTab && !activeMainTab.mainOnly && <Tooltip content={t("conversation.tabs.returnPanel")}>
@@ -3321,7 +3332,9 @@ export function ChatWorkspace({
                     identity={conversationAgentIdentity(
                       conversation,
                       i18n.language.startsWith("zh"),
-                    )}
+                    ) ?? (!sidePanel && !workbenchView && !presentation.contextKey && !presentation.welcomeIcon && !activeConversationView && transcriptMode !== "cli"
+                      ? { name: "Yomni", avatar: <YomniLogo width={21} height={21} /> }
+                      : undefined)}
                     goal={conversation?.goal}
                     deletion={deletion}
                     bookmarks={bookmarks}
@@ -3573,7 +3586,7 @@ export function ChatWorkspace({
               composerEdge}
             {(showComposerContextBar || environmentSessionId) && (
               <div className="composer-project-bar">
-                {showComposerContextBar && (
+                {showComposerContextBar && !headerProject && (
                   <div className="composer-project-bar-context">
                     {projectSelector?.("composer")}
                   </div>
@@ -3588,7 +3601,7 @@ export function ChatWorkspace({
                       onAction={trackEnvironmentAction}
                     />
                   )}
-                  {showComposerContextBar && (
+                  {showComposerContextBar && !headerProject && (
                     <ComposerEnvironment
                       projectId={domainProjectId(projectId) ?? ""}
                       disabled={running || pending}
