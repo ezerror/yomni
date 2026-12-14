@@ -29,6 +29,7 @@ export function Tooltip({
   variant,
   open,
   onOpenChange,
+  disabled,
 }: {
   content: ReactNode;
   children: ReactElement;
@@ -37,6 +38,8 @@ export function Tooltip({
   theme?: "light" | "dark";
   align?: "center" | "start" | "end";
   variant?: "preview" | "studio";
+  /** Keep the trigger mounted while a popup takes keyboard ownership. */
+  disabled?: boolean;
   open?: boolean | undefined;
   onOpenChange?: ((open: boolean) => void) | undefined;
 }) {
@@ -46,29 +49,31 @@ export function Tooltip({
     <Primitive.Provider delayDuration={delay} skipDelayDuration={300}>
       <Primitive.Root open={open} onOpenChange={onOpenChange}>
         <Primitive.Trigger asChild>{children}</Primitive.Trigger>
-        <Primitive.Portal
-          container={
-            context.externalPortal || variant === "studio"
-              ? context.portal
-              : undefined
-          }
-        >
-          <Primitive.Content
-            className="yomni-tooltip"
-            data-theme={theme ?? context.theme}
-            data-density={context.density}
-            data-align={align}
-            data-variant={variant}
-            side={side}
-            align={variant ? align : undefined}
-            sideOffset={
-              variant === "studio" ? 5 : variant === "preview" ? 6 : 8
+        {!disabled && (
+          <Primitive.Portal
+            container={
+              context.externalPortal || variant === "studio"
+                ? context.portal
+                : undefined
             }
-            collisionPadding={8}
           >
-            {content}
-          </Primitive.Content>
-        </Primitive.Portal>
+            <Primitive.Content
+              className="yomni-tooltip"
+              data-theme={theme ?? context.theme}
+              data-density={context.density}
+              data-align={align}
+              data-variant={variant}
+              side={side}
+              align={variant ? align : undefined}
+              sideOffset={
+                variant === "studio" ? 5 : variant === "preview" ? 6 : 8
+              }
+              collisionPadding={8}
+            >
+              {content}
+            </Primitive.Content>
+          </Primitive.Portal>
+        )}
       </Primitive.Root>
     </Primitive.Provider>
   );

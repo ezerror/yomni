@@ -62,7 +62,12 @@ export const StatusBarButton = forwardRef<
   ButtonProps & { label: string }
 >(function StatusBarButton({ label, className, ...props }, ref) {
   return (
-    <Tooltip content={label}>
+    <Tooltip
+      content={label}
+      disabled={
+        props["aria-expanded"] === true || props["aria-expanded"] === "true"
+      }
+    >
       <Button
         {...props}
         ref={ref}
