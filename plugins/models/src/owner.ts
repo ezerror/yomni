@@ -33,7 +33,7 @@ export class ModelsOwner {
   private revision = 0;
   private readonly listeners = new Set<(value: { revision: number }) => void>();
   readonly providers = new ModelProviders(() => this.changed());
-  private selectionWrites: Promise<unknown> = Promise.resolve();
+  private selectionQueue: Promise<unknown> = Promise.resolve();
   constructor(
     readonly profiles: ModelProfileRepository,
     readonly catalog: ModelCatalog,
@@ -313,21 +313,26 @@ export class ModelsOwner {
       profile?.runtimeProvider ?? input.runtimeProvider,
     );
   }
-  async getDefault(): Promise<ModelSelection | null> {
-    return readJson<ModelSelection | null>(this.selectionPath, null);
+  getDefault(): Promise<ModelSelection | null> {
+    // Keep profile refreshes and settings updates ordered while replacing the file on Windows.
+    const pending = this.selectionQueue.then(() =>
+      readJson<ModelSelection | null>(this.selectionPath, null),
+    );
+    this.selectionQueue = pending.catch(() => {});
+    return pending;
   }
   setDefault(value: ModelSelection | null): Promise<void> {
-    const pending = this.selectionWrites.then(() =>
+    const pending = this.selectionQueue.then(() =>
       writeJson(this.selectionPath, value),
     );
-    this.selectionWrites = pending.catch(() => {});
+    this.selectionQueue = pending.catch(() => {});
     return pending.then(() => this.changed());
   }
   async flush(): Promise<void> {
     await Promise.all([
       this.profiles.flush(),
       this.catalog.flush(),
-      this.selectionWrites,
+      this.selectionQueue,
     ]);
   }
   async close(): Promise<void> {

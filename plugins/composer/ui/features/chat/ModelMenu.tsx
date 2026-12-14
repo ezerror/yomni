@@ -163,6 +163,7 @@ export function ModelMenu({
     );
   return (
     <ModelSelector
+      separateReasoning
       models={models}
       value={`${engines.rowProfileId}/${selection.model}`}
       harnessOptions={engines.choices}

@@ -403,7 +403,7 @@ try {
   }
   await select("模型");
   await page
-    .locator(".model-connection-list")
+    .locator(".model-overview-rows, .model-connection-list")
     .getByRole("button")
     .filter({ hasText: "DeepSeek" })
     .first()

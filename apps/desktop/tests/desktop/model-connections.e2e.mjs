@@ -350,7 +350,9 @@ try {
     .locator(".settings-nav")
     .getByRole("button", { name: "模型", exact: true })
     .click();
-  await expect(page.locator(".model-connections-v2")).toBeVisible();
+  await expect(page.locator(".model-overview-rows")).toContainText("DeepSeek");
+  await capture("models-overview-light");
+  await page.locator(".model-overview-row").filter({hasText:"DeepSeek"}).first().click();
   await expect(page.locator(".model-connection-list")).toContainText(
     "DeepSeek",
   );
@@ -451,6 +453,7 @@ try {
       .locator(".settings-nav")
       .getByRole("button", { name: "模型", exact: true })
       .click();
+    await page.locator(".model-overview-row").filter({hasText:"DeepSeek"}).first().click();
     await expect(page.locator(".model-connection-list")).toContainText(
       "DeepSeek",
     );
@@ -478,13 +481,14 @@ try {
     await providerList.evaluate((el) => el.scrollHeight > el.clientHeight),
     "Long supplier lists scroll inside the sidebar",
   );
+  const beforeScroll = await page.locator(".model-connections-sidebar-heading").boundingBox();
   await providerList.evaluate((el) => {
     el.scrollTop = el.scrollHeight;
   });
   await expect(addProvider).toBeInViewport();
   assert.deepEqual(
     await page.locator(".model-connections-sidebar-heading").boundingBox(),
-    headingBounds,
+    beforeScroll,
     "Scrolling suppliers does not move the add action or search",
   );
   await capture("supplier-sidebar-scroll-light");
@@ -1280,6 +1284,7 @@ try {
   } else {
     await modelsPage.click();
   }
+  await page.locator(".model-overview-row").filter({hasText:"DeepSeek"}).first().click();
   await expect(
     page
       .locator(".model-connections-filters")
@@ -1314,7 +1319,7 @@ try {
       .getByRole("button", { name: "模型", exact: true })
       .click();
     await page
-      .locator(".model-connection-list")
+      .locator(".model-overview-rows")
       .getByRole("button", { name: /Codex CLI/ })
       .click();
     await app.evaluate(({ BrowserWindow }) => {

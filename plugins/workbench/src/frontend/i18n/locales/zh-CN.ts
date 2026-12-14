@@ -349,6 +349,7 @@ export const zhCN = {
   "navigation.showRail": "显示项目栏",
   "navigation.hideRail": "收起项目栏",
   "conversation.resumeWork": "继续上次的工作",
+  "conversation.inviteBotProject": "先在上方选择项目，再邀请 Bot。",
   "conversation.inviteBot": "邀请 Bot",
   "navigation.quickSearch": "搜索",
   "conversation.turnAgent": "本轮回复",

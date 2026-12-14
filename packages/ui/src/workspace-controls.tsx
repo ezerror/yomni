@@ -1,10 +1,13 @@
 "use client";
 import { AppearanceIcon } from "./icon-appearance.js";
+import { Menu } from "./menu.js";
 import { useId, type ComponentProps, type ReactNode } from "react";
 import {
   Folder,
   FolderOpen,
   Server,
+  MoreHorizontal,
+  Pin,
   ArrowUpRight,
   MessageSquare,
   LayoutGrid,
@@ -284,5 +287,83 @@ export function ResumeList({
         </Button>
       ))}
     </section>
+  );
+}
+
+export interface WorkspaceShortcut {
+  id: string;
+  label: string;
+  icon: import("react").ComponentType<{ size?: number }>;
+  image?: string | undefined;
+  tone?: string | undefined;
+  run: () => void;
+}
+export function WorkspaceShortcuts({
+  items,
+  pinned,
+  onPin,
+  label,
+  customize,
+}: {
+  items: readonly WorkspaceShortcut[];
+  pinned: readonly string[];
+  onPin: (id: string) => void;
+  label: string;
+  customize: string;
+}) {
+  if (!items.length) return null;
+  const shown = pinned
+    .flatMap((id) => items.filter((item) => item.id === id))
+    .slice(0, 5);
+  return (
+    <div className="yomni-workspace-shortcuts" role="group" aria-label={label}>
+      {shown.map(({ id, label, icon: Icon, image, tone, run }) => (
+        <Tooltip key={id} content={label}>
+          <IconButton
+            type="button"
+            variant="ghost"
+            aria-label={label}
+            onClick={run}
+            data-tone={tone}
+          >
+            {image ? (
+              <img
+                alt=""
+                width={16}
+                height={16}
+                src={image}
+                draggable={false}
+                referrerPolicy="no-referrer"
+              />
+            ) : (
+              <Icon size={16} />
+            )}
+          </IconButton>
+        </Tooltip>
+      ))}
+      <Menu
+        label={label}
+        size="compact"
+        popupPlacement="above-start"
+        triggerContent={<MoreHorizontal size={16} />}
+        items={[
+          ...items.map(({ label, icon, run }) => ({
+            label,
+            icon,
+            onSelect: run,
+          })),
+          {
+            separatorBefore: true,
+            label: customize,
+            icon: Pin,
+            children: items.map((item) => ({
+              label: item.label,
+              checked: pinned.includes(item.id),
+              onSelect: () => onPin(item.id),
+            })),
+          },
+        ]}
+      />
+    </div>
   );
 }

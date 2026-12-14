@@ -93,7 +93,7 @@ async function openEditor(zh, existing = false, provider = /Codex/) {
   if (await back.isVisible()) await back.click();
   if (existing) {
     await page
-      .locator(".model-connection-list")
+      .locator(".model-overview-rows, .model-connection-list")
       .getByRole("button", { name: /Codex CLI/ })
       .click();
     await page

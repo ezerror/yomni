@@ -284,10 +284,11 @@ export function ComposerMentions({
     <div
       ref={popup}
       className="composer-mentions"
+      data-invitation={agentsOnly || undefined}
       aria-label={t("conversation.mentions")}
       data-preview={preview ? true : undefined}
     >
-      {matches.length > 0 && (
+      {(agentsOnly || matches.length > 0) && (
         <div className="composer-mentions-heading">
           {t("conversation.turnAgent")}
           <Tooltip content={t("conversation.closeMentions")}>
@@ -303,7 +304,9 @@ export function ComposerMentions({
         </div>
       )}
       <div role="status">
-        {(loading || agentsLoading) && !count
+        {agentsOnly && !listTurnAgents
+          ? t("conversation.inviteBotProject")
+          : (loading || agentsLoading) && !count
           ? t("conversation.contextSearching")
           : error ||
             (agentError

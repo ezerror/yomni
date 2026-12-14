@@ -102,7 +102,7 @@ try {
       corner: getComputedStyle(document.querySelector(".shell.yomni-chat-app"))
         .borderTopLeftRadius,
       activity: size(".activity-bar").width,
-      titlebar: size(".window-titlebar").height,
+      commandsAtBottom: size(".window-titlebar").bottom === window.innerHeight,
       topbar: size(".workspace > .topbar").height,
       title: getComputedStyle(
         document.querySelector(".yomni-chat-topbar-title strong"),
@@ -122,7 +122,7 @@ try {
     headerOffset: 0,
     corner: "12px",
     activity: 52,
-    titlebar: 44,
+    commandsAtBottom: true,
     topbar: 52,
     title: "14px",
     titleWeight: "600",

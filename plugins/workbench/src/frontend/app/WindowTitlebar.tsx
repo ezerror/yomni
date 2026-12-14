@@ -1,13 +1,17 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ArrowLeft, ArrowRight, PanelLeft } from "@yomni/ui/icons";
-import { IconButton } from "@yomni/ui/primitives";
+import {
+  ArrowLeft,
+  ArrowRight,
+  PanelLeft,
+  Menu as MenuIcon,
+} from "@yomni/ui/icons";
+import { IconButton, Menu, Tooltip, type MenuItem } from "@yomni/ui";
 import { windowShortcut } from "./window-shortcuts";
 import "./window-titlebar.css";
 
 export function WindowTitlebar(): React.JSX.Element {
   const { t } = useTranslation("core");
-  const [menu, setMenu] = useState("");
   const [navigation, setNavigation] = useState({
     back: false,
     forward: false,
@@ -20,7 +24,6 @@ export function WindowTitlebar(): React.JSX.Element {
         return;
       event.preventDefault();
       event.stopPropagation();
-      setMenu("");
       if (action === "reload") location.reload();
       else if (action === "redo") document.execCommand("redo");
       else window.dispatchEvent(new Event(action));
@@ -43,18 +46,8 @@ export function WindowTitlebar(): React.JSX.Element {
     window.addEventListener("yomni.navigation-state", update);
     return () => window.removeEventListener("yomni.navigation-state", update);
   }, []);
-  useEffect(() => {
-    const close = () => setMenu("");
-    window.addEventListener("blur", close);
-    document.addEventListener("pointerdown", close);
-    return () => {
-      window.removeEventListener("blur", close);
-      document.removeEventListener("pointerdown", close);
-    };
-  }, []);
   const emit = (name: string) => {
     window.dispatchEvent(new Event(name));
-    setMenu("");
   };
   const menus = [
     {
@@ -126,76 +119,48 @@ export function WindowTitlebar(): React.JSX.Element {
       ],
     },
   ];
+  const items: MenuItem[] = [
+    {
+      label: t("titlebar.back"),
+      icon: ArrowLeft,
+      disabled: !navigation.back,
+      onSelect: () => emit("yomni.navigate-back"),
+    },
+    {
+      label: t("titlebar.forward"),
+      icon: ArrowRight,
+      disabled: !navigation.forward,
+      onSelect: () => emit("yomni.navigate-forward"),
+    },
+    ...menus.map(({ label, items }, index) => ({
+      label,
+      separatorBefore: index === 0,
+      children: items.map(({ action, ...entry }) => ({
+        ...entry,
+        onSelect: action,
+      })),
+    })),
+  ];
   return (
     <header className="window-titlebar">
-      <div className="window-titlebar-controls">
-        <IconButton
-          type="button"
-          aria-label={t("titlebar.back")}
-          disabled={!navigation.back}
-          onClick={() => emit("yomni.navigate-back")}
-        >
-          <ArrowLeft size={16} />
-        </IconButton>
-        <IconButton
-          type="button"
-          aria-label={t("titlebar.forward")}
-          disabled={!navigation.forward}
-          onClick={() => emit("yomni.navigate-forward")}
-        >
-          <ArrowRight size={16} />
-        </IconButton>
-        {navigation.sidebar && (
+      <Menu
+        label={t("titlebar.appMenu")}
+        triggerContent={<MenuIcon size={15} />}
+        popupPlacement="above-start"
+        items={items}
+        size="compact"
+      />
+      {navigation.sidebar && (
+        <Tooltip content={t("titlebar.toggleSidebar") + " (Ctrl+B)"}>
           <IconButton
-            type="button"
+            variant="ghost"
             aria-label={t("titlebar.toggleSidebar")}
             onClick={() => emit("yomni.toggle-sidebar")}
           >
-            <PanelLeft size={16} />
+            <PanelLeft size={14} />
           </IconButton>
-        )}
-        <nav aria-label={t("titlebar.appMenu")}>
-          {menus.map((entry) => (
-            <div className="window-titlebar-menu" key={entry.label}>
-              <button
-                type="button"
-                aria-haspopup="menu"
-                aria-expanded={menu === entry.label}
-                onPointerDown={(event) => event.stopPropagation()}
-                onClick={() =>
-                  setMenu((current) =>
-                    current === entry.label ? "" : entry.label,
-                  )
-                }
-              >
-                {entry.label}
-              </button>
-              {menu === entry.label && (
-                <div
-                  role="menu"
-                  className="window-titlebar-menu-panel"
-                  onPointerDown={(event) => event.stopPropagation()}
-                >
-                  {entry.items.map((item) => (
-                    <button
-                      type="button"
-                      role="menuitem"
-                      key={item.label}
-                      onClick={item.action}
-                    >
-                      <span>{item.label}</span>
-                      {"shortcut" in item && item.shortcut && (
-                        <kbd>{item.shortcut}</kbd>
-                      )}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          ))}
-        </nav>
-      </div>
-      <span className="window-titlebar-drag-space" aria-hidden="true" />
+        </Tooltip>
+      )}
     </header>
   );
 }

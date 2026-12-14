@@ -1,3 +1,4 @@
+import { ComposerProjectTools } from "./ComposerProjectTools";
 import { YomniLogo } from "@yomni/ui/yomni-logo";
 import { scopedComposer as scopedComposerForPlatform } from "@yomni/plugin-sdk/application-clients";
 import { AGENT_SESSION_HISTORY_DRAG_TYPE, AGENT_SESSION_HISTORY_PANEL } from "@yomni/contracts/model-cli";
@@ -3892,6 +3893,8 @@ export function ChatWorkspace({
                 </div>
               )}
             <ChatComposer
+              toolbarContext={!sidePanel && !workbenchView && !activeComposerDraft && !stageMode &&
+                <ComposerProjectTools key={accountKey + ":" + projectId} preferenceKey={JSON.stringify(["yomni.composer.shortcuts",accountKey,projectId])} />}
               preparationRef={composerPreparation}
               restored={{ sessionId: restoredSessionId, contribution: restoredComposer }}
               retainScopes={reserveComposerSpace && !sidePanel && !paneVisible}

@@ -1,7 +1,7 @@
 .desktop-appearance {
   --workspace-header-height: 44px;
   min-height: 0;
-  height: calc(100dvh - 36px);
+  height: 100dvh;
   margin-top: 0;
   font-family: var(--font-ui-family);
   font-size: var(--font-ui);

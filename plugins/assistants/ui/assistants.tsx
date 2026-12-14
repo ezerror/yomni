@@ -15,6 +15,7 @@ import { createPortal } from "react-dom";
 import {
   ArrowLeft,
   Bot,
+  Users,
   Brain,
   Folder,
   MessageSquare,
@@ -226,6 +227,15 @@ export function AssistantList({
       <AnimatedSidebarGroup
         className="workspace-sidebar-group"
         label={copy.title}
+        defaultOpen={Boolean(activeId || error || groups)}
+        labelContent={
+          <span className="yomni-bot-switcher">
+            <Users size={15} />{copy.title}
+            <span className="yomni-bot-stack" aria-hidden="true">
+              {items.slice(0, 3).map(item => <span key={item.id}>{item.avatar ?? <Bot size={15}/>}</span>)}
+            </span>
+          </span>
+        }
         collapsible
         actions={
           actions ?? (

@@ -258,7 +258,9 @@
   width: max-content;
   min-width: 164px;
 }
-.yomni-picker-harnesses .yomni-model-engine-item > span:first-of-type:not(.yomni-picker-harness-name) {
+.yomni-picker-harnesses
+  .yomni-model-engine-item
+  > span:first-of-type:not(.yomni-picker-harness-name) {
   flex: 0 0 auto;
 }
 .yomni-picker-harnesses .yomni-model-engine-item > .yomni-picker-harness-name {
@@ -268,4 +270,28 @@
   font-size: 11px;
   color: var(--yomni-muted);
   white-space: nowrap;
+}
+
+.yomni-effort-trigger {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  color: var(--yomni-muted);
+  font-size: 12px;
+}
+.yomni-effort-trigger > span {
+  max-width: 7em;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.yomni-model-controls-compact .yomni-menu-trigger:has(.yomni-effort-trigger) {
+  width: auto;
+  padding: 0 5px;
+}
+@container prompt-input (max-width:560px) {
+  .yomni-effort-trigger > span,
+  .yomni-effort-trigger > svg:last-child {
+    display: none;
+  }
 }

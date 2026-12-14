@@ -425,18 +425,12 @@ try {
   await expectNativeWorkbenchViewport(app, page);
   await capture("native-window-maximized");
   await resizeNativeWorkbench(app, page, 1180, 820);
-  const titlebar = page.locator(".window-titlebar");
-  await expect(titlebar.locator(".window-titlebar-drag-space")).toHaveCSS(
-    "app-region",
-    "drag",
-  );
-  await expect(titlebar.locator(".window-titlebar-controls")).toHaveCSS(
-    "app-region",
-    "drag",
-  );
-  await expect(
-    titlebar.getByRole("button", { name: "文件", exact: true }),
-  ).toHaveCSS("app-region", "no-drag");
+  await expect(page.locator(".conversation-tab-topbar").first()).toHaveCSS("app-region", "drag");
+  const appMenu = page.locator(".window-titlebar .yomni-menu-trigger");
+  await expect(page.locator(".window-titlebar")).toHaveCSS("app-region", "no-drag");
+  await appMenu.click();
+  await expect(page.getByRole("menuitem", {name:"文件", exact:true})).toBeVisible();
+  await page.keyboard.press("Escape");
   result.checks.push(
     "Native resizing, maximizing and restoring keep the renderer fitted to the full client area",
   );

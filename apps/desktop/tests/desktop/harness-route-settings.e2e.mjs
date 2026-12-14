@@ -191,7 +191,7 @@ async function openSettings(zh) {
     await page.getByRole("option", { name: label, exact: true }).click();
   } else await nav.click();
   await page
-    .locator(".model-connection-list")
+    .locator(".model-overview-rows, .model-connection-list")
     .getByRole("button", { name: /Route Lab/ })
     .click();
   await page

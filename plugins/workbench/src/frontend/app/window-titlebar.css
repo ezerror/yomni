@@ -1,28 +1,3 @@
-.window-titlebar {
-  height: 36px;
-  font-size: var(--font-ui, 14px);
-  display: flex;
-  align-items: center;
-  padding: 0 138px 0 6px;
-  -webkit-app-region: drag;
-  user-select: none;
-  background: var(--yomni-chrome-under, var(--yomni-page));
-}
-.window-titlebar-controls,
-.window-titlebar-controls nav {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.window-titlebar-controls button,
-.window-titlebar-menu-panel {
-  -webkit-app-region: no-drag;
-}
-.window-titlebar-drag-space {
-  flex: 1;
-  align-self: stretch;
-  -webkit-app-region: drag;
-}
 .window-caption-controls {
   position: fixed;
   inset-block-start: 0;
@@ -53,102 +28,115 @@ body:has(.yomni-chat-overlay-stack > iframe[data-plugin-document])
   .window-caption-controls {
   visibility: hidden;
 }
-body:has(.yomni-chat-overlay-stack > iframe[data-plugin-document])
-  :is(.window-titlebar, .window-titlebar-drag-space) {
-  -webkit-app-region: no-drag;
-}
-.window-titlebar-menu > button {
-  display: grid;
-  place-items: center;
-  height: 24px;
-  min-width: 32px;
-  padding: 4px 10px;
-  border: 1px solid transparent;
-  border-radius: 10px;
-  background: transparent;
-  color: var(--yomni-chrome-muted);
-  font: inherit;
-  cursor: pointer;
-}
-.window-titlebar-menu > button {
-  min-width: auto;
-}
-.window-titlebar-controls > .yomni-icon-button:disabled {
-  opacity: 0.4;
-  cursor: default;
-  background: transparent;
-}
-.window-titlebar-menu > button:hover,
-.window-titlebar-menu > button[aria-expanded="true"] {
-  background: color-mix(in oklab, var(--yomni-chrome-ink) 5%, transparent);
-  color: var(--yomni-chrome-muted);
-}
-.window-titlebar-menu {
-  position: relative;
-}
-.window-titlebar-menu-panel {
-  position: absolute;
-  z-index: 1000;
-  top: 36px;
-  left: 0;
-  min-width: 190px;
-  padding: 5px;
-  border: 1px solid var(--yomni-line, var(--border));
-  border-radius: 10px;
-  background: var(--yomni-page, var(--surface));
-  box-shadow: 0 14px 38px rgb(0 0 0 / 16%);
-}
-.window-titlebar-menu-panel button {
+
+/* Keep app commands in the existing status strip. Caption buttons stay at the window edge. */
+.window-titlebar {
+  position: fixed;
+  inset: auto auto 0 4px;
+  z-index: 15;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-  width: 100%;
-  min-height: 32px;
-  padding: 6px 9px;
-  border: 0;
-  border-radius: 7px;
-  background: transparent;
-  color: var(--yomni-ink, var(--text));
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
+  height: 25px;
+  -webkit-app-region: no-drag;
 }
-.window-titlebar-menu-panel button:hover {
-  background: var(--yomni-soft, var(--surface-hover));
-}
-.window-titlebar-menu-panel kbd {
-  color: var(--yomni-muted, var(--text-secondary));
-  font: inherit;
-  font-size: 11px;
-}
-.shell {
-  height: calc(100vh - 44px);
-  padding-top: 0;
-}
-
-.window-titlebar-controls nav {
-  gap: 2px;
-  margin-inline-start: 4px;
-}
-.window-titlebar-controls > .yomni-icon-button {
-  width: 28px;
-  height: 28px;
-  min-width: 28px;
-  min-height: 28px;
+.window-titlebar .yomni-button.yomni-control-button[type],
+.window-titlebar .yomni-menu-trigger {
+  width: 24px;
+  min-width: 24px;
+  height: 22px;
+  min-height: 22px;
   padding: 0;
-  border: 0;
-  border-radius: 50%;
-  color: var(--yomni-chrome-muted);
-  font-size: 13px;
-  font-weight: 400;
-  line-height: 13px;
-  background: transparent;
+  color: var(--yomni-muted);
 }
-.window-titlebar-controls > .yomni-icon-button:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--yomni-ink) 8%, transparent);
+.desktop-appearance:has(.window-titlebar) .workspace-status-bar-view {
+  inset-inline-start: 54px;
 }
-.window-titlebar-menu > button {
-  font-weight: 400;
-  line-height: 14px;
+.desktop-appearance:has(.window-titlebar) .workspace-status-bars {
+  background: var(--yomni-chrome-under, var(--yomni-page));
+}
+body:has(.window-titlebar) .window-caption-controls {
+  z-index: 16;
+}
+body:has(.window-titlebar)
+  .desktop-dialog-appearance
+  .window-caption-controls
+  > button.yomni-button.yomni-control-button.yomni-icon-button[type] {
+  width: 36px;
+  height: 44px;
+  border-radius: 0;
+}
+body:has(.window-caption-controls) .desktop-appearance {
+  --caption-width: 110px;
+}
+.desktop-appearance .application-layout {
+  padding-top: 5px;
+}
+.desktop-appearance .application-layout::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 5px;
+  -webkit-app-region: drag;
+}
+.desktop-appearance
+  :is(
+    .yomni-animated-sidebar-header,
+    .conversation-tab-topbar,
+    .yomni-panel-dock-header,
+    .settings-nav-title
+  ) {
+  -webkit-app-region: drag;
+}
+.desktop-appearance
+  :is(
+    .yomni-animated-sidebar-header,
+    .conversation-tab-topbar,
+    .yomni-panel-dock-header,
+    .settings-nav-title
+  )
+  :is(
+    button,
+    a,
+    input,
+    select,
+    [role="tab"],
+    [role="button"],
+    .yomni-panel-tab-viewport,
+    [draggable="true"]
+  ) {
+  -webkit-app-region: no-drag;
+}
+.desktop-appearance
+  .application-layout:not(
+    :has(.panel-region-right:not([data-hidden="true"]) .panel-pane)
+  )
+  .workspace
+  > .conversation-tab-topbar,
+.desktop-appearance
+  .panel-region-right:not([data-hidden="true"])
+  .panel-pane
+  > .yomni-panel-dock-header {
+  padding-inline-end: calc(8px + var(--caption-width, 0px));
+}
+.desktop-appearance
+  .application-layout:not(
+    :has(
+      .conversation-tab-topbar,
+      .panel-region-right:not([data-hidden="true"]) .panel-pane
+    )
+  )
+  .yomni-chat-app-main:not(:has(.desktop-settings-ui)),
+.desktop-appearance
+  .yomni-chat-app-main
+  .desktop-settings-ui
+  .yomni-settings-workspace-content {
+  padding-block-start: var(--caption-inset, 0);
+}
+body:has(.window-caption-controls) .desktop-appearance {
+  --caption-inset: 34px;
+}
+body:has(.yomni-chat-overlay-stack > iframe[data-plugin-document])
+  .application-layout
+  * {
+  -webkit-app-region: no-drag;
 }

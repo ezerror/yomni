@@ -798,12 +798,15 @@ body:has(.native-workbench) {
 .workspace.new-conversation > .native-records-inline {
   display: none;
 }
+.workspace:not(.native-workbench) > .composer-with-accessory {
+  max-width: min(100%, 712px);
+}
 .workspace.new-conversation > .composer-with-accessory {
   grid-row: 2;
   align-self: center;
   margin-block: 0;
   overflow: visible;
-  padding-block: 16px;
+  padding-block: clamp(16px, calc(25vh - 152px), 72px) 16px;
 }
 .workspace.new-conversation .empty-state {
   min-height: 0;
@@ -811,7 +814,7 @@ body:has(.native-workbench) {
 }
 .workspace.new-conversation .composer textarea,
 .workspace.new-conversation .composer-rich-input {
-  min-height: 48px;
+  min-height: 60px;
 }
 .run-error,
 .form-status.error {

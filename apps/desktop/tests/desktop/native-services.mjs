@@ -31,6 +31,8 @@ export function nativeServiceCall(page, alias, method, input = {}, options) {
 }
 
 export async function openFirstBot(page) {
+  const group = page.locator(".yomni-assistant-list .yomni-animated-sidebar-group-label").first();
+  if (await group.getAttribute("aria-expanded") === "false") await group.click();
   await page.locator(".yomni-assistant-list-item").first().click();
   await expect(page.locator(".assistant-plugin-content")).toBeVisible();
 }

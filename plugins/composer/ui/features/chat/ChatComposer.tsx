@@ -941,7 +941,25 @@ export function ChatComposer({
             {pasteNotice}
           </p>
         )}
-        {listTurnAgents && onTurnAgent && !turnAgent && !pending && !input && !skill && !voice && !attachments.length && !references.length && !pasteNotice && <Button className="composer-invite" type="button" variant="ghost" size="small" aria-expanded={inviting} disabled={commandBusy || uploading} onClick={()=>{ setInviting(!inviting); textarea.current?.focus(); }}><AtSign size={14}/>{t("conversation.inviteBot")}</Button>}
+        {(listTurnAgents || (toolbarContext && !domainProjectId(projectId) && !running)) &&
+          onTurnAgent && !turnAgent && !pending && !input && !skill && !voice &&
+          !attachments.length && !references.length && !pasteNotice && (
+            <Button
+              className="composer-invite"
+              type="button"
+              variant="ghost"
+              size="small"
+              aria-expanded={inviting}
+              disabled={commandBusy || uploading}
+              onClick={() => {
+                setInviting(!inviting);
+                textarea.current?.focus();
+              }}
+            >
+              <AtSign size={14} />
+              {t("conversation.inviteBot")}
+            </Button>
+          )}
         {!skill && (
           <PromptInputTextarea
             disabled={waitForCompletion && pending}
@@ -1655,6 +1673,16 @@ export function ChatComposer({
                   <ArrowUp size={17} />
                 </ChatToolbarButton>
               )}
+            <PluginComposerActionsSlot
+              disabled={pending || uploading || commandBusy}
+              onVoiceChange={setVoice}
+              onInsertText={(text) => {
+                const current = voiceInput.current;
+                current.onInput(
+                  current.input + (current.input ? "\n" : "") + text,
+                );
+              }}
+            />
             <ModelMenu
               profiles={profiles}
               selection={selection}
@@ -1672,16 +1700,6 @@ export function ChatComposer({
                 model={liveMetrics?.model}
               />
             )}
-            <PluginComposerActionsSlot
-              disabled={pending || uploading || commandBusy}
-              onVoiceChange={setVoice}
-              onInsertText={(text) => {
-                const current = voiceInput.current;
-                current.onInput(
-                  current.input + (current.input ? "\n" : "") + text,
-                );
-              }}
-            />
             {onScheduleMessage && executionMode === "default" && (
               <ScheduleMessageAction
                 schedule={onScheduleMessage}

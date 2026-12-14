@@ -370,6 +370,7 @@ export const en: Record<keyof typeof zhCN, string> &
   "navigation.showRail": "Show project rail",
   "navigation.hideRail": "Hide project rail",
   "conversation.resumeWork": "Continue working",
+  "conversation.inviteBotProject": "Select a project above to invite a Bot.",
   "conversation.inviteBot": "Invite Bot",
   "navigation.quickSearch": "Search",
   "conversation.turnAgent": "Reply this turn",

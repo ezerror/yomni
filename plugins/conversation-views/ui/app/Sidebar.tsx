@@ -185,8 +185,8 @@ export function Sidebar({
         <span>{t("navigation.quickSearch")}</span>
         <kbd>Ctrl K</kbd>
       </button>
-      {navigation}
       <div className="app-sidebar-work-scroll">
+        {navigation}
         {workspaceContent !== undefined ? (
           workspaceContent
         ) : (

@@ -394,6 +394,20 @@ describe("independent model owner", () => {
     ).rejects.toThrow("CLI reasoning");
   });
 
+  it("keeps default reads ordered with overlapping settings updates", async () => {
+    const f = await fixture();
+    const saved = (await f.call("operations", "save", input)) as ModelProfile;
+    const selection = { profileId: saved.id, model: "model-a", reasoningEffort: "high" };
+    const results = await Promise.all([
+      f.call("operations", "setDefault", { selection }),
+      f.call("profiles", "getDefault"),
+      f.call("operations", "setDefault", { selection: null }),
+      f.call("profiles", "getDefault"),
+    ]);
+    expect(results[1]).toEqual(selection);
+    expect(results[3]).toBeNull();
+  });
+
   it("constructs and persists encrypted profiles without a runtime provider or host business object", async () => {
     const f = await fixture();
     const saved = (await f.call("operations", "save", {

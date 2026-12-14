@@ -181,8 +181,8 @@ export function AnimatedSidebarGroup({
               aria-expanded={expanded}
               onClick={() => setExpanded(!expanded)}
             >
-              {label}
-              <span aria-hidden="true">{expanded ? "⌄" : "›"}</span>
+              {labelContent ?? label}
+              {!labelContent && <span aria-hidden="true">{expanded ? "⌄" : "›"}</span>}
             </button>
           ) : (
             <div className="yomni-animated-sidebar-group-label">

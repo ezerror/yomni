@@ -15,7 +15,6 @@ import type {
   ConnectionAdapterDescriptor,
   ConnectionInspection,
   ModelProfile,
-  VendorAccount,
   VendorAccountProvider,
 } from "@yomni/contracts";
 import { MODEL_PROVIDER_PRESETS } from "@yomni/model-catalog";
@@ -47,6 +46,7 @@ import {
   Cpu,
   Power,
   Settings2,
+  ArrowLeft,
   ArrowUpRight,
 } from "@yomni/ui/icons";
 import {
@@ -66,6 +66,13 @@ import { AgentConnectionEditor } from "./AgentConnectionEditor";
 import { VendorLoginDialog } from "./VendorLoginDialog";
 import { CliVersionMaintenance } from "./CliVersionMaintenance";
 import { useConnectionMaintenanceCopy } from "./connection-maintenance-copy";
+import {
+  sourceOrder,
+  connectionState,
+  type ConnectionRow,
+  type EditableConnectionRow,
+} from "./connection-rows";
+import { ModelOverview } from "./ModelOverview";
 import "./models.css";
 import "@yomni/ui/model-controls.css";
 import "./model-connections.css";
@@ -73,42 +80,6 @@ import "./model-connections.css";
 interface Props extends ModelSettingsNavigation {
   profiles: readonly ModelProfile[];
   onChanged(): Promise<void>;
-}
-const sourceOrder = ["api", "account", "subscription", "cli", "local"] as const;
-
-type ConnectionRow = {
-  key: string;
-  name: string;
-  brand: string;
-  category: (typeof sourceOrder)[number];
-  enabled: boolean;
-  count: number;
-  purpose: "chat" | "embedding";
-} & (
-  | { kind: "api"; profile: ModelProfile }
-  | { kind: "cli"; connection: AgentConnection }
-  | { kind: "account"; account: VendorAccount }
-  | { kind: "local" }
-);
-type EditableConnectionRow = Exclude<ConnectionRow, { kind: "local" }>;
-
-function connectionState(row: ConnectionRow) {
-  if (!row.enabled) return "disabled";
-  if (row.kind === "account") {
-    const { connected, status } = row.account;
-    return connected &&
-      status?.state !== "signed-out" &&
-      status?.error !== "auth"
-      ? "connected"
-      : "signed-out";
-  }
-  if (row.kind === "cli")
-    return !row.connection.inspection
-      ? "unchecked"
-      : row.connection.inspection.account.state === "connected"
-        ? "connected"
-        : "signed-out";
-  return "configured";
 }
 
 function matchesProvider(row: ConnectionRow, query: string) {
@@ -143,6 +114,7 @@ function ModelConnections({
   const [selection, setSelection] = useState(
     target.connectionId ? `cli:${target.connectionId}` : "",
   );
+  const [directoryOpen, setDirectoryOpen] = useState(false);
   const [detailOpen, setDetailOpen] = useState(!!target.connectionId);
   const sidebarList = useRef<HTMLDivElement>(null);
   const detail = useRef<HTMLElement>(null);
@@ -355,9 +327,10 @@ function ModelConnections({
       setQuery(value);
     });
   }
+  const overview = !detailOpen && !directoryOpen && !initialPage;
   return (
     <SettingsSurface
-      className="model-connections-v2"
+      className={overview ? "model-connections-v2 model-overview-page" : "model-connections-v2"}
       locale={zh ? "zh-CN" : "en"}
     >
       <SettingsLeaveGuard
@@ -368,7 +341,23 @@ function ModelConnections({
           setEditorRevision((value) => value + 1);
         }}
       />
-      <SettingsPage title={zh ? "模型" : "Models"}>
+      <SettingsPage title={overview ? (zh ? "模型与账户" : "Models & accounts") : zh ? "模型" : "Models"}
+        actions={overview ? (
+          <Button size="small" variant="outline" onClick={()=>setAdding(true)}>
+            <Plus size={14}/>{zh ? "新增供应商" : "Add provider"}
+          </Button>
+        ) : !initialPage && (
+          <Button size="small" variant="quiet" disabled={busy || editorBusy}
+            onClick={() => navigate(() => {
+              setDirectoryOpen(false);
+              setDetailOpen(false);
+              setFilter("all");
+              setQuery("");
+            })}>
+            <ArrowLeft size={14}/>{zh ? "概览" : "Overview"}
+          </Button>
+        )}
+      >
         {error && (
           <DialogNotice tone="error">
             {error}
@@ -381,11 +370,27 @@ function ModelConnections({
             </Button>
           </DialogNotice>
         )}
-        <SettingsSplitView
+        {overview ? (
+          <ModelOverview
+            profiles={profiles}
+            rows={rows}
+            loading={loading}
+            onAdd={()=>setAdding(true)}
+            onOpen={(key) => {
+              setFilter("all");
+              setQuery("");
+              setSelection(key);
+              setDetailOpen(true);
+            }}
+          />
+        ) : <SettingsSplitView
           className="model-connections-layout"
           detailOpen={detailOpen}
           backLabel={zh ? "供应商" : "Providers"}
-          onBack={() => navigate(() => setDetailOpen(false))}
+          onBack={() => navigate(() => {
+            setDirectoryOpen(true);
+            setDetailOpen(false);
+          })}
           navigation={
             <aside
               className="model-connections-sidebar"
@@ -727,7 +732,7 @@ function ModelConnections({
               </div>
             )}
           </main>
-        </SettingsSplitView>
+        </SettingsSplitView>}
       </SettingsPage>
       {adding && (
         <ProviderDirectory

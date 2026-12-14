@@ -117,6 +117,20 @@ try {
   await expect(page.locator(".project-picker").first()).toBeVisible();
   await resizeNativeWorkbench(app, page, 1180, 820);
   await expectHome("new draft");
+  const shortcuts = page.locator(".composer .yomni-workspace-shortcuts");
+  await shortcuts.locator(".yomni-menu-trigger").click();
+  await expect(page.getByText("固定到输入框", { exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.locator(".composer-invite").click();
+  await expect(page.locator(".composer-mentions[data-invitation]")).toContainText("选择项目");
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".composer-mentions[data-invitation]")).toBeHidden();
+  const commands = page.locator(".window-titlebar .yomni-menu-trigger");
+  await commands.click();
+  await expect(page.getByRole("menuitem", {name:"文件",exact:true})).toBeVisible();
+  await page.keyboard.press("Escape");
+  result.checks.push("Composer tools, Bot invitation and application menu open and dismiss");
+
 
   // A real allocated, unsent conversation must keep the same home controls.
   const empty = await call("workflowWrite", "create", {

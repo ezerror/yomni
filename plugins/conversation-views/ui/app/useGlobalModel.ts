@@ -8,7 +8,8 @@ import {
   preferenceKey,
   readPreference,
 } from "@yomni/ui-runtime/preference-storage";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
 import type { ModelProfile, ModelSelection } from "@yomni/contracts";
 const key = preferenceKey("modelSelection");
 export function readModelSelection(): ModelSelection {
@@ -83,10 +84,28 @@ export function reconcileModel(
       };
 }
 export function useGlobalModel(profiles: readonly ModelProfile[]) {
+  const { models } = useApplicationServices();
+  const revision = useRef(0);
   const [selection, setSelection] = useState(readModelSelection);
+  const choose = useCallback((value: ModelSelection) => {
+    revision.current++;
+    setSelection(value);
+    void models.setDefault(value).catch((cause: unknown) => {
+      console.warn("Could not persist the default model", cause);
+    });
+  }, [models]);
   useEffect(() => {
+    const request = ++revision.current;
     setSelection((value) => reconcileModel(value, profiles));
-  }, [profiles]);
+    // Profile revisions also carry default changes made from Settings.
+    if (!profiles.length) return;
+    void models.getDefault().then(value => {
+      if (value && revision.current === request) {
+        setSelection(reconcileModel(value, profiles));
+      }
+    }).catch((cause: unknown) => console.warn("Could not read the default model", cause));
+    return () => { revision.current++; };
+  }, [models, profiles]);
   useEffect(() => {
     try {
       localStorage.setItem(key, JSON.stringify(selection));
@@ -94,5 +113,5 @@ export function useGlobalModel(profiles: readonly ModelProfile[]) {
       /* Session state still works without storage. */
     }
   }, [selection]);
-  return [selection, setSelection] as const;
+  return [selection, choose] as const;
 }

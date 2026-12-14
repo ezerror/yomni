@@ -9,7 +9,8 @@ import {
 } from "react";
 import { DropdownMenu, Popover, Toolbar } from "radix-ui";
 import { Check, ChevronDown, RotateCcw, Search, Settings } from "./icons.js";
-import { LayoutGrid, LoaderCircle, Pi, Zap } from "lucide-react";
+import { Menu } from "./menu.js";
+import { Signal, LayoutGrid, LoaderCircle, Pi, Zap } from "lucide-react";
 import { YomniLogo } from "./yomni-logo.js";
 import {
   ModelCapabilityDetails,
@@ -89,6 +90,7 @@ export interface ModelSelectorProps {
   status?: ReactNode;
   inline?: boolean;
   showRuntime?: boolean;
+  separateReasoning?: boolean;
   onPendingChange?: ((pending: boolean) => void) | undefined;
 }
 
@@ -143,6 +145,7 @@ export function ModelSelector({
   status,
   inline = false,
   showRuntime = true,
+  separateReasoning = false,
   onPendingChange,
 }: ModelSelectorProps) {
   const { portal, externalPortal, locale: themeLocale } = useUi();
@@ -801,7 +804,9 @@ export function ModelSelector({
               <span className="yomni-picker-next-turn">
                 {zh ? "下一回合" : "Next turn"} · {currentEngine.label}
               </span>
-            ) : current && (visibleRuntime || (canReason && reasoning)) ? (
+            ) : current &&
+              !separateReasoning &&
+              (visibleRuntime || (canReason && reasoning)) ? (
               <span className="yomni-picker-trigger-detail">
                 {visibleRuntime && <EngineMark name={visibleRuntime.label} />}
                 {canReason && reasoning?.label}
@@ -834,6 +839,26 @@ export function ModelSelector({
           </Popover.Content>
         </Popover.Portal>
       </Popover.Root>
+      {separateReasoning && canReason && reasoning && (
+        <Menu
+          label={text.reasoning}
+          size="compact"
+          popupPlacement="above-start"
+          disabled={disabled || busy || !canAdjust}
+          triggerContent={
+            <span className="yomni-effort-trigger">
+              <Signal size={15} />
+              <span>{reasoning.label}</span>
+              <ChevronDown size={11} />
+            </span>
+          }
+          items={reasoningOptions.map((option) => ({
+            label: option.label,
+            checked: option.value === reasoning.value,
+            onSelect: () => onReasoningChange?.(option.value),
+          }))}
+        />
+      )}
       {!open && status && (
         <div role="status" className="yomni-model-status">
           {status}

@@ -359,3 +359,59 @@ button:hover .yomni-folder-flap {
   :is(.yomni-folder-flap, .yomni-resume-list button > svg:last-child) {
   transition: none;
 }
+
+.yomni-workspace-shortcuts {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  position: relative;
+}
+.yomni-workspace-shortcuts::after {
+  content: "";
+  width: 1px;
+  height: 14px;
+  background: var(--yomni-line);
+  margin: 0 5px;
+}
+.yomni-workspace-shortcuts .yomni-button.yomni-control-button[type],
+.yomni-workspace-shortcuts .yomni-menu-trigger {
+  min-width: 26px;
+  width: 26px;
+  min-height: 26px;
+  height: 26px;
+  padding: 0;
+}
+.yomni-workspace-shortcuts [data-tone="folder"] svg {
+  color: light-dark(#aa6716, #e8b576);
+  fill: currentColor;
+  fill-opacity: 0.35;
+}
+.yomni-workspace-shortcuts [data-tone="globe"] svg {
+  color: light-dark(#137890, #6fcdde);
+}
+.yomni-workspace-shortcuts [data-tone="terminal"] svg {
+  color: light-dark(#287553, #79cba8);
+}
+.yomni-workspace-shortcuts [data-tone="git-diff"] svg {
+  color: light-dark(#ad5030, #ea9776);
+}
+@container prompt-input (max-width:800px) {
+  .yomni-workspace-shortcuts > button:nth-of-type(n + 4) {
+    display: none;
+  }
+}
+@container prompt-input (max-width:690px) {
+  .yomni-workspace-shortcuts > button:nth-of-type(n + 3) {
+    display: none;
+  }
+}
+@container prompt-input (max-width:590px) {
+  .yomni-workspace-shortcuts > button {
+    display: none;
+  }
+}
+@container prompt-input (max-width:460px) {
+  .yomni-workspace-shortcuts::after {
+    display: none;
+  }
+}

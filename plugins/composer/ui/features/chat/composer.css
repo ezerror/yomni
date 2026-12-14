@@ -1268,7 +1268,13 @@
   }
 }
 
-.yomni-scope .yomni-prompt-input.composer .composer-invite.yomni-button.yomni-control-button[type] {position:absolute; top:10px; inset-inline-end:12px; z-index:1; padding:3px 7px; min-height:26px; gap:5px;font-size:12px; color:var(--yomni-ink)}
+.yomni-scope .yomni-prompt-input.composer .composer-invite.yomni-button.yomni-control-button[type] {position:absolute; top:11px; inset-inline-end:13px; z-index:1; padding:3px 7px; min-height:26px; gap:5px;font-size:12px; font-weight:var(--yomni-ui-weight,430); color:var(--yomni-muted)}
 .composer-invite svg {color:var(--yomni-accent-text,var(--yomni-muted))}
 .composer:has(.composer-invite) .yomni-prompt-textarea {padding-inline-end:96px}
 @container conversation (max-width:350px){.yomni-scope .yomni-prompt-input.composer .composer-invite.yomni-button.yomni-control-button[type] {display:none}.composer:has(.composer-invite) .yomni-prompt-textarea{padding-inline-end:0}}
+
+.composer .composer-mentions[data-invitation] {
+  left:auto; right:10px; width:min(276px,calc(100% - 20px));
+  bottom:calc(100% - 4px);max-height:min(274px,35vh);
+}
+.composer .composer-mentions[data-invitation] [role=option] {gap:9px;}

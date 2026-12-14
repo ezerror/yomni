@@ -29,8 +29,8 @@ export default function WorkspaceRoot({
   const modes = useWorkspaceModes(accountKey, "", i18n.language);
   return (
     <>
-      <WindowTitlebar />
       <DesktopAppearanceProvider>
+        <WindowTitlebar />
         <ApplicationContribution
           slot="yomni.app-shell.workspace"
           context={{ locale: i18n.language }}
