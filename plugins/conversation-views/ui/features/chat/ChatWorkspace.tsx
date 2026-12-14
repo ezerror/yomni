@@ -1,5 +1,6 @@
 import { composerShortcutKey, useInputPreferences } from "@yomni/ui-runtime/preference-storage";
-import { ComposerProjectTools } from "./ComposerProjectTools";
+import { connectorTarget } from "./connector-actions";
+import { useComposerProjectTools } from "./ComposerProjectTools";
 import { YomniLogo } from "@yomni/ui/yomni-logo";
 import { scopedComposer as scopedComposerForPlatform } from "@yomni/plugin-sdk/application-clients";
 import { AGENT_SESSION_HISTORY_DRAG_TYPE, AGENT_SESSION_HISTORY_PANEL } from "@yomni/contracts/model-cli";
@@ -1667,6 +1668,11 @@ export function ChatWorkspace({
             query: "",
             resourceId: reference.resourceId,
           },
+        }).catch((cause) => {
+          if (!connectorTarget(reference)) throw cause;
+          throw new Error(i18n.language.startsWith("zh")
+            ? "请检查「" + reference.title + "」的连接和操作，或移除标签后重试。"
+            : "Check the connection and action for “" + reference.title + "” or remove the tag and retry.");
         });
         if (!result || Array.isArray(result) || !("text" in result))
           throw new Error(t("conversation.contextUnavailable"));
@@ -1907,7 +1913,7 @@ export function ChatWorkspace({
       ((draft || !running) && !modelAvailable(profiles, selection)) ||
       (!(override ?? input).trim() &&
         !attachments.length &&
-        !references.length &&
+        !references.some((ref) => !connectorTarget(ref)) &&
         !selectedSkill) ||
       pendingRef.current
     )
@@ -2579,6 +2585,25 @@ export function ChatWorkspace({
     };
   }, [contextPreviewOpen, previewKey]);
   useEffect(() => setContextPreviewOpen(false), [previewScope]);
+  const projectTools = useComposerProjectTools({
+    enabled: !sidePanel && !workbenchView && !activeComposerDraft && !stageMode && !!onOpenConnectors,
+    disabled: pending,
+    connectors: services.connectors,
+    projectId: domainProjectId(projectId),
+    sessionId: workspaceSessionId,
+    preferenceKey: composerShortcutKey(accountKey, projectId),
+    manage: (page) => onOpenConnectors?.(page),
+    references,
+    change: (next) => {
+      void changeReferences(next);
+      setComposerCollapsed(false);
+      requestAnimationFrame(() => {
+        composerRef.current?.querySelector<HTMLElement>(
+          "textarea:not([data-editor-active=false] *), [contenteditable=true]:not([data-editor-active=false] *)",
+        )?.focus({ preventScroll: true });
+      });
+    },
+  });
   const headerProject =
     centered && showComposerContextBar && !!renderConversationTabs && !activeMainPanel && !immersive;
   const usePaneActions = Boolean(
@@ -3898,24 +3923,8 @@ export function ChatWorkspace({
                 </div>
               )}
             <ChatComposer
-              toolbarContext={!sidePanel && !workbenchView && !activeComposerDraft && !stageMode &&
-                onOpenConnectors && <ComposerProjectTools
-                  connectors={services.connectors}
-                  key={JSON.stringify([accountKey, projectId, workspaceSessionId])}
-                  projectId={domainProjectId(projectId)}
-                  sessionId={workspaceSessionId}
-                  preferenceKey={composerShortcutKey(accountKey, projectId)}
-                  manage={onOpenConnectors}
-                  insert={(update) => {
-                    setInput(update(input));
-                    setComposerCollapsed(false);
-                    requestAnimationFrame(() => {
-                      const field = composerRef.current?.querySelector<HTMLTextAreaElement>("textarea:not([data-editor-active=false] *)");
-                      field?.focus({ preventScroll: true });
-                      field?.setSelectionRange(field.value.length, field.value.length);
-                    });
-                  }}
-                />}
+              toolbarContext={projectTools.toolbar}
+              describeReference={projectTools.describeReference}
               preparationRef={composerPreparation}
               restored={{ sessionId: restoredSessionId, contribution: restoredComposer }}
               retainScopes={reserveComposerSpace && !sidePanel && !paneVisible}

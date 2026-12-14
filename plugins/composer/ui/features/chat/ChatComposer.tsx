@@ -5,7 +5,7 @@ import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-cont
 import { domainProjectId } from "../../app/project-scope";
 import { useStableEvent } from "./useStableEvent";
 import { Button, IconButton } from "@yomni/ui/primitives";
-import { FileTypeIcon } from "@yomni/ui";
+import { DraftTags, FileTypeIcon } from "@yomni/ui";
 import { Tooltip } from "@yomni/ui/tooltip";
 import {
   ChatAttachments,
@@ -179,6 +179,7 @@ function uploadName(file: File, index: number): string {
 import type { ChatComposerProps as Props } from "@yomni/plugin-sdk/composer-ui";
 export function ChatComposer({
   toolbarContext,
+  describeReference,
   launchApprovalMode,
   modeSettings,
   showMetrics = true,
@@ -288,7 +289,9 @@ export function ChatComposer({
     setMentionDismissed(null);setInviting(false);
   }, [input,sessionId,projectId,pending]);
   function handleMentionKey(event: React.KeyboardEvent) {
-    if (turnAgent && !input && event.key === "Backspace" && !pending) {
+    if (!input && event.key === "Backspace" && !event.nativeEvent.isComposing && !pending && !commandBusy && tags.length) {
+      if (!event.repeat) tags.at(-1)?.remove();
+    } else if (turnAgent && !input && event.key === "Backspace" && !pending && !event.nativeEvent.isComposing && !event.repeat) {
       onTurnAgent?.(undefined);
     } else if (mentionOpen && event.key === "Escape") {
       closeMentions();
@@ -785,8 +788,22 @@ export function ChatComposer({
       onInput(original.slice(0, start) + text + original.slice(end));
     }
   }
-  const hasDraft = !!(input.trim() || attachments.length || references.length || skill);
-  const resume = !running && executionMode !== "goal" && !hasDraft ? onResume : undefined;
+  const ordinary: Array<Props["references"][number]> = [];
+  const tags = references.flatMap(item => {
+    const info = describeReference?.(item);
+    if (!info) { ordinary.push(item); return []; }
+    return [{
+      ...info,
+      id: JSON.stringify([item.providerId, item.resourceId]),
+      removeLabel: t("attachments.remove", { name: info.label }),
+      remove: () => {
+        onReferences(references.filter(ref => ref !== item));
+        textarea.current?.focus();
+      },
+    }];
+  });
+  const hasDraft = !!(input.trim() || attachments.length || ordinary.length || tags.some(tag => !tag.requiresPrompt) || skill);
+  const resume = !running && executionMode !== "goal" && !hasDraft && !tags.length ? onResume : undefined;
   const submitLabel = t(
     pending && !running ? "conversation.sending"
       : running ? "conversation.stop"
@@ -897,7 +914,8 @@ export function ChatComposer({
           file={previewImage}
           onClose={() => setPreviewImage(null)}
         />
-        {(turnAgent || !!references.length) && (
+        <DraftTags items={tags} disabled={pending || commandBusy} />
+        {(turnAgent || !!ordinary.length) && (
           <div className="attachment-list">
             {turnAgent && (
               <span className="attachment-chip composer-agent-chip">
@@ -919,7 +937,7 @@ export function ChatComposer({
                 </Tooltip>
               </span>
             )}
-            {references.map((item) => (
+            {ordinary.map((item) => (
               <span
                 className="attachment-chip"
                 key={JSON.stringify([item.providerId, item.resourceId])}

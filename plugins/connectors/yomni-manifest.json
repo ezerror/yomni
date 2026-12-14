@@ -11,7 +11,9 @@
     "yomni.storage.write",
     "yomni.agent-tools.read",
     "yomni.agent-tools.manage",
-    "yomni.plugins.read"
+    "yomni.plugins.read",
+    "yomni.composer.read",
+    "yomni.composer.coordinate"
   ],
   "provides": {
     "yomni.connectors.catalog": {
@@ -49,6 +51,11 @@
       "contract": "yomni.connectors.events",
       "apiVersion": 1,
       "transport": "reference"
+    },
+    "yomni.connectors.composer-source": {
+      "contract": "yomni.composer.source",
+      "apiVersion": 1,
+      "transport": "clone"
     }
   },
   "consumes": {
@@ -1306,6 +1313,60 @@
               }
             }
           }
+        },
+        {
+          "id": "yomni.connectors.composer-source.catalog",
+          "title": "Read composer contributions",
+          "description": "Read composer contributions",
+          "locales": {
+            "zh": {
+              "title": "读取输入贡献",
+              "description": "读取输入贡献"
+            }
+          },
+          "group": {
+            "id": "yomni.composer",
+            "title": "Composer",
+            "locales": {
+              "zh": {
+                "title": "输入框"
+              }
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.composer.source",
+            "operation": "catalog"
+          }
+        },
+        {
+          "id": "yomni.connectors.composer-source.call",
+          "title": "Invoke composer contributions",
+          "description": "Invoke composer contributions",
+          "locales": {
+            "zh": {
+              "title": "调用输入贡献",
+              "description": "调用输入贡献"
+            }
+          },
+          "group": {
+            "id": "yomni.composer",
+            "title": "Composer",
+            "locales": {
+              "zh": {
+                "title": "输入框"
+              }
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.composer.source",
+            "operation": "call"
+          }
         }
       ]
     },
@@ -1365,7 +1426,9 @@
   "optionalPermissions": [
     "yomni.agent-tools.read",
     "yomni.agent-tools.manage",
-    "yomni.plugins.read"
+    "yomni.plugins.read",
+    "yomni.composer.read",
+    "yomni.composer.coordinate"
   ],
   "contributions": [
     "services"

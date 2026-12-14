@@ -312,6 +312,7 @@ export interface WorkspaceShortcut {
   icon: import("react").ComponentType<{ size?: number }>;
   run: () => void;
   chooseAction?: () => void;
+  selected?: boolean | undefined;
 }
 export interface ShortcutPreferences {
   order: readonly string[];
@@ -364,7 +365,8 @@ export function WorkspaceShortcuts(
       );
   const choices = ordered.filter((item) => item.chooseAction);
   const others = ordered.filter((item) => !quick.includes(item));
-  const action = ({ label, icon, run }: WorkspaceShortcut) => ({
+  const action = ({ label, icon, run, selected }: WorkspaceShortcut) => ({
+    ...(selected ? { checked: true } : {}),
     label,
     icon,
     onSelect: run,
@@ -402,13 +404,14 @@ export function WorkspaceShortcuts(
   );
   return (
     <div className="yomni-workspace-shortcuts" role="group" aria-label={label}>
-      {shown.map(({ id, label, icon: Icon, run, tone, image }) => (
+      {shown.map(({ id, label, icon: Icon, run, tone, image, selected }) => (
         <Tooltip key={id} content={label}>
           <IconButton
             type="button"
             variant="ghost"
             aria-label={label}
             onClick={run}
+            aria-pressed={selected}
             data-tone={tone}
           >
             {image ? (

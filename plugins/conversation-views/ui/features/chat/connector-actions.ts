@@ -1,3 +1,10 @@
+import type { ComposerContextReference } from "@yomni/contracts";
+import {
+  CONNECTOR_MENTION,
+  connectorResourceId,
+  readConnectorResource,
+} from "@yomni/contracts/connectors-entry";
+
 const actionTitles: Record<string, string> = {
   search: "搜索内容",
   fetch: "读取内容",
@@ -64,21 +71,26 @@ export function connectorActions(
   });
 }
 
-export function connectorDraft(
-  input: string,
-  service: string,
-  zh: boolean,
-  action?: string,
-  available: readonly string[] = [],
+export function selectConnector(
+  references: readonly ComposerContextReference[],
+  instance: string,
+  title: string,
+  tool?: string,
 ) {
-  const prefix = (name: string) =>
-    zh ? "使用「" + name + "」：" : "Use “" + name + "”: ";
-  const next = prefix(action ? service + " / " + action : service);
-  if (input.startsWith(next)) return input;
-  const base = prefix(service);
-  const previous = [
-    base,
-    ...available.map((label) => prefix(service + " / " + label)),
-  ].find((candidate) => input.startsWith(candidate));
-  return next + input.slice(previous?.length ?? 0);
+  const next = {
+    providerId: CONNECTOR_MENTION,
+    resourceId: connectorResourceId(instance, tool),
+    title,
+  };
+  const index = references.findIndex(
+    (ref) => connectorTarget(ref)?.instance === instance,
+  );
+  if (index < 0) return [...references, next];
+  return references.map((ref, i) => (i === index ? next : ref));
+}
+
+export function connectorTarget(ref: ComposerContextReference) {
+  return ref.providerId === CONNECTOR_MENTION
+    ? readConnectorResource(ref.resourceId)
+    : undefined;
 }

@@ -1,3 +1,5 @@
+import { composerSourceContributions } from "@yomni/plugin-sdk/composer-source";
+import { connectorMentions } from "./composer";
 import { z } from "zod";
 import { assertServiceCallPermissions } from "@yomni/plugin-sdk";
 import type {
@@ -64,7 +66,8 @@ export const activate: PluginModule["activate"] = async (host) => {
           : {}),
       }),
   });
-  return {
+  return composerSourceContributions(host, {
+    composer: [connectorMentions(owner)],
     slotContributions: manifest.declarations.consumes
       .slots as import("@yomni/contracts").PluginSlotContribution[],
     permissions: manifest.declarations.provides
@@ -246,5 +249,5 @@ export const activate: PluginModule["activate"] = async (host) => {
       [`${host.pluginId}.skills`]: mcpSkillSource(owner, host.pluginId),
       [`${host.pluginId}.events`]: mcpEventSource(owner),
     },
-  };
+  });
 };

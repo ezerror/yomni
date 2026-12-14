@@ -11,7 +11,13 @@ import {
 import { ConnectorBrandIcon, WorkspaceShortcuts } from "@yomni/ui";
 import { Dialog } from "@yomni/ui/dialog";
 import { Button, Input } from "@yomni/ui/primitives";
-import { connectorActions, connectorDraft } from "./connector-actions";
+import type { ComposerContextReference } from "@yomni/contracts";
+import { canReferenceConnector } from "@yomni/contracts/connectors-entry";
+import {
+  connectorActions,
+  connectorTarget,
+  selectConnector,
+} from "./connector-actions";
 import { Settings2 } from "@yomni/ui/icons";
 import "./composer-project-tools.css";
 
@@ -21,24 +27,32 @@ function mark(name: string, size = 16) {
   return <ConnectorBrandIcon definitionId={name} size={size} />;
 }
 
-export function ComposerProjectTools({
+export function useComposerProjectTools({
+  enabled,
+  references,
+  change,
   connectors,
   preferenceKey,
   projectId,
   sessionId,
-  insert,
+  disabled,
   manage,
 }: {
   connectors: ReturnType<typeof useApplicationServices>["connectors"];
   preferenceKey: string;
   projectId: string | undefined;
   sessionId: string | undefined;
-  insert: (update: (input: string) => string) => void;
+  enabled: boolean;
+  disabled: boolean;
+  references: readonly ComposerContextReference[];
+  change: (references: readonly ComposerContextReference[]) => void;
   manage: (page?: string) => void;
 }) {
   const { i18n } = useTranslation("core");
   const zh = i18n.language.startsWith("zh");
-  const [entries, setEntries] = useState<Entry[]>([]);
+  const key = JSON.stringify([preferenceKey, projectId, sessionId]);
+  const [directory, setDirectory] = useState<{ key: string; rows: Entry[] }>();
+  const entries = directory?.key === key ? directory.rows : [];
   const { preferences, save } = useComposerShortcuts(preferenceKey, entries);
   const [active, setActive] = useState("");
   const [query, setQuery] = useState("");
@@ -51,6 +65,9 @@ export function ComposerProjectTools({
     [projectId, sessionId],
   );
   useEffect(() => {
+    setActive("");
+    setFailed(false);
+    if (!enabled) return;
     let revision = 0;
     const refresh = () => {
       const current = ++revision;
@@ -58,7 +75,10 @@ export function ComposerProjectTools({
         .then(([catalog, instances]) => {
           if (revision !== current) return;
           setFailed(false);
-          setEntries(composerConnectorDirectory(catalog, instances, zh));
+          setDirectory({
+            key,
+            rows: composerConnectorDirectory(catalog, instances, zh),
+          });
         })
         .catch(() => {
           if (current === revision) setFailed(true);
@@ -73,44 +93,69 @@ export function ComposerProjectTools({
       revision++;
       stop();
     };
-  }, [connectors, scope, zh, preferenceKey]);
+  }, [connectors, scope, zh, key, enabled]);
   function ready({ instance }: Entry) {
-    return (
-      !failed &&
-      !!instance?.enabled &&
-      instance.authState !== "signed-out" &&
-      (instance.state === "connected" || instance.onDemand) &&
-      instance.tools.length > 0
-    );
+    return !failed && canReferenceConnector(instance);
   }
-  function stage(entry: Entry, action?: string) {
+  function open(item: Entry) {
+    setQuery("");
+    setActive(item.id);
+  }
+  function stage(item: Entry, tool?: string) {
+    if (disabled || !item.instance || !ready(item)) return;
     setActive("");
-    insert((input) =>
-      connectorDraft(
-        input,
-        entry.label,
-        zh,
-        action,
-        connectorActions(entry.label, entry.instance?.tools ?? [], zh).map(
-          ({ label }) => label,
-        ),
-      ),
-    );
+    change(selectConnector(references, item.instance.id, item.label, tool));
   }
-  const items = entries.map((entry) => {
-    const open = () => {
-      setQuery("");
-      setActive(entry.id);
-    };
+  const items = entries.map((item) => {
+    const selected =
+      item.instance &&
+      references.find(
+        (ref) => connectorTarget(ref)?.instance === item.instance!.id,
+      );
     return {
-      ...entry,
-      configured: !!entry.instance,
-      icon: ({ size }: { size?: number }) => mark(entry.brand, size),
-      ...(ready(entry)
-        ? { run: () => stage(entry), chooseAction: open }
-        : { run: open }),
+      ...item,
+      configured: !!item.instance,
+      ...(item.instance ? { selected: !!selected } : {}),
+      icon: ({ size }: { size?: number }) => mark(item.brand, size),
+      run: () => {
+        if (disabled) return;
+        if (selected) change(references.filter((ref) => ref !== selected));
+        else if (ready(item)) stage(item);
+        else open(item);
+      },
+      ...(ready(item) ? { chooseAction: () => open(item) } : {}),
     };
   });
+  function describeReference(ref: ComposerContextReference) {
+    const target = connectorTarget(ref);
+    if (!target) return;
+    const item = entries.find((row) => row.instance?.id === target.instance);
+    const selected = target.tool;
+    const action =
+      selected && item?.instance
+        ? connectorActions(item.label, item.instance.tools, zh).find(
+            (a) => a.name === selected,
+          )
+        : undefined;
+    const loading = directory?.key !== key && !failed;
+    const unavailable = !item || !ready(item) || (selected && !action);
+    return {
+      icon: mark(item?.brand ?? "", 14),
+      label: item?.label ?? ref.title,
+      detail: action?.label,
+      requiresPrompt: true,
+      status: loading
+        ? zh
+          ? "正在检查连接"
+          : "Checking connection"
+        : unavailable
+          ? zh
+            ? "请检查连接或重新选择操作"
+            : "Check connection or choose another action"
+          : undefined,
+      edit: () => (item ? open(item) : manage()),
+    };
+  }
   const entry = entries.find((e) => e.id === active);
   const instance = entry?.instance;
   const usable = entry && ready(entry);
@@ -132,13 +177,11 @@ export function ComposerProjectTools({
           : undefined,
     );
   }
-  if (failed && !items.length)
-    return (
-      <Button variant="quiet" size="small" onClick={() => manage()}>
-        {zh ? "管理连接器" : "Manage connectors"}
-      </Button>
-    );
-  return (
+  const toolbar = !enabled ? null : failed && !items.length ? (
+    <Button variant="quiet" size="small" onClick={() => manage()}>
+      {zh ? "管理连接器" : "Manage connectors"}
+    </Button>
+  ) : (
     <>
       <WorkspaceShortcuts
         items={items}
@@ -188,12 +231,22 @@ export function ComposerProjectTools({
                 onChange={setQuery}
               />
               <div className="composer-connector-actions">
+                {!query.trim() && (
+                  <Button
+                    type="button"
+                    variant="quiet"
+                    size="small"
+                    onClick={() => stage(entry)}
+                  >
+                    {zh ? "自动选择操作" : "Choose automatically"}
+                  </Button>
+                )}
                 {actions.map(({ name, label }) => (
                   <Button
                     key={name}
                     variant="quiet"
                     size="small"
-                    onClick={() => stage(entry, label)}
+                    onClick={() => stage(entry, name)}
                   >
                     {label}
                   </Button>
@@ -232,4 +285,5 @@ export function ComposerProjectTools({
       )}
     </>
   );
+  return { toolbar, describeReference };
 }

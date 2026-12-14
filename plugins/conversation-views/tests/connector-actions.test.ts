@@ -1,22 +1,25 @@
 import { expect, it } from "vitest";
 import {
   connectorActions,
-  connectorDraft,
+  selectConnector,
+  connectorTarget,
 } from "../ui/features/chat/connector-actions";
 
-it("stages the service without defaulting to the first operation and preserves the draft", () => {
-  const original = "整理\n会议要点";
-  const draft = connectorDraft(original, "Notion", true);
-  expect(draft).toBe("使用「Notion」：" + original);
-  expect(connectorDraft(draft, "Notion", true)).toBe(draft);
-  const explicit = connectorDraft(draft, "Notion", true, "搜索内容");
-  expect(explicit).toBe("使用「Notion / 搜索内容」：" + original);
-  expect(
-    connectorDraft(explicit, "Notion", true, "读取内容", ["搜索内容"]),
-  ).toBe("使用「Notion / 读取内容」：" + original);
-  expect(connectorDraft("summarize", "Wiki", false)).toBe(
-    "Use “Wiki”: summarize",
-  );
+it("keeps separate connectors and file references, replacing only the selected action", () => {
+  const file = { providerId: "file", resourceId: "readme", title: "README" };
+  const first = selectConnector([file], "alpha", "Notion");
+  const both = selectConnector(first, "beta", "GitHub");
+  const edited = selectConnector(both, "alpha", "Notion", "notion-search");
+  expect(edited).toHaveLength(3);
+  expect(edited[0]).toBe(file);
+  expect(edited[2]).toBe(both[2]);
+  expect(connectorTarget(edited[1]!)).toEqual({
+    instance: "alpha",
+    tool: "notion-search",
+  });
+  expect(selectConnector(edited, "alpha", "Notion")).toEqual(both);
+  expect(connectorTarget(file)).toBeUndefined();
+  expect(selectConnector(both, "gamma", "Notion")).toHaveLength(4);
 });
 
 it("keeps unknown actions readable and actions with the same translation distinct", () => {

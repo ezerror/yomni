@@ -54,7 +54,12 @@ export interface ConnectorEventOccurrence {
   readonly cursor?: string | null | undefined;
 }
 export type ConnectorEventFrame =
-  | { readonly kind: "active"; readonly cursor: string | null; readonly heartbeatMs: number; readonly truncated: boolean }
+  | {
+      readonly kind: "active";
+      readonly cursor: string | null;
+      readonly heartbeatMs: number;
+      readonly truncated: boolean;
+    }
   | { readonly kind: "heartbeat"; readonly cursor: string | null }
   | { readonly kind: "event"; readonly event: ConnectorEventOccurrence }
   | { readonly kind: "error" | "terminated"; readonly code: number };
@@ -87,4 +92,41 @@ export interface McpInstallResult {
   readonly status: "installed" | "already_installed";
   readonly server?: import("./mcp").McpServerStatus;
   readonly message: string;
+}
+
+/** Stable draft identity. Display names and tool availability may change between turns. */
+export const CONNECTOR_MENTION = "yomni.connectors.mention";
+export function connectorResourceId(instance: string, tool?: string) {
+  return JSON.stringify(tool ? [instance, tool] : [instance]);
+}
+export function readConnectorResource(id: string) {
+  try {
+    const parts: unknown = JSON.parse(id);
+    if (
+      Array.isArray(parts) &&
+      (parts.length === 1 || parts.length === 2) &&
+      parts.every((value) => typeof value === "string" && value.length > 0)
+    ) {
+      return {
+        instance: parts[0] as string,
+        tool: parts[1] as string | undefined,
+      };
+    }
+  } catch {
+    /* A removed or invalid reference cannot select another instance. */
+  }
+  return undefined;
+}
+export function canReferenceConnector(
+  row?: import("./connectors").ConnectorInstance,
+) {
+  return (
+    !!row &&
+    row.connectionType === "mcp" &&
+    row.enabled &&
+    row.authState !== "signed-out" &&
+    (row.state === "connected" ||
+      (row.state === "disconnected" && !!row.onDemand)) &&
+    row.tools.length > 0
+  );
 }

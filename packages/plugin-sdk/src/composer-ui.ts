@@ -257,6 +257,15 @@ export interface ChatComposerProps {
   readonly listTurnAgents?: ((signal: AbortSignal) => Promise<readonly ComposerTurnAgent[]>) | undefined;
   /** Workspace controls rendered before the composer's approval control. */
   readonly toolbarContext?: import("react").ReactNode;
+  /** Optional display for draft references. Resolution still belongs to their registered source. */
+  readonly describeReference?: (reference: ComposerContextReference) => {
+    icon: import("react").ReactNode;
+    label: string;
+    detail?: string | undefined;
+    status?: string | undefined;
+    requiresPrompt?: boolean;
+    edit?: (() => void) | undefined;
+  } | undefined;
   readonly launchApprovalMode?: import("@yomni/contracts").ApprovalMode | undefined;
   /** Native conversation settings can bind an unsent draft and track writes before send. */
   readonly modeSettings?: {
