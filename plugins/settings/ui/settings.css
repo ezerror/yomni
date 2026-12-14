@@ -511,3 +511,30 @@
   color: var(--yomni-danger);
   padding: 6px 0;
 }
+
+.yomni-dialog.atlas-input-dialog {
+  width: min(456px, 94vw);
+  max-height: 92vh;
+}
+@container settings-panel (min-width: 300px) {
+  .yomni-scope.yomni-settings-codex
+    .atlas-input-dialog
+    .yomni-settings-panel
+    .yomni-form-item-inline {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: nowrap;
+    gap: 12px;
+    min-height: 48px;
+  }
+  .yomni-scope.yomni-settings-codex
+    .atlas-input-dialog
+    .yomni-settings-panel
+    .yomni-form-item-inline
+    .yomni-form-item-control {
+    width: auto;
+    flex: 0 0 auto;
+    max-width: 55%;
+  }
+}
