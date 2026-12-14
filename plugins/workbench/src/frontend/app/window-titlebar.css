@@ -18,7 +18,7 @@
   color: var(--yomni-muted);
 }
 .desktop-appearance:has(.window-titlebar) .workspace-status-bar-view {
-  inset-inline-start: 54px;
+  inset-inline-start: 32px;
 }
 .desktop-appearance:has(.window-titlebar) .workspace-status-bars {
   background: var(--yomni-chrome-under, var(--yomni-page));
