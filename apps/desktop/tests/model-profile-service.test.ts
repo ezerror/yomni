@@ -134,7 +134,8 @@ describe("desktop model service consumer", () => {
     const saved = await cli.save({
       name: "CLI",
       adapterId: "codex",
-      executable: "codex",
+      // Metadata publication must not depend on a locally installed CLI or its account.
+      executable: join(f.root, "fixture-codex"),
       authentication: "cli",
       enabled: true,
       models: ["fixture"],
