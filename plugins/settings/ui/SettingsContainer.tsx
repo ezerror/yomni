@@ -16,7 +16,7 @@ export function SettingsContainer({
   if (presentation === "page") return <>{children}</>;
   return (
     <Dialog
-      className="settings-dialog"
+      className="settings-dialog yomni-dialog-studio"
       open
       onOpenChange={(open) => {
         if (!open) onClose();

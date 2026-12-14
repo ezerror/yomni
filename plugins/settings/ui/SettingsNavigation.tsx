@@ -9,7 +9,8 @@ import {
   SidebarNameEditor,
 } from "@yomni/ui/animated-sidebar";
 import { Button, Input } from "@yomni/ui/primitives";
-import { Plus, Search } from "@yomni/ui/icons";
+import { ArrowLeft, Plus, Search, Moon, Sun } from "@yomni/ui/icons";
+import { YomniLogo } from "@yomni/ui/yomni-logo";
 import { Menu } from "@yomni/ui/menu";
 import { Dialog } from "@yomni/ui/dialog";
 import { Tooltip } from "@yomni/ui/tooltip";
@@ -34,9 +35,9 @@ const messages = {
     settings: "Settings",
     search: "Search settings",
     empty: "No matching settings",
-    application: "Personal",
-    models: "Connections",
-    plugins: "Integrations",
+    application: "Application",
+    models: "Agents",
+    plugins: "Extensions",
     other: "Plugin provided",
     organize: "Organize settings",
     create: "New category",
@@ -56,9 +57,9 @@ const messages = {
     settings: "设置",
     search: "搜索设置",
     empty: "没有匹配的设置",
-    application: "个人",
-    models: "连接",
-    plugins: "集成",
+    application: "应用",
+    models: "智能体",
+    plugins: "扩展",
     other: "插件提供",
     organize: "整理设置",
     create: "新建分类",
@@ -83,13 +84,29 @@ export function SettingsNavigation({
   locale,
   onSelect,
   ready = true,
+  projectActions,
+  onBack,
+  dark,
+  toggleTheme,
 }: {
   entries: readonly SettingsNavigationItem[];
   section: string;
   locale: string;
   onSelect(section: string): void;
   ready?: boolean;
+  projectActions?: ReactNode;
+  onBack?: (() => void) | undefined;
+  dark: boolean;
+  toggleTheme(): void;
 }) {
+  const zh = locale.startsWith("zh");
+  const themeLabel = dark
+    ? zh
+      ? "切换到浅色"
+      : "Switch to light"
+    : zh
+      ? "切换到深色"
+      : "Switch to dark";
   const labels = messages[locale.startsWith("zh") ? "zh" : "en"];
   const { layout, save } = useSettingsNavigation(entries, ready);
   const [editor, setEditor] = useState<Editor | null>(null);
@@ -185,7 +202,25 @@ export function SettingsNavigation({
     <>
       <AnimatedSidebar className="settings-nav" aria-label={labels.settings}>
         <div className="settings-nav-header">
-          <div className="settings-nav-title">{labels.settings}</div>
+          {onBack && (
+            <button type="button" className="studio-return" onClick={onBack}>
+              <ArrowLeft size={16} />
+              {zh ? "返回工作台" : "Back to workspace"}
+            </button>
+          )}
+          <div className="settings-nav-title">
+            {labels.settings}
+            <Tooltip content={themeLabel}>
+              <button
+                className="studio-tool"
+                type="button"
+                aria-label={themeLabel}
+                onClick={toggleTheme}
+              >
+                {dark ? <Sun size={16} /> : <Moon size={16} />}
+              </button>
+            </Tooltip>
+          </div>
           <Input
             type="search"
             label={labels.search}
@@ -300,28 +335,28 @@ export function SettingsNavigation({
             </AnimatedSidebarGroup>
           )}
         </AnimatedSidebarContent>
+        {projectActions}
         <AnimatedSidebarFooter className="settings-nav-footer">
-          <Button
-            ref={createButton}
-            variant="quiet"
-            size="small"
-            className="settings-nav-create"
-            onClick={() => openName("create")}
-          >
-            <Plus size={14} aria-hidden />
-            {labels.create}
-          </Button>
+          <YomniLogo width={23} height={23} />
+          <b>Yomni</b>
+
           <Tooltip
             content={labels.organize}
             open={openMenu === "navigation" || !!editor ? false : undefined}
           >
             <span>
               <Menu
+                triggerRef={createButton}
                 label={labels.organize}
                 size="compact"
                 popupAlign="end"
                 onOpenChange={(open) => setOpenMenu(open ? "navigation" : null)}
                 items={[
+                  {
+                    label: labels.create,
+                    icon: Plus,
+                    onSelect: () => openName("create"),
+                  },
                   {
                     label: labels.reset,
                     onSelect: () => setEditor({ kind: "reset" }),

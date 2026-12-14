@@ -7,6 +7,7 @@ import {
   harnessDefaultEffort,
 } from "@yomni/model-catalog";
 import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
+import { StudioMeter } from "@yomni/ui/account-usage";
 import { Tide } from "@yomni/ui";
 import { ModelSelector } from "@yomni/ui/model-selector";
 import { Tooltip } from "@yomni/ui/tooltip";
@@ -243,29 +244,29 @@ export function ModelOverview({
       )}
       <div className="model-overview-cards">
         <div
-          className="model-overview-primary yomni-workspace-heading"
+          className="model-overview-primary yomni-workspace-heading studio-feature"
           data-kind={row.kind}
         >
-          <Tide live ribbon />
-          <div className="model-overview-identity">
-            <span className="model-connection-emblem">
+          <Tide live ribbon seed={row.kind === "local" ? 5 : 0} />
+          <div className="model-overview-identity studio-identity">
+            <span className="model-connection-emblem studio-emblem">
               {row.kind === "local" ? (
                 <Cpu size={30} />
               ) : (
                 <ModelBrandIcon model={row.brand} size={33} />
               )}
             </span>
-            <div className="model-identity-label">
+            <div className="model-identity-label studio-id">
               <h2>{row.name}</h2>
               <div>
-                {copy(row.category)} {state(row)}
+                {copy(row.category)} {row.kind !== "account" && state(row)}
               </div>
             </div>
             {actions}
           </div>
           <div className="model-usage-slot" ref={usageRef} />
           {row.kind === "local" ? (
-            <div className="model-storage-summary">
+            <div className="model-storage-summary studio-measure">
               <div>
                 <span>
                   {zh ? "已下载" : "Downloaded"} {installed.length} /{" "}
@@ -275,11 +276,14 @@ export function ModelOverview({
                   {installed.every((m) => m.sizeBytes) ? size : "—"}
                 </strong>
               </div>
-              <div className="model-storage-track">
-                {local.models.map((m) => (
-                  <i key={m.id} data-installed={m.installed} />
-                ))}
-              </div>
+              <StudioMeter
+                label={zh ? "已下载" : "Downloaded"}
+                value={
+                  local.models.length
+                    ? (100 * installed.length) / local.models.length
+                    : undefined
+                }
+              />
               <span>
                 {local.loading
                   ? zh
@@ -289,34 +293,43 @@ export function ModelOverview({
               </span>
             </div>
           ) : (
-            <footer className="model-overview-status">
-              <span>
-                {row.count}{" "}
-                {zh ? "个模型" : row.count === 1 ? "model" : "models"}
-              </span>
-              {typeof result === "number" && <span>{result} ms</span>}
-              {probes.eligible(row) && (
-                <Button
-                  size="small"
-                  variant="outline"
-                  disabled={pending || result === "testing"}
-                  onClick={() => void probes.test(row)}
-                >
-                  <RefreshCw size={14} />
-                  {result === "testing"
-                    ? zh
-                      ? "测试中…"
-                      : "Testing…"
-                    : zh
-                      ? "测试连接"
-                      : "Test connection"}
-                </Button>
-              )}
-            </footer>
+            <div className="model-overview-status studio-measure">
+              <div className="studio-quota">
+                <div>
+                  <span>
+                    {row.count}{" "}
+                    {zh ? "个模型" : row.count === 1 ? "model" : "models"}
+                  </span>
+                  {typeof result === "number" && <span>{result} ms</span>}
+                </div>
+              </div>
+              <footer>
+                <span>
+                  {row.category === "api" ? "API" : copy(row.category)}
+                </span>
+                {probes.eligible(row) && (
+                  <Button
+                    size="small"
+                    variant="outline"
+                    disabled={pending || result === "testing"}
+                    onClick={() => void probes.test(row)}
+                  >
+                    <RefreshCw size={14} />
+                    {result === "testing"
+                      ? zh
+                        ? "测试中…"
+                        : "Testing…"
+                      : zh
+                        ? "测试连接"
+                        : "Test connection"}
+                  </Button>
+                )}
+              </footer>
+            </div>
           )}
         </div>
         <section className="model-overview-options">
-          <h3>{zh ? "模型选择" : "Model selection"}</h3>
+          <h3>{zh ? "默认模型" : "Default models"}</h3>
           {picker(newChatsLabel, defaultChoice, update)}
           {picker(currentLabel, currentModel, onCurrentModelChange)}
           <div>

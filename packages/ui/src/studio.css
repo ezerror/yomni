@@ -1,0 +1,574 @@
+/* Settings studio. Theme overrides are inherited by the workspace and floating layers. */
+.yomni-settings-codex.yomni-scope:not(:where(.yomni-settings-codex *)),
+.studio-reset-dialog {
+  --studio-font:
+    "Segoe UI Variable Text", "Segoe UI", "Noto Sans SC", "Microsoft YaHei UI",
+    sans-serif;
+  --studio-paper: var(--yomni-page);
+  --studio-layer: var(--yomni-card);
+  --studio-float: var(--yomni-card);
+  --studio-ink: var(--yomni-ink);
+  --studio-fg: var(--yomni-ink);
+  --studio-sub: var(--yomni-muted);
+  --studio-muted: var(--yomni-muted);
+  --studio-hair: var(--yomni-line);
+  --studio-edge: var(--yomni-line);
+  --studio-selected: color-mix(in srgb, var(--yomni-ink) 9%, transparent);
+  --studio-wash: color-mix(in srgb, var(--yomni-ink) 3%, transparent);
+  --studio-hover: color-mix(in srgb, var(--yomni-ink) 6%, transparent);
+  --studio-good: var(--yomni-success);
+  --studio-a: var(--yomni-accent);
+  --studio-b: color-mix(in srgb, var(--yomni-accent) 35%, #e988b1);
+  --studio-sidebar: var(--yomni-theme-sidebar, var(--yomni-page));
+  --studio-ease: cubic-bezier(0.2, 0.8, 0.23, 1);
+  --studio-inset: clamp(24px, 4vw, 72px);
+}
+.desktop-settings-ui.studio-default[data-theme="dark"],
+body:has(.desktop-settings-ui.studio-default[data-theme="dark"])
+  .studio-reset-dialog {
+  --studio-paper: #191b1f;
+  --studio-layer: #202328;
+  --studio-float: #292c31;
+  --studio-ink: #f1f2f5;
+  --studio-fg: #d8dbe0;
+  --studio-sub: #b1b7bf;
+  --studio-muted: #9098a5;
+  --studio-edge: #e8f1ff27;
+  --studio-hair: #e8f1ff17;
+  --studio-hover: #e2ecff0f;
+  --studio-wash: #e6edff07;
+  --studio-selected: #ecf5ff18;
+  --studio-good: #76d1ad;
+  --studio-sidebar:
+    radial-gradient(ellipse at 15% 0%, #686dde32, transparent 46%),
+    linear-gradient(165deg, #191c25, #16181c 64%, #15171c);
+}
+.desktop-settings-ui.studio-palette[data-theme="dark"],
+body:has(.desktop-settings-ui.studio-palette[data-theme="dark"])
+  .studio-reset-dialog {
+  --studio-a: #afb1ff;
+  --studio-b: #e988b1;
+}
+.desktop-settings-ui.studio-default[data-theme="light"],
+body:has(.desktop-settings-ui.studio-default[data-theme="light"])
+  .studio-reset-dialog {
+  --studio-paper: #fefefe;
+  --studio-layer: #f6f7f8;
+  --studio-float: #fff;
+  --studio-ink: #21252c;
+  --studio-fg: #394049;
+  --studio-sub: #595f69;
+  --studio-muted: #737b87;
+  --studio-edge: #1b243425;
+  --studio-hair: #1b243419;
+  --studio-hover: #141b2a0f;
+  --studio-wash: #121b3108;
+  --studio-selected: #191f2a15;
+  --studio-good: #138261;
+  --studio-sidebar: linear-gradient(
+    156deg,
+    color-mix(in srgb, #6268dc 14%, #eef2f4),
+    #eef2f4 65%,
+    color-mix(in srgb, #ad6da0 9%, #eef2f4)
+  );
+}
+.desktop-settings-ui.studio-palette[data-theme="light"],
+body:has(.desktop-settings-ui.studio-palette[data-theme="light"])
+  .studio-reset-dialog {
+  --studio-a: #6268dc;
+  --studio-b: #e988b1;
+}
+.studio-feature,
+.studio-ticket {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background:
+    radial-gradient(
+      ellipse at 4% -10%,
+      color-mix(in srgb, var(--studio-a) 15%, transparent),
+      transparent 65%
+    ),
+    radial-gradient(
+      ellipse at 103% 100%,
+      color-mix(in srgb, var(--studio-b) 10%, transparent),
+      transparent 62%
+    ),
+    color-mix(in srgb, var(--studio-paper) 37%, var(--studio-layer));
+}
+.studio-feature {
+  min-height: 239px;
+  padding: 22px 24px 16px;
+  animation: var(--yomni-settings-reveal);
+  gap: 48px;
+}
+.studio-feature > .yomni-ribbon {
+  position: absolute;
+  pointer-events: none;
+  left: -2%;
+  width: 104%;
+  height: 92px;
+  top: 28%;
+  z-index: -1;
+  opacity: 0.83;
+}
+.studio-identity {
+  gap: 15px;
+  z-index: 1;
+}
+.studio-identity h2 {
+  font-size: 20px;
+  letter-spacing: -0.035em;
+  line-height: 1.3;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+.studio-identity > div:nth-child(2) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.studio-identity .studio-refresh {
+  align-self: flex-start;
+  margin-left: auto;
+}
+.studio-emblem {
+  height: 56px;
+  width: 56px;
+  display: grid;
+  place-items: center;
+  border-radius: 17px;
+  flex: none;
+  background: color-mix(in srgb, var(--studio-paper) 65%, transparent);
+  box-shadow:
+    inset 0 0 0 1px var(--studio-edge),
+    0 0 0 4px var(--studio-wash),
+    0 2px 6px #00000008;
+}
+.studio-identity h2 small,
+.studio-id small {
+  font-size: 10.5px;
+  letter-spacing: 0;
+  line-height: 19px;
+  padding: 0 6px;
+  color: var(--studio-sub);
+  background: var(--studio-hover);
+  border-radius: 5px;
+  font-weight: 460;
+}
+.studio-identity p {
+  margin: 4px 0 0;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--studio-sub);
+  gap: 5px;
+}
+.studio-identity p i {
+  width: 6px;
+  height: 6px;
+  background: var(--studio-good);
+  margin-left: 6px;
+  border-radius: 50%;
+}
+.studio-meter i {
+  min-width: 0;
+  height: 100%;
+  flex: 1;
+  border-radius: 2px;
+  background: var(--studio-selected);
+  transform-origin: 50% 85%;
+  animation: studio-stick 0.44s var(--studio-ease) both;
+  animation-delay: calc(var(--delay) * 0.55);
+}
+.studio-meter [data-filled="true"] {
+  background: linear-gradient(
+    0deg,
+    color-mix(in srgb, var(--studio-a) 73%, var(--studio-paper)),
+    var(--studio-a)
+  );
+}
+.studio-meter[aria-busy="true"] i {
+  animation: studio-stick 0.8s infinite alternate;
+  animation-delay: var(--delay);
+}
+
+.studio-feature,
+.studio-reset-dialog.yomni-dialog {
+  font: 13px/1.5 var(--studio-font);
+  color: var(--studio-ink);
+  text-rendering: optimizeLegibility;
+}
+.studio-feature .studio-account.yomni-account-usage {
+  display: contents;
+  container-type: normal;
+  font: inherit;
+  color: inherit;
+}
+.studio-feature .studio-identity,
+.studio-id :is(h2, p),
+.studio-quota > div,
+.studio-measure footer,
+.studio-measure footer .yomni-account-credits,
+.studio-ticket-time,
+.studio-reset-link {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.studio-feature .studio-identity {
+  gap: 15px;
+}
+.studio-id h2,
+.studio-ticket h2 {
+  margin: 0;
+  font-weight: 600;
+  color: var(--studio-ink);
+  letter-spacing: -0.035em;
+}
+.studio-id h2 {
+  font-size: 20px;
+  line-height: 26px;
+}
+.studio-feature .studio-id p {
+  margin: 4px 0 0;
+  font: 12px/18px var(--studio-font);
+  color: var(--studio-sub);
+  white-space: nowrap;
+}
+.studio-id p i {
+  flex: none;
+}
+.studio-id p span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.studio-id i[data-connected="false"] {
+  background: var(--studio-muted);
+}
+.studio-refresh,
+.studio-reset-link {
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: inherit;
+  font: inherit;
+}
+.studio-refresh {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  color: var(--studio-sub);
+  border-radius: 7px;
+  flex: none;
+  padding: 0;
+}
+.studio-reset-link {
+  margin-left: auto;
+  gap: 3px;
+  padding: 3px 0 3px 7px;
+  white-space: nowrap;
+}
+.studio-refresh:hover,
+.studio-reset-link:hover {
+  background: var(--studio-hover);
+  color: var(--studio-ink);
+}
+.studio-refresh[aria-busy="true"] svg {
+  animation: studio-spin 1.1s linear infinite;
+}
+.studio-quota > div {
+  line-height: 20px;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.studio-measure b,
+.studio-measure strong {
+  font-weight: 550;
+}
+.studio-quota b {
+  margin-right: auto;
+}
+.studio-measure span,
+.studio-measure time {
+  color: var(--studio-sub);
+  font-size: 12px;
+}
+.studio-quota strong {
+  font-size: 21px;
+  line-height: 20px;
+  letter-spacing: -0.055em;
+  font-variant-numeric: tabular-nums;
+  margin-left: 5px;
+}
+.studio-quota strong small {
+  font-size: 14px;
+  color: inherit;
+}
+.studio-measure .studio-meter {
+  display: flex;
+  gap: 3px;
+  height: 16px;
+  margin: 11px 0 9px;
+  flex-wrap: nowrap;
+}
+.studio-quota[data-low="true"] .studio-meter {
+  --studio-a: var(--yomni-warning, #cc9051);
+}
+.studio-measure footer,
+.studio-measure footer .yomni-account-credits {
+  flex-wrap: wrap;
+  gap: 6px;
+  font: 12px/18px var(--studio-font);
+  color: var(--studio-ink);
+  min-height: 24px;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+.studio-measure footer .yomni-account-credits > span {
+  margin: 0;
+}
+.studio-measure footer em {
+  background: var(--studio-muted);
+  width: 2px;
+  height: 2px;
+}
+.studio-account .yomni-account-pools,
+.studio-account > [role="status"] {
+  margin-top: -35px;
+}
+.studio-account .yomni-account-pools {
+  padding-top: 6px;
+}
+.studio-account .yomni-account-pools .yomni-account-quota {
+  display: flex;
+  flex-direction: column;
+}
+@keyframes studio-stick {
+  from {
+    transform: scaleY(0.4);
+    opacity: 0.35;
+  }
+}
+@keyframes studio-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .studio-meter i,
+  .studio-refresh svg {
+    animation: none !important;
+  }
+}
+[data-motion="reduced"] :is(.studio-meter i, .studio-refresh svg) {
+  animation: none;
+}
+.yomni-dialog-layer .yomni-dialog.studio-reset-dialog.yomni-dialog-studio {
+  width: min(456px, 94vw);
+  max-height: 92vh;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--studio-edge);
+  border-radius: 19px;
+  background: var(--studio-float);
+  box-shadow:
+    0 20px 88px #070b193b,
+    0 3px 14px #070b1921;
+}
+.yomni-dialog-layer
+  .yomni-dialog.studio-reset-dialog.yomni-dialog-studio
+  > .yomni-dialog-header {
+  padding: 19px 19px 17px 24px;
+  border: 0;
+}
+.studio-reset-dialog .yomni-dialog-icon {
+  display: none;
+}
+.studio-reset-dialog.yomni-dialog .yomni-dialog-heading h2 {
+  font: 600 18px/1.35 var(--studio-font);
+  letter-spacing: -0.035em;
+  color: var(--studio-ink);
+}
+.studio-reset-dialog.yomni-dialog.yomni-dialog-studio > .yomni-dialog-body {
+  padding: 2px 24px 23px;
+  overflow: auto;
+  color: inherit;
+  font: inherit;
+}
+.studio-ticket {
+  padding: 20px;
+  min-height: 110px;
+  border: 1px solid var(--studio-hair);
+  border-radius: 13px;
+  justify-content: center;
+  margin-bottom: 18px;
+}
+.studio-ticket .yomni-ribbon {
+  left: 30%;
+  width: 104%;
+  height: 115px;
+  top: 10%;
+  z-index: -1;
+}
+.studio-ticket h2 {
+  font-size: 19px;
+  line-height: 1.35;
+}
+.studio-ticket p {
+  color: var(--studio-sub);
+  margin: 5px 0 0;
+}
+.studio-ticket-time {
+  min-height: 54px;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.studio-ticket-time + .studio-ticket-time {
+  border-top: 1px solid var(--studio-hair);
+}
+.studio-ticket-row + .studio-ticket-row {
+  margin-top: 16px;
+}
+.studio-redeem {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 12px;
+}
+
+.yomni-settings-codex.yomni-scope:not(:where(.yomni-settings-codex *)) {
+  --studio-width: 980px;
+  --studio-group-inset: 21px;
+  --studio-padding: clamp(26px, 4.7vh, 52px) 55px;
+  --studio-heading-gap: 24px;
+  --studio-size: 25px;
+  --studio-section: 15px;
+  --studio-title-line: 1.35;
+  --studio-tracking: -0.035em;
+  --studio-row-height: 57px;
+  --studio-radius: 16px;
+}
+.yomni-settings-codex .settings-content:not(.plugin-settings-content) {
+  background: var(--studio-paper);
+  scrollbar-gutter: stable both-edges;
+}
+.yomni-settings-codex .plugin-settings-layer {
+  background: var(--studio-paper);
+}
+.yomni-settings-codex .yomni-settings-page {
+  font: 13px/1.5 var(--studio-font);
+  color: var(--studio-ink);
+}
+.yomni-settings-codex .yomni-settings-page .yomni-settings-panel-heading h2 {
+  font: 600 15px/1.5 var(--studio-font);
+  letter-spacing: -0.035em;
+}
+.yomni-settings-codex
+  .yomni-settings-heading-actions
+  .yomni-button[type]:not(.yomni-button-icon) {
+  min-height: 32px;
+  border-radius: 8px;
+  padding: 0 12px;
+  gap: 7px;
+  font: 500 12.5px/1.5 var(--studio-font);
+}
+.yomni-settings-codex .yomni-settings-page .yomni-button-primary[type] {
+  background: var(--studio-ink);
+  color: var(--studio-paper);
+}
+.yomni-settings-codex
+  .yomni-settings-page
+  :is(.yomni-button-outline, .yomni-select-trigger)[type] {
+  background: var(--studio-wash);
+  border-color: var(--studio-edge);
+  color: var(--studio-ink);
+  border-radius: 8px;
+}
+.yomni-settings-codex
+  .yomni-settings-page
+  :is(.yomni-button-outline, .yomni-select-trigger)[type]:hover {
+  background: var(--studio-hover);
+}
+@media (max-width: 880px) {
+  .yomni-settings-codex.yomni-scope:not(:where(.yomni-settings-codex *)) {
+    --studio-inset: 20px;
+    --studio-group-inset: 15px;
+    --studio-size: 22px;
+  }
+}
+
+.yomni-settings-codex.yomni-scope .yomni-switch.yomni-control-switch {
+  --yomni-switch-width: 30px;
+  --yomni-switch-height: 17px;
+  --yomni-switch-thumb-size: 12px;
+  min-width: 30px;
+  min-height: 17px;
+}
+.yomni-settings-codex .yomni-switch.yomni-control-switch[data-state="checked"] {
+  background: var(--studio-ink);
+}
+.yomni-settings-codex .yomni-control-switch .yomni-switch-thumb {
+  transition:
+    inset-inline-start 0.26s cubic-bezier(0.3, 1.45, 0.35, 1),
+    scale 0.18s;
+}
+.yomni-settings-codex .yomni-control-switch:hover .yomni-switch-thumb {
+  box-shadow: 0 0 0 2px var(--studio-hover);
+}
+.studio-model-glyph {
+  color: color-mix(in srgb, var(--studio-a) 74%, var(--studio-sub));
+  width: 18px;
+  height: 18px;
+  transition: transform 0.5s var(--studio-ease);
+}
+.yomni-model-management-row[data-catalog] > .studio-model-glyph {
+  grid-area: 1/1;
+  pointer-events: none;
+}
+.yomni-model-management-row[data-catalog]:has(> .studio-model-glyph)
+  > .yomni-model-card-title {
+  padding-inline-start: 29px;
+  font: 550 12.5px/1.5 var(--studio-font);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .yomni-scope:not([data-motion="reduced"])
+    .yomni-model-management-row:hover
+    > .studio-model-glyph {
+    transform: rotate(30deg) scale(1.12);
+  }
+}
+@container (max-width:500px) {
+  .yomni-model-management-row > .studio-model-glyph {
+    display: none;
+  }
+  .yomni-model-management-row[data-catalog]:has(> .studio-model-glyph)
+    > .yomni-model-card-title {
+    padding-inline-start: 0;
+  }
+}
+.yomni-dialog-overlay[data-state]:has(.studio-reset-dialog) {
+  background: #080d1b50;
+  backdrop-filter: blur(6px) saturate(0.82);
+}
+.yomni-dialog-layer .studio-reset-dialog .yomni-dialog-close {
+  width: 28px;
+  height: 28px;
+}
+.yomni-dialog-layer .studio-reset-dialog .studio-ticket-time {
+  min-height: 56px;
+}
+.yomni-settings-codex
+  .yomni-settings-page
+  .yomni-settings-heading-actions
+  .yomni-button.yomni-control-button[type]:not(.yomni-button-icon) {
+  min-height: 32px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 8px;
+  gap: 7px;
+  font-size: 12.5px;
+}

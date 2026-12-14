@@ -1,10 +1,13 @@
 import type { ReactNode, Ref } from "react";
 import { ListFilter, Plus, RefreshCw, Search } from "@yomni/ui/icons";
-import { Button, Input } from "@yomni/ui/primitives";
+import { Button, Input, Select } from "@yomni/ui/primitives";
 import { useModelCatalogCopy } from "./model-catalog-copy";
 
 interface Props {
   count: number;
+  enabledCount?: number;
+  spec?: string | undefined;
+  onSpec?: (v: string) => void;
   query: string;
   onSearch(query: string): void;
   enabledOnly: boolean;
@@ -20,6 +23,9 @@ interface Props {
 
 export function ModelCatalogToolbar({
   count,
+  enabledCount,
+  spec,
+  onSpec,
   query,
   onSearch,
   enabledOnly,
@@ -36,7 +42,7 @@ export function ModelCatalogToolbar({
   return (
     <header className="service-model-toolbar model-catalog-toolbar">
       <h3>
-        {copy("models")}
+        {copy(spec ? "chat" : "models")}
         <small>{count}</small>
       </h3>
       {children}
@@ -49,17 +55,37 @@ export function ModelCatalogToolbar({
         value={query}
         onChange={onSearch}
       />
+      {spec && onSpec && (
+        <Select
+          label={copy("spec")}
+          value={spec}
+          disabled={disabled}
+          onValueChange={onSpec}
+          options={[
+            { value: "all", label: copy("spec") },
+            { value: "large", label: copy("large") },
+            { value: "small", label: copy("small") },
+          ]}
+        />
+      )}
       <div className="service-model-heading-actions">
         <Button
           className="service-filter"
           variant={enabledOnly ? "secondary" : "quiet"}
-          size="icon"
+          size={enabledCount === undefined ? "icon" : "small"}
           aria-pressed={enabledOnly}
+          aria-label={copy("enabled")}
           title={copy("enabled")}
           disabled={disabled}
           onClick={() => onFilter(!enabledOnly)}
         >
-          <ListFilter size={15} />
+          {enabledCount === undefined ? (
+            <ListFilter size={15} />
+          ) : (
+            <>
+              {copy("only")} <small>{enabledCount}</small>
+            </>
+          )}
         </Button>
         {onAdd && (
           <Button

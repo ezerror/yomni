@@ -15,7 +15,7 @@ try {
   await page.getByRole("button", { name: "设置", exact: true }).click();
   await page
     .locator(".settings-nav")
-    .getByRole("button", { name: "模型", exact: true })
+    .getByRole("button", { name: "模型与账户", exact: true })
     .click();
   await page.getByRole("tab", { name: "厂商账户", exact: true }).click();
   await expect(page.getByRole("heading", { name: "厂商账户" })).toBeVisible();

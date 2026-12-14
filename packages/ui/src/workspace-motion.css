@@ -466,19 +466,7 @@ button:hover .yomni-folder-flap {
   }
 }
 
-.yomni-ribbon {
-  --ribbon-from: color-mix(in srgb, var(--yomni-accent) 68%, #9e98ff);
-  --ribbon-to: color-mix(in srgb, var(--yomni-accent) 37%, #ef9dc2);
-  opacity: 0.8;
-  stroke-width: 0.91;
-  mask-image: linear-gradient(
-    to right,
-    transparent,
-    #000 9%,
-    #000 92%,
-    transparent
-  );
-}
+.yomni-ribbon {opacity:.83;mask-image:none;}
 .yomni-ribbon path {
   transition: none;
 }

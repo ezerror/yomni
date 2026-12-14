@@ -3,18 +3,125 @@ import { sweepPage } from "./liquid-glass/glass-sweep.js";
 import { flushSync } from "react-dom";
 import { useId, useRef, useLayoutEffect } from "react";
 import { useUiMotion, useUi } from "./provider.js";
+function SettingsRibbon({
+  seed,
+  live,
+  className,
+}: {
+  seed: number;
+  live: boolean;
+  className: string;
+}) {
+  const { reduced, speed, intensity } = useUiMotion();
+  const ref = useRef<SVGGElement>(null);
+  const uid = "s" + useId().replaceAll(":", "");
+  useLayoutEffect(() => {
+    const el = ref.current!;
+    const animate = !reduced && live && intensity > 0;
+    let frame = 0,
+      last = -40,
+      phase = 0;
+    function draw(t: number) {
+      if (animate) frame = requestAnimationFrame(draw);
+      if (t - last < 40) return;
+      phase +=
+        Math.min(60, t - last) *
+        0.00064 *
+        (speed === 0.5 ? 0.6 : speed === 2 ? 1.55 : speed);
+      last = t;
+      const angle = phase + seed * 0.82;
+      for (let i = 0; i < 32; i++) {
+        const p = i / 31,
+          v = (p - 0.5) * 2;
+        let d = "";
+        for (let j = 0; j <= 80; j++) {
+          const u = j / 80,
+            x = u * 640,
+            y =
+              71 +
+              v * 11 +
+              Math.sin(6.2 * u + angle + 0.9 * v) * 19 +
+              Math.cos(10 * u + 1.4 * v - angle * 0.47) * 10 +
+              Math.sin(3.8 * u + angle * 0.72 + v * 1.7) * 16 +
+              Math.sin(u * 15 + angle + 0.8 * v) * 4;
+          d += (j ? "L" : "M") + x + " " + y.toFixed(1);
+        }
+        el.children[i]!.setAttribute("d", d);
+      }
+    }
+    draw(0);
+    const observer =
+      animate && typeof IntersectionObserver !== "undefined"
+        ? new IntersectionObserver(([entry]) => {
+            cancelAnimationFrame(frame);
+            if (entry?.isIntersecting) frame = requestAnimationFrame(draw);
+          })
+        : undefined;
+    observer?.observe(el.ownerSVGElement!);
+    return () => {
+      observer?.disconnect();
+      cancelAnimationFrame(frame);
+    };
+  }, [reduced, live, speed, seed, intensity]);
+  return (
+    <svg
+      className={"yomni-tide yomni-ribbon " + className}
+      viewBox="0 0 640 144"
+      preserveAspectRatio="none"
+      aria-hidden="true"
+    >
+      <defs>
+        <linearGradient id={uid}>
+          <stop
+            stopColor="var(--studio-a,var(--yomni-accent))"
+            stopOpacity=".05"
+          />
+          <stop offset=".36" stopColor="var(--studio-a,var(--yomni-accent))" />
+          <stop offset=".72" stopColor="var(--studio-b,#e988b1)" />
+          <stop
+            offset="1"
+            stopColor="var(--studio-a,var(--yomni-accent))"
+            stopOpacity=".34"
+          />
+        </linearGradient>
+      </defs>
+      <g ref={ref} stroke={"url(#" + uid + ")"} fill="none" strokeWidth=".86">
+        {Array.from({ length: 32 }, (_, i) => (
+          <path
+            key={i}
+            opacity={0.12 + 0.8 * Math.sin(((i + 3) / 38) * Math.PI) ** 2}
+          />
+        ))}
+      </g>
+    </svg>
+  );
+}
 export function Tide({
+  seed = 0,
   live: requested = false,
   ribbon = false,
   className = "",
 }: {
+  seed?: number;
   live?: boolean;
   ribbon?: boolean;
   className?: string;
 }) {
-  const id = "wave" + useId().replaceAll(":", "");
   const { appearance } = useUi();
   const live = requested && appearance.waveMotion !== false;
+  return ribbon ? (
+    <SettingsRibbon {...{ live, seed, className }} />
+  ) : (
+    <WorkspaceTide {...{ live, className }} />
+  );
+}
+function WorkspaceTide({
+  live,
+  className,
+}: {
+  live: boolean;
+  className: string;
+}) {
   const { reduced, speed, intensity } = useUiMotion(),
     ref = useRef<SVGSVGElement>(null);
   useLayoutEffect(() => {
@@ -61,15 +168,6 @@ export function Tide({
                 17 * Math.cos(11.2 * r - 1.1 + f * 0.72 - u * 0.66) +
                 7 * Math.sin(14 * r + f * 1.3 + mx * 2.8) +
                 my * 15 * Math.cos(7 * r + f * 2));
-          if (ribbon)
-            y =
-              75 +
-              f * 11 +
-              intensity *
-                (Math.sin(6.2 * r + u + 0.9 * f) * 19 +
-                  Math.cos(10 * r + 1.4 * f - u * 0.47) * 10 +
-                  Math.sin(3.8 * r + u * 0.72 + f * 1.7) * 16 +
-                  Math.sin(r * 15 + u + 0.8 * f) * 4);
           d += (j ? "L" : "M") + x.toFixed(1) + " " + y.toFixed(1);
         }
         paths[i]!.setAttribute("d", d);
@@ -114,47 +212,23 @@ export function Tide({
       box.removeEventListener("pointermove", move);
       box.removeEventListener("pointerleave", leave);
     };
-  }, [live, reduced, speed, intensity, ribbon]);
+  }, [live, reduced, speed, intensity]);
   return (
     <svg
       ref={ref}
-      className={"yomni-tide " + (ribbon ? "yomni-ribbon " : "") + className}
+      className={"yomni-tide " + className}
       viewBox="0 0 600 150"
       preserveAspectRatio="none"
       aria-hidden="true"
     >
-      {ribbon && (
-        <defs>
-          <linearGradient id={id}>
-            <stop
-              stopColor="var(--ribbon-from,var(--yomni-accent))"
-              stopOpacity=".18"
-            />
-            <stop
-              offset=".34"
-              stopColor="var(--ribbon-from,var(--yomni-accent))"
-            />
-            <stop
-              offset=".75"
-              stopColor="var(--ribbon-to,var(--yomni-accent))"
-            />
-            <stop
-              offset="1"
-              stopColor="var(--ribbon-from,var(--yomni-accent))"
-              stopOpacity=".4"
-            />
-          </linearGradient>
-        </defs>
-      )}
       {Array.from({ length: 24 }, (_, j) => (
         <path
           key={j}
           style={{
-            stroke: ribbon
-              ? "url(#" + id + ")"
-              : "color-mix(in srgb,var(--yomni-accent) " +
-                (78 - j * 2.65) +
-                "%,var(--yomni-ink))",
+            stroke:
+              "color-mix(in srgb,var(--yomni-accent) " +
+              (78 - j * 2.65) +
+              "%,var(--yomni-ink))",
             opacity: 1 - Math.abs(j - 12) * 0.04,
           }}
         />

@@ -350,7 +350,7 @@ try {
   await page.keyboard.press("Escape");
   await page
     .locator(".settings-nav")
-    .getByRole("button", { name: "模型", exact: true })
+    .getByRole("button", { name: "模型与账户", exact: true })
     .click();
   const providerList = page.locator(
     ".connection-switcher .yomni-tabs-underline",
@@ -459,7 +459,7 @@ try {
     );
     await page
       .locator(".settings-nav")
-      .getByRole("button", { name: "模型", exact: true })
+      .getByRole("button", { name: "模型与账户", exact: true })
       .click();
     await pickProvider(/DeepSeek/);
     await expect(
@@ -497,6 +497,14 @@ try {
   await expect(addProvider).toBeInViewport();
   await capture("provider-tabs-scroll-light");
 
+  const revealFilters = async () => {
+    const button = page.getByRole("button", {
+      name: /搜索与筛选供应商|Search and filter providers/,
+    });
+    if ((await button.getAttribute("aria-expanded")) === "false")
+      await button.click();
+  };
+  await revealFilters();
   const providerSearch = page.getByRole("textbox", {
     name: "搜索供应商",
     exact: true,
@@ -526,6 +534,7 @@ try {
     originalProviderCount,
   );
 
+  await revealFilters();
   const purposeFilters = page.locator(".connection-filters");
   await purposeFilters.getByRole("tab", { name: "向量", exact: true }).click();
   await expect(providerList).toContainText("OpenAI · 向量");
@@ -1027,9 +1036,9 @@ try {
   await expect(providerList).toBeVisible();
   await expect(overview).toBeVisible();
 
-  const quotaRows = page.locator(
-    ".yomni-account-usage > .yomni-account-quota > .yomni-account-quota-row",
-  );
+  const quotaRows = page.locator(".studio-account .studio-quota");
+  await expect(quotaRows.first().locator(".studio-meter i")).toHaveCount(72);
+  await expect(quotaRows.first().locator("[data-filled=true]")).toHaveCount(44);
   const firstQuota = await quotaRows.nth(0).boundingBox();
   const secondQuota = await quotaRows.nth(1).boundingBox();
   assert.ok(
@@ -1039,7 +1048,7 @@ try {
   );
   assert.equal(
     await page
-      .locator(".yomni-account-usage")
+      .locator(".studio-account .studio-measure")
       .evaluate((el) => el.scrollWidth > el.clientWidth + 1),
     false,
   );
@@ -1048,8 +1057,9 @@ try {
     parseFloat(
       await quotaRows
         .first()
-        .locator(".yomni-account-quota-fill")
-        .evaluate((el) => getComputedStyle(el).transitionDuration),
+        .locator(".studio-meter i")
+        .first()
+        .evaluate((el) => getComputedStyle(el).animationDuration),
     ) <= 0.001,
   );
   await page.emulateMedia({ reducedMotion: "no-preference" });
@@ -1276,17 +1286,20 @@ try {
     .getByRole("combobox");
   const modelsPage = page
     .locator(".settings-nav")
-    .getByRole("button", { name: "Models", exact: true });
+    .getByRole("button", { name: "Models & accounts", exact: true });
   await expect(
     compactNavigation.or(modelsPage).filter({ visible: true }),
   ).toBeVisible();
   if (await compactNavigation.isVisible()) {
     await compactNavigation.click();
-    await page.getByRole("option", { name: "Models", exact: true }).click();
+    await page
+      .getByRole("option", { name: "Models & accounts", exact: true })
+      .click();
   } else {
     await modelsPage.click();
   }
   await pickProvider(/DeepSeek/);
+  await revealFilters();
   await expect(
     page
       .locator(".connection-filters")
@@ -1318,7 +1331,7 @@ try {
     );
     await page
       .locator(".settings-nav")
-      .getByRole("button", { name: "模型", exact: true })
+      .getByRole("button", { name: "模型与账户", exact: true })
       .click();
     await pickProvider(/Codex CLI/);
 

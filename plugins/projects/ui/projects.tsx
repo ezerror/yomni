@@ -1,5 +1,5 @@
 import { SidebarSection } from "./app/SidebarSection";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import type { ConversationWorkflowSummary } from "@yomni/contracts/conversation-workflow";
 import { useProjects } from "./features/projects/useProjects";
 import { ProjectPicker } from "./features/projects/ProjectPicker";
@@ -8,6 +8,10 @@ import { projectApi } from "./app/project-api";
 import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
 export { ProjectState, type ProjectUiState } from "./project-state";
 
+import { useProjectDialogText } from "./features/projects/project-dialog-text";
+import { ProjectSettingsDialog } from "./features/projects/ProjectSettingsDialog";
+import { ProjectCreateDialog } from "./features/projects/ProjectCreateDialog";
+import { FolderPlus, Folder, Plus } from "@yomni/ui/icons";
 interface ProjectUiProps {
   readonly onSelectProject?: (id: string) => void | Promise<boolean>;
   readonly onProjectAdded?: (id: string) => void;
@@ -16,7 +20,7 @@ interface ProjectUiProps {
   readonly revealKey?: number;
   readonly conversations?: readonly ConversationWorkflowSummary[];
   readonly statusIds?: readonly string[];
-  readonly variant?: "inline" | "composer" | "dialog";
+  readonly variant?: "inline" | "composer" | "dialog" | "settings";
   readonly onClose?: () => void;
   readonly layout?: string;
   readonly onLayout?: (value: string) => void;
@@ -37,7 +41,9 @@ export function ProjectNavigation(props: ProjectUiProps) {
   return (
     <>
       {props.sections?.map(({ id, content }) => (
-        <SidebarSection key={id} id={`workspace:${id}`}>{content}</SidebarSection>
+        <SidebarSection key={id} id={`workspace:${id}`}>
+          {content}
+        </SidebarSection>
       ))}
       {props.before && (
         <SidebarSection id="pinned">{props.before}</SidebarSection>
@@ -76,7 +82,43 @@ export function ProjectNavigation(props: ProjectUiProps) {
 export function ProjectSelector(props: ProjectUiProps) {
   const services = useApplicationServices();
   const state = useProjects();
+  const text = useProjectDialogText();
+  const [dialog, show] = useState<"settings" | "add">();
   if (!state.snapshot) return null;
+  if (props.variant === "settings") {
+    const project = state.snapshot.items.find(
+      (p) => p.id === (props.selectedProject ?? state.snapshot?.activeId),
+    );
+    const close = () => show(undefined);
+    return (
+      <div className="studio-projects">
+        <button
+          type="button"
+          disabled={!project}
+          onClick={() => show("settings")}
+        >
+          <Folder size={16} />
+          {text("settings")}
+          <span>{project?.name ?? "—"}</span>
+        </button>
+        <button type="button" disabled={state.busy} onClick={() => show("add")}>
+          <FolderPlus size={16} />
+          {text("title")}
+          <Plus size={14} />
+        </button>
+        {project && dialog === "settings" && (
+          <ProjectSettingsDialog
+            key={project.id}
+            project={project}
+            close={close}
+          />
+        )}
+        {dialog === "add" && (
+          <ProjectCreateDialog close={close} added={props.onProjectAdded} />
+        )}
+      </div>
+    );
+  }
   return (
     <ComposerProjectPicker
       variant={props.variant}

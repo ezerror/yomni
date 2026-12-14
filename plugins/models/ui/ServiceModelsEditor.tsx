@@ -260,10 +260,16 @@ export function ServiceModelsEditor({
           </div>
         </div>
       )}
-      {refined && <ModelCatalogHeader locale={zh ? "zh" : "en"} />}
-      <div className="service-model-list" ref={list}>
-        {candidates.map((id) => (
+      <div
+        className={
+          refined ? "service-model-list studio-catalog" : "service-model-list"
+        }
+        ref={list}
+      >
+        {refined && <ModelCatalogHeader locale={zh ? "zh" : "en"} />}
+        {candidates.map((id, index) => (
           <ServiceModelRow
+            index={index}
             refined={refined}
             key={id}
             id={id}

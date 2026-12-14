@@ -13,10 +13,20 @@ import {
   type PluginSettingsDescriptor,
 } from "@yomni/contracts";
 import { SettingsWorkspace } from "@yomni/ui/settings-workspace";
+import { useThemeSweep } from "@yomni/ui";
+import { Tooltip } from "@yomni/ui/tooltip";
+import {
+  ChevronRight,
+  X,
+  Sun,
+  Moon,
+  Palette,
+  SlidersHorizontal,
+  resolveAppIcon,
+} from "@yomni/ui/icons";
 import { UiProvider } from "@yomni/ui/provider";
 import { Select } from "@yomni/ui/primitives";
 import { requestSettingsNavigation } from "@yomni/ui/settings";
-import { Palette, SlidersHorizontal, resolveAppIcon } from "@yomni/ui/icons";
 import {
   PluginFrontend,
   PluginSettingsItemSlot,
@@ -24,6 +34,8 @@ import {
 } from "@yomni/ui-runtime";
 import {
   readThemePreferences,
+  saveThemePreferences,
+  selectedThemeId,
   themePluginIdFor,
   THEME_CHANGE_EVENT,
 } from "@yomni/ui-runtime/theme";
@@ -39,6 +51,7 @@ import "./settings.css";
 
 export type SettingsSection = string;
 export interface SettingsProps {
+  projectActions?: import("react").ReactNode;
   locale?: string | undefined;
   projectId?: string | undefined;
   sessionId?: string | undefined;
@@ -84,6 +97,18 @@ export function SettingsPage(props: SettingsProps) {
   const [pages, setPages] = useState<readonly PluginSettingsDescriptor[]>([]);
   const [pagesReady, setPagesReady] = useState(false);
   const [themeIds, setThemeIds] = useState<readonly string[]>([]);
+  const [preferences, setPreferences] = useState(readThemePreferences);
+  const sweep = useThemeSweep();
+  const toggleTheme = () =>
+    sweep(() =>
+      saveThemePreferences(
+        {
+          ...readThemePreferences(),
+          mode: theme === "dark" ? "light" : "dark",
+        },
+        platform,
+      ),
+    );
   const [activeTheme, setActiveTheme] = useState(() =>
     themePluginIdFor(readThemePreferences()),
   );
@@ -156,7 +181,11 @@ export function SettingsPage(props: SettingsProps) {
     };
   }, [platform, projectId, sessionId]);
   useEffect(() => {
-    const sync = () => setActiveTheme(themePluginIdFor(readThemePreferences()));
+    const sync = () => {
+      const value = readThemePreferences();
+      setPreferences(value);
+      setActiveTheme(themePluginIdFor(value));
+    };
     window.addEventListener(THEME_CHANGE_EVENT, sync);
     const observer = new MutationObserver(() =>
       setTheme(
@@ -184,6 +213,7 @@ export function SettingsPage(props: SettingsProps) {
         current.includes(pluginPage.id) ? current : [...current, pluginPage.id],
       );
   }, [pluginPage?.id]);
+  const zh = locale.startsWith("zh");
   const navigationEntries: SettingsNavigationItem[] = [
     {
       id: "builtin:general",
@@ -194,7 +224,7 @@ export function SettingsPage(props: SettingsProps) {
     {
       id: "builtin:theme",
       section: "theme",
-      label: t("theme.title"),
+      label: zh ? "外观与动效" : "Appearance & motion",
       icon: <Palette size={16} />,
     },
     ...items.map((item) => {
@@ -223,8 +253,31 @@ export function SettingsPage(props: SettingsProps) {
       };
     }),
   ];
+  const heading = navigationEntries.find(
+    (entry) => entry.section === section,
+  )?.label;
+  const closeLabel = zh ? "关闭设置" : "Close settings";
+  const themeLabel =
+    theme === "dark"
+      ? zh
+        ? "切换到浅色"
+        : "Switch to light"
+      : zh
+        ? "切换到深色"
+        : "Switch to dark";
+  const overrides =
+    theme === "dark" ? preferences.darkAppearance : preferences.lightAppearance;
+  const standard =
+    selectedThemeId(preferences, theme) === "yomni" &&
+    !Object.keys(overrides?.colors ?? {}).length;
+  const customAccent =
+    theme === "dark" ? preferences.darkAccent : preferences.lightAccent;
   const sidebar = (
     <SettingsNavigation
+      projectActions={props.projectActions}
+      onBack={close}
+      dark={theme === "dark"}
+      toggleTheme={toggleTheme}
       entries={navigationEntries}
       section={section}
       locale={locale}
@@ -236,7 +289,14 @@ export function SettingsPage(props: SettingsProps) {
     <UiProvider
       theme={theme}
       locale={locale.startsWith("zh") ? "zh-CN" : "en"}
-      className="desktop-settings-ui yomni-settings-codex"
+      className={[
+        "desktop-settings-ui",
+        "yomni-settings-codex",
+        standard && "studio-default",
+        standard && !customAccent && "studio-palette",
+      ]
+        .filter(Boolean)
+        .join(" ")}
     >
       <style>{hostSettingsStyle}</style>
       <SettingsWorkspace
@@ -258,6 +318,34 @@ export function SettingsPage(props: SettingsProps) {
         {...(close ? { onClose: close } : {})}
         closeLabel={t("settings.back")}
       >
+        <header className="studio-crumb">
+          <span>{t("navigation.settings")}</span>
+          <ChevronRight size={13} />
+          {heading}
+          <div />
+          <Tooltip content={themeLabel}>
+            <button
+              type="button"
+              className="studio-tool compact-theme"
+              aria-label={themeLabel}
+              onClick={toggleTheme}
+            >
+              {theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
+            </button>
+          </Tooltip>
+          {close && (
+            <Tooltip content={closeLabel}>
+              <button
+                type="button"
+                className="studio-tool studio-close"
+                aria-label={closeLabel}
+                onClick={close}
+              >
+                <X size={16} />
+              </button>
+            </Tooltip>
+          )}
+        </header>
         <div
           className={`settings-content ${pluginPage ? `plugin-settings-content${pluginPage.width === "wide" ? " plugin-settings-wide" : ""}` : "settings-content-ui"}`}
         >

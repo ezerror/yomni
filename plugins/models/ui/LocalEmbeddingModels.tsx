@@ -2,7 +2,8 @@ import type { LocalEmbeddingsClient } from "@yomni/plugin-sdk/local-embeddings";
 
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Cpu, Search, Download, Check } from "@yomni/ui/icons";
+import { ModelGlyph } from "@yomni/ui/model-controls";
+import { Search, Download, Check } from "@yomni/ui/icons";
 import { Button, Input, IconButton, Switch } from "@yomni/ui/primitives";
 import { DialogNotice } from "@yomni/ui/dialog";
 import { Tooltip } from "@yomni/ui/tooltip";
@@ -101,7 +102,7 @@ export function LocalEmbeddingModels({
             <div className="local-vector-row" key={model.id}>
               <Tooltip content={model.id}>
                 <span>
-                  <Cpu size={16} />
+                  <ModelGlyph i={0} local />
                   <strong>{model.id}</strong>
                 </span>
               </Tooltip>

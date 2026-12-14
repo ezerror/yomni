@@ -37,7 +37,7 @@ try {
   await page.getByRole("button", { name: "设置", exact: true }).click();
   await page
     .locator(".settings-nav")
-    .getByRole("button", { name: "模型", exact: true })
+    .getByRole("button", { name: "模型与账户", exact: true })
     .click();
   await page.getByRole("button", { name: "添加 CLI", exact: true }).click();
   const dialog = page.getByRole("dialog");

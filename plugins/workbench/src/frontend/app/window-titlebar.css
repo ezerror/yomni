@@ -77,14 +77,28 @@
       .panel-region-right:not([data-hidden="true"]) .panel-pane
     )
   )
-  .yomni-chat-app-main:not(:has(.desktop-settings-ui)),
-.desktop-appearance
-  .yomni-chat-app-main
-  .desktop-settings-ui
-  .yomni-settings-workspace-content {
+  .yomni-chat-app-main:not(:has(.desktop-settings-ui)) {
   padding-block-start: var(--caption-inset, 0);
 }
 
+/* A full settings page takes over the frame. Leave status contributions mounted. */
+.desktop-appearance:has(.application-layout > .settings-page-mode)
+  :is(.window-titlebar, .workspace-status-bars) {
+  display: none;
+}
+.desktop-appearance
+  .application-frame
+  > .application-layout
+  > .shell.settings-page-mode
+  > .yomni-chat-app-main {
+  border-radius: 0;
+  box-shadow: none;
+}
+.desktop-appearance
+  .desktop-settings-ui
+  :is(.studio-crumb, .yomni-settings-compact-navigation) {
+  padding-inline-end: calc(20px + var(--caption-width, 0px));
+}
 body:has(.yomni-chat-overlay-stack > iframe[data-plugin-document])
   .application-layout
   * {

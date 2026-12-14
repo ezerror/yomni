@@ -6,29 +6,41 @@
   max-height: calc(100dvh - 48px);
   border-radius: 12px;
 }
-.settings-dialog > .yomni-dialog-header {
-  flex-shrink: 0;
-  align-items: center;
-  min-height: 44px;
-  padding: 8px 16px;
-  border-bottom: 1px solid var(--yomni-line);
+.yomni-dialog-layer .settings-dialog.yomni-dialog.yomni-dialog-studio {
+  border-radius: 19px;
 }
-.settings-dialog > .yomni-dialog-header p {
-  display: none;
+.yomni-dialog-layer
+  .settings-dialog.yomni-dialog.yomni-dialog-studio
+  > .yomni-dialog-header {
+  position: absolute;
+  right: 16px;
+  top: 11px;
+  z-index: 2;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
 }
-.settings-dialog .yomni-dialog-close {
+.settings-dialog > .yomni-dialog-header .yomni-dialog-heading {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+.settings-dialog > .yomni-dialog-header .yomni-dialog-close {
   width: 28px;
   height: 28px;
 }
 .settings-dialog > .yomni-dialog-header .yomni-dialog-icon {
   display: none;
 }
-.settings-dialog > .yomni-dialog-header h2 {
-  font-size: 14px;
-  line-height: 20px;
+.settings-dialog .desktop-settings-ui .studio-crumb {
+  -webkit-app-region: no-drag;
+  padding-inline-end: 56px;
 }
 .settings-dialog .settings-nav-title {
-  display: none;
+  -webkit-app-region: no-drag;
 }
 .settings-dialog > .yomni-dialog-body {
   flex: 1;
@@ -70,111 +82,6 @@
   overscroll-behavior: contain;
   scrollbar-gutter: stable both-edges;
 }
-.desktop-settings-ui.yomni-settings-codex .settings-nav {
-  display: flex;
-  flex-direction: column;
-  padding: 0;
-  gap: 0;
-  border-right: 1px solid var(--yomni-settings-divider);
-  background:
-    linear-gradient(
-      155deg,
-      color-mix(in srgb, var(--yomni-accent) 10%, transparent),
-      transparent 45%
-    ),
-    color-mix(
-      in srgb,
-      var(--yomni-ink) 2.2%,
-      var(
-        --navigation-sidebar-surface,
-        var(--yomni-theme-sidebar, var(--yomni-page))
-      )
-    );
-}
-.settings-nav-header {
-  flex: none;
-  padding: 16px 14px 10px;
-}
-.settings-nav-title {
-  padding: 4px 6px 14px;
-  color: var(--yomni-ink);
-  font-size: var(--yomni-settings-title-size);
-  line-height: 26px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-}
-.settings-nav-header .yomni-field {
-  margin: 0;
-}
-.settings-nav-empty {
-  margin: 8px 10px;
-  color: var(--yomni-muted);
-  font-size: 12px;
-}
-.desktop-settings-ui.yomni-settings-codex
-  .settings-nav
-  > .yomni-animated-sidebar-content {
-  flex: 1;
-  min-height: 0;
-  height: auto;
-  padding: 0 10px 12px;
-  scroll-padding-block: 8px;
-  overscroll-behavior: contain;
-}
-.desktop-settings-ui .settings-nav .yomni-animated-sidebar-group {
-  margin: 0;
-}
-.desktop-settings-ui
-  .settings-nav
-  .yomni-animated-sidebar-group
-  + .yomni-animated-sidebar-group {
-  margin-top: 14px;
-}
-.desktop-settings-ui .settings-nav .yomni-animated-sidebar-group-label {
-  padding: 3px 10px;
-  min-height: 26px;
-  font-size: 12px;
-  line-height: 18px;
-  letter-spacing: 0;
-  font-weight: 500;
-  text-transform: none;
-  color: var(--yomni-muted);
-}
-.desktop-settings-ui .settings-nav .yomni-animated-sidebar-group-items {
-  gap: 1px;
-}
-.desktop-settings-ui .settings-nav .yomni-animated-sidebar-item-icon {
-  color: color-mix(in srgb, var(--yomni-ink) 76%, var(--yomni-page));
-  transition: color var(--yomni-settings-feedback-time) ease-out;
-}
-.desktop-settings-ui
-  .settings-nav
-  .yomni-animated-sidebar-item:hover
-  .yomni-animated-sidebar-item-icon,
-.desktop-settings-ui
-  .settings-nav
-  [aria-current="page"]
-  .yomni-animated-sidebar-item-icon {
-  color: var(--yomni-ink);
-}
-.desktop-settings-ui.yomni-settings-codex .settings-nav-footer {
-  display: flex;
-  align-items: center;
-  flex: none;
-  gap: 4px;
-  margin: 0;
-  padding: 8px 12px;
-}
-.desktop-settings-ui.yomni-settings-codex .settings-nav-create {
-  flex: 1;
-  justify-content: flex-start;
-  min-width: 0;
-  min-height: 28px;
-  gap: 6px;
-  padding: 4px 8px;
-  font-size: 12px;
-  color: var(--yomni-muted);
-}
 .settings-nav .yomni-animated-sidebar-group-actions {
   opacity: 0;
   transition: opacity var(--yomni-settings-feedback-time) ease-out;
@@ -198,6 +105,9 @@
   width: 100%;
   max-width: none;
 }
+.desktop-settings-ui.yomni-scope .settings-content:has(.model-overview-page) {
+  scrollbar-gutter: auto;
+}
 .settings-content.plugin-settings-content {
   padding: 0;
   overflow: hidden;
@@ -220,30 +130,286 @@
   border-top: 1px solid var(--yomni-settings-divider, var(--yomni-line));
 }
 
-.desktop-settings-ui .settings-nav-header {
-  padding: 20px 16px 13px;
+.desktop-settings-ui.yomni-scope {
+  font: 13px/1.5 var(--studio-font);
+  color: var(--studio-ink);
+  background: var(--studio-sidebar);
+  text-rendering: optimizeLegibility;
+}
+.desktop-settings-ui.yomni-scope .yomni-settings-workspace,
+.desktop-settings-ui .yomni-animated-sidebar-provider {
+  background: transparent;
+}
+.desktop-settings-ui.yomni-scope .yomni-settings-workspace-content {
+  grid-template-rows: auto minmax(0, 1fr);
+  background: var(--studio-paper);
+  border-left: 1px solid var(--studio-hair);
+  border-radius: 17px 0 0 17px;
+  padding: 0;
+}
+.desktop-settings-ui.yomni-scope .settings-nav.yomni-animated-sidebar {
+  display: flex;
+  flex-direction: column;
+  width: clamp(232px, 19vw, 284px) !important;
+  min-width: 0;
+  padding: 0 16px;
+  background: transparent;
+  border: none;
+  gap: 0;
+  color: var(--studio-fg);
+}
+.desktop-settings-ui
+  :is(.studio-tool, .studio-return, .studio-projects :where(button)) {
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  color: inherit;
+  gap: 11px;
+  cursor: pointer;
+  min-height: 34px;
+  font: inherit;
+  padding: 0 11px;
+  transition:
+    background 0.2s,
+    transform 0.16s;
+}
+.desktop-settings-ui .studio-tool {
+  width: 28px;
+  min-height: 28px;
+  justify-content: center;
+  padding: 0;
+  color: var(--studio-sub);
+}
+.desktop-settings-ui .studio-return {
+  margin: 10px 0 19px;
+  font-size: 12px;
+  color: var(--studio-sub);
+}
+.desktop-settings-ui
+  :is(.studio-tool, .studio-return, .studio-projects button):hover:enabled {
+  background: var(--studio-hover);
+}
+.desktop-settings-ui
+  :is(.studio-tool, .studio-return, .studio-projects button):active:enabled {
+  transform: scale(0.98);
+}
+.settings-nav-header {
+  flex: none;
 }
 .desktop-settings-ui .settings-nav-title {
-  font-size: 22px;
-  padding: 3px 8px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 5px 16px 10px;
+  font: 600 22px/1.35 var(--studio-font);
+  letter-spacing: -0.035em;
+  color: var(--studio-ink);
 }
-.desktop-settings-ui .settings-nav .yomni-animated-sidebar-item {
-  border-radius: 9px;
+.desktop-settings-ui .settings-nav-header .yomni-field {
+  margin: 0;
+}
+.desktop-settings-ui.yomni-scope
+  .settings-nav-header
+  .yomni-field
+  .yomni-input-shell {
   min-height: 34px;
+  height: 34px;
+  border-radius: 8px;
+  border: 1px solid var(--studio-hair);
+  background: var(--studio-wash);
+}
+.desktop-settings-ui.yomni-scope
+  .settings-nav-header
+  .yomni-input.yomni-control-input {
+  font: 12.5px/1.5 var(--studio-font);
+  background: transparent;
+  color: var(--studio-ink);
+  border: 0;
+  height: 32px;
+}
+.studio-tool svg {
+  flex: none;
+}
+.settings-nav-header .yomni-field input::placeholder {
+  color: var(--studio-muted);
+}
+.desktop-settings-ui.yomni-scope
+  .settings-nav
+  > .yomni-animated-sidebar-content {
+  padding: 3px 0 20px;
+  mask-image: linear-gradient(to bottom, black calc(100% - 15px), transparent);
+  overflow: auto;
+  scrollbar-width: none;
+  gap: 0;
+  flex: 1;
+  min-height: 0;
+  overscroll-behavior: contain;
 }
 .desktop-settings-ui .settings-nav .yomni-animated-sidebar-group {
-  margin-bottom: 13px;
+  margin: 21px 0 0;
+  gap: 0;
+}
+.desktop-settings-ui .settings-nav .yomni-animated-sidebar-group-heading {
+  min-height: 0;
+  height: 23.25px;
+  margin: 0 0 1px;
+  padding: 0 11px 6px;
+}
+.desktop-settings-ui .settings-nav .yomni-animated-sidebar-group-label {
+  padding: 0;
+  min-height: 0;
+  font: 11.5px/1.5 var(--studio-font);
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--studio-muted);
+}
+.settings-nav .yomni-reorderable-sidebar-items {
+  display: grid;
+  gap: 1px;
+}
+.desktop-settings-ui .settings-nav button.yomni-animated-sidebar-item {
+  height: 34px;
+  padding: 0 11px;
+  gap: 11px;
+  font: 13px/1.5 var(--studio-font);
+  color: var(--studio-fg);
+  border-radius: 8px;
+}
+.desktop-settings-ui .settings-nav .yomni-animated-sidebar-item-icon {
+  color: var(--studio-sub);
+  width: 16px;
+}
+.desktop-settings-ui .settings-nav .yomni-animated-sidebar-item-icon svg {
+  height: 16px;
+  width: 16px;
+}
+.desktop-settings-ui .settings-nav button[aria-current="page"] {
+  font-weight: 560;
+  color: var(--studio-ink);
+}
+.desktop-settings-ui .settings-nav .yomni-animated-sidebar-active {
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--studio-ink) 8%, transparent);
 }
 .desktop-settings-ui
-  > .yomni-settings-workspace
-  .yomni-settings-workspace-content {
-  border-radius: 16px 0 0 16px;
-  background: var(--yomni-page);
+  .settings-nav
+  [aria-current="page"]
+  .yomni-animated-sidebar-item-icon {
+  color: inherit;
 }
-.desktop-settings-ui
-  .settings-content
-  .yomni-settings-panel-preferences
-  > .yomni-settings-panel-body {
-  background: color-mix(in srgb, var(--yomni-ink) 2.7%, var(--yomni-page));
-  border-radius: 15px;
+.desktop-settings-ui .settings-nav button[aria-current="page"]::after {
+  content: "";
+  margin-left: auto;
+  width: 6px;
+  height: 6px;
+  background: var(--studio-a);
+  border-radius: 50%;
+  box-shadow: 0 0 10px color-mix(in srgb, var(--studio-a) 44%, transparent);
+}
+.studio-projects {
+  padding: 10px 0;
+  border-top: 1px solid var(--studio-hair);
+  flex: none;
+}
+.studio-projects button {
+  width: 100%;
+  margin: 1px 0;
+}
+.studio-projects button > :last-child {
+  margin-left: auto;
+  max-width: 45%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--studio-muted);
+  font-size: 12px;
+}
+.studio-projects button:disabled {
+  cursor: default;
+  opacity: 0.65;
+}
+.desktop-settings-ui .settings-nav .settings-nav-footer {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  height: 56px;
+  flex: none;
+  gap: 10px;
+  border-top: 1px solid var(--studio-hair);
+  padding: 0 10px;
+  margin: 0;
+}
+.settings-nav-footer b {
+  font: 550 15px/1.5 var(--studio-font);
+  letter-spacing: -0.04em;
+}
+.settings-nav-footer > span {
+  margin-left: auto;
+}
+.studio-crumb {
+  display: flex;
+  align-items: center;
+  height: 50px;
+  gap: 10px;
+  padding: 0 20px 0 26px;
+  color: var(--studio-fg);
+  border-bottom: 1px solid var(--studio-hair);
+  font: 12.5px/1.5 var(--studio-font);
+  -webkit-app-region: drag;
+}
+.studio-crumb button {
+  -webkit-app-region: no-drag;
+}
+.studio-crumb > span,
+.studio-crumb > svg {
+  color: var(--studio-muted);
+}
+.studio-crumb > div {
+  flex: 1;
+}
+.desktop-settings-ui .studio-tool.compact-theme,
+.settings-dialog .desktop-settings-ui .studio-close,
+.settings-dialog .desktop-settings-ui .studio-return {
+  display: none;
+}
+.settings-dialog .settings-nav-header {
+  padding-top: 16px;
+}
+
+@container settings-workspace (max-width:700px) {
+  .settings-dialog .desktop-settings-ui .studio-crumb {
+    display: none;
+  }
+  .settings-dialog
+    .desktop-settings-ui.yomni-scope
+    .yomni-settings-workspace-content {
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .settings-dialog .desktop-settings-ui .yomni-settings-compact-navigation {
+    padding-inline-end: 56px;
+  }
+  .desktop-settings-ui .studio-tool.compact-theme {
+    display: flex;
+  }
+  .desktop-settings-ui .studio-crumb {
+    height: 40px;
+    padding: 0 12px;
+  }
+  .desktop-settings-ui.yomni-scope .yomni-settings-workspace-content {
+    border-radius: 0;
+    border: 0;
+  }
+}
+@media (max-height: 640px) {
+  .studio-projects {
+    padding: 2px 0;
+  }
+  .desktop-settings-ui .studio-return {
+    margin: 4px 0;
+  }
+  .desktop-settings-ui .settings-nav .settings-nav-footer {
+    height: 38px;
+  }
 }

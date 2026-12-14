@@ -300,9 +300,9 @@
 
 /* Opt in only on management surfaces that share the catalog baseline. */
 .yomni-workbench-collection {
-  --yomni-management-inset: clamp(16px, 3vw, 32px);
+  --yomni-management-inset: var(--studio-inset, clamp(16px, 3vw, 32px));
   --yomni-management-width: calc(
-    var(--yomni-catalog-content-width, 1088px) + 2 *
+    var(--studio-width, var(--yomni-catalog-content-width, 1088px)) + 2 *
       var(--yomni-management-inset)
   );
   --yomni-workbench-row: color-mix(in srgb, var(--yomni-ink) 4%, transparent);
@@ -314,7 +314,8 @@
   box-sizing: border-box;
   width: 100%;
   max-width: var(--yomni-management-width);
-  padding: 24px var(--yomni-management-inset) 40px;
+  padding-inline: var(--yomni-management-inset);
+  padding-block: var(--studio-padding, 24px 40px);
   margin-inline: auto;
 }
 .yomni-workbench-collection.yomni-management-collection
@@ -322,17 +323,17 @@
 .yomni-scope.yomni-settings-codex
   .yomni-workbench-collection
   .yomni-settings-heading {
-  margin-block: 0 18px;
+  margin-block: 0 var(--studio-heading-gap, 18px);
 }
 .yomni-workbench-collection .yomni-management-header h1,
 .yomni-scope.yomni-settings-codex
   .yomni-workbench-collection
   .yomni-settings-heading
   h1 {
-  font-size: 20px;
+  font-size: var(--studio-size, 20px);
   font-weight: 600;
-  line-height: 28px;
-  letter-spacing: -0.015em;
+  line-height: var(--studio-title-line, 28px);
+  letter-spacing: var(--studio-tracking, -0.015em);
 }
 .yomni-workbench-collection.yomni-management-collection
   .yomni-collection-toolbar-split {

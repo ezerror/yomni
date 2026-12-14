@@ -114,9 +114,10 @@ async function capture(name) {
       };
     });
   expect(measurements.overflow, name).toEqual([]);
-  const inset = measurements.column.collection
-    ? Math.min(32, Math.max(16, measurements.viewport[0] * 0.03))
-    : 20;
+  const inset =
+    measurements.viewport[0] <= 880
+      ? 20
+      : Math.min(72, Math.max(24, measurements.viewport[0] * 0.04));
   expect(measurements.column.leftInset, name).toBeCloseTo(inset, 1);
   expect(measurements.column.rightInset, name).toBeCloseTo(inset, 1);
   if (measurements.pluginHeaderAlignment) {
@@ -131,7 +132,7 @@ async function capture(name) {
   }
   expect(
     measurements.headings.every(
-      (h) => h.font === (measurements.column.collection ? "20px" : "21px"),
+      (h) => h.font === (measurements.viewport[0] <= 880 ? "22px" : "25px"),
     ),
     name,
   ).toBe(true);
@@ -217,11 +218,21 @@ try {
     });
   await resizeNativeWorkbench(app, page, 1320, 900);
   await open("page");
+  await expect(page.locator(".activity-bar:visible")).toHaveCount(0);
+  expect((await page.locator(".studio-crumb").boundingBox()).y).toBe(0);
+  await expect(page.locator(".studio-projects button")).toHaveCount(2);
+  await page.locator(".studio-return").click();
+  await expect(page.locator(".settings-nav")).toHaveCount(0);
+  await page.evaluate(() =>
+    window.dispatchEvent(new CustomEvent("yomni.open-settings")),
+  );
+  await expect(page.locator(".settings-nav")).toBeVisible();
+  expect((await page.locator(".settings-nav").boundingBox()).x).toBe(0);
   for (const label of [
     "常规",
-    "外观",
+    "外观与动效",
     "网络",
-    "模型",
+    "模型与账户",
     "执行引擎",
     "连接器",
     "插件",
@@ -229,12 +240,9 @@ try {
     await select(label);
     await capture(`page-light-${label}`);
   }
-  expect(
-    report.screenshots.find(({ column }) => column.connections).column.width,
-  ).toBe(1006);
+
   const settings = report.screenshots.filter(
-    ({ column, name }) =>
-      !column.collection && !column.connections && name !== "page-light-插件",
+    ({ column, name }) => name !== "page-light-插件",
   );
   expect(
     report.screenshots.find(({ name }) => name === "page-light-插件").column
@@ -246,19 +254,24 @@ try {
   const origins = settings.map((s) => s.headings[0]?.x);
   expect(Math.max(...origins) - Math.min(...origins)).toBeLessThanOrEqual(1);
   for (const { column } of settings)
-    expect(column.width - column.leftInset - column.rightInset).toBe(768);
+    expect(column.width - column.leftInset - column.rightInset).toBeCloseTo(
+      settings[0].column.width -
+        settings[0].column.leftInset -
+        settings[0].column.rightInset,
+      0,
+    );
   check(
-    "Preferences use a 768px column, while model management and collections use wider layouts",
+    "Settings and models share an aligned content column without the workspace activity bar",
   );
   await page.emulateMedia({ reducedMotion: "no-preference" });
-  await select("外观");
+  await select("外观与动效");
   const motion = page.locator(".theme-motion-panel");
   const waves = motion.getByRole("switch", { name: "持续流动" });
   const reduce = motion.getByRole("switch", { name: "减少动态效果" });
   await waves.click();
   await expect(waves).not.toBeChecked();
   await select("常规");
-  await select("外观");
+  await select("外观与动效");
   await expect(waves).not.toBeChecked();
   await waves.click();
   await expect(waves).toBeChecked();
@@ -279,7 +292,7 @@ try {
         window.settingsAnimations.push(event.animationName);
     });
   });
-  await select("模型");
+  await select("模型与账户");
   await expect(page.locator(".yomni-settings-split-back")).toBeHidden();
   await expect
     .poll(() => page.evaluate(() => window.settingsAnimations))
@@ -291,7 +304,7 @@ try {
     window.settingsAnimations = [];
   });
   await select("执行引擎");
-  await select("模型");
+  await select("模型与账户");
   await expect(page.locator(".model-connection-detail")).toBeVisible();
   expect(await page.evaluate(() => window.settingsAnimations)).toEqual([]);
   await page.emulateMedia({ reducedMotion: null });
@@ -345,7 +358,7 @@ try {
     "Network changes save and persist through the declared network service",
   );
 
-  await select("模型");
+  await select("模型与账户");
   const modelToggle = page.getByRole("switch", {
     name: "deepseek-chat",
     exact: true,
@@ -362,7 +375,7 @@ try {
     page.getByRole("dialog", { name: "放弃未保存的修改？" }),
   ).toBeVisible();
   await page.getByRole("button", { name: "放弃修改", exact: true }).click();
-  await select("模型");
+  await select("模型与账户");
   await expect(modelToggle).toBeChecked();
   check(
     "Model drafts use the same page navigation guard and discard restores their state",
@@ -393,7 +406,7 @@ try {
       ?.maximize(),
   );
   await expectNativeWorkbenchViewport(app, page);
-  for (const label of ["常规", "模型", "连接器"]) {
+  for (const label of ["常规", "模型与账户", "连接器"]) {
     await select(label);
     await capture(`page-4k-${label}`);
   }
@@ -404,11 +417,11 @@ try {
   expect(
     await page.locator(".settings-dialog .yomni-dialog-close").count(),
   ).toBe(1);
-  for (const label of ["常规", "网络", "模型", "连接器"]) {
+  for (const label of ["常规", "网络", "模型与账户", "连接器"]) {
     await select(label);
     await capture(`modal-light-${label}`);
   }
-  await select("模型");
+  await select("模型与账户");
   await page.getByRole("button", { name: "连接操作", exact: true }).click();
   await capture("modal-model-menu");
   await page.keyboard.press("Escape");
@@ -436,11 +449,18 @@ try {
 
   await call("appearance", "setMode", { mode: "dark" });
   await resizeNativeWorkbench(app, page, 920, 760);
-  for (const label of ["常规", "外观", "网络", "模型", "连接器", "插件"]) {
+  for (const label of [
+    "常规",
+    "外观与动效",
+    "网络",
+    "模型与账户",
+    "连接器",
+    "插件",
+  ]) {
     await select(label);
     await capture(`modal-dark-narrow-${label}`);
   }
-  await select("模型");
+  await select("模型与账户");
   await page
     .locator(".connection-switcher")
     .getByRole("tab", { name: /DeepSeek/ })
@@ -465,7 +485,7 @@ try {
     page.locator(".yomni-settings-compact-navigation"),
   ).toBeVisible();
   await expect(page.locator(".settings-nav")).toBeHidden();
-  for (const label of ["常规", "网络", "模型", "连接器"]) {
+  for (const label of ["常规", "网络", "模型与账户", "连接器"]) {
     await select(label);
     await capture(`modal-small-${label}`);
   }
@@ -482,7 +502,7 @@ try {
 
   await resizeNativeWorkbench(app, page, 920, 760);
   await open("page");
-  for (const label of ["常规", "网络", "模型", "连接器"]) {
+  for (const label of ["常规", "网络", "模型与账户", "连接器"]) {
     await select(label);
     await capture(`page-dark-narrow-${label}`);
   }

@@ -73,7 +73,7 @@ try {
   await page.getByRole("button", { name: "管理", exact: true }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "模型", exact: true }).click();
+  await page.getByRole("button", { name: "模型与账户", exact: true }).click();
   for (const tab of ["本地 CLI", "厂商账户", "模型"]) {
     await page.getByRole("tab", { name: tab, exact: true }).click();
     await expect(

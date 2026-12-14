@@ -24,6 +24,7 @@ import { ModelBrandIcon } from "@yomni/ui/model-brand-icon";
 import { Menu } from "@yomni/ui/menu";
 import {
   ModelManagementRow,
+  ModelGlyph,
   ModelCatalogHeader,
   ModelCatalogLimits,
 } from "@yomni/ui/model-controls";
@@ -73,6 +74,14 @@ import "./model-connections.css";
 interface Props extends ModelSettingsNavigation {
   profiles: readonly ModelProfile[];
   onChanged(): Promise<void>;
+}
+
+// Keep custom account names intact, even when they contain parentheses.
+function connectionLabel(row: ConnectionRow) {
+  if (row.kind === "local") return "ONNX";
+  if (row.kind !== "account" || row.name !== row.account.vendorName)
+    return row.name;
+  return row.name.replace(/\s*[(（][^()（）]*[)）]\s*$/, "") || row.name;
 }
 
 function matchesProvider(row: ConnectionRow, query: string) {
@@ -312,8 +321,7 @@ function ModelConnections({
   const probes = useConnectionProbes(rows);
   const locked = busy || editorBusy;
   const [filtersExpanded, setFiltersExpanded] = useState(false);
-  const fixedFilters = rows.length > 6 || !!query || filter !== "all";
-  const showFilters = fixedFilters || filtersExpanded;
+  const showFilters = filtersExpanded || !!query || filter !== "all";
   const filterLabel = zh ? "搜索与筛选供应商" : "Search and filter providers";
   return (
     <SettingsSurface
@@ -332,20 +340,6 @@ function ModelConnections({
         title={zh ? "模型与账户" : "Models & accounts"}
         actions={
           <>
-            {!fixedFilters && (
-              <Tooltip content={filterLabel}>
-                <IconButton
-                  variant="quiet"
-                  size="small"
-                  aria-label={filterLabel}
-                  aria-expanded={showFilters}
-                  disabled={locked}
-                  onClick={() => setFiltersExpanded((value) => !value)}
-                >
-                  <Search size={15} />
-                </IconButton>
-              </Tooltip>
-            )}
             <Tooltip
               content={
                 zh
@@ -447,11 +441,31 @@ function ModelConnections({
                   ) : (
                     <ModelBrandIcon model={item.brand} size={18} />
                   )}
-                  <span>{item.kind === "local" ? "ONNX" : item.name}</span>
+                  <span>{connectionLabel(item)}</span>
                 </TabsTrigger>
               ))}
             </TabsList>
           </Tabs>
+          <Tooltip content={filterLabel}>
+            <IconButton
+              variant="quiet"
+              size="small"
+              aria-label={filterLabel}
+              aria-expanded={showFilters}
+              disabled={locked}
+              onClick={() =>
+                navigate(() => {
+                  if (showFilters) {
+                    setQuery("");
+                    setFilter("all");
+                  }
+                  setFiltersExpanded(!showFilters);
+                })
+              }
+            >
+              <Search size={15} />
+            </IconButton>
+          </Tooltip>
         </div>
         {current ? (
           <>
@@ -1002,17 +1016,29 @@ function ManagedDetails({
   const enabled =
     account?.selectedModelIds ??
     (row.kind === "cli" ? row.connection.models : []);
-  const visibleModels = models.filter(
-    (model) =>
-      (!enabledOnly || enabled.includes(model.id)) &&
-      [
-        model.id,
-        model.name,
-        account?.modelConfigurations?.[model.id]?.alias,
-      ].some((value) =>
-        value?.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()),
-      ),
-  );
+  const [spec, setSpec] = useState("all");
+  function matchesSize(id: string, limit: number) {
+    const tokens = account?.modelBudgets?.[id]?.contextWindowTokens ?? limit;
+    return (
+      spec === "all" ||
+      (tokens > 0 &&
+        (spec === "large" ? tokens >= 1_000_000 : tokens < 1_000_000))
+    );
+  }
+  const visibleModels = models
+    .map((model, index) => ({ model, index }))
+    .filter(
+      ({ model }) =>
+        (!enabledOnly || enabled.includes(model.id)) &&
+        matchesSize(model.id, model.contextWindow) &&
+        [
+          model.id,
+          model.name,
+          account?.modelConfigurations?.[model.id]?.alias,
+        ].some((value) =>
+          value?.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()),
+        ),
+    );
   function addManualModel() {
     const id = manualId?.trim();
     if (row.kind !== "cli" || !id || busy) return;
@@ -1034,7 +1060,11 @@ function ManagedDetails({
         usageHost &&
         createPortal(
           <AccountUsage
-            compact
+            overview={{
+              name: connectionLabel(row),
+              brand: row.brand,
+              enabled: row.enabled,
+            }}
             status={accountStatus}
             connected={
               row.kind === "account"
@@ -1125,6 +1155,9 @@ function ManagedDetails({
       <section className="model-managed-catalog">
         <ModelCatalogToolbar
           count={models.length}
+          enabledCount={enabled.length}
+          spec={account ? spec : undefined}
+          onSpec={setSpec}
           query={query}
           onSearch={setQuery}
           enabledOnly={enabledOnly}
@@ -1191,122 +1224,125 @@ function ManagedDetails({
             </Button>
           </div>
         )}
-        <ModelCatalogHeader
-          locale={zh ? "zh" : "en"}
-          capabilities={row.kind === "cli"}
-        />
-        {visibleModels.map((model) => {
-          const native = inspection?.models.find(
-            (item) => item.id === model.id,
-          );
-          const capabilities = [
-            native?.images && (zh ? "图像" : "Vision"),
-            (native?.reasoningOptions?.length ||
-              native?.reasoningEfforts.some(
-                (effort) => effort !== "default" && effort !== "none",
-              )) &&
-              (zh ? "推理" : "Reasoning"),
-            native?.supportsFastMode && (zh ? "快速" : "Fast"),
-          ]
-            .filter(Boolean)
-            .join(" · ");
-          const renderRow = (actions?: ReactNode) => (
-            <ModelManagementRow
-              id={model.id}
-              catalog
-              name={
-                account?.modelConfigurations?.[model.id]?.alias || model.name
-              }
-              enabled={enabled.includes(model.id)}
-              disabled={busy}
-              metadata={
-                row.kind === "cli" ? (
-                  <span className="yomni-model-capabilities">
-                    {capabilities || "—"}
-                  </span>
-                ) : (
-                  <ModelCatalogLimits
-                    locale={zh ? "zh" : "en"}
-                    context={
-                      account?.modelBudgets?.[model.id]?.contextWindowTokens ??
-                      model.contextWindow
-                    }
-                    output={
-                      account?.modelBudgets?.[model.id]?.maxOutputTokens ??
-                      model.maxTokens
-                    }
-                  />
-                )
-              }
-              onEdit={
-                account
-                  ? () =>
-                      onNavigate(() =>
-                        setEditingModel(
-                          editingModel === model.id ? "" : model.id,
-                        ),
-                      )
-                  : undefined
-              }
-              editLabel={zh ? "编辑模型" : "Edit model"}
-              expanded={editingModel === model.id}
-              actions={actions}
-              onEnabledChange={(checked) =>
-                onNavigate(() => {
-                  void onPerform(() => {
-                    const ids = checked
-                      ? [...enabled, model.id]
-                      : enabled.filter((id) => id !== model.id);
-                    return row.kind === "account"
-                      ? services.accounts.setModels(row.account.id, ids)
-                      : services.connections.save({
-                          ...row.connection,
-                          models: ids,
-                        });
-                  });
-                })
-              }
-            />
-          );
-          return (
-            <div key={model.id}>
-              {account && editingModel === model.id ? (
-                <AccountModelEditor
-                  account={account}
-                  model={account.models.find((item) => item.id === model.id)!}
-                  busy={busy}
-                  renderHeader={renderRow}
-                  onDirtyChange={onDirtyChange}
-                  onClose={() => setEditingModel("")}
-                  onSave={async (configuration, budget) => {
-                    await onPerform(async () => {
-                      await services.accounts.configure(
-                        account.id,
-                        model.id,
-                        configuration,
-                        budget,
-                      );
-                      setEditingModel("");
+        <div className="studio-catalog">
+          <ModelCatalogHeader
+            locale={zh ? "zh" : "en"}
+            capabilities={row.kind === "cli"}
+          />
+          {visibleModels.map(({ model, index }) => {
+            const native = inspection?.models.find(
+              (item) => item.id === model.id,
+            );
+            const capabilities = [
+              native?.images && (zh ? "图像" : "Vision"),
+              (native?.reasoningOptions?.length ||
+                native?.reasoningEfforts.some(
+                  (effort) => effort !== "default" && effort !== "none",
+                )) &&
+                (zh ? "推理" : "Reasoning"),
+              native?.supportsFastMode && (zh ? "快速" : "Fast"),
+            ]
+              .filter(Boolean)
+              .join(" · ");
+            const renderRow = (actions?: ReactNode) => (
+              <ModelManagementRow
+                id={model.id}
+                catalog
+                icon={<ModelGlyph i={index} />}
+                name={
+                  account?.modelConfigurations?.[model.id]?.alias || model.name
+                }
+                enabled={enabled.includes(model.id)}
+                disabled={busy}
+                metadata={
+                  row.kind === "cli" ? (
+                    <span className="yomni-model-capabilities">
+                      {capabilities || "—"}
+                    </span>
+                  ) : (
+                    <ModelCatalogLimits
+                      locale={zh ? "zh" : "en"}
+                      context={
+                        account?.modelBudgets?.[model.id]
+                          ?.contextWindowTokens ?? model.contextWindow
+                      }
+                      output={
+                        account?.modelBudgets?.[model.id]?.maxOutputTokens ??
+                        model.maxTokens
+                      }
+                    />
+                  )
+                }
+                onEdit={
+                  account
+                    ? () =>
+                        onNavigate(() =>
+                          setEditingModel(
+                            editingModel === model.id ? "" : model.id,
+                          ),
+                        )
+                    : undefined
+                }
+                editLabel={zh ? "编辑模型" : "Edit model"}
+                expanded={editingModel === model.id}
+                actions={actions}
+                onEnabledChange={(checked) =>
+                  onNavigate(() => {
+                    void onPerform(() => {
+                      const ids = checked
+                        ? [...enabled, model.id]
+                        : enabled.filter((id) => id !== model.id);
+                      return row.kind === "account"
+                        ? services.accounts.setModels(row.account.id, ids)
+                        : services.connections.save({
+                            ...row.connection,
+                            models: ids,
+                          });
                     });
-                  }}
-                />
-              ) : (
-                renderRow()
-              )}
+                  })
+                }
+              />
+            );
+            return (
+              <div key={model.id}>
+                {account && editingModel === model.id ? (
+                  <AccountModelEditor
+                    account={account}
+                    model={account.models.find((item) => item.id === model.id)!}
+                    busy={busy}
+                    renderHeader={renderRow}
+                    onDirtyChange={onDirtyChange}
+                    onClose={() => setEditingModel("")}
+                    onSave={async (configuration, budget) => {
+                      await onPerform(async () => {
+                        await services.accounts.configure(
+                          account.id,
+                          model.id,
+                          configuration,
+                          budget,
+                        );
+                        setEditingModel("");
+                      });
+                    }}
+                  />
+                ) : (
+                  renderRow()
+                )}
+              </div>
+            );
+          })}
+          {!visibleModels.length && (
+            <div className="service-empty">
+              {query || spec !== "all" || enabledOnly
+                ? zh
+                  ? "没有匹配的模型"
+                  : "No matching models"
+                : zh
+                  ? "尚无模型，刷新列表以获取可用模型。"
+                  : "Refresh to find available models."}
             </div>
-          );
-        })}
-        {!visibleModels.length && (
-          <div className="service-empty">
-            {query || enabledOnly
-              ? zh
-                ? "没有匹配的模型"
-                : "No matching models"
-              : zh
-                ? "尚无模型，刷新列表以获取可用模型。"
-                : "Refresh to find available models."}
-          </div>
-        )}
+          )}
+        </div>
       </section>
     </>
   );

@@ -13,7 +13,7 @@ export async function openApiSettings(page, screenshotPath) {
   if (screenshotPath) await page.screenshot({ path: screenshotPath });
   await page
     .locator(".settings-nav")
-    .getByRole("button", { name: "模型", exact: true })
+    .getByRole("button", { name: "模型与账户", exact: true })
     .click();
 }
 

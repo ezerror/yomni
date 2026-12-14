@@ -331,3 +331,39 @@ export function ModelConnectionItem({
     </Tooltip>
   );
 }
+
+export function ModelGlyph({
+  i,
+  local = false,
+}: {
+  i: number;
+  local?: boolean;
+}) {
+  return (
+    <svg aria-hidden="true" className="studio-model-glyph" viewBox="0 0 22 22">
+      {Array.from({ length: local ? 3 : 6 + (i % 5) }, (_, j) =>
+        local ? (
+          <path
+            key={j}
+            d={"M2 " + (6 + j * 4) + "l9 -4 9 4 -9 4Z"}
+            fill="none"
+            stroke="currentColor"
+            opacity={1 - 0.25 * j}
+          />
+        ) : (
+          <ellipse
+            key={j}
+            cx="11"
+            cy="6.9"
+            rx={2.8 + (i % 3) * 0.56}
+            ry="5.2"
+            transform={"rotate(" + (j * 360) / (6 + (i % 5)) + " 11 11)"}
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.05"
+          />
+        ),
+      )}
+    </svg>
+  );
+}

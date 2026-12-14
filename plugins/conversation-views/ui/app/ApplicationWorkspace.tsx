@@ -948,7 +948,7 @@ function ProjectApp({
     presentation?: SidebarProjectPresentation,
   ) => React.ReactNode;
   projectSelector: (
-    variant: "inline" | "composer" | "dialog",
+    variant: "inline" | "composer" | "dialog" | "settings",
     request?: { close: () => void; select: (id: string) => Promise<boolean> },
   ) => React.ReactNode;
   navigation?: ApplicationNavigation | undefined;
@@ -1933,7 +1933,7 @@ function ProjectApp({
     !pageSettings && !(sidebarCollapsed && sidebarDragWidth === null);
   const detailedSidebar = conversationStyle === "cards";
   const sidebarWorktrees = useSidebarWorktrees(projectItems, conversations.items, sidebarVisible && detailedSidebar);
-  const showActivityBar = !sidebarVisible;
+  const showActivityBar = !pageSettings && !sidebarVisible;
   const modeLifetime = useRef<
     { key: string; controller: AbortController; users: number } | undefined
   >(undefined);
@@ -2292,6 +2292,11 @@ function ProjectApp({
   const settingsConversation = conversations.active;
   const renderSettings = () => (
     <SettingsPage
+      projectActions={nativeContent(
+        <ApplicationPlatformProvider platform={platform}>
+          {projectSelector("settings")}
+        </ApplicationPlatformProvider>,
+      )}
       onPresentationChange={setSettingsPresentation}
       onClose={() => setSettings(null)}
       initialPage={settingsPage}

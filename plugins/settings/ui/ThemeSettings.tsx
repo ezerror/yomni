@@ -229,7 +229,7 @@ export function ThemeSettings(): React.JSX.Element {
   };
   return (
     <SettingsPage
-      title={t("theme.title")}
+      title={label("外观与动效", "Appearance & motion")}
       actions={
         <Button
           variant="outline"
@@ -275,6 +275,38 @@ export function ThemeSettings(): React.JSX.Element {
         </div>
         <SettingsPanel title={label("主题", "Theme")} variant="preferences">
           <Form>
+            <FormItem variant="inline" label={label("强调色", "Accent")}>
+              <div className="theme-fast-accents">
+                {["#8286f8", "#42b99e", "#da9243", "#df77ac", "#5996eb"].map(
+                  (color, i) => (
+                    <Button
+                      key={color}
+                      style={{ backgroundColor: color }}
+                      aria-label={
+                        [
+                          label("鸢尾", "Iris"),
+                          label("松绿", "Mint"),
+                          label("琥珀", "Amber"),
+                          label("蔷薇", "Rose"),
+                          label("海蓝", "Ocean"),
+                        ][i]
+                      }
+                      variant="quiet"
+                      aria-pressed={accent.toLowerCase() === color}
+                      onClick={() =>
+                        update(
+                          activeMode === "light"
+                            ? { lightAccent: color }
+                            : { darkAccent: color },
+                        )
+                      }
+                    >
+                      {accent.toLowerCase() === color && <Check size={14} />}
+                    </Button>
+                  ),
+                )}
+              </div>
+            </FormItem>
             <FormItem variant="inline" label={label("界面密度", "Density")}>
               <Tabs
                 size="small"
@@ -296,82 +328,6 @@ export function ThemeSettings(): React.JSX.Element {
                 </TabsList>
               </Tabs>
             </FormItem>
-            {(["light", "dark"] as const).map((mode) => {
-              const selected = selectedThemeId(preferences, mode);
-              const available = catalog.filter((item) => item[mode]);
-              const unavailable =
-                catalogReady && !available.some((item) => item.id === selected);
-              const name =
-                mode === "light"
-                  ? label("浅色主题", "Light theme")
-                  : label("深色主题", "Dark theme");
-              return (
-                <FormItem
-                  key={mode}
-                  variant="inline"
-                  label={name}
-                  {...(unavailable
-                    ? {
-                        description: label(
-                          "所选主题暂不可用，恢复可用后会自动启用。",
-                          "The selected theme will resume when it becomes available.",
-                        ),
-                      }
-                    : {})}
-                >
-                  <Select
-                    label={name}
-                    width="compact"
-                    value={selected}
-                    options={[
-                      ...(unavailable
-                        ? [
-                            {
-                              value: selected,
-                              label: label("主题暂不可用", "Theme unavailable"),
-                              disabled: true,
-                            },
-                          ]
-                        : []),
-                      ...available.map((item) => ({
-                        value: item.id,
-                        label: item.name,
-                        ...(item.source === "plugin"
-                          ? { description: label("插件", "Plugin") }
-                          : {}),
-                        icon: (
-                          <span
-                            className="theme-palette-swatch"
-                            aria-hidden="true"
-                            style={{
-                              background:
-                                item.swatches[mode === "light" ? 1 : 2],
-                              color: item.swatches[mode === "light" ? 5 : 6],
-                            }}
-                          >
-                            <span className="theme-palette-lines">
-                              <i />
-                              <i />
-                            </span>
-                            <i
-                              className="theme-palette-accent"
-                              style={{
-                                background:
-                                  item.id === selected &&
-                                  item.source === "built-in"
-                                    ? themeAccent(preferences, mode)
-                                    : item.swatches[mode === "light" ? 0 : 7],
-                              }}
-                            />
-                          </span>
-                        ),
-                      })),
-                    ]}
-                    onValueChange={(id) => choose(mode, id)}
-                  />
-                </FormItem>
-              );
-            })}
           </Form>
         </SettingsPanel>
         <SettingsPanel
@@ -477,48 +433,97 @@ export function ThemeSettings(): React.JSX.Element {
           }
         >
           <Form>
-            <FormItem variant="inline" label={label("强调色", "Accent")}>
-              <div className="theme-fast-accents">
-                {["#8286f8", "#42b99e", "#da9243", "#df77ac", "#5996eb"].map(
-                  (color, i) => (
-                    <Button
-                      key={color}
-                      style={{ backgroundColor: color }}
-                      aria-label={
-                        [
-                          label("鸢尾", "Iris"),
-                          label("松绿", "Mint"),
-                          label("琥珀", "Amber"),
-                          label("蔷薇", "Rose"),
-                          label("海蓝", "Ocean"),
-                        ][i]
+            {(["light", "dark"] as const).map((mode) => {
+              const selected = selectedThemeId(preferences, mode);
+              const available = catalog.filter((item) => item[mode]);
+              const unavailable =
+                catalogReady && !available.some((item) => item.id === selected);
+              const name =
+                mode === "light"
+                  ? label("浅色主题", "Light theme")
+                  : label("深色主题", "Dark theme");
+              return (
+                <FormItem
+                  key={mode}
+                  variant="inline"
+                  label={name}
+                  {...(unavailable
+                    ? {
+                        description: label(
+                          "所选主题暂不可用，恢复可用后会自动启用。",
+                          "The selected theme will resume when it becomes available.",
+                        ),
                       }
-                      variant="quiet"
-                      aria-pressed={accent.toLowerCase() === color}
-                      onClick={() =>
-                        update(
-                          activeMode === "light"
-                            ? { lightAccent: color }
-                            : { darkAccent: color },
-                        )
-                      }
-                    >
-                      {accent.toLowerCase() === color && <Check size={14} />}
-                    </Button>
-                  ),
-                )}
-                <ColorPicker
-                  label={label("强调色", "Accent")}
-                  value={accent}
-                  onChange={(value) =>
-                    update(
-                      activeMode === "light"
-                        ? { lightAccent: value }
-                        : { darkAccent: value },
-                    )
-                  }
-                />
-              </div>
+                    : {})}
+                >
+                  <Select
+                    label={name}
+                    width="compact"
+                    value={selected}
+                    options={[
+                      ...(unavailable
+                        ? [
+                            {
+                              value: selected,
+                              label: label("主题暂不可用", "Theme unavailable"),
+                              disabled: true,
+                            },
+                          ]
+                        : []),
+                      ...available.map((item) => ({
+                        value: item.id,
+                        label: item.name,
+                        ...(item.source === "plugin"
+                          ? { description: label("插件", "Plugin") }
+                          : {}),
+                        icon: (
+                          <span
+                            className="theme-palette-swatch"
+                            aria-hidden="true"
+                            style={{
+                              background:
+                                item.swatches[mode === "light" ? 1 : 2],
+                              color: item.swatches[mode === "light" ? 5 : 6],
+                            }}
+                          >
+                            <span className="theme-palette-lines">
+                              <i />
+                              <i />
+                            </span>
+                            <i
+                              className="theme-palette-accent"
+                              style={{
+                                background:
+                                  item.id === selected &&
+                                  item.source === "built-in"
+                                    ? themeAccent(preferences, mode)
+                                    : item.swatches[mode === "light" ? 0 : 7],
+                              }}
+                            />
+                          </span>
+                        ),
+                      })),
+                    ]}
+                    onValueChange={(id) => choose(mode, id)}
+                  />
+                </FormItem>
+              );
+            })}
+            <FormItem
+              variant="inline"
+              label={label("自定义强调色", "Custom accent")}
+            >
+              <ColorPicker
+                label={label("自定义强调色", "Custom accent")}
+                value={accent}
+                onChange={(value) =>
+                  update(
+                    activeMode === "light"
+                      ? { lightAccent: value }
+                      : { darkAccent: value },
+                  )
+                }
+              />
             </FormItem>
             <FormItem variant="inline" label={label("背景色", "Background")}>
               <ColorPicker

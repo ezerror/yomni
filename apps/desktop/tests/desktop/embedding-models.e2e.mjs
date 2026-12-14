@@ -57,7 +57,7 @@ try {
   await page.getByRole("menuitem", { name: /设置/ }).click();
   await page
     .locator(".settings-nav")
-    .getByRole("button", { name: "模型", exact: true })
+    .getByRole("button", { name: "模型与账户", exact: true })
     .click();
   await page.getByRole("tab", { name: "向量模型", exact: true }).click();
   await expect(
@@ -206,7 +206,7 @@ try {
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await page
     .locator(".settings-nav")
-    .getByRole("button", { name: "模型", exact: true })
+    .getByRole("button", { name: "模型与账户", exact: true })
     .click();
   await page.getByRole("tab", { name: "向量模型", exact: true }).click();
   await capture(page, "embedding-services-dark.png");

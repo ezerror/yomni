@@ -841,12 +841,12 @@
             "version": 1
           },
           "content": {
-            "title": "Models",
-            "icon": "cpu",
+            "title": "Models & accounts",
+            "icon": "blocks",
             "order": 30,
             "locales": {
               "zh-CN": {
-                "title": "模型"
+                "title": "模型与账户"
               }
             },
             "component": {

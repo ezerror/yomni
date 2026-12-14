@@ -1,7 +1,7 @@
 /* Shared compact settings hierarchy for host and isolated plugin surfaces. */
 .yomni-scope.yomni-settings-codex {
-  --yomni-settings-content-width: 768px;
-  --yomni-settings-page-inset: 20px;
+  --yomni-settings-content-width: var(--studio-width,768px);
+  --yomni-settings-page-inset: var(--studio-inset,20px);
   --yomni-settings-page-width: calc(
     var(--yomni-settings-content-width) + 2 * var(--yomni-settings-page-inset)
   );
@@ -15,9 +15,9 @@
     transparent
   );
   --yomni-settings-group-gap: 26px;
-  --yomni-settings-group-inset: 12px;
-  --yomni-settings-title-size: 21px;
-  --yomni-settings-section-size: 14px;
+  --yomni-settings-group-inset: var(--studio-group-inset,12px);
+  --yomni-settings-title-size: var(--studio-size,21px);
+  --yomni-settings-section-size: var(--studio-section,14px);
   --yomni-settings-row-size: 13px;
   --yomni-settings-group-surface: color-mix(
     in srgb,
@@ -117,7 +117,7 @@
   width: 100%;
   max-width: var(--yomni-settings-page-width);
   margin-inline: auto;
-  padding-block: 24px 40px;
+  padding-block: var(--studio-padding,24px 40px);
   padding-inline: var(--yomni-settings-page-inset);
   animation: var(--yomni-settings-enter);
 }
@@ -126,7 +126,7 @@
 }
 .yomni-scope.yomni-settings-codex .yomni-settings-heading {
   flex-wrap: wrap;
-  margin-bottom: 20px;
+  margin-bottom: var(--studio-heading-gap,20px);
   min-height: 32px;
   gap: 10px;
   align-items: center;
@@ -153,8 +153,9 @@
   margin: 0;
   font-size: var(--yomni-settings-title-size);
   font-weight: 600;
-  line-height: 30px;
-  letter-spacing: -0.025em;
+  line-height: var(--studio-title-line,30px);
+  letter-spacing: var(--studio-tracking,-.025em);
+  font-family:var(--studio-font,inherit);
   color: var(--yomni-ink);
 }
 .yomni-scope.yomni-settings-codex .yomni-settings-heading p {
@@ -195,9 +196,9 @@
 }
 .yomni-scope.yomni-settings-codex .yomni-settings-panel-body {
   padding: 0 var(--yomni-settings-group-inset);
-  border: 1px solid var(--yomni-line);
-  border-radius: var(--yomni-settings-radius);
-  background: var(--yomni-settings-group-surface);
+  border: 1px solid var(--studio-hair,var(--yomni-line));
+  border-radius: var(--studio-radius,var(--yomni-settings-radius));
+  background:var(--studio-wash,var(--yomni-settings-group-surface));
   overflow: visible;
   container: settings-panel / inline-size;
 }
@@ -245,7 +246,7 @@
   flex-direction: row;
   align-items: center;
   justify-content: space-between;
-  min-height: 44px;
+  min-height: var(--studio-row-height,44px);
   gap: 16px;
   padding: 7px 0;
   border: 0;

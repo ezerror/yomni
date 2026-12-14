@@ -3,6 +3,7 @@ import { Input } from "@yomni/ui/primitives";
 import { ModelButton as Button } from "@yomni/ui/model-controls";
 import {
   ModelCatalogLimits,
+  ModelGlyph,
   ModelManagementRow,
 } from "@yomni/ui/model-controls";
 import type { CatalogModel } from "@yomni/contracts";
@@ -15,6 +16,7 @@ import type { useServiceProfileForm } from "./useServiceProfileForm";
 
 interface Props {
   refined?: boolean;
+  index: number;
   id: string;
   catalogSupportsImages?: boolean | undefined;
   catalogModel?: CatalogModel | undefined;
@@ -27,6 +29,7 @@ interface Props {
 }
 export function ServiceModelRow({
   refined = false,
+  index,
   id,
   catalogSupportsImages,
   catalogModel,
@@ -50,7 +53,9 @@ export function ServiceModelRow({
         catalog={refined}
         name={configuration?.alias || catalogModel?.name || id}
         icon={
-          !refined && (
+          refined ? (
+            <ModelGlyph i={index} />
+          ) : (
             <ModelBrandIcon
               model={
                 editor.form.purpose === "embedding"
@@ -159,7 +164,7 @@ function ModelEditor({
   editor,
   onExpand,
   onRemove,
-}: Omit<Props, "expanded" | "enabled" | "onToggle">) {
+}: Omit<Props, "index" | "expanded" | "enabled" | "onToggle">) {
   const { t, i18n } = useTranslation("core");
   const zh = i18n.language.startsWith("zh");
   const configuration = editor.form.modelConfigurations[id] ?? {};

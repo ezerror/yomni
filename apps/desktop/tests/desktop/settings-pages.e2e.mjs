@@ -249,19 +249,24 @@ async function capture(label, mode, surface) {
   });
   await writeFile(join(output, "report.json"), JSON.stringify(report, null, 2));
   expect(stats.headings.length, `${label}: one page heading`).toBe(1);
-  expect(stats.headings[0].font, label).toBe("21px");
+  const narrow = stats.viewport[0] <= 880;
+  const inset = narrow
+    ? 20
+    : Math.min(72, Math.max(24, stats.viewport[0] * 0.04));
+  const maxWidth = 980 + 2 * inset;
+  expect(stats.headings[0].font, label).toBe(narrow ? "22px" : "25px");
   if (/^(page|modal)-(light|dark)-/.test(mode)) {
     const workspace = await page.locator(".settings-content").boundingBox();
     const left = (current.bounds?.x ?? 0) + stats.column.x - workspace.x;
     const right = workspace.width - left - stats.column.width;
     // Native plugin bounds are rounded to device-independent pixels.
     expect(Math.abs(left - right), label).toBeLessThanOrEqual(2);
-    expect(stats.column.width, label).toBeLessThanOrEqual(808);
+    expect(stats.column.width, label).toBeLessThanOrEqual(maxWidth + 0.1);
     expect(stats.column.width, label).toBeGreaterThanOrEqual(
-      Math.min(workspace.width - 12, 808),
+      Math.min(workspace.width - 12, maxWidth - 0.1),
     );
     expect(
-      Math.abs(stats.headings[0].x - stats.column.x - 20),
+      Math.abs(stats.headings[0].x - stats.column.x - inset),
       label,
     ).toBeLessThanOrEqual(1);
   }
@@ -346,15 +351,32 @@ try {
   });
   await resizeNativeWorkbench(app, page, 1320, 900);
   await open("page");
-  await expect(
-    page.locator(".settings-nav .yomni-animated-sidebar-item").nth(19),
-  ).toBeVisible({ timeout: 15000 });
+  const expectedPages = [
+    "常规",
+    "外观与动效",
+    "通知",
+    "网络",
+    "存储",
+    "模型与账户",
+    "执行引擎",
+    "插件",
+    "连接器",
+    "远程连接",
+    ...pages.map((p) => p.locales?.["zh-CN"]?.title ?? p.title),
+  ];
+  const items = page.locator(".settings-nav .yomni-animated-sidebar-item");
+  await expect
+    .poll(
+      async () => (await items.allTextContents()).map((s) => s.trim()).sort(),
+      { timeout: 15000 },
+    )
+    .toEqual([...expectedPages].sort());
   report.labels = (
     await page
       .locator(".settings-nav .yomni-animated-sidebar-item")
       .allTextContents()
   ).map((s) => s.trim());
-  expect(report.labels.length).toBeGreaterThanOrEqual(20);
+  expect(new Set(report.labels).size).toBe(expectedPages.length);
   expect(report.labels).not.toContain("个人账户");
   for (const [presentation, theme, width, height] of [
     ["page", "light", 1320, 900],
@@ -365,7 +387,7 @@ try {
     await call("appearance", "setMode", { mode: theme });
     await resizeNativeWorkbench(app, page, width, height);
     await open(presentation);
-    for (const label of appearanceOnly ? ["外观"] : report.labels)
+    for (const label of appearanceOnly ? ["外观与动效"] : report.labels)
       await attempt(`${presentation}-${theme}-${label}`, async () => {
         const surface = await select(label);
         await capture(label, `${presentation}-${theme}-${width}`, surface);
@@ -471,12 +493,9 @@ try {
         ?.maximize(),
     );
     await expectNativeWorkbenchViewport(app, page);
-    for (const label of [
-      "外观",
-      "插件",
-      "桌面宠物",
-      "用量统计",
-    ].filter((label) => !appearanceOnly || label === "外观"))
+    for (const label of ["外观与动效", "插件", "桌面宠物", "用量统计"].filter(
+      (label) => !appearanceOnly || label === "外观与动效",
+    ))
       await attempt(`4k-${label}`, async () => {
         await select(label);
         await capture(label, "maximized");
