@@ -1119,12 +1119,12 @@ function ProjectApp({
   // A project action must never reuse the outgoing section's draft scope.
   const draftTarget = inSection ? selectedProjectId || projectId : projectId;
   const [pendingProjectDraft, setPendingProjectDraft] = useState<string>();
-  const newProjectDraft = useStableEvent((id = draftTarget) => {
+  const newProjectDraft = useStableEvent((id = draftTarget, preserveInput = false) => {
     setSourceTarget(undefined);
     setSettings(null);
     setWorkbench("home");
     if (!inSection || !projectMode) {
-      void newDraft(id);
+      void newDraft(id, preserveInput);
       return;
     }
     onCancelNavigation();
@@ -2773,7 +2773,8 @@ function ProjectApp({
             onClose={toggleRail} onSelect={id=>{
               const recent=conversations.items.find(item=>item.projectId===id&&!item.hidden&&!item.archived&&!item.deletedAt);
               if(recent) void onOpenConversation(recent,false,undefined,id);
-              else newProjectDraft(id);
+              // Navigation must not reset the destination draft via the outgoing editor.
+              else newProjectDraft(id, true);
             }}/>}
           {showActivityBar && (
             <ActivityBar

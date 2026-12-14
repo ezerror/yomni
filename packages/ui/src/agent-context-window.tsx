@@ -276,14 +276,6 @@ export function AgentContextWindow({
           ))}
         </ul>
       )}
-      {!composition && (
-        <div className="yomni-context-source-caption">
-          {t(
-            "此请求未记录来源明细",
-            "Source breakdown unavailable for this request",
-          )}
-        </div>
-      )}
       <div
         className="yomni-context-details"
         id={detailId}
@@ -338,8 +330,8 @@ export function AgentContextWindow({
           )}
           <p className="yomni-context-note">
             {t(
-              "以最近一次请求为准，缓存已计入输入。预算已预留输出空间；超出输入预算时由执行器按需压缩。",
-              "Latest request counts. Cache is included in input. The budget reserves output space; the executor compacts when input exceeds its budget.",
+              "仅统计最近一次请求。输入已包含缓存，输出已包含推理。",
+              "Latest request only. Input includes cached tokens and output includes reasoning.",
             )}
           </p>
         </div>

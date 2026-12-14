@@ -141,15 +141,12 @@ export function Sidebar({
         )}
         {!rail && onToggleRail && (
           <Tooltip
-            content={t(rail ? "navigation.hideRail" : "navigation.showRail")}
+            content={t("navigation.showRail")}
           >
             <button
               type="button"
               className="app-sidebar-header-action"
-              aria-label={t(
-                rail ? "navigation.hideRail" : "navigation.showRail",
-              )}
-              aria-pressed={rail}
+              aria-label={t("navigation.showRail")}
               onClick={onToggleRail}
             >
               <Columns2 size={15} />

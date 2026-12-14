@@ -562,11 +562,11 @@ body:has(.desktop-settings-ui.studio-palette[data-theme="light"])
   grid-column: 1 / -1;
   margin-block: 3px;
 }
-.studio-feature .yomni-provider-usage-compact .yomni-provider-dashboard {
+.studio-feature .yomni-provider-usage.yomni-provider-usage-compact .yomni-provider-dashboard {
   grid-column: 2;
   grid-row: 1;
   align-self: center;
   margin: 0;
 }
-.studio-feature .yomni-provider-usage-compact:has(.yomni-provider-dashboard) > header { grid-column: 1; }
+.studio-feature .yomni-provider-usage-compact:has(.yomni-provider-dashboard) > header { grid-column: 1; grid-row: 1; }
 .studio-feature .yomni-provider-usage-compact > header .yomni-button { margin-left: 0; }
