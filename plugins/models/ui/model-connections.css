@@ -555,36 +555,7 @@
   gap: 2px;
 }
 .model-connection-detail .yomni-model-management-row[data-catalog] {
-  min-height: 40px;
-  padding-inline: 6px;
   scroll-margin-block-start: 90px;
-  transition: background-color var(--yomni-settings-feedback-time) ease-out;
-}
-.model-connection-detail .yomni-model-catalog-header {
-  padding-inline: 6px;
-}
-.model-connection-detail
-  .yomni-model-management-row[data-catalog]:is(
-    :hover,
-    :has([aria-expanded="true"])
-  ),
-.model-connection-detail .model-edit-inline {
-  background: color-mix(in srgb, var(--yomni-ink) 3%, transparent);
-}
-.model-connection-detail
-  .yomni-model-management-row[data-catalog]:has([aria-expanded="true"]) {
-  border-bottom-color: transparent;
-  border-radius: 6px 6px 0 0;
-}
-.model-connection-detail
-  .yomni-model-management-row[data-catalog]
-  > .yomni-model-card-title {
-  justify-content: center;
-}
-.model-connection-detail .model-edit-inline {
-  padding: 6px 14px 16px;
-  border-radius: 0 0 6px 6px;
-  border-bottom-color: transparent;
 }
 .model-connection-state-label {
   display: inline-flex;

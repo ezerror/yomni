@@ -124,6 +124,19 @@ function capabilityDetails(
     .join(" · ");
 }
 
+export function modelLifecycleLabel(
+  lifecycle: ModelLifecycle | undefined,
+  zh: boolean,
+) {
+  if (!lifecycle) return undefined;
+  if (lifecycle.state === "retired") return zh ? "已退役" : "Retired";
+  if (lifecycle.state === "retirement-due")
+    return zh ? "已到退役日" : "Retirement date reached";
+  return zh
+    ? `计划于 ${lifecycle.retirementDate} 退役`
+    : `Retires ${lifecycle.retirementDate}`;
+}
+
 export function ModelSelector({
   models,
   value,
@@ -347,7 +360,7 @@ export function ModelSelector({
     rows[next]?.focus();
   }
   function modelRow(model: ChatModelOption) {
-    const lifecycle = lifecycleLabel(model.lifecycle);
+    const lifecycle = modelLifecycleLabel(model.lifecycle, zh);
     const details =
       capabilityDetails(model.capabilities, zh) ||
       (model.badges && (
@@ -400,15 +413,7 @@ export function ModelSelector({
       </Tooltip>
     );
   }
-  function lifecycleLabel(lifecycle?: ModelLifecycle) {
-    if (!lifecycle) return undefined;
-    if (lifecycle.state === "retired") return zh ? "已退役" : "Retired";
-    if (lifecycle.state === "retirement-due")
-      return zh ? "已到退役日" : "Retirement date reached";
-    return zh
-      ? `计划于 ${lifecycle.retirementDate} 退役`
-      : `Retires ${lifecycle.retirementDate}`;
-  }
+
   const runtimeName = currentEngine && (
     <>
       <EngineMark name={currentEngine.label} />
@@ -817,7 +822,7 @@ export function ModelSelector({
             ) : null}
             {current?.lifecycle && (
               <span className="yomni-picker-source-name">
-                {lifecycleLabel(current.lifecycle)}
+                {modelLifecycleLabel(current.lifecycle, zh)}
               </span>
             )}
             {fastMode && <Zap size={12} />}

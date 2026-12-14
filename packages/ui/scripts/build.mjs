@@ -10,6 +10,7 @@ await copyFile(new URL("../vendor/liquid-glass/LICENSE", import.meta.url), new U
 for (const file of [
   "workspace-motion.css",
   "studio.css",
+  "studio-controls.css",
   "yomni-brand.css",
   "identity-badge.css",
   "inbox.css",

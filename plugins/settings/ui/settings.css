@@ -207,33 +207,12 @@
   letter-spacing: -0.035em;
   color: var(--studio-ink);
 }
-.desktop-settings-ui .settings-nav-header .yomni-field {
-  margin: 0;
-}
-.desktop-settings-ui.yomni-scope
-  .settings-nav-header
-  .yomni-field
-  .yomni-input-shell {
-  min-height: 34px;
+.desktop-settings-ui .settings-nav-header .studio-search {
   height: 34px;
-  border-radius: 8px;
-  border: 1px solid var(--studio-hair);
-  background: var(--studio-wash);
-}
-.desktop-settings-ui.yomni-scope
-  .settings-nav-header
-  .yomni-input.yomni-control-input {
-  font: 12.5px/1.5 var(--studio-font);
-  background: transparent;
-  color: var(--studio-ink);
-  border: 0;
-  height: 32px;
+  background: var(--studio-hover);
 }
 .studio-tool svg {
   flex: none;
-}
-.settings-nav-header .yomni-field input::placeholder {
-  color: var(--studio-muted);
 }
 .desktop-settings-ui.yomni-scope
   .settings-nav

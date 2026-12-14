@@ -200,6 +200,7 @@ export function ModelManagementRow({
   expanded,
   actions,
   catalog = false,
+  position,
 }: {
   id: string;
   name: string;
@@ -213,11 +214,17 @@ export function ModelManagementRow({
   expanded?: boolean | undefined;
   actions?: ReactNode;
   catalog?: boolean;
+  position?: number;
 }) {
   return (
     <div
       className="yomni-model-management-row"
       data-model-id={id}
+      style={
+        catalog && position !== undefined
+          ? { animationDelay: Math.min(9, position) * 24 + "ms" }
+          : undefined
+      }
       data-catalog={catalog || undefined}
       data-enabled={enabled}
     >
@@ -246,17 +253,25 @@ export function ModelManagementRow({
           onCheckedChange={onEnabledChange}
         />
         {onEdit && (
-          <Button
-            variant="quiet"
-            size="icon"
-            aria-label={editLabel ?? name}
-            title={editLabel ?? name}
-            aria-expanded={expanded}
-            disabled={disabled}
-            onClick={onEdit}
+          <Tooltip
+            variant="studio"
+            side="bottom"
+            align="end"
+            delay={480}
+            content={catalog ? (editLabel ?? name) : undefined}
           >
-            <Pencil size={14} />
-          </Button>
+            <Button
+              variant="quiet"
+              size="icon"
+              aria-label={editLabel ?? name}
+              title={catalog ? undefined : (editLabel ?? name)}
+              aria-expanded={expanded}
+              disabled={disabled}
+              onClick={onEdit}
+            >
+              <Pencil size={14} strokeWidth={catalog ? 1.75 : 1.5} />
+            </Button>
+          </Tooltip>
         )}
       </div>
     </div>

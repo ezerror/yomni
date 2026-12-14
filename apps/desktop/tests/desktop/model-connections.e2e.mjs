@@ -343,7 +343,7 @@ try {
     exact: true,
   });
   await expect(generalSelect).toBeVisible();
-  assert.equal(Math.round((await generalSelect.boundingBox()).height), 30);
+  assert.equal(Math.round((await generalSelect.boundingBox()).height), 31);
   await capture("shared-settings-light");
   await generalSelect.click();
   await capture("shared-settings-menu-light");
@@ -373,8 +373,12 @@ try {
 
   await expect(newChats).toContainText("DeepSeek Chat");
   await newChats.click();
-  const picker = page.locator(".yomni-model-picker:visible");
-  await picker.getByText("team-chat", { exact: true }).first().click();
+  const picker = page.getByRole("listbox", { name: "新对话" });
+  const modelSearch = page.getByRole("searchbox", { name: "搜索模型或连接" });
+  await expect(modelSearch).toBeFocused();
+  await modelSearch.fill("team-chat");
+  await expect(picker.getByRole("option")).toHaveCount(1);
+  await modelSearch.press("Enter");
   await expect(picker).toBeHidden();
   await expect(newChats).toContainText("team-chat");
   await pickProvider(/DeepSeek/);
@@ -413,6 +417,36 @@ try {
   );
   await pickProvider(/ChatGPT/);
   await expect(overview.locator('[data-status="signed-out"]')).toBeVisible();
+  const catalog = page.locator(".studio-catalog");
+  const spec = page.getByRole("button", { name: "全部规格", exact: true });
+  await spec.click();
+  const specList = page.getByRole("listbox", { name: "全部规格" });
+  await expect(specList).toBeVisible();
+  await capture("catalog-filter-light");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expect(spec).toHaveText("1M 及以上");
+  await expect(catalog.getByRole("switch")).toHaveCount(0);
+  await spec.click();
+  await expect(specList).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(spec).toBeFocused();
+  await expect(spec).toHaveText("1M 及以上");
+  await spec.click();
+  await specList.getByRole("option", { name: "全部规格" }).click();
+  const toggle = catalog.getByRole("switch").first();
+  await expect(toggle).toBeVisible();
+  await expect.poll(async () => (await toggle.boundingBox())?.width).toBe(30);
+  const track = await toggle.boundingBox(),
+    thumb = await toggle.locator(".yomni-switch-thumb").boundingBox();
+  assert.equal(track.width, 30);
+  assert.equal(track.height, 17);
+  assert.ok(
+    Math.abs(track.x + track.width - thumb.x - thumb.width - 2.5) < 0.1,
+  );
+  report.checks.push(
+    "Grouped model search, keyboard filtering and Escape preserve focus and switch alignment",
+  );
   await pickProvider(/DeepSeek/);
   await expect(providerList.getByRole("tab").first()).toBeVisible();
 
@@ -855,8 +889,8 @@ try {
   await capture("model-edit-light");
   const alias = displayName;
   const images = edit.getByRole("combobox", { name: "图像输入", exact: true });
-  assert.equal(Math.round((await alias.boundingBox()).height), 30);
-  assert.equal(Math.round((await images.boundingBox()).height), 30);
+  assert.equal(Math.round((await alias.boundingBox()).height), 36);
+  assert.equal(Math.round((await images.boundingBox()).height), 36);
   assert.ok(
     Math.abs((await alias.boundingBox()).y - (await images.boundingBox()).y) <
       1,

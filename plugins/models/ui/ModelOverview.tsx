@@ -8,13 +8,12 @@ import {
 } from "@yomni/model-catalog";
 import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
 import { StudioMeter } from "@yomni/ui/account-usage";
+import { modelLifecycleLabel } from "@yomni/ui/model-selector";
 import { Tide } from "@yomni/ui";
-import { ModelSelector } from "@yomni/ui/model-selector";
-import { Tooltip } from "@yomni/ui/tooltip";
 import type { LocalEmbeddingControls } from "./LocalEmbeddingModels";
 import type { ModelSettingsNavigation } from "./settings-navigation";
 import type { useConnectionProbes } from "./use-connection-probes";
-import { Button } from "@yomni/ui/primitives";
+import { Button, StudioPick, StudioEffort } from "@yomni/ui/primitives";
 import { DialogNotice } from "@yomni/ui/dialog";
 import { RefreshCw, Cpu } from "@yomni/ui/icons";
 import { ModelBrandIcon } from "@yomni/ui/model-brand-icon";
@@ -135,16 +134,16 @@ export function ModelOverview({
   }
   const choices = available.flatMap((p) =>
     p.models.map((model) => ({
-      id: JSON.stringify([p.id, model]),
-      modelId: model,
-      provider: p.name,
-      providerId: p.id,
-      providerBrand: p.providerId ?? p.name,
+      value: JSON.stringify([p.id, model]),
+      group: {
+        id: p.id,
+        name: p.name,
+        icon: <ModelBrandIcon model={p.providerId ?? p.name} size={14} />,
+      },
       label: modelLabel(p, model),
-      icon: <ModelBrandIcon model={p.providerId ?? p.name} size={14} />,
-      ...(p.modelLifecycle?.[model]
-        ? { lifecycle: p.modelLifecycle[model] }
-        : {}),
+      icon: <ModelBrandIcon model={p.providerId ?? p.name} size={16} />,
+      disabled: p.modelLifecycle?.[model]?.state === "retired",
+      status: modelLifecycleLabel(p.modelLifecycle?.[model], zh),
       selection: choice(p, model),
     })),
   );
@@ -154,19 +153,21 @@ export function ModelOverview({
     apply?: (value: ModelSelection) => void,
   ) {
     const key = value && JSON.stringify([value.profileId, value.model]);
+    const selected = choices.find((o) => o.value === key);
     return (
       <div>
         <span>{title}</span>
-        {key && choices.some((x) => x.id === key) ? (
-          <ModelSelector
-            models={choices}
-            closeOnSelect
-            labels={{ choose: title }}
-            locale={zh ? "zh" : "en"}
+        {key && selected ? (
+          <StudioPick
+            options={choices}
+            label={title}
+            searchLabel={zh ? "搜索模型或连接" : "Search models or connections"}
+            mark={selected.icon}
+            className="studio-model-pick"
             value={key}
             disabled={busy || pending || !apply}
             onValueChange={(id) => {
-              const next = choices.find((x) => x.id === id);
+              const next = choices.find((x) => x.value === id);
               if (next && id !== key) return apply?.(next.selection);
             }}
           />
@@ -329,67 +330,33 @@ export function ModelOverview({
           )}
         </div>
         <section className="model-overview-options">
-          <h3>{zh ? "默认模型" : "Default models"}</h3>
+          <h3>{zh ? "模型选择" : "Model selection"}</h3>
           {picker(newChatsLabel, defaultChoice, update)}
           {picker(currentLabel, currentModel, onCurrentModelChange)}
           <div>
             <span>{reasoningLabel}</span>
             {active && options.length > 1 ? (
-              <div
-                className="model-effort"
-                role="group"
-                aria-label={reasoningLabel}
-              >
-                <span>
-                  {
-                    options.find(
-                      (o) =>
-                        o.value ===
-                        (cli
-                          ? (active.cliReasoning ?? "")
-                          : active.reasoningEffort),
-                    )?.label
+              <StudioEffort
+                label={reasoningLabel}
+                value={
+                  (cli ? active.cliReasoning : active.reasoningEffort) ?? ""
+                }
+                options={options}
+                disabled={busy || pending || reasoningLocked}
+                onValueChange={(id) => {
+                  if (cli) {
+                    const { cliReasoning, ...rest } = active;
+                    changeEffort(id ? { ...rest, cliReasoning: id } : rest);
+                  } else {
+                    const effort = efforts.find((e) => e === id);
+                    if (effort)
+                      changeEffort({
+                        ...active,
+                        reasoningEffort: effort,
+                      });
                   }
-                </span>
-                {options.map((option, i) => (
-                  <Tooltip key={option.value} content={option.label}>
-                    <Button
-                      variant="quiet"
-                      aria-label={option.label}
-                      aria-pressed={
-                        option.value ===
-                        (cli
-                          ? (active.cliReasoning ?? "")
-                          : active.reasoningEffort)
-                      }
-                      disabled={busy || pending || reasoningLocked}
-                      onClick={() => {
-                        const id = option.value;
-                        if (cli) {
-                          const { cliReasoning, ...rest } = active;
-                          changeEffort(
-                            id ? { ...rest, cliReasoning: id } : rest,
-                          );
-                        } else {
-                          const effort = efforts.find((e) => e === id);
-                          if (effort)
-                            changeEffort({
-                              ...active,
-                              reasoningEffort: effort,
-                            });
-                        }
-                      }}
-                    >
-                      <i
-                        style={{
-                          height:
-                            4 + Math.round((i * 14) / (options.length - 1)),
-                        }}
-                      />
-                    </Button>
-                  </Tooltip>
-                ))}
-              </div>
+                }}
+              />
             ) : (
               <span>{options[0]?.label ?? "—"}</span>
             )}

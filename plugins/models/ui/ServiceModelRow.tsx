@@ -51,6 +51,7 @@ export function ServiceModelRow({
       <ModelManagementRow
         id={id}
         catalog={refined}
+        position={index}
         name={configuration?.alias || catalogModel?.name || id}
         icon={
           refined ? (

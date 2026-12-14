@@ -1,6 +1,6 @@
 import type { ReactNode, Ref } from "react";
-import { ListFilter, Plus, RefreshCw, Search } from "@yomni/ui/icons";
-import { Button, Input, Select } from "@yomni/ui/primitives";
+import { ListFilter, Plus, RefreshCw, Filter } from "@yomni/ui/icons";
+import { Button, StudioSearch, StudioPick } from "@yomni/ui/primitives";
 import { useModelCatalogCopy } from "./model-catalog-copy";
 
 interface Props {
@@ -42,21 +42,33 @@ export function ModelCatalogToolbar({
   return (
     <header className="service-model-toolbar model-catalog-toolbar">
       <h3>
-        {copy(spec ? "chat" : "models")}
-        <small>{count}</small>
+        {copy(spec ? "chat" : "models")} <small>{count}</small>
       </h3>
+      {onRefresh && (
+        <Button
+          className="service-fetch"
+          variant="quiet"
+          size="icon"
+          title={copy("refresh")}
+          disabled={disabled || refreshing}
+          aria-busy={refreshing}
+          onClick={onRefresh}
+        >
+          <RefreshCw size={14} />
+        </Button>
+      )}
       {children}
-      <Input
+      <StudioSearch
         label={copy("search")}
-        hideLabel
-        placeholder={copy("search")}
-        leftIcon={<Search size={14} />}
+        className="studio-catalog-search"
         disabled={disabled}
         value={query}
         onChange={onSearch}
       />
       {spec && onSpec && (
-        <Select
+        <StudioPick
+          mark={<Filter size={16} strokeWidth={1.75} />}
+          className="studio-spec"
           label={copy("spec")}
           value={spec}
           disabled={disabled}
@@ -70,7 +82,11 @@ export function ModelCatalogToolbar({
       )}
       <div className="service-model-heading-actions">
         <Button
-          className="service-filter"
+          className={
+            enabledCount === undefined
+              ? "service-filter"
+              : "service-filter studio-only"
+          }
           variant={enabledOnly ? "secondary" : "quiet"}
           size={enabledCount === undefined ? "icon" : "small"}
           aria-pressed={enabledOnly}
@@ -83,7 +99,7 @@ export function ModelCatalogToolbar({
             <ListFilter size={15} />
           ) : (
             <>
-              {copy("only")} <small>{enabledCount}</small>
+              {copy("only")} <b>{enabledCount}</b>
             </>
           )}
         </Button>
@@ -98,19 +114,6 @@ export function ModelCatalogToolbar({
             onClick={onAdd}
           >
             <Plus size={15} />
-          </Button>
-        )}
-        {onRefresh && (
-          <Button
-            className="service-fetch"
-            variant="quiet"
-            size="icon"
-            title={copy("refresh")}
-            disabled={disabled || refreshing}
-            aria-busy={refreshing}
-            onClick={onRefresh}
-          >
-            <RefreshCw size={14} />
           </Button>
         )}
       </div>

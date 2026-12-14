@@ -1,4 +1,5 @@
 "use client";
+export { StudioEffort, StudioPick, StudioSearch } from "./studio-controls.js";
 import { Slot } from "@radix-ui/react-slot";
 import { Tooltip, hasTextLabel } from "./tooltip.js";
 import { forwardRef, useEffect, useLayoutEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ForwardedRef, type InputHTMLAttributes, type PointerEvent, type TextareaHTMLAttributes, type ReactNode } from "react";

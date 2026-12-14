@@ -467,32 +467,6 @@ body:has(.desktop-settings-ui.studio-palette[data-theme="light"])
   font: 600 15px/1.5 var(--studio-font);
   letter-spacing: -0.035em;
 }
-.yomni-settings-codex
-  .yomni-settings-heading-actions
-  .yomni-button[type]:not(.yomni-button-icon) {
-  min-height: 32px;
-  border-radius: 8px;
-  padding: 0 12px;
-  gap: 7px;
-  font: 500 12.5px/1.5 var(--studio-font);
-}
-.yomni-settings-codex .yomni-settings-page .yomni-button-primary[type] {
-  background: var(--studio-ink);
-  color: var(--studio-paper);
-}
-.yomni-settings-codex
-  .yomni-settings-page
-  :is(.yomni-button-outline, .yomni-select-trigger)[type] {
-  background: var(--studio-wash);
-  border-color: var(--studio-edge);
-  color: var(--studio-ink);
-  border-radius: 8px;
-}
-.yomni-settings-codex
-  .yomni-settings-page
-  :is(.yomni-button-outline, .yomni-select-trigger)[type]:hover {
-  background: var(--studio-hover);
-}
 @media (max-width: 880px) {
   .yomni-settings-codex.yomni-scope:not(:where(.yomni-settings-codex *)) {
     --studio-inset: 20px;
@@ -501,24 +475,6 @@ body:has(.desktop-settings-ui.studio-palette[data-theme="light"])
   }
 }
 
-.yomni-settings-codex.yomni-scope .yomni-switch.yomni-control-switch {
-  --yomni-switch-width: 30px;
-  --yomni-switch-height: 17px;
-  --yomni-switch-thumb-size: 12px;
-  min-width: 30px;
-  min-height: 17px;
-}
-.yomni-settings-codex .yomni-switch.yomni-control-switch[data-state="checked"] {
-  background: var(--studio-ink);
-}
-.yomni-settings-codex .yomni-control-switch .yomni-switch-thumb {
-  transition:
-    inset-inline-start 0.26s cubic-bezier(0.3, 1.45, 0.35, 1),
-    scale 0.18s;
-}
-.yomni-settings-codex .yomni-control-switch:hover .yomni-switch-thumb {
-  box-shadow: 0 0 0 2px var(--studio-hover);
-}
 .studio-model-glyph {
   color: color-mix(in srgb, var(--studio-a) 74%, var(--studio-sub));
   width: 18px;
@@ -532,7 +488,7 @@ body:has(.desktop-settings-ui.studio-palette[data-theme="light"])
 .yomni-model-management-row[data-catalog]:has(> .studio-model-glyph)
   > .yomni-model-card-title {
   padding-inline-start: 29px;
-  font: 550 12.5px/1.5 var(--studio-font);
+  font: 500 13px/1.5 var(--studio-font);
 }
 @media (prefers-reduced-motion: no-preference) {
   .yomni-scope:not([data-motion="reduced"])
@@ -560,15 +516,4 @@ body:has(.desktop-settings-ui.studio-palette[data-theme="light"])
 }
 .yomni-dialog-layer .studio-reset-dialog .studio-ticket-time {
   min-height: 56px;
-}
-.yomni-settings-codex
-  .yomni-settings-page
-  .yomni-settings-heading-actions
-  .yomni-button.yomni-control-button[type]:not(.yomni-button-icon) {
-  min-height: 32px;
-  height: 32px;
-  padding: 0 12px;
-  border-radius: 8px;
-  gap: 7px;
-  font-size: 12.5px;
 }

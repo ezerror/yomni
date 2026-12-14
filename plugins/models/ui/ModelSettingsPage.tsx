@@ -353,7 +353,7 @@ function ModelConnections({
                 disabled={loading || !probes.available || probes.busy}
                 onClick={() => void probes.all()}
               >
-                <RefreshCw size={14} />
+                <RefreshCw size={15} strokeWidth={1.75} />
                 {probes.busy
                   ? zh
                     ? "测试中…"
@@ -369,7 +369,7 @@ function ModelConnections({
               disabled={locked}
               onClick={() => navigate(() => setAdding(true))}
             >
-              <Plus size={14} />
+              <Plus size={15} strokeWidth={1.75} />
               {zh ? "新增供应商" : "Add provider"}
             </Button>
           </>
@@ -425,6 +425,7 @@ function ModelConnections({
             </div>
           )}
           <Tabs
+            className="studio-tabs"
             variant="underline"
             value={current?.key ?? ""}
             onValueChange={(key) => {
@@ -437,7 +438,7 @@ function ModelConnections({
               {visible.map((item) => (
                 <TabsTrigger key={item.key} value={item.key} disabled={locked}>
                   {item.kind === "local" ? (
-                    <Cpu size={17} />
+                    <Cpu size={18} strokeWidth={1.75} />
                   ) : (
                     <ModelBrandIcon model={item.brand} size={18} />
                   )}
@@ -1229,7 +1230,7 @@ function ManagedDetails({
             locale={zh ? "zh" : "en"}
             capabilities={row.kind === "cli"}
           />
-          {visibleModels.map(({ model, index }) => {
+          {visibleModels.map(({ model, index }, position) => {
             const native = inspection?.models.find(
               (item) => item.id === model.id,
             );
@@ -1247,6 +1248,7 @@ function ManagedDetails({
             const renderRow = (actions?: ReactNode) => (
               <ModelManagementRow
                 id={model.id}
+                position={position}
                 catalog
                 icon={<ModelGlyph i={index} />}
                 name={

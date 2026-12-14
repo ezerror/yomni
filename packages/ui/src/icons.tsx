@@ -97,6 +97,7 @@ import {
   Lightbulb as LightbulbGlyph,
   List as ListGlyph,
   ListChecks as ListChecksGlyph,
+  Filter as FilterGlyph,
   ListFilter as ListFilterGlyph,
   ListPlus as ListPlusGlyph,
   ListTodo as ListTodoGlyph,
@@ -416,6 +417,7 @@ export const LayoutTemplate = createIcon(
 export const Lightbulb = createIcon(LightbulbGlyph, "lightbulb");
 export const List = createIcon(ListGlyph, "list");
 export const ListChecks = createIcon(ListChecksGlyph, "list-checks");
+export const Filter = createIcon(FilterGlyph, "filter");
 export const ListFilter = createIcon(ListFilterGlyph, "list-filter");
 export const ListPlus = createIcon(ListPlusGlyph, "list-plus");
 export const ListTodo = createIcon(ListTodoGlyph, "list-todo");

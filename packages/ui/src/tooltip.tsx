@@ -35,8 +35,8 @@ export function Tooltip({
   side?: "top" | "bottom" | "left" | "right";
   delay?: number;
   theme?: "light" | "dark";
-  align?: "center" | "start";
-  variant?: "preview";
+  align?: "center" | "start" | "end";
+  variant?: "preview" | "studio";
   open?: boolean | undefined;
   onOpenChange?: ((open: boolean) => void) | undefined;
 }) {
@@ -47,7 +47,11 @@ export function Tooltip({
       <Primitive.Root open={open} onOpenChange={onOpenChange}>
         <Primitive.Trigger asChild>{children}</Primitive.Trigger>
         <Primitive.Portal
-          container={context.externalPortal ? context.portal : undefined}
+          container={
+            context.externalPortal || variant === "studio"
+              ? context.portal
+              : undefined
+          }
         >
           <Primitive.Content
             className="yomni-tooltip"
@@ -56,8 +60,10 @@ export function Tooltip({
             data-align={align}
             data-variant={variant}
             side={side}
-            align={variant === "preview" ? align : undefined}
-            sideOffset={variant === "preview" ? 6 : 8}
+            align={variant ? align : undefined}
+            sideOffset={
+              variant === "studio" ? 5 : variant === "preview" ? 6 : 8
+            }
             collisionPadding={8}
           >
             {content}

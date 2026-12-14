@@ -3,8 +3,8 @@ import type { LocalEmbeddingsClient } from "@yomni/plugin-sdk/local-embeddings";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ModelGlyph } from "@yomni/ui/model-controls";
-import { Search, Download, Check } from "@yomni/ui/icons";
-import { Button, Input, IconButton, Switch } from "@yomni/ui/primitives";
+import { Download, Check } from "@yomni/ui/icons";
+import { Button, StudioSearch, IconButton, Switch } from "@yomni/ui/primitives";
 import { DialogNotice } from "@yomni/ui/dialog";
 import { Tooltip } from "@yomni/ui/tooltip";
 
@@ -62,11 +62,9 @@ export function LocalEmbeddingModels({
         </h3>
       </header>
       <div className="service-model-toolbar">
-        <Input
+        <StudioSearch
           label={t("models.candidates")}
-          hideLabel
-          leftIcon={<Search size={15} />}
-          placeholder={t("models.candidates")}
+          className="studio-catalog-search"
           value={query}
           onChange={setQuery}
         />

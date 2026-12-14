@@ -1,5 +1,4 @@
 @import "./workspace-motion.css";
-@import "./studio.css";
 @import "./model-controls.css";
 @import "./yomni-brand.css";
 @import "./sidebar-navigation.css";
@@ -28,6 +27,8 @@
 @import "./tool-presentation.css";
 @import "./tooltip.css";
 @import "./notifications.css";
+@import "./studio.css";
+@import "./studio-controls.css";
 @import "./tasks.css";
 @import "./extension-presentation.css";
 @import "./extension-access-catalog.css";

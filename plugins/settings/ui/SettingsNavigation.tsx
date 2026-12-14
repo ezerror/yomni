@@ -8,8 +8,8 @@ import {
   ReorderableSidebarGroups,
   SidebarNameEditor,
 } from "@yomni/ui/animated-sidebar";
-import { Button, Input } from "@yomni/ui/primitives";
-import { ArrowLeft, Plus, Search, Moon, Sun } from "@yomni/ui/icons";
+import { Button, StudioSearch } from "@yomni/ui/primitives";
+import { ArrowLeft, Plus, Moon, Sun } from "@yomni/ui/icons";
 import { YomniLogo } from "@yomni/ui/yomni-logo";
 import { Menu } from "@yomni/ui/menu";
 import { Dialog } from "@yomni/ui/dialog";
@@ -221,12 +221,8 @@ export function SettingsNavigation({
               </button>
             </Tooltip>
           </div>
-          <Input
-            type="search"
+          <StudioSearch
             label={labels.search}
-            hideLabel
-            placeholder={labels.search}
-            leftIcon={<Search size={14} />}
             value={query}
             onChange={setQuery}
             onKeyDown={(event) => {
