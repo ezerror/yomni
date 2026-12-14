@@ -401,7 +401,9 @@ try {
     page.locator(".model-connection-detail").getByRole("tab"),
   ).toHaveCount(0);
   await expect(
-    page.getByRole("region", { name: "提供商用量", exact: true }),
+    page
+      .locator(".model-overview-primary")
+      .getByRole("region", { name: "提供商用量", exact: true }),
   ).toContainText("1.70");
   await expect(
     page

@@ -385,7 +385,7 @@ try {
     ),
   ).toBe(false);
   await capture("assistant-light-zh-narrow");
-  await page.getByRole("button", { name: "切换侧边栏", exact: true }).click();
+  await page.getByRole("button", { name: "收起侧边栏", exact: true }).click();
   await expect(page.locator(".activity-bar:visible")).toHaveCount(1);
   await expect(page.locator(".activity-bar:visible")).toHaveCSS(
     "width",

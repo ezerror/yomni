@@ -58,8 +58,12 @@ const nav = (name) =>
   page.locator(".settings-nav").getByRole("button", { name, exact: true });
 const toggle = () =>
   page
-    .locator(".window-titlebar")
-    .getByRole("button", { name: /Toggle sidebar|切换侧边栏/ })
+    .locator(".app-sidebar-header-action, .activity-bar-primary button")
+    .and(
+      page.getByRole("button", {
+        name: /^(Collapse sidebar|Expand sidebar|收起侧边栏|展开侧边栏)$/,
+      }),
+    )
     .click();
 const ids = (selector) =>
   page

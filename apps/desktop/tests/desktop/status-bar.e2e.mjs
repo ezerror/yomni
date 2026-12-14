@@ -149,7 +149,7 @@ try {
       await picker.click();
     await menu
       .locator('button[data-model-id$="/fixture"]')
-      .filter({ hasText: label })
+      .and(menu.getByRole("button", { name: new RegExp(label) }))
       .click();
     await page.keyboard.press("Escape");
   };
@@ -177,7 +177,7 @@ try {
     if (reducedMotion) {
       await expect(icon).toHaveCSS("animation-name", "none");
     } else {
-      await expect(icon).toHaveCSS("animation-name", "yomni-control-spin");
+      await expect(icon).toHaveCSS("animation-name", "studio-spin");
       const readAngle = () =>
         icon.evaluate((element) => getComputedStyle(element).transform);
       const angle = await readAngle();
@@ -255,8 +255,10 @@ try {
     .poll(() =>
       bar.evaluate((element) => {
         const rect = element.getBoundingClientRect();
+        const menu = document.querySelector(".window-titlebar");
+        const start = menu ? menu.getBoundingClientRect().right + 4 : 0;
         return (
-          rect.left < 1 &&
+          Math.abs(rect.left - start) <= 1 &&
           Math.abs(rect.right - innerWidth) <= 1 &&
           [...element.querySelectorAll(".yomni-status-bar-items")].every(
             (group) => group.scrollWidth <= group.clientWidth + 1,
@@ -466,6 +468,7 @@ try {
   await closeTerminal
     .getByRole("button", { name: "Close terminal", exact: true })
     .click();
+  await expect(closeTerminal).toHaveCount(0);
   await expect(page.locator(".panel-region-bottom .xterm-screen")).toHaveCount(
     0,
   );
@@ -544,6 +547,7 @@ try {
   await expect(powerOff).toBeFocused();
 
   await remote.click();
+  await remoteHosts.getByRole("button", { name: "Manage remote hosts" }).click();
   await expect(
     page.getByRole("heading", { name: "Remote connections", exact: true }),
   ).toBeVisible();
@@ -612,6 +616,9 @@ try {
   await localizedUsage
     .getByRole("button", { name: "打开用量统计", exact: true })
     .click();
+  await expect(page.locator(".studio-crumb")).toContainText("用量统计");
+  const navigation = page.getByRole("button", { name: "设置导航", exact: true });
+  if (await navigation.isVisible()) await navigation.click();
   await expect(
     page.getByRole("button", { name: "用量统计", exact: true }),
   ).toHaveAttribute("aria-current", "page");
