@@ -1,12 +1,6 @@
-import { Tide } from "@yomni/ui";
-import {
-  Fragment,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
+import { Tabs, TabsList, TabsTrigger } from "@yomni/ui";
+import { createPortal } from "react-dom";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AccountModelEditor } from "./AccountModelEditor";
 import { useTranslation } from "react-i18next";
 import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
@@ -18,12 +12,11 @@ import type {
   VendorAccountProvider,
 } from "@yomni/contracts";
 import { MODEL_PROVIDER_PRESETS } from "@yomni/model-catalog";
-import { Input, isImeComposing } from "@yomni/ui/primitives";
+import { IconButton, Input, isImeComposing } from "@yomni/ui/primitives";
 import { ModelButton as Button } from "@yomni/ui/model-controls";
 import { Dialog, DialogNotice } from "@yomni/ui/dialog";
 import {
   SettingsPage,
-  SettingsSplitView,
   SettingsSurface,
   SettingsLeaveGuard,
 } from "@yomni/ui/settings";
@@ -31,7 +24,6 @@ import { ModelBrandIcon } from "@yomni/ui/model-brand-icon";
 import { Menu } from "@yomni/ui/menu";
 import {
   ModelManagementRow,
-  ModelConnectionItem,
   ModelCatalogHeader,
   ModelCatalogLimits,
 } from "@yomni/ui/model-controls";
@@ -47,7 +39,6 @@ import {
   Cpu,
   Power,
   Settings2,
-  ArrowLeft,
   ArrowUpRight,
 } from "@yomni/ui/icons";
 import {
@@ -69,7 +60,6 @@ import { CliVersionMaintenance } from "./CliVersionMaintenance";
 import { useConnectionMaintenanceCopy } from "./connection-maintenance-copy";
 import {
   sourceOrder,
-  connectionState,
   type ConnectionRow,
   type EditableConnectionRow,
 } from "./connection-rows";
@@ -119,10 +109,7 @@ function ModelConnections({
   const [selection, setSelection] = useState(
     target.connectionId ? `cli:${target.connectionId}` : "",
   );
-  const [directoryOpen, setDirectoryOpen] = useState(false);
-  const [detailOpen, setDetailOpen] = useState(!!target.connectionId);
-  const sidebarList = useRef<HTMLDivElement>(null);
-  const detail = useRef<HTMLElement>(null);
+  const [usageHost, setUsageHost] = useState<HTMLDivElement | null>(null);
   const [connections, setConnections] = useState<readonly AgentConnection[]>(
     [],
   );
@@ -297,19 +284,10 @@ function ModelConnections({
   const current = selection
     ? visible.find((row) => row.key === selection)
     : visible[0];
-  useLayoutEffect(() => {
-    if (!current) return;
-    sidebarList.current
-      ?.querySelector('[aria-pressed="true"]')
-      ?.scrollIntoView({ block: "nearest" });
-    const viewport = detail.current?.closest(".yomni-settings-split-detail");
-    if (viewport) viewport.scrollTop = 0;
-  }, [current?.key, detailOpen]);
-  const adapterLabel =
-    current?.kind === "cli"
-      ? (adapters.find((adapter) => adapter.id === current.connection.adapterId)
-          ?.name ?? "CLI")
-      : undefined;
+  useEffect(() => {
+    if (!loading && current?.kind === "local" && !selection)
+      setSelection(current.key);
+  }, [current?.key, loading, selection]);
   function openConnectionSettings() {
     if (current?.kind === "api") navigate(() => setEditingApi(current.profile));
     if (current?.kind === "cli")
@@ -319,7 +297,6 @@ function ModelConnections({
     setQuery("");
     setFilter((previous) => (previous === "all" ? previous : purpose));
     setSelection(key);
-    setDetailOpen(true);
   }
   function changeSearch(value: string) {
     if (current && matchesProvider(current, value)) {
@@ -333,10 +310,14 @@ function ModelConnections({
     });
   }
   const probes = useConnectionProbes(rows);
-  const overview = !detailOpen && !directoryOpen && !initialPage;
+  const locked = busy || editorBusy;
+  const [filtersExpanded, setFiltersExpanded] = useState(false);
+  const fixedFilters = rows.length > 6 || !!query || filter !== "all";
+  const showFilters = fixedFilters || filtersExpanded;
+  const filterLabel = zh ? "搜索与筛选供应商" : "Search and filter providers";
   return (
     <SettingsSurface
-      className={overview ? "model-connections-v2 model-overview-page" : "model-connections-v2"}
+      className="model-connections-v2 model-overview-page"
       locale={zh ? "zh-CN" : "en"}
     >
       <SettingsLeaveGuard
@@ -347,12 +328,31 @@ function ModelConnections({
           setEditorRevision((value) => value + 1);
         }}
       />
-      <SettingsPage title={overview ? (zh ? "模型与账户" : "Models & accounts") : zh ? "模型" : "Models"}
-        actions={overview ? (
+      <SettingsPage
+        title={zh ? "模型与账户" : "Models & accounts"}
+        actions={
           <>
-            <Tooltip content={zh
-              ? "向每个已启用的对话 API 发送一次测试请求，可能产生费用"
-              : "Send a test request to each enabled chat API. Charges may apply."}>
+            {!fixedFilters && (
+              <Tooltip content={filterLabel}>
+                <IconButton
+                  variant="quiet"
+                  size="small"
+                  aria-label={filterLabel}
+                  aria-expanded={showFilters}
+                  disabled={locked}
+                  onClick={() => setFiltersExpanded((value) => !value)}
+                >
+                  <Search size={15} />
+                </IconButton>
+              </Tooltip>
+            )}
+            <Tooltip
+              content={
+                zh
+                  ? "向每个已启用的对话 API 发送一次测试请求，可能产生费用"
+                  : "Send a test request to each enabled chat API. Charges may apply."
+              }
+            >
               <Button
                 size="small"
                 variant="outline"
@@ -360,25 +360,26 @@ function ModelConnections({
                 onClick={() => void probes.all()}
               >
                 <RefreshCw size={14} />
-                {probes.busy ? (zh ? "测试中…" : "Testing…") : (zh ? "测试全部" : "Test all")}
+                {probes.busy
+                  ? zh
+                    ? "测试中…"
+                    : "Testing…"
+                  : zh
+                    ? "测试全部"
+                    : "Test all"}
               </Button>
             </Tooltip>
-            <Button size="small" variant="outline" onClick={() => setAdding(true)}>
+            <Button
+              size="small"
+              variant="primary"
+              disabled={locked}
+              onClick={() => navigate(() => setAdding(true))}
+            >
               <Plus size={14} />
               {zh ? "新增供应商" : "Add provider"}
             </Button>
           </>
-        ) : !initialPage && (
-          <Button size="small" variant="quiet" disabled={busy || editorBusy}
-            onClick={() => navigate(() => {
-              setDirectoryOpen(false);
-              setDetailOpen(false);
-              setFilter("all");
-              setQuery("");
-            })}>
-            <ArrowLeft size={14}/>{zh ? "概览" : "Overview"}
-          </Button>
-        )}
+        }
       >
         {error && (
           <DialogNotice tone="error">
@@ -392,372 +393,246 @@ function ModelConnections({
             </Button>
           </DialogNotice>
         )}
-        {overview ? (
-          <ModelOverview
-            currentModel={currentModel}
-            onCurrentModelChange={onCurrentModelChange}
-            probes={probes}
-            profiles={profiles}
-            rows={rows}
-            loading={loading}
-            onAdd={()=>setAdding(true)}
-            onOpen={(key) => {
-              setFilter("all");
-              setQuery("");
-              setSelection(key);
-              setDetailOpen(true);
-            }}
-          />
-        ) : <SettingsSplitView
-          className="model-connections-layout"
-          detailOpen={detailOpen}
-          backLabel={zh ? "供应商" : "Providers"}
-          onBack={() => navigate(() => {
-            setDirectoryOpen(true);
-            setDetailOpen(false);
-          })}
-          navigation={
-            <aside
-              className="model-connections-sidebar"
-              aria-label={zh ? "供应商" : "Providers"}
-            >
-              <header className="model-connections-sidebar-heading">
-                <strong>{zh ? "模型提供商" : "Model providers"}</strong>
-                <Button
-                  variant="quiet"
-                  size="icon"
-                  aria-label={zh ? "新增供应商" : "Add provider"}
-                  title={zh ? "新增供应商" : "Add provider"}
-                  disabled={busy || editorBusy}
-                  onClick={() => navigate(() => setAdding(true))}
-                >
-                  <Plus size={14} />
-                </Button>
-              </header>
+        <div className="connection-switcher">
+          {showFilters && (
+            <div className="connection-filters">
               <Input
                 label={zh ? "搜索供应商" : "Search providers"}
                 hideLabel
                 leftIcon={<Search size={14} />}
                 placeholder={zh ? "搜索供应商" : "Search providers"}
                 value={query}
-                disabled={busy || editorBusy}
                 onChange={changeSearch}
+                disabled={locked}
               />
-              <div
-                className="model-connections-filters"
-                role="group"
-                aria-label={zh ? "模型用途" : "Model purpose"}
+              <Tabs
+                size="small"
+                variant="segment"
+                value={filter}
+                onValueChange={(next) =>
+                  navigate(() => {
+                    setFilter(next as typeof filter);
+                    setSelection("");
+                  })
+                }
               >
-                {(["all", "chat", "embedding"] as const).map((value) => (
-                  <Button
-                    key={value}
-                    variant="quiet"
-                    size="small"
-                    aria-pressed={filter === value}
-                    disabled={busy || editorBusy}
-                    onClick={() =>
-                      navigate(() => {
-                        setFilter(value);
-                        setSelection("");
-                      })
-                    }
-                  >
-                    {value === "all"
-                      ? zh
-                        ? "全部"
-                        : "All"
-                      : value === "chat"
-                        ? zh
-                          ? "对话"
-                          : "Chat"
-                        : zh
-                          ? "向量"
-                          : "Embeddings"}
-                  </Button>
-                ))}
-              </div>
-              <div
-                className="model-connection-list"
-                ref={sidebarList}
-                aria-label={zh ? "供应商" : "Providers"}
-              >
-                {visible.map((row, index) => (
-                  <Fragment key={row.key}>
-                    {visible[index - 1]?.category !== row.category && (
-                      <h3
-                        className="model-source-heading"
-                        data-source={row.category}
-                      >
-                        {copy(row.category)}
-                      </h3>
-                    )}
-                    <ModelConnectionItem
-                      name={row.name}
-                      badge={
-                        row.purpose === "embedding" && filter === "all"
-                          ? zh
-                            ? "向量"
-                            : "Vector"
-                          : undefined
+                <TabsList aria-label={zh ? "类型" : "Type"}>
+                  {(["all", "chat", "embedding"] as const).map((v, i) => (
+                    <TabsTrigger disabled={locked} value={v} key={v}>
+                      {
+                        (zh
+                          ? ["全部", "对话", "向量"]
+                          : ["All", "Chat", "Embedding"])[i]
                       }
-                      icon={
-                        row.kind === "local" ? (
-                          <Cpu size={18} />
-                        ) : (
-                          <ModelBrandIcon model={row.brand} size={18} />
-                        )
-                      }
-                      count={row.count}
-                      selected={current?.key === row.key}
-                      disabled={busy || editorBusy}
-                      locale={zh ? "zh" : "en"}
-                      status={connectionState(row)}
-                      onSelect={() =>
-                        navigate(() => {
-                          setSelection(row.key);
-                          setDetailOpen(true);
-                        })
-                      }
-                    />
-                  </Fragment>
-                ))}
-                {!loading && !visible.length && (
-                  <div className="model-connections-empty">
-                    {copy("noMatches")}
-                  </div>
-                )}
-              </div>
-            </aside>
-          }
-        >
-          <main
-            className="model-connection-detail"
-            key={current?.key}
-            ref={detail}
+                    </TabsTrigger>
+                  ))}
+                </TabsList>
+              </Tabs>
+            </div>
+          )}
+          <Tabs
+            variant="underline"
+            value={current?.key ?? ""}
+            onValueChange={(key) => {
+              if (key !== current?.key) navigate(() => setSelection(key));
+            }}
           >
-            {current ? (
-              <>
-                <header className="model-connection-detail-heading yomni-workspace-heading yomni-workspace-reveal">
-                  <Tide />
-                  <span className="model-connection-emblem">
-                    {current.kind === "local" ? (
-                      <Cpu size={28} />
-                    ) : (
-                      <ModelBrandIcon model={current.brand} size={36} />
-                    )}
-                  </span>
-                  <div className="model-connection-identity">
-                    <h2>{current.name}</h2>
-                    <div className="model-connection-summary">
-                      {current.kind !== "local" && (
-                        <span
-                          className="model-connection-state-label"
-                          data-status={connectionState(current)}
-                        >
-                          {
-                            {
-                              connected:
-                                current.kind === "account"
-                                  ? zh
-                                    ? "已登录"
-                                    : "Signed in"
-                                  : zh
-                                    ? "已连接"
-                                    : "Connected",
-                              disabled: zh ? "已停用" : "Disabled",
-                              "signed-out": zh
-                                ? "需要登录"
-                                : "Sign-in required",
-                              configured: zh ? "已配置" : "Configured",
-                              unchecked: zh ? "待检测" : "Not checked",
-                            }[connectionState(current)]
-                          }
-                        </span>
-                      )}
-                      {current.kind === "api" && (
-                        <span>
-                          {URL.parse(current.profile.baseUrl)?.host ||
-                            (zh ? "请检查服务地址" : "Check endpoint")}
-                        </span>
-                      )}
-                      {current.kind === "local" && (
-                        <span>{zh ? "向量模型" : "Embedding models"}</span>
-                      )}
-                      {adapterLabel && adapterLabel !== current.name && (
-                        <span>{adapterLabel}</span>
-                      )}
-                    </div>
-                  </div>
-                  {current.kind !== "local" && (
-                    <div className="model-connection-actions">
-                      {current.kind === "cli" && onNavigateSettings && (
-                        <Button
-                          className="model-engine-link"
-                          variant="quiet"
-                          size="small"
-                          disabled={busy || editorBusy}
-                          onClick={() =>
-                            onNavigateSettings(
-                              "agent-launch",
-                              engineTarget(
-                                current.connection.id,
-                                query,
-                                filter,
-                              ),
-                            )
-                          }
-                        >
-                          {copy("engine")}
-                          <ArrowUpRight size={14} />
-                        </Button>
-                      )}
-                      {current.kind !== "account" && (
-                        <Button
-                          className="model-provider-connection-settings"
-                          variant="outline"
-                          size="small"
-                          aria-haspopup="dialog"
-                          disabled={busy || editorBusy}
-                          onClick={openConnectionSettings}
-                        >
-                          <Settings2 size={14} />
-                          {copy("configure")}
-                        </Button>
-                      )}
-                      <Menu
-                        label={zh ? "连接操作" : "Connection actions"}
-                        triggerRef={connectionActionsRef}
-                        size="compact"
-                        popupAlign="end"
+            <TabsList
+              aria-label={zh ? "已配置的连接" : "Configured connections"}
+            >
+              {visible.map((item) => (
+                <TabsTrigger key={item.key} value={item.key} disabled={locked}>
+                  {item.kind === "local" ? (
+                    <Cpu size={17} />
+                  ) : (
+                    <ModelBrandIcon model={item.brand} size={18} />
+                  )}
+                  <span>{item.kind === "local" ? "ONNX" : item.name}</span>
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </Tabs>
+        </div>
+        {current ? (
+          <>
+            <ModelOverview
+              currentModel={currentModel}
+              onCurrentModelChange={onCurrentModelChange}
+              profiles={profiles}
+              probes={probes}
+              loading={loading}
+              row={current}
+              local={local}
+              usageRef={setUsageHost}
+              actions={
+                current.kind !== "local" && (
+                  <div className="model-connection-actions">
+                    {current.kind === "cli" && onNavigateSettings && (
+                      <Button
+                        className="model-engine-link"
+                        variant="quiet"
+                        size="small"
                         disabled={busy || editorBusy}
-                        items={[
-                          {
-                            label: zh ? "重命名" : "Rename",
-                            icon: Pencil,
-                            onSelect: () =>
-                              navigate(() => {
-                                setRenaming(current);
-                                setNewName(current.name);
-                              }),
-                          },
-                          {
-                            label: current.enabled
-                              ? zh
-                                ? "停用连接"
-                                : "Disable connection"
-                              : zh
-                                ? "启用连接"
-                                : "Enable connection",
-                            icon: Power,
-                            onSelect: () =>
-                              navigate(() => {
-                                void perform(() =>
-                                  current.kind === "api"
-                                    ? services.models.setEnabled(
-                                        current.profile.id,
+                        onClick={() =>
+                          onNavigateSettings(
+                            "agent-launch",
+                            engineTarget(current.connection.id, query, filter),
+                          )
+                        }
+                      >
+                        {copy("engine")}
+                        <ArrowUpRight size={14} />
+                      </Button>
+                    )}
+                    {current.kind !== "account" && (
+                      <Button
+                        className="model-provider-connection-settings"
+                        variant="quiet"
+                        size="small"
+                        aria-haspopup="dialog"
+                        disabled={busy || editorBusy}
+                        onClick={openConnectionSettings}
+                      >
+                        <Settings2 size={14} />
+                        {copy("configure")}
+                      </Button>
+                    )}
+                    <Menu
+                      label={zh ? "连接操作" : "Connection actions"}
+                      triggerRef={connectionActionsRef}
+                      size="compact"
+                      popupAlign="end"
+                      disabled={busy || editorBusy}
+                      items={[
+                        {
+                          label: zh ? "重命名" : "Rename",
+                          icon: Pencil,
+                          onSelect: () =>
+                            navigate(() => {
+                              setRenaming(current);
+                              setNewName(current.name);
+                            }),
+                        },
+                        {
+                          label: current.enabled
+                            ? zh
+                              ? "停用连接"
+                              : "Disable connection"
+                            : zh
+                              ? "启用连接"
+                              : "Enable connection",
+                          icon: Power,
+                          onSelect: () =>
+                            navigate(() => {
+                              void perform(() =>
+                                current.kind === "api"
+                                  ? services.models.setEnabled(
+                                      current.profile.id,
+                                      !current.enabled,
+                                    )
+                                  : current.kind === "account"
+                                    ? services.accounts.setEnabled(
+                                        current.account.id,
                                         !current.enabled,
                                       )
-                                    : current.kind === "account"
-                                      ? services.accounts.setEnabled(
-                                          current.account.id,
-                                          !current.enabled,
-                                        )
-                                      : services.connections.save({
-                                          ...current.connection,
-                                          enabled: !current.enabled,
-                                        }),
-                                );
-                              }),
-                          },
-                          {
-                            label: zh ? "删除连接" : "Remove connection",
-                            icon: Trash2,
-                            separatorBefore: true,
-                            onSelect: () =>
-                              navigate(() => setRemoving(current)),
-                          },
-                        ]}
-                      />
-                    </div>
-                  )}
-                </header>
-                {current.kind === "api" &&
-                  current.profile.purpose !== "embedding" && (
-                    <ProviderAccountUsage
-                      key={current.key}
-                      profile={current.profile}
-                      compact
+                                    : services.connections.save({
+                                        ...current.connection,
+                                        enabled: !current.enabled,
+                                      }),
+                              );
+                            }),
+                        },
+                        {
+                          label: zh ? "删除连接" : "Remove connection",
+                          icon: Trash2,
+                          separatorBefore: true,
+                          onSelect: () => navigate(() => setRemoving(current)),
+                        },
+                      ]}
                     />
-                  )}
-                {current.kind === "local" ? (
-                  <LocalEmbeddingModels {...local} />
-                ) : current.kind === "api" ? (
-                  <ConnectionDetails
-                    key={`${current.key}:${editorRevision}`}
+                  </div>
+                )
+              }
+            />
+            <main className="model-connection-detail" key={current.key}>
+              {current.kind === "api" &&
+                current.profile.purpose !== "embedding" && (
+                  <ProviderAccountUsage
+                    key={current.key}
                     profile={current.profile}
-                    onChanged={onChanged}
-                    onDirtyChange={setDirty}
-                    onBusyChange={setEditorBusy}
-                  />
-                ) : (
-                  <ManagedDetails
-                    key={`${current.key}:${editorRevision}`}
-                    row={current}
-                    busy={busy}
-                    onPerform={perform}
-                    onInspection={(id, inspection) =>
-                      setConnections((items) =>
-                        items.map((item) =>
-                          item.id === id ? { ...item, inspection } : item,
-                        ),
-                      )
-                    }
-                    onAccountStatus={updateAccountStatus}
-                    onDirtyChange={setDirty}
-                    onMaintenanceBusyChange={setEditorBusy}
-                    onNavigate={navigate}
-                    adapter={
-                      current.kind === "cli"
-                        ? adapters.find(
-                            (adapter) =>
-                              adapter.id === current.connection.adapterId,
-                          )
-                        : undefined
-                    }
+                    compact
                   />
                 )}
-              </>
-            ) : !loading && (query.trim() || selection) ? (
-              <div className="model-connections-empty">
-                <span>{copy(selection ? "missing" : "noMatches")}</span>
-                <Button
-                  variant="quiet"
-                  size="small"
-                  onClick={() => {
-                    setQuery("");
-                    setSelection("");
-                    setDetailOpen(false);
-                  }}
-                >
-                  {copy(selection ? "showProviders" : "clearSearch")}
-                </Button>
-              </div>
-            ) : (
-              <div className="model-connections-empty">
-                <Cpu size={25} />
-                <span>
-                  {loading
-                    ? zh
-                      ? "正在加载…"
-                      : "Loading…"
-                    : zh
-                      ? "尚未添加供应商"
-                      : "No providers yet"}
-                </span>
-              </div>
-            )}
-          </main>
-        </SettingsSplitView>}
+
+              {current.kind === "local" ? (
+                <LocalEmbeddingModels {...local} />
+              ) : current.kind === "api" ? (
+                <ConnectionDetails
+                  key={`${current.key}:${editorRevision}`}
+                  profile={current.profile}
+                  onChanged={onChanged}
+                  onDirtyChange={setDirty}
+                  onBusyChange={setEditorBusy}
+                />
+              ) : (
+                <ManagedDetails
+                  key={`${current.key}:${editorRevision}`}
+                  row={current}
+                  usageHost={usageHost}
+                  busy={busy}
+                  onPerform={perform}
+                  onInspection={(id, inspection) =>
+                    setConnections((items) =>
+                      items.map((item) =>
+                        item.id === id ? { ...item, inspection } : item,
+                      ),
+                    )
+                  }
+                  onAccountStatus={updateAccountStatus}
+                  onDirtyChange={setDirty}
+                  onMaintenanceBusyChange={setEditorBusy}
+                  onNavigate={navigate}
+                  adapter={
+                    current.kind === "cli"
+                      ? adapters.find(
+                          (adapter) =>
+                            adapter.id === current.connection.adapterId,
+                        )
+                      : undefined
+                  }
+                />
+              )}
+            </main>
+          </>
+        ) : !loading && (query.trim() || selection) ? (
+          <div className="model-connections-empty">
+            <span>{copy(selection ? "missing" : "noMatches")}</span>
+            <Button
+              variant="quiet"
+              size="small"
+              onClick={() => {
+                setQuery("");
+                setSelection("");
+                setFilter("all");
+              }}
+            >
+              {copy(selection ? "showProviders" : "clearSearch")}
+            </Button>
+          </div>
+        ) : (
+          <div className="model-connections-empty">
+            <Cpu size={25} />
+            <span>
+              {loading
+                ? zh
+                  ? "正在加载…"
+                  : "Loading…"
+                : zh
+                  ? "尚未添加供应商"
+                  : "No providers yet"}
+            </span>
+          </div>
+        )}
       </SettingsPage>
       {adding && (
         <ProviderDirectory
@@ -965,7 +840,7 @@ function ModelConnections({
                     else
                       await services.connections.remove(removing.connection.id);
                     setSelection("");
-                    setDetailOpen(false);
+
                     setRemoving(undefined);
                   })
                 }
@@ -986,6 +861,7 @@ function ModelConnections({
 
 function ManagedDetails({
   row,
+  usageHost,
   busy,
   onPerform,
   onInspection,
@@ -996,6 +872,7 @@ function ManagedDetails({
   onNavigate,
 }: {
   row: Extract<ConnectionRow, { kind: "cli" | "account" }>;
+  usageHost: HTMLDivElement | null;
   busy: boolean;
   onPerform(action: () => Promise<unknown>): Promise<void>;
   onInspection(id: string, inspection: ConnectionInspection): void;
@@ -1153,50 +1030,59 @@ function ManagedDetails({
     <>
       {(row.kind === "account" ||
         inspection ||
-        adapter?.capabilities.resetCredits) && (
-        <AccountUsage
-          status={accountStatus}
-          connected={
-            row.kind === "account"
-              ? row.account.connected
-              : inspection?.account.state === "connected"
-          }
-          busy={statusBusy || resetBusy}
-          locale={zh ? "zh" : "en"}
-          onRefresh={() => void refreshStatus()}
-          resetCredits={
-            accountStatus?.resetCredits || adapter?.capabilities.resetCredits
-              ? {
-                  label: copy("credits"),
-                  expiresAt: (date) => copy("expires", { date }),
-                  cardExpiresAt: (date) => copy("cardExpiry", { date }),
-                  cardGrantedAt: (date) => copy("cardGranted", { date }),
-                  noExpiry: copy("noExpiry"),
-                  missingDetails: (count) =>
-                    copy("missingResetDetails", { count }),
-                  action: resetOffer && accountStatus?.state === "ready" && (
-                    <Button
-                      size="small"
-                      disabled={busy || statusBusy || resetBusy || upgradeBusy}
-                      loading={resetBusy}
-                      onClick={() => {
-                        if (resetOffer.retry) void redeem(resetOffer.token);
-                        else setPendingReset(resetOffer.token);
-                      }}
-                    >
-                      {copy(resetOffer.retry ? "retryCredit" : "useCredit")}
-                    </Button>
-                  ),
-                  feedback: resetFeedback && (
-                    <div className="model-cli-maintenance-status" role="status">
-                      {copy(resetFeedback)}
-                    </div>
-                  ),
-                }
-              : undefined
-          }
-        />
-      )}
+        adapter?.capabilities.resetCredits) &&
+        usageHost &&
+        createPortal(
+          <AccountUsage
+            compact
+            status={accountStatus}
+            connected={
+              row.kind === "account"
+                ? row.account.connected
+                : inspection?.account.state === "connected"
+            }
+            busy={statusBusy || resetBusy}
+            locale={zh ? "zh" : "en"}
+            onRefresh={() => void refreshStatus()}
+            resetCredits={
+              accountStatus?.resetCredits || adapter?.capabilities.resetCredits
+                ? {
+                    label: copy("credits"),
+                    expiresAt: (date) => copy("expires", { date }),
+                    cardExpiresAt: (date) => copy("cardExpiry", { date }),
+                    cardGrantedAt: (date) => copy("cardGranted", { date }),
+                    noExpiry: copy("noExpiry"),
+                    missingDetails: (count) =>
+                      copy("missingResetDetails", { count }),
+                    action: resetOffer && accountStatus?.state === "ready" && (
+                      <Button
+                        size="small"
+                        disabled={
+                          busy || statusBusy || resetBusy || upgradeBusy
+                        }
+                        loading={resetBusy}
+                        onClick={() => {
+                          if (resetOffer.retry) void redeem(resetOffer.token);
+                          else setPendingReset(resetOffer.token);
+                        }}
+                      >
+                        {copy(resetOffer.retry ? "retryCredit" : "useCredit")}
+                      </Button>
+                    ),
+                    feedback: resetFeedback && (
+                      <div
+                        className="model-cli-maintenance-status"
+                        role="status"
+                      >
+                        {copy(resetFeedback)}
+                      </div>
+                    ),
+                  }
+                : undefined
+            }
+          />,
+          usageHost,
+        )}
       {row.kind === "cli" && adapter?.capabilities.versionMaintenance && (
         <CliVersionMaintenance
           key={row.connection.executable}

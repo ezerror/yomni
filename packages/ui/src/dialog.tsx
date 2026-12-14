@@ -18,6 +18,7 @@ export interface DialogProps {
   children: ReactNode;
   footer?: ReactNode;
   footerStart?: ReactNode;
+  headerActions?: ReactNode;
   icon?: ReactNode;
   size?: "default" | "wide" | "compact" | "form";
   className?: string;
@@ -57,6 +58,7 @@ export function Dialog({
   children,
   footer,
   footerStart,
+  headerActions,
   icon,
   size = "default",
   className,
@@ -99,6 +101,7 @@ export function Dialog({
             <h2>{title}</h2>
             {description && <p>{description}</p>}
           </div>
+          {headerActions}
         </header>
         <div className="yomni-dialog-body">{children}</div>
         {(footer || footerStart) && (
@@ -106,7 +109,9 @@ export function Dialog({
             {footerStart && (
               <div className="yomni-dialog-footer-start">{footerStart}</div>
             )}
-            {footer && <div className="yomni-dialog-footer-actions">{footer}</div>}
+            {footer && (
+              <div className="yomni-dialog-footer-actions">{footer}</div>
+            )}
           </footer>
         )}
       </section>
@@ -179,6 +184,7 @@ export function Dialog({
                         <RDialog.Description>{description}</RDialog.Description>
                       )}
                     </div>
+                    {headerActions}
                     <Tooltip content={locale === "en" ? "Close" : "关闭"}>
                       <RDialog.Close
                         className="yomni-dialog-close"
@@ -197,7 +203,9 @@ export function Dialog({
                         </div>
                       )}
                       {footer && (
-                        <div className="yomni-dialog-footer-actions">{footer}</div>
+                        <div className="yomni-dialog-footer-actions">
+                          {footer}
+                        </div>
                       )}
                     </footer>
                   )}
@@ -266,6 +274,8 @@ export function DialogInset({
   className?: string;
 }) {
   return (
-    <section className={cx("yomni-dialog-inset", className)}>{children}</section>
+    <section className={cx("yomni-dialog-inset", className)}>
+      {children}
+    </section>
   );
 }

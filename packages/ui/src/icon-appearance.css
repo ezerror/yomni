@@ -74,3 +74,257 @@
   height: 26px;
   min-height: 26px;
 }
+
+.yomni-folder-preview {
+  display: flex;
+  position: relative;
+  flex-direction: column;
+  justify-content: center;
+  text-align: center;
+  align-items: center;
+  isolation: isolate;
+  overflow: hidden;
+  min-height: 302px;
+  background:
+    radial-gradient(
+      ellipse at 50% 39%,
+      color-mix(in srgb, var(--folder) 19%, transparent),
+      transparent 65%
+    ),
+    var(--yomni-soft);
+  border-right: 1px solid var(--yomni-line);
+}
+.yomni-folder-preview:before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(circle, var(--yomni-line) 0.7px, transparent 1px)
+    center/14px 14px;
+  mask-image: radial-gradient(ellipse, black, transparent 81%);
+}
+.yomni-folder-preview h3 {
+  font-size: 19px;
+  margin: 7px 0 3px;
+  max-width: 85%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.yomni-folder-preview p {
+  font-size: 12px;
+  color: var(--yomni-muted);
+}
+.yomni-folder-art {
+  width: 182px;
+  height: 157px;
+  display: grid;
+  place-items: center;
+  position: relative;
+}
+.yomni-folder-orbits,
+.yomni-folder-back,
+.yomni-folder-orbits i {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.yomni-folder-orbits {
+  transform: rotate(-24deg);
+  pointer-events: none;
+}
+.yomni-folder-orbits i {
+  border: 1px solid color-mix(in srgb, var(--folder) 18%, transparent);
+  border-radius: 50%;
+}
+.yomni-folder-orbits i:nth-child(2) {
+  scale: 1.25 1.15;
+  border-style: dashed;
+  animation: yomni-folder-orbit 64s linear infinite;
+}
+.yomni-folder-orbits i:nth-child(3) {
+  scale: 1.52 1.34;
+  opacity: 0.42;
+}
+.yomni-folder-folio {
+  height: 110px;
+  width: 142px;
+  position: relative;
+  color: var(--folder);
+  animation: yomni-folder-float 6s ease-in-out infinite;
+  transition: color 0.35s;
+  filter: drop-shadow(
+    0 13px 15px color-mix(in srgb, currentColor 30%, transparent)
+  );
+}
+.yomni-folder-leaf,
+.yomni-folder-front {
+  position: absolute;
+  border-radius: 9px;
+  transition:
+    transform 0.6s cubic-bezier(0.2, 0.78, 0.3, 1),
+    background 0.4s;
+}
+.yomni-folder-leaf {
+  top: 21%;
+  left: 15%;
+  height: 62%;
+  width: 70%;
+  background: linear-gradient(140deg, #fff, #f2f0fa);
+  transform: rotate(4deg);
+  box-shadow: 0 1px 3px #0003;
+  padding: 12px;
+}
+.yomni-folder-leaf.under {
+  transform: rotate(-8deg) translate(-4px, -4px);
+  opacity: 0.83;
+}
+.yomni-folder-leaf i {
+  display: block;
+  width: 65%;
+  height: 3px;
+  background: color-mix(in srgb, currentColor 22%, #eee);
+  border-radius: 3px;
+  margin-bottom: 6px;
+}
+.yomni-folder-leaf i:first-child {
+  width: 30%;
+  background: currentColor;
+  opacity: 0.58;
+}
+.yomni-folder-front {
+  inset: 38% 3% 5%;
+  display: grid;
+  place-items: center;
+  border-radius: 8px 10px 14px 14px;
+  background:
+    linear-gradient(160deg, #ffffff4a, transparent 61%, #0000000e),
+    color-mix(in srgb, currentColor 83%, transparent);
+  box-shadow:
+    0 1px 1px #0002,
+    inset 0 1px 1px #ffffff9e,
+    inset 0 0 1px #ffffff80;
+  transform: perspective(180px) rotateX(-13deg);
+  transform-origin: bottom;
+  backdrop-filter: blur(5px);
+}
+.yomni-folder-front svg {
+  width: 32px;
+  height: 32px;
+  color: white !important;
+  filter: drop-shadow(0 1px 2px #0001);
+}
+.yomni-folder-art:hover .yomni-folder-front {
+  transform: perspective(180px) rotateX(-35deg);
+}
+.yomni-folder-art:hover .yomni-folder-leaf {
+  transform: translateY(-22px) rotate(10deg);
+}
+.yomni-folder-art:hover .yomni-folder-leaf.under {
+  transform: translate(-6px, -16px) rotate(-13deg);
+}
+
+@keyframes yomni-folder-orbit {
+  to {
+    rotate: 360deg;
+  }
+}
+@keyframes yomni-folder-float {
+  0%,
+  100% {
+    transform: translateY(2px) rotate(-4deg);
+  }
+  50% {
+    transform: translateY(-5px) rotate(-2deg);
+  }
+}
+.yomni-folder-preview p {
+  margin: 0;
+}
+.yomni-folder-preview h3 {
+  color: var(--yomni-ink);
+}
+.yomni-appearance-shortcuts {
+  display: grid;
+  gap: 15px;
+  min-width: 0;
+}
+.yomni-appearance-shortcuts > div > span {
+  display: block;
+  font-size: 12px;
+  margin-bottom: 7px;
+}
+.yomni-appearance-shortcuts > div > div {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.yomni-appearance-shortcuts .yomni-icon-button.yomni-button[type] {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--yomni-line);
+  border-radius: 8px;
+}
+.yomni-appearance-shortcuts button[aria-pressed="true"] {
+  background: var(--yomni-ui-hover);
+}
+.yomni-appearance-shortcuts
+  .yomni-icon-button.yomni-color-choice.yomni-button[type] {
+  color: white;
+  background: var(--sw);
+  border-radius: 50%;
+  height: 22px;
+  width: 22px;
+  min-width: 22px;
+  min-height: 22px;
+  margin: 2px;
+}
+.yomni-appearance-shortcuts
+  .yomni-icon-button.yomni-color-choice[aria-pressed="true"] {
+  box-shadow:
+    0 0 0 2px var(--yomni-page),
+    0 0 0 3px var(--sw);
+}
+.yomni-appearance-shortcuts button:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .yomni-folder-art * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+[data-motion="reduced"] .yomni-folder-art * {
+  animation: none !important;
+  transition: none !important;
+}
+
+.yomni-dialog
+  .yomni-appearance-shortcuts
+  .yomni-icon-button.yomni-button[type]::before {
+  border-radius: 8px;
+  border-color: var(--yomni-line);
+}
+.yomni-dialog
+  .yomni-appearance-shortcuts
+  .yomni-color-choice.yomni-button[type]::before {
+  content: none;
+}
+.yomni-dialog
+  .yomni-appearance-shortcuts
+  .yomni-color-choice.yomni-button[type] {
+  border-radius: 50%;
+  corner-shape: round;
+  --button-height: 23px;
+  min-width: 23px;
+}
+.yomni-dialog
+  .yomni-appearance-shortcuts
+  .yomni-color-choice.yomni-button[type][aria-pressed="true"] {
+  box-shadow:
+    0 0 0 2px var(--yomni-page),
+    0 0 0 3px var(--sw);
+}

@@ -76,14 +76,20 @@
   padding: 0;
   gap: 0;
   border-right: 1px solid var(--yomni-settings-divider);
-  background: linear-gradient(155deg,color-mix(in srgb,var(--yomni-accent) 10%,transparent), transparent 45%), color-mix(
-    in srgb,
-    var(--yomni-ink) 2.2%,
-    var(
-      --navigation-sidebar-surface,
-      var(--yomni-theme-sidebar, var(--yomni-page))
-    )
-  );
+  background:
+    linear-gradient(
+      155deg,
+      color-mix(in srgb, var(--yomni-accent) 10%, transparent),
+      transparent 45%
+    ),
+    color-mix(
+      in srgb,
+      var(--yomni-ink) 2.2%,
+      var(
+        --navigation-sidebar-surface,
+        var(--yomni-theme-sidebar, var(--yomni-page))
+      )
+    );
 }
 .settings-nav-header {
   flex: none;
@@ -212,4 +218,32 @@
 }
 .desktop-settings-ui .tool-approval-form {
   border-top: 1px solid var(--yomni-settings-divider, var(--yomni-line));
+}
+
+.desktop-settings-ui .settings-nav-header {
+  padding: 20px 16px 13px;
+}
+.desktop-settings-ui .settings-nav-title {
+  font-size: 22px;
+  padding: 3px 8px 16px;
+}
+.desktop-settings-ui .settings-nav .yomni-animated-sidebar-item {
+  border-radius: 9px;
+  min-height: 34px;
+}
+.desktop-settings-ui .settings-nav .yomni-animated-sidebar-group {
+  margin-bottom: 13px;
+}
+.desktop-settings-ui
+  > .yomni-settings-workspace
+  .yomni-settings-workspace-content {
+  border-radius: 16px 0 0 16px;
+  background: var(--yomni-page);
+}
+.desktop-settings-ui
+  .settings-content
+  .yomni-settings-panel-preferences
+  > .yomni-settings-panel-body {
+  background: color-mix(in srgb, var(--yomni-ink) 2.7%, var(--yomni-page));
+  border-radius: 15px;
 }

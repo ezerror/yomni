@@ -1,4 +1,12 @@
-import {useThemeSweep} from "@yomni/ui";
+import {
+  useThemeSweep,
+  Tide,
+  Tabs,
+  TabsList,
+  TabsTrigger,
+  useUiReducedMotion,
+} from "@yomni/ui";
+import { Check } from "@yomni/ui/icons";
 import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
 
 import { observePluginChanges } from "@yomni/plugin-sdk/application-clients";
@@ -6,7 +14,7 @@ import { readPluginCatalog } from "./catalog";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { TypographySettings } from "@yomni/ui/appearance-settings";
-import { Button, Select } from "@yomni/ui/primitives";
+import { Button, Select, Switch } from "@yomni/ui/primitives";
 import { ColorPicker } from "@yomni/ui/color-picker";
 import {
   Form,
@@ -131,29 +139,31 @@ export function ThemeSettings(): React.JSX.Element {
       unsubscribe();
     };
   }, []);
-  const sweep=useThemeSweep();
+  const sweep = useThemeSweep();
   const update = (patch: Partial<ThemePreferences>) => {
     const next = { ...readThemePreferences(), ...patch };
     setPreferences(next);
     saveThemePreferences(next, platform);
   };
   const choose = (mode: "light" | "dark", id: string) => {
-    const change = () => update({
-      ...(mode === "light"
-        ? {
-            lightThemeId: id,
-            lightAppearance: undefined,
-            lightAccent: undefined,
-            lightRadiusOverride: undefined,
-          }
-        : {
-            darkThemeId: id,
-            darkAppearance: undefined,
-            darkAccent: undefined,
-            darkRadiusOverride: undefined,
-          }),
-    });
-    if (mode===resolvedThemeMode(preferences.mode)) sweep(change); else change();
+    const change = () =>
+      update({
+        ...(mode === "light"
+          ? {
+              lightThemeId: id,
+              lightAppearance: undefined,
+              lightAccent: undefined,
+              lightRadiusOverride: undefined,
+            }
+          : {
+              darkThemeId: id,
+              darkAppearance: undefined,
+              darkAccent: undefined,
+              darkRadiusOverride: undefined,
+            }),
+      });
+    if (mode === resolvedThemeMode(preferences.mode)) sweep(change);
+    else change();
   };
   const catalog: ThemeEntry[] = [
     ...builtins.map((entry) =>
@@ -183,6 +193,15 @@ export function ThemeSettings(): React.JSX.Element {
   const activeMode = resolvedThemeMode(preferences.mode);
   const accent = pluginThemeSnapshot(preferences).accent;
   const appearance = themeAppearance(preferences);
+  const reduced = useUiReducedMotion();
+  const setLook = (patch: Partial<typeof appearance>) => {
+    const next = { ...appearance, ...patch };
+    update(
+      activeMode === "light"
+        ? { lightAppearance: next }
+        : { darkAppearance: next },
+    );
+  };
   const colors = pluginThemeSnapshot(preferences).colors;
   const hasColorChanges =
     Object.keys(
@@ -225,22 +244,57 @@ export function ThemeSettings(): React.JSX.Element {
       }
     >
       <SettingsColumns columns={1} className="theme-settings-stack">
+        <div
+          className="theme-mode-grid"
+          role="group"
+          aria-label={label("显示模式", "Mode")}
+        >
+          {(["light", "dark", "system"] as const).map((mode) => (
+            <Button
+              key={mode}
+              variant="quiet"
+              aria-pressed={preferences.mode === mode}
+              onClick={() => {
+                if (mode !== preferences.mode) sweep(() => update({ mode }));
+              }}
+            >
+              <span className="theme-mode-view" data-mode={mode}>
+                <i />
+                <span>
+                  <i />
+                  <i />
+                  <Tide live ribbon />
+                </span>
+              </span>
+              <span>
+                {t("theme.mode." + mode)}
+                {preferences.mode === mode && <Check size={14} />}
+              </span>
+            </Button>
+          ))}
+        </div>
         <SettingsPanel title={label("主题", "Theme")} variant="preferences">
           <Form>
-            <FormItem variant="inline" label={label("显示模式", "Mode")}>
-              <Select
-                label={label("显示模式", "Mode")}
-                width="compact"
-                value={preferences.mode}
-                options={[
-                  { value: "system", label: t("theme.mode.system") },
-                  { value: "light", label: t("theme.mode.light") },
-                  { value: "dark", label: t("theme.mode.dark") },
-                ]}
-                onValueChange={(value) =>
-                  sweep(()=>update({ mode: value as ThemePreferences["mode"] }))
+            <FormItem variant="inline" label={label("界面密度", "Density")}>
+              <Tabs
+                size="small"
+                variant="segment"
+                value={appearance.density}
+                onValueChange={(v) =>
+                  setLook({
+                    density: v === "compact" ? "compact" : "comfortable",
+                  })
                 }
-              />
+              >
+                <TabsList aria-label={label("界面密度", "Density")}>
+                  <TabsTrigger value="compact">
+                    {label("紧凑", "Compact")}
+                  </TabsTrigger>
+                  <TabsTrigger value="comfortable">
+                    {label("标准", "Standard")}
+                  </TabsTrigger>
+                </TabsList>
+              </Tabs>
             </FormItem>
             {(["light", "dark"] as const).map((mode) => {
               const selected = selectedThemeId(preferences, mode);
@@ -321,6 +375,79 @@ export function ThemeSettings(): React.JSX.Element {
           </Form>
         </SettingsPanel>
         <SettingsPanel
+          title={label("动效", "Motion")}
+          variant="preferences"
+          className="theme-motion-panel"
+        >
+          <div className="theme-sweep-demo">
+            <Tide live ribbon />
+            <strong>Liquid Glass · Sweep</strong>
+            <Button
+              size="small"
+              disabled={reduced}
+              onClick={() =>
+                sweep(() =>
+                  update({ mode: activeMode === "dark" ? "light" : "dark" }),
+                )
+              }
+            >
+              {activeMode === "dark"
+                ? label("切换至浅色", "Switch to light")
+                : label("切换至深色", "Switch to dark")}
+            </Button>
+          </div>
+          <Form>
+            <FormItem
+              variant="inline"
+              label={label("动画速度", "Motion speed")}
+            >
+              <Tabs
+                variant="segment"
+                size="small"
+                value={String(appearance.motionSpeed)}
+                onValueChange={(v) => setLook({ motionSpeed: Number(v) })}
+              >
+                <TabsList aria-label={label("动画速度", "Motion speed")}>
+                  {[0.5, 1, 2].map((speed, i) => (
+                    <TabsTrigger key={speed} value={String(speed)}>
+                      {
+                        [
+                          label("舒缓", "Slow"),
+                          label("标准", "Standard"),
+                          label("轻快", "Fast"),
+                        ][i]
+                      }
+                    </TabsTrigger>
+                  ))}
+                </TabsList>
+              </Tabs>
+            </FormItem>
+            <FormItem
+              variant="inline"
+              label={label("持续流动", "Animate waves")}
+            >
+              <Switch
+                label={label("持续流动", "Animate waves")}
+                checked={appearance.waveMotion !== false}
+                disabled={reduced}
+                onCheckedChange={(waveMotion) => setLook({ waveMotion })}
+              />
+            </FormItem>
+            <FormItem
+              variant="inline"
+              label={label("减少动态效果", "Reduce motion")}
+            >
+              <Switch
+                label={label("减少动态效果", "Reduce motion")}
+                checked={appearance.motion === "reduced"}
+                onCheckedChange={(v) =>
+                  setLook({ motion: v ? "reduced" : "system" })
+                }
+              />
+            </FormItem>
+          </Form>
+        </SettingsPanel>
+        <SettingsPanel
           title={label("颜色", "Colors")}
           variant="preferences"
           className="theme-colors-panel"
@@ -351,17 +478,47 @@ export function ThemeSettings(): React.JSX.Element {
         >
           <Form>
             <FormItem variant="inline" label={label("强调色", "Accent")}>
-              <ColorPicker
-                label={label("强调色", "Accent")}
-                value={accent}
-                onChange={(value) =>
-                  update(
-                    activeMode === "light"
-                      ? { lightAccent: value }
-                      : { darkAccent: value },
-                  )
-                }
-              />
+              <div className="theme-fast-accents">
+                {["#8286f8", "#42b99e", "#da9243", "#df77ac", "#5996eb"].map(
+                  (color, i) => (
+                    <Button
+                      key={color}
+                      style={{ backgroundColor: color }}
+                      aria-label={
+                        [
+                          label("鸢尾", "Iris"),
+                          label("松绿", "Mint"),
+                          label("琥珀", "Amber"),
+                          label("蔷薇", "Rose"),
+                          label("海蓝", "Ocean"),
+                        ][i]
+                      }
+                      variant="quiet"
+                      aria-pressed={accent.toLowerCase() === color}
+                      onClick={() =>
+                        update(
+                          activeMode === "light"
+                            ? { lightAccent: color }
+                            : { darkAccent: color },
+                        )
+                      }
+                    >
+                      {accent.toLowerCase() === color && <Check size={14} />}
+                    </Button>
+                  ),
+                )}
+                <ColorPicker
+                  label={label("强调色", "Accent")}
+                  value={accent}
+                  onChange={(value) =>
+                    update(
+                      activeMode === "light"
+                        ? { lightAccent: value }
+                        : { darkAccent: value },
+                    )
+                  }
+                />
+              </div>
             </FormItem>
             <FormItem variant="inline" label={label("背景色", "Background")}>
               <ColorPicker

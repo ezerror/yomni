@@ -2,15 +2,15 @@ import { Fragment, useId, useLayoutEffect, useRef, useState } from "react";
 import type { Project, ProjectDetailsPatch } from "@yomni/contracts";
 import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
 import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
-import { ApplicationContribution } from "@yomni/ui-runtime";
+import { useApplicationContributions } from "@yomni/ui-runtime";
+import { Tabs, TabsList, TabsTrigger } from "@yomni/ui";
 import { useTranslation } from "react-i18next";
 import { Button, Input } from "@yomni/ui/primitives";
 import { Dialog, DialogNotice } from "@yomni/ui/dialog";
-import { Folder, Server } from "@yomni/ui/icons";
 import {
-  AppearanceIcon,
   defaultIconAppearance,
-  IconAppearancePicker,
+  FolderPreview,
+  AppearanceShortcuts,
 } from "@yomni/ui/icon-appearance";
 import { SshProjectLocation } from "./SshProjectLocation";
 import {
@@ -57,7 +57,14 @@ export function ProjectSettingsDialog({
     !busy &&
     validProjectName(name) &&
     (renamed || appearanceChanged || relocated);
-  const fallback = remote ? <Server size={18} /> : <Folder size={18} />;
+  const [tab, setTab] = useState("basic");
+  const tools = useApplicationContributions({
+    slot: "yomni.app-projects.local-settings",
+    context: { projectId: project.id },
+    active: !remote,
+  });
+  const hasTools = !remote && tools.items.length > 0;
+  const selected = tab === "tools" && !hasTools ? "basic" : tab;
 
   useLayoutEffect(() => {
     const timer = requestAnimationFrame(() => {
@@ -118,7 +125,7 @@ export function ProjectSettingsDialog({
     <Dialog
       open
       size="form"
-      className="project-settings-dialog project-flow-dialog"
+      className="project-settings-dialog project-flow-dialog project-studio yomni-dialog-studio"
       title={text("settings")}
       onOpenChange={(open) => {
         if (!open && !pending.current) close();
@@ -141,90 +148,102 @@ export function ProjectSettingsDialog({
         </>
       }
     >
-      <form
-        id={formId}
-        onSubmit={(event) => {
-          event.preventDefault();
-          void save();
-        }}
-      >
-        <div className="project-settings-row">
-          <label id={`${nameId}-label`} htmlFor={nameId}>
-            {text("name")}
-          </label>
-          <Input
-            id={nameId}
-            ref={input}
-            label={text("name")}
-            aria-labelledby={`${nameId}-label`}
-            hideLabel
-            value={name}
-            maxLength={80}
-            disabled={busy}
-            onChange={setName}
-          />
-        </div>
-        <div className="project-settings-row">
-          <span>{text("appearanceLabel")}</span>
-          <div className="project-settings-value">
-            <span className="project-settings-icon" aria-hidden="true">
-              <AppearanceIcon
-                value={appearance}
-                fallback={fallback}
-                size={18}
-              />
-            </span>
-            <IconAppearancePicker
-              value={appearance}
-              onChange={setAppearance}
-              label={text("changeAppearanceLabel")}
-              triggerText={text("changeAppearance")}
-              fallback={fallback}
-              disabled={busy}
-            />
-          </div>
-        </div>
-        {!remote && (
-          <div className="project-settings-location">
-            <div className="project-settings-row">
-              <span>{text("workingDirectory")}</span>
-              <div className="project-settings-value">
-                <span className="project-settings-path">
-                  {(path ?? project.path)
-                    .split(/(?<=[\\/])/)
-                    .map((part, index) => (
-                      <Fragment key={index}>
-                        <wbr />
-                        {part}
-                      </Fragment>
-                    ))}
-                </span>
-                <Button
-                  size="small"
-                  disabled={busy}
-                  onClick={() => void chooseFolder()}
-                >
-                  {text("chooseAgain")}
-                </Button>
-              </div>
-            </div>
-            {relocated && <DialogNotice>{text("relocateNotice")}</DialogNotice>}
-          </div>
-        )}
-        {error && <DialogNotice tone="error">{text(error)}</DialogNotice>}
-      </form>
-      {!remote && (
-        <ApplicationContribution
-          slot="yomni.app-projects.local-settings"
-          context={{ projectId: project.id }}
-          ownerProps={{
-            locale: i18n.resolvedLanguage ?? i18n.language,
-            disabled: busy,
-            pickDirectory,
-          }}
+      <Tabs value={selected} variant="underline" onValueChange={setTab}>
+        <TabsList aria-label={text("settings")}>
+          <TabsTrigger value="basic">{text("basic")}</TabsTrigger>
+          <TabsTrigger value="directory">
+            {text("workingDirectory")}
+          </TabsTrigger>
+          {hasTools && (
+            <TabsTrigger value="tools">{text("extensions")}</TabsTrigger>
+          )}
+        </TabsList>
+      </Tabs>
+      <div className="project-studio-body">
+        <FolderPreview
+          name={name.trim() || text("untitled")}
+          caption={text(remote ? "remote" : "local")}
+          value={appearance}
         />
-      )}
-      {remote && <SshProjectLocation uri={project.path} disabled={busy} />}
+        <div className="project-studio-fields">
+          <form
+            id={formId}
+            onSubmit={(event) => {
+              event.preventDefault();
+              void save();
+            }}
+          >
+            <div hidden={selected !== "basic"}>
+              <div className="project-settings-row">
+                <label id={`${nameId}-label`} htmlFor={nameId}>
+                  {text("name")}
+                </label>
+                <Input
+                  id={nameId}
+                  ref={input}
+                  label={text("name")}
+                  aria-labelledby={`${nameId}-label`}
+                  hideLabel
+                  value={name}
+                  maxLength={80}
+                  disabled={busy}
+                  onChange={setName}
+                />
+              </div>
+              <AppearanceShortcuts
+                label={text("changeAppearanceLabel")}
+                locale={i18n.language}
+                value={appearance}
+                onChange={setAppearance}
+                disabled={busy}
+              />
+            </div>
+            {!remote && selected === "directory" && (
+              <div className="project-settings-location">
+                <div className="project-settings-row">
+                  <span>{text("workingDirectory")}</span>
+                  <div className="project-settings-value">
+                    <span className="project-settings-path">
+                      {(path ?? project.path)
+                        .split(/(?<=[\\/])/)
+                        .map((part, index) => (
+                          <Fragment key={index}>
+                            <wbr />
+                            {part}
+                          </Fragment>
+                        ))}
+                    </span>
+                    <Button
+                      size="small"
+                      disabled={busy}
+                      onClick={() => void chooseFolder()}
+                    >
+                      {text("chooseAgain")}
+                    </Button>
+                  </div>
+                </div>
+                {relocated && (
+                  <DialogNotice>{text("relocateNotice")}</DialogNotice>
+                )}
+              </div>
+            )}
+            {error && <DialogNotice tone="error">{text(error)}</DialogNotice>}
+          </form>
+          {hasTools && (
+            <div hidden={selected !== "tools"}>
+              {tools.render(tools.items, {
+                projectId: project.id,
+                locale: i18n.resolvedLanguage ?? i18n.language,
+                disabled: busy,
+                pickDirectory,
+              })}
+            </div>
+          )}
+          {remote && selected === "directory" && (
+            <SshProjectLocation uri={project.path} disabled={busy} />
+          )}
+        </div>
+      </div>
     </Dialog>
   );
 }

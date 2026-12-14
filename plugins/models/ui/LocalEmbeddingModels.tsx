@@ -2,10 +2,10 @@ import type { LocalEmbeddingsClient } from "@yomni/plugin-sdk/local-embeddings";
 
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Cpu, Search } from "@yomni/ui/icons";
-import { Button, Input } from "@yomni/ui/primitives";
+import { Cpu, Search, Download, Check } from "@yomni/ui/icons";
+import { Button, Input, IconButton, Switch } from "@yomni/ui/primitives";
 import { DialogNotice } from "@yomni/ui/dialog";
-import { ModelCard } from "@yomni/ui/model-card";
+import { Tooltip } from "@yomni/ui/tooltip";
 
 export type LocalEmbeddingModel = Awaited<
   ReturnType<LocalEmbeddingsClient["list"]>
@@ -49,13 +49,16 @@ export function LocalEmbeddingModels({
       maximumFractionDigits: gigabytes >= 1 ? 1 : 0,
     }).format(gigabytes >= 1 ? gigabytes : model.sizeBytes / 1_000_000);
   };
+  const zh = i18n.language.startsWith("zh");
   return (
     <section
       className="service-model-section local-embedding-models"
       aria-label={t("embeddingModels.localModels")}
     >
       <header className="service-section-heading">
-        <h3>{t("embeddingModels.models")}</h3>
+        <h3>
+          {t("embeddingModels.models")} <small>{visible.length}</small>
+        </h3>
       </header>
       <div className="service-model-toolbar">
         <Input
@@ -77,45 +80,64 @@ export function LocalEmbeddingModels({
         </Button>
       </div>
       {error && <DialogNotice tone="error">{error}</DialogNotice>}
-      <div className="service-model-list">
-        {visible.map((model) => (
-          <ModelCard
-            key={model.id}
-            id={model.id}
-            density="compact"
-            title={model.id}
-            subtitle={[
-              sizeLabel(model),
-              model.dimension
-                ? t("embeddingModels.dimensions", { count: model.dimension })
-                : "",
-              t(
-                model.installing
-                  ? "embeddingModels.downloading"
-                  : model.installed
-                    ? "embeddingModels.downloaded"
-                    : "embeddingModels.notDownloaded",
-              ),
-            ]
-              .filter(Boolean)
-              .join(" · ")}
-            icon={<Cpu size={18} />}
-            enabled={model.enabled}
-            onEnabledChange={(enabled) => onToggle(model.id, enabled)}
-            disabled={busy.includes(model.id)}
-            enableDisabled={!model.installed || model.installing}
-            {...(!model.installed
-              ? {
-                  onDownload: () => onInstall(model.id),
-                  downloading: model.installing || busy.includes(model.id),
-                }
-              : {})}
-            labels={{
-              download: t("embeddingModels.download", { model: model.id }),
-              enabled: model.id,
-            }}
-          />
-        ))}
+      <div className="local-vector-list">
+        <div className="local-vector-row local-vector-labels">
+          <span>{zh ? "名称" : "Name"}</span>
+          <span>{zh ? "维度" : "Dimensions"}</span>
+          <span>{zh ? "大小" : "Size"}</span>
+          <span>{zh ? "本地" : "Local"}</span>
+        </div>
+        {visible.map((model) => {
+          const label = t("embeddingModels.download", { model: model.id }),
+            status = t(
+              model.installing
+                ? "embeddingModels.downloading"
+                : model.installed
+                  ? "embeddingModels.downloaded"
+                  : "embeddingModels.notDownloaded",
+            );
+          const pending = busy.includes(model.id);
+          return (
+            <div className="local-vector-row" key={model.id}>
+              <Tooltip content={model.id}>
+                <span>
+                  <Cpu size={16} />
+                  <strong>{model.id}</strong>
+                </span>
+              </Tooltip>
+              <span>{model.dimension ?? "—"}</span>
+              <span>{sizeLabel(model) || "—"}</span>
+              <div>
+                {model.installed ? (
+                  <Tooltip content={status}>
+                    <span className="local-installed" aria-label={status}>
+                      <Check size={15} />
+                    </span>
+                  </Tooltip>
+                ) : (
+                  <Tooltip content={model.installing ? status : label}>
+                    <IconButton
+                      size="small"
+                      variant="quiet"
+                      aria-label={label}
+                      loading={model.installing || pending}
+                      disabled={model.installing || pending}
+                      onClick={() => onInstall(model.id)}
+                    >
+                      {!model.installing && !pending && <Download size={14} />}
+                    </IconButton>
+                  </Tooltip>
+                )}
+                <Switch
+                  checked={model.enabled}
+                  disabled={pending || !model.installed || model.installing}
+                  label={model.id}
+                  onCheckedChange={(enabled) => onToggle(model.id, enabled)}
+                />
+              </div>
+            </div>
+          );
+        })}
         {!visible.length && (
           <div className="service-empty">
             {!loading && <p>{t("models.noCandidates")}</p>}

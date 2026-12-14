@@ -38,6 +38,17 @@ const monochrome = new Set<string>([
   assets.xai,
 ]);
 
+/** Canonical visual family for grouping the sign-in methods of the same provider. */
+export function modelBrandFamily(id: string) {
+  const asset = brands.find(([pattern]) => pattern.test(id))?.[1];
+  return (
+    (asset &&
+      Object.keys(assets).find(
+        (key) => assets[key as keyof typeof assets] === asset,
+      )) ||
+    id.toLowerCase()
+  );
+}
 export function ModelBrandIcon({
   model,
   size = 18,

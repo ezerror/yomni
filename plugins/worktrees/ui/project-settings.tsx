@@ -34,11 +34,13 @@ interface SlotApi {
 
 export default function ProjectWorktreeSettings({
   api,
+  projectId,
   locale,
   pickDirectory,
   disabled,
 }: {
   api: SlotApi;
+  projectId?: string;
   locale: string;
   pickDirectory(): Promise<string | undefined>;
   disabled: boolean;
@@ -58,13 +60,13 @@ export default function ProjectWorktreeSettings({
     try {
       const value = await command.execute<string | null>(
         "yomni.worktrees.root.read",
-        {},
+        { projectId },
       );
       if (!signal.aborted) setRoot(value);
     } catch {
       if (!signal.aborted) setError("loadError");
     }
-  }, []);
+  }, [projectId]);
   useEffect(() => {
     void load();
   }, [api.signal, load]);
@@ -96,7 +98,7 @@ export default function ProjectWorktreeSettings({
     perform("saveError", async () => {
       const value = await api.command.execute<string | null>(
         "yomni.worktrees.root.update",
-        { path },
+        { projectId, path },
       );
       if (!api.signal.aborted) {
         setRoot(value);

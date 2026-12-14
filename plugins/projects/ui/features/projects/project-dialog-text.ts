@@ -1,7 +1,12 @@
 import { useTranslation } from "react-i18next";
 
 const en = {
-  title: "Choose how to add a project",
+  title: "Add project",
+  basic: "General",
+  extensions: "Project tools",
+  untitled: "New project",
+  local: "Local project",
+  remote: "SSH project",
   create: "Create project",
   createDescription: "Create a new local project folder",
   import: "Add local folder",
@@ -87,7 +92,12 @@ const en = {
     "Could not load connections. Reopen this dialog and try again.",
 };
 const zh: Record<keyof typeof en, string> = {
-  title: "选择添加方式",
+  title: "添加项目",
+  basic: "基本信息",
+  extensions: "项目工具",
+  untitled: "新项目",
+  local: "本地项目",
+  remote: "SSH 项目",
   create: "创建项目",
   createDescription: "创建一个新的本地项目文件夹",
   import: "添加本地目录",

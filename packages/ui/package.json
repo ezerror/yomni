@@ -281,8 +281,8 @@
   "scripts": {
     "icons:build": "node scripts/build-file-icons.mjs",
     "build:brand-icons": "node scripts/build-model-brand-assets.mjs",
-    "build": "npm run build:brand-icons && node scripts/build-scrollbar-shadow-styles.mjs && tsc -p tsconfig.json && node scripts/build.mjs",
-    "typecheck": "tsc --noEmit",
+    "build": "npm run build:brand-icons && node scripts/build-scrollbar-shadow-styles.mjs && tsc -p tsconfig.glass.json && tsc -p tsconfig.json && node scripts/build.mjs",
+    "typecheck": "tsc --noEmit -p tsconfig.glass.json && tsc --noEmit",
     "check": "npm run typecheck && npm run build && node scripts/check.mjs && node scripts/check-file-icons.mjs && node scripts/check-icons.mjs",
     "prepack": "npm run build"
   },

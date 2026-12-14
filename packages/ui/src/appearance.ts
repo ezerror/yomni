@@ -148,6 +148,7 @@ export interface Appearance {
   density: "comfortable" | "compact";
   motion: "system" | "reduced";
   motionSpeed: number;
+  waveMotion?: boolean;
   motionIntensity: number;
   colors: Partial<Record<"background" | "surface" | "text" | "border", string>>;
   typography: Typography;
@@ -298,6 +299,7 @@ export function resolveAppearance(input: unknown = {}): Appearance {
     shadow: value.shadow === "none" ? "none" : "soft",
     density: value.density === "compact" ? "compact" : "comfortable",
     motionSpeed: number("motionSpeed", 0.5, 2),
+    ...(value.waveMotion === false ? { waveMotion: false } : {}),
     motionIntensity: number("motionIntensity", 0, 1),
     motion: value.motion === "reduced" ? "reduced" : "system",
     colors: Object.fromEntries(

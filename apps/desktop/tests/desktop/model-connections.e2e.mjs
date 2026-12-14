@@ -114,16 +114,18 @@ async function expectProviderAlignment() {
     return {
       workspace: rect(".settings-content"),
       heading: rect(".model-connections-v2 .yomni-settings-heading"),
-      search: rect(".model-connections-sidebar"),
+      search: rect(".connection-switcher"),
       page: rect(".model-connections-v2 > .yomni-settings-page"),
     };
   });
   const left = bounds.heading.x - bounds.workspace.x;
   const right = bounds.workspace.right - bounds.heading.right;
   assert.ok(Math.abs(left - right) <= 1, "Model settings stay centered");
+  assert.ok(
+    bounds.heading.width <= 980 && bounds.page.width >= bounds.heading.width,
+  );
+
   assert.ok(Math.abs(bounds.heading.x - bounds.search.x) <= 1);
-  assert.equal(bounds.page.width, 808);
-  assert.equal(bounds.heading.width, 768);
 }
 try {
   app = await electron.launch({
@@ -350,27 +352,44 @@ try {
     .locator(".settings-nav")
     .getByRole("button", { name: "模型", exact: true })
     .click();
-  await expect(page.locator(".model-overview-rows")).toContainText("DeepSeek");
+  const providerList = page.locator(
+    ".connection-switcher .yomni-tabs-underline",
+  );
+  const pickProvider = (name) =>
+    providerList.getByRole("tab", { name }).first().click();
+  await expect(providerList).toContainText("DeepSeek");
+  await pickProvider(/DeepSeek/);
   await capture("models-overview-light");
   const overview = page.locator(".model-overview");
-  const newChats = overview.getByRole("button", { name: "新对话", exact: true });
+  const newChats = overview.getByRole("button", {
+    name: "新对话",
+    exact: true,
+  });
   await expect(newChats).toContainText("DeepSeek Chat");
-  await overview.locator(".model-overview-row").filter({ hasText: "团队 API" }).click();
-  await expect(overview.locator(".model-overview-primary")).toContainText("team-chat");
+  await pickProvider(/团队 API/);
+  await expect(page.locator(".model-connection-detail")).toContainText(
+    "team-chat",
+  );
+
   await expect(newChats).toContainText("DeepSeek Chat");
   await newChats.click();
   const picker = page.locator(".yomni-model-picker:visible");
   await picker.getByText("team-chat", { exact: true }).first().click();
   await expect(picker).toBeHidden();
   await expect(newChats).toContainText("team-chat");
-  await overview.locator(".model-overview-row").filter({ hasText: "DeepSeek" }).first().click();
-  await overview.getByRole("button", { name: "设为默认" }).click();
+  await pickProvider(/DeepSeek/);
+  await expect(newChats).toContainText("team-chat");
+  await newChats.click();
+  await picker.getByText("DeepSeek Chat", { exact: true }).first().click();
+
   await expect(newChats).toContainText("DeepSeek Chat");
-  report.checks.push("Preview preserves the default until explicitly selected and the picker closes after switching");
-  await page.locator(".model-overview-item").filter({hasText:"DeepSeek"}).first().locator(".model-overview-edit").click();
-  await expect(page.locator(".model-connection-list")).toContainText(
-    "DeepSeek",
+  report.checks.push(
+    "Preview preserves the default until explicitly selected and the picker closes after switching",
   );
+
+  await expect(
+    page.locator(".connection-switcher .yomni-tabs-underline"),
+  ).toContainText("DeepSeek");
   await expect(page.locator(".model-connection-detail")).toContainText(
     "DeepSeek Chat",
   );
@@ -392,18 +411,11 @@ try {
       .evaluate((el) => getComputedStyle(el).textDecorationLine),
     "none",
   );
-  const signedOut = page
-    .locator(
-      '.yomni-model-connection-item[data-status="signed-out"] .yomni-model-connection-state',
-    )
-    .first();
-  await expect(signedOut).toBeVisible();
-  assert.notEqual(
-    await signedOut.evaluate((el) => getComputedStyle(el).backgroundColor),
-    "rgba(0, 0, 0, 0)",
-  );
-  const firstConnection = page.locator(".yomni-model-connection-item").first();
-  assert.ok((await firstConnection.boundingBox()).height <= 38);
+  await pickProvider(/ChatGPT/);
+  await expect(overview.locator('[data-status="signed-out"]')).toBeVisible();
+  await pickProvider(/DeepSeek/);
+  await expect(providerList.getByRole("tab").first()).toBeVisible();
+
   const addProvider = page.getByRole("button", {
     name: "新增供应商",
     exact: true,
@@ -434,28 +446,9 @@ try {
     page
       .locator(".yomni-settings-heading")
       .getByRole("button", { name: "新增供应商", exact: true }),
-  ).toHaveCount(0);
-  const headingBounds = await page
-    .locator(".model-connections-sidebar-heading")
-    .boundingBox();
-  const searchBounds = await page
-    .locator(".model-connections-sidebar > .yomni-field")
-    .boundingBox();
-  assert.ok(
-    (await addProvider.boundingBox()).y < searchBounds.y &&
-      searchBounds.y - headingBounds.y < 48,
-    "Add provider stays with search at the top of the sidebar",
-  );
-  assert.equal(
-    await page
-      .locator(".model-connection-list")
-      .evaluate((list) => list.scrollHeight > list.clientHeight + 1),
-    false,
-    "A short list fits without scrolling",
-  );
-  const originalProviderCount = await page
-    .locator(".model-connection-list > button")
-    .count();
+  ).toBeVisible();
+  const originalProviderCount = await providerList.getByRole("tab").count();
+
   async function reloadProviderSettings() {
     await page.reload();
     await expect(page.locator(".composer textarea")).toBeVisible({
@@ -468,10 +461,10 @@ try {
       .locator(".settings-nav")
       .getByRole("button", { name: "模型", exact: true })
       .click();
-    await page.locator(".model-overview-item").filter({hasText:"DeepSeek"}).first().locator(".model-overview-edit").click();
-    await expect(page.locator(".model-connection-list")).toContainText(
-      "DeepSeek",
-    );
+    await pickProvider(/DeepSeek/);
+    await expect(
+      page.locator(".connection-switcher .yomni-tabs-underline"),
+    ).toContainText("DeepSeek");
   }
   const overflowProfiles = [];
   for (let index = 0; index < 18; index++) {
@@ -486,42 +479,39 @@ try {
       }),
     );
   }
-  const providerList = page.locator(".model-connection-list");
+
   // External fixture writes use the normal initial load; UI edits refresh through their save handler.
   await reloadProviderSettings();
-  await expect(providerList.locator(":scope > button")).toHaveCount(
+  await expect(providerList.getByRole("tab")).toHaveCount(
     originalProviderCount + overflowProfiles.length,
   );
-  assert.ok(
-    await providerList.evaluate((el) => el.scrollHeight > el.clientHeight),
-    "Long supplier lists scroll inside the sidebar",
+  const rail = providerList.locator(".yomni-tabs-scroll");
+  expect(await rail.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(
+    true,
   );
-  const beforeScroll = await page.locator(".model-connections-sidebar-heading").boundingBox();
-  await providerList.evaluate((el) => {
-    el.scrollTop = el.scrollHeight;
-  });
+  await pickProvider(/ONNX/);
+  await expect(overview.locator(".model-overview-primary")).toContainText(
+    "ONNX",
+  );
+  await expect(page.locator(".local-embedding-models")).toBeVisible();
   await expect(addProvider).toBeInViewport();
-  assert.deepEqual(
-    await page.locator(".model-connections-sidebar-heading").boundingBox(),
-    beforeScroll,
-    "Scrolling suppliers does not move the add action or search",
-  );
-  await capture("supplier-sidebar-scroll-light");
+  await capture("provider-tabs-scroll-light");
+
   const providerSearch = page.getByRole("textbox", {
     name: "搜索供应商",
     exact: true,
   });
-  await expect(providerList.locator('[data-source="api"]')).toBeVisible();
-  await expect(providerList.locator('[data-source="account"]')).toBeVisible();
-  await expect(providerList.locator('[data-source="local"]')).toBeVisible();
+  await expect(providerList).toContainText("ChatGPT");
+  await expect(providerList).toContainText("ONNX");
+
   await providerSearch.fill("Ollama");
-  await expect(providerList.locator(":scope > button")).toHaveCount(1);
-  await expect(page.locator(".model-connection-detail-heading h2")).toHaveText(
+  await expect(providerList.getByRole("tab")).toHaveCount(1);
+  await expect(page.locator(".model-overview-identity h2")).toHaveText(
     "Ollama",
   );
   await providerSearch.fill("layout-no-matches");
-  await expect(providerList).toContainText("没有匹配的供应商");
-  await expect(page.locator(".model-connection-detail-heading")).toHaveCount(0);
+  await expect(page.locator(".model-connections-empty")).toBeVisible();
+  await expect(page.locator(".model-overview-identity")).toHaveCount(0);
   await expect(addProvider).toBeInViewport();
   await addProvider.click();
   await expect(
@@ -532,16 +522,12 @@ try {
   for (const profile of overflowProfiles)
     await call("modelOperations", "delete", { id: profile.id });
   await reloadProviderSettings();
-  await expect(providerList.locator(":scope > button")).toHaveCount(
+  await expect(providerList.getByRole("tab")).toHaveCount(
     originalProviderCount,
   );
-  await providerList.evaluate((el) => {
-    el.scrollTop = 0;
-  });
-  const purposeFilters = page.locator(".model-connections-filters");
-  await purposeFilters
-    .getByRole("button", { name: "向量", exact: true })
-    .click();
+
+  const purposeFilters = page.locator(".connection-filters");
+  await purposeFilters.getByRole("tab", { name: "向量", exact: true }).click();
   await expect(providerList).toContainText("OpenAI · 向量");
   await expect(providerList).not.toContainText("DeepSeek");
   await expect(page.locator(".model-connection-detail")).toContainText(
@@ -566,9 +552,7 @@ try {
   await expect(vectorEdit.getByLabel("显示名称", { exact: true })).toHaveValue(
     "Search embedding",
   );
-  await purposeFilters
-    .getByRole("button", { name: "对话", exact: true })
-    .click();
+  await purposeFilters.getByRole("tab", { name: "对话", exact: true }).click();
   await expect(
     page.getByRole("dialog", { name: "放弃未保存的更改？", exact: true }),
   ).toBeVisible();
@@ -600,8 +584,9 @@ try {
   ).not.toContainText("ChatGPT");
   await capture("embedding-directory-light");
   await embeddingDirectory
-    .locator(".model-provider-grid")
-    .getByRole("button", { name: /OpenAI.*API 密钥/ })
+    .locator(".model-featured")
+    .getByRole("button", { name: /OpenAI/ })
+
     .click();
   const newVector = page.getByRole("dialog");
   await newVector
@@ -627,7 +612,7 @@ try {
   assert.ok(addedVector?.hasApiKey);
   assert.deepEqual(addedVector.models, ["text-embedding-3-large"]);
   await call("modelOperations", "delete", { id: addedVector.id });
-  await providerList.getByRole("button", { name: /ONNX/ }).click();
+  await pickProvider(/ONNX/);
   await expect(page.locator(".local-embedding-models")).toBeVisible();
   await expect(
     page.getByRole("button", { name: "连接操作", exact: true }),
@@ -636,7 +621,7 @@ try {
   await reloadProviderSettings();
   await expect(addProvider).toBeVisible();
   report.checks.push(
-    "Compact supplier sidebar keeps add and search together through overflow and empty search; chat, remote embeddings and local ONNX share the workspace, preserve purpose, inline edits and dirty navigation",
+    "Provider tabs keeps add and search together through overflow and empty search; chat, remote embeddings and local ONNX share the workspace, preserve purpose, inline edits and dirty navigation",
   );
   await page.getByRole("button", { name: "连接操作", exact: true }).click();
   await capture("connection-actions-light");
@@ -645,11 +630,11 @@ try {
   await rename.getByLabel("连接名称", { exact: true }).fill("DeepSeek · 工作");
   await rename.getByRole("button", { name: "保存", exact: true }).click();
   await expect(rename).toHaveCount(0);
-  await expect(page.locator(".model-connection-detail-heading h2")).toHaveText(
+  await expect(page.locator(".model-overview-identity h2")).toHaveText(
     "DeepSeek · 工作",
   );
   await page
-    .locator(".model-connection-detail")
+    .locator(".model-overview")
     .getByRole("button", { name: /^连接设置/ })
     .click();
   const connectionDialog = page.getByRole("dialog", {
@@ -689,8 +674,8 @@ try {
   );
   for (const fixture of codingFixtures) {
     await page
-      .locator(".model-connection-list")
-      .getByRole("button", { name: new RegExp(fixture.name) })
+      .locator(".connection-switcher .yomni-tabs-underline")
+      .getByRole("tab", { name: new RegExp(fixture.name) })
       .click();
     await expect(
       page
@@ -737,8 +722,8 @@ try {
     "Segmented quota meters preserve remaining percentages, zero/full/low allowance, expired reset state and absent reset timestamps",
   );
   await page
-    .locator(".model-connection-list")
-    .getByRole("button", { name: /DeepSeek/ })
+    .locator(".connection-switcher .yomni-tabs-underline")
+    .getByRole("tab", { name: /DeepSeek/ })
     .click();
   await app.evaluate((_, id) => {
     globalThis.providerUsageFixtures[id] = {
@@ -772,7 +757,10 @@ try {
   report.checks.push(
     "DeepSeek balance and refresh error recovery; Kimi Code, GLM and OpenCode Go retain their separate allowance windows",
   );
-  await capture("connections-light", page.locator(".model-connections-layout"));
+  await capture(
+    "connections-light",
+    page.locator(".model-connections-v2 > .yomni-settings-page"),
+  );
   await page
     .getByRole("button", { name: "编辑模型", exact: true })
     .first()
@@ -880,8 +868,8 @@ try {
     .first()
     .click();
   await page
-    .locator(".model-connection-list")
-    .getByRole("button", { name: /Ollama/ })
+    .locator(".connection-switcher .yomni-tabs-underline")
+    .getByRole("tab", { name: /Ollama/ })
     .click();
   await expect(
     page.getByRole("dialog", { name: "放弃未保存的更改？" }),
@@ -909,8 +897,8 @@ try {
     "Model edit applies alias and budgets; dirty navigation prompts; save persists through public model service",
   );
   await page
-    .locator(".model-connection-list")
-    .getByRole("button", { name: /ChatGPT/ })
+    .locator(".connection-switcher .yomni-tabs-underline")
+    .getByRole("tab", { name: /ChatGPT/ })
     .click();
   await page.getByRole("button", { name: "编辑模型", exact: true }).click();
   const accountEdit = page.getByRole("region", {
@@ -943,8 +931,8 @@ try {
   );
   await capture("account-model-edited-light");
   await page
-    .locator(".model-connection-list")
-    .getByRole("button", { name: /DeepSeek/ })
+    .locator(".connection-switcher .yomni-tabs-underline")
+    .getByRole("tab", { name: /DeepSeek/ })
     .click();
   await page.getByRole("button", { name: "新增供应商", exact: true }).click();
   const directory = page.getByRole("dialog", {
@@ -984,20 +972,22 @@ try {
   await page.getByRole("checkbox", { name: /fixture/i }).check();
   await capture("cli-editor-light");
   await page.getByRole("dialog").getByRole("button", { name: /保存/ }).click();
-  await expect(page.locator(".model-connection-list")).toContainText("Codex");
+  await expect(
+    page.locator(".connection-switcher .yomni-tabs-underline"),
+  ).toContainText("Codex");
   report.checks.push(
     "Unified provider directory filters local services and chooses a real CLI adapter; fixture inspection and model save succeed",
   );
   await page
-    .locator(".model-connection-list")
-    .getByRole("button", { name: /Codex CLI/ })
+    .locator(".connection-switcher .yomni-tabs-underline")
+    .getByRole("tab", { name: /Codex CLI/ })
     .click();
   await expect(page.locator(".yomni-account-usage")).toContainText(
     "fixture@example.test",
   );
   await expect(page.locator(".yomni-account-usage")).toContainText("pro lite");
   await expect(
-    page.locator(".model-connection-detail").getByRole("button", {
+    overview.getByRole("button", {
       name: "执行引擎",
       exact: true,
     }),
@@ -1034,12 +1024,9 @@ try {
   ).toHaveCount(0);
   await call("appearance", "setMode", { mode: "dark" });
   await resizeNativeWorkbench(app, page, 920, 760);
-  const backToProviders = page.getByRole("button", {
-    name: "供应商",
-    exact: true,
-  });
-  await expect(backToProviders).toBeVisible();
-  await expect(page.locator(".model-connections-sidebar")).toBeHidden();
+  await expect(providerList).toBeVisible();
+  await expect(overview).toBeVisible();
+
   const quotaRows = page.locator(
     ".yomni-account-usage > .yomni-account-quota > .yomni-account-quota-row",
   );
@@ -1067,10 +1054,10 @@ try {
   );
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await capture("connections-dark-narrow");
-  await backToProviders.click();
+
   await page
-    .locator(".model-connection-list")
-    .getByRole("button", { name: /DeepSeek/ })
+    .locator(".connection-switcher .yomni-tabs-underline")
+    .getByRole("tab", { name: /DeepSeek/ })
     .click();
   await page
     .getByRole("button", { name: "编辑模型", exact: true })
@@ -1081,10 +1068,10 @@ try {
     .getByRole("button", { name: "编辑模型", exact: true })
     .first()
     .click();
-  await backToProviders.click();
+
   await page
-    .locator(".model-connection-list")
-    .getByRole("button", { name: /ChatGPT/ })
+    .locator(".connection-switcher .yomni-tabs-underline")
+    .getByRole("tab", { name: /ChatGPT/ })
     .click();
   await page.getByRole("button", { name: "编辑模型", exact: true }).click();
   await capture("account-model-edit-dark-narrow");
@@ -1094,11 +1081,11 @@ try {
     .click();
   assert.equal(
     await page
-      .locator(".model-connections-layout")
+      .locator(".model-connections-v2")
       .evaluate((el) => el.scrollWidth > el.clientWidth + 1),
     false,
   );
-  await backToProviders.click();
+
   await page.getByRole("button", { name: "新增供应商", exact: true }).click();
   await capture("provider-directory-dark-narrow");
   assert.equal(
@@ -1299,22 +1286,22 @@ try {
   } else {
     await modelsPage.click();
   }
-  await page.locator(".model-overview-item").filter({hasText:"DeepSeek"}).first().locator(".model-overview-edit").click();
+  await pickProvider(/DeepSeek/);
   await expect(
     page
-      .locator(".model-connections-filters")
-      .getByRole("button", { name: "Embeddings", exact: true }),
+      .locator(".connection-filters")
+      .getByRole("tab", { name: "Embedding", exact: true }),
   ).toBeVisible();
   await page
-    .locator(".model-connection-list")
-    .getByRole("button", { name: /DeepSeek/ })
+    .locator(".connection-switcher .yomni-tabs-underline")
+    .getByRole("tab", { name: /DeepSeek/ })
     .click();
-  await expect(page.locator(".model-connection-detail-heading")).toContainText(
+  await expect(page.locator(".model-overview-identity")).toContainText(
     "DeepSeek",
   );
   await capture(
     "connections-english-dark",
-    page.locator(".model-connections-layout"),
+    page.locator(".model-connections-v2 > .yomni-settings-page"),
   );
   assert.deepEqual(report.errors, []);
   report.checks.push("English settings and zero renderer errors");
@@ -1333,9 +1320,8 @@ try {
       .locator(".settings-nav")
       .getByRole("button", { name: "模型", exact: true })
       .click();
-    await page
-      .locator(".model-overview-item").filter({hasText:"Codex CLI"}).locator(".model-overview-edit")
-      .click();
+    await pickProvider(/Codex CLI/);
+
     await app.evaluate(({ BrowserWindow }) => {
       const window = BrowserWindow.getAllWindows().find(
         (item) =>

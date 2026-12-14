@@ -3,14 +3,7 @@ import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-cont
 import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
 import { Button, Input } from "@yomni/ui/primitives";
 import { Dialog, DialogNotice } from "@yomni/ui/dialog";
-import {
-  ArrowLeft,
-  GitFork,
-  FolderOpen,
-  FolderPlus,
-  Plus,
-  Server,
-} from "@yomni/ui/icons";
+import { GitFork, FolderOpen, FolderPlus, Server } from "@yomni/ui/icons";
 import { SshProjectForm } from "./SshProjectForm";
 import {
   useProjectDialogText,
@@ -23,7 +16,12 @@ import {
 } from "./project-dialog-validation";
 import { Progress } from "@yomni/ui/tasks";
 import { useProjectClone } from "./useProjectClone";
-import { defaultIconAppearance } from "@yomni/ui/icon-appearance";
+import {
+  defaultIconAppearance,
+  FolderPreview,
+  AppearanceShortcuts,
+} from "@yomni/ui/icon-appearance";
+import { Tabs, TabsList, TabsTrigger } from "@yomni/ui";
 import { ProjectIdentityField } from "./ProjectIdentityField";
 import "./project-dialogs.css";
 
@@ -38,7 +36,7 @@ export function ProjectCreateDialog({
   const platform = useApplicationPlatform();
   const services = useApplicationServices();
   const text = useProjectDialogText();
-  const [kind, setKind] = useState<ProjectKind | null>(null);
+  const [kind, setKind] = useState<ProjectKind>("create");
   const [appearance, setAppearance] = useState({ ...defaultIconAppearance });
   const [createName, setCreateName] = useState("");
   const [importName, setImportName] = useState("");
@@ -50,7 +48,7 @@ export function ProjectCreateDialog({
   const nameInput = useRef<HTMLInputElement>(null);
   const formId = useId();
   useLayoutEffect(() => {
-    if (!kind || kind === "ssh") return;
+    if (kind === "ssh") return;
     const timer = requestAnimationFrame(() => {
       let active = document.activeElement;
       while (active?.shadowRoot?.activeElement)
@@ -91,7 +89,6 @@ export function ProjectCreateDialog({
             ).slice(0, 80),
           );
         setFolder(path);
-        if (!kind) setKind("import");
       }
     } catch (cause) {
       console.warn("Project folder picker failed", cause);
@@ -152,7 +149,8 @@ export function ProjectCreateDialog({
     clone: GitFork,
     ssh: Server,
   };
-  const Icon = kind ? icons[kind] : Plus;
+  const preview =
+    kind === "clone" ? clone.name : kind === "import" ? importName : createName;
   return (
     <SshProjectForm
       active={kind === "ssh"}
@@ -167,224 +165,224 @@ export function ProjectCreateDialog({
           <Dialog
             open
             size="form"
-            title={text(kind ?? "title")}
-            icon={<Icon size={16} />}
+            title={text("title")}
             className={
-              kind === "ssh"
-                ? "project-create-dialog project-flow-dialog ssh-connections-dialog"
-                : `project-create-dialog project-flow-dialog${!kind ? " project-method-dialog" : ""}`
+              "project-create-dialog project-flow-dialog project-studio yomni-dialog-studio" +
+              (kind === "ssh" ? " ssh-connections-dialog" : "")
             }
             onOpenChange={(open) => {
               if (!open && (!working || clone.running)) close();
             }}
-            footerStart={
-              kind && (
-                <Button
-                  variant="ghost"
-                  className="project-dialog-back"
-                  disabled={working}
-                  onClick={() => {
-                    setKind(null);
-                    setError("");
-                  }}
-                >
-                  <ArrowLeft size={14} />
-                  {text("back")}
-                </Button>
-              )
-            }
             footer={
-              kind ? (
-                <>
-                  <Button
-                    disabled={working && !clone.running}
-                    onClick={
-                      clone.running
-                        ? () => {
-                            void clone.cancel();
-                          }
-                        : close
-                    }
-                  >
-                    {text(clone.running ? "cloneCancel" : "cancel")}
-                  </Button>
-                  {kind === "ssh" ? (
-                    footer
-                  ) : kind === "clone" ? (
-                    clone.running ? (
-                      <Button variant="primary" onClick={close}>
-                        {text("cloneBackground")}
-                      </Button>
-                    ) : (
-                      <Button
-                        variant="primary"
-                        type="submit"
-                        form={formId}
-                        loading={clone.busy}
-                        disabled={
-                          clone.busy ||
-                          !clone.repository.trim() ||
-                          !clone.parent.trim() ||
-                          !validProjectName(clone.name)
+              <>
+                <Button
+                  disabled={working && !clone.running}
+                  onClick={
+                    clone.running
+                      ? () => {
+                          void clone.cancel();
                         }
-                      >
-                        {text("cloneAction")}
-                      </Button>
-                    )
+                      : close
+                  }
+                >
+                  {text(clone.running ? "cloneCancel" : "cancel")}
+                </Button>
+                {kind === "ssh" ? (
+                  footer
+                ) : kind === "clone" ? (
+                  clone.running ? (
+                    <Button variant="primary" onClick={close}>
+                      {text("cloneBackground")}
+                    </Button>
                   ) : (
                     <Button
                       variant="primary"
                       type="submit"
                       form={formId}
-                      loading={busy}
+                      loading={clone.busy}
                       disabled={
-                        working ||
-                        !validProjectName(
-                          kind === "create" ? createName : importName,
-                        ) ||
-                        !(kind === "create" ? parent : folder).trim()
+                        clone.busy ||
+                        !clone.repository.trim() ||
+                        !clone.parent.trim() ||
+                        !validProjectName(clone.name)
                       }
                     >
-                      {text(
-                        kind === "create" ? "createAction" : "importAction",
-                      )}
+                      {text("cloneAction")}
                     </Button>
-                  )}
-                </>
-              ) : undefined
+                  )
+                ) : (
+                  <Button
+                    variant="primary"
+                    type="submit"
+                    form={formId}
+                    loading={busy}
+                    disabled={
+                      working ||
+                      !validProjectName(
+                        kind === "create" ? createName : importName,
+                      ) ||
+                      !(kind === "create" ? parent : folder).trim()
+                    }
+                  >
+                    {text(kind === "create" ? "createAction" : "importAction")}
+                  </Button>
+                )}
+              </>
             }
           >
-            {!kind ? (
-              <div className="project-type-options">
+            <Tabs
+              value={kind}
+              variant="underline"
+              onValueChange={(v) => {
+                setKind(v as ProjectKind);
+                setError("");
+              }}
+            >
+              <TabsList aria-label={text("title")}>
                 {(["create", "import", "clone", "ssh"] as const).map(
                   (value) => {
                     const TypeIcon = icons[value];
                     return (
-                      <Button
+                      <TabsTrigger
+                        value={value}
                         key={value}
-                        aria-label={text(value)}
                         className="project-type-option"
-                        variant="ghost"
                         disabled={working}
-                        onClick={() => {
-                          if (value === "import" && !folder)
-                            void pick("import");
-                          else setKind(value);
-                          setError("");
-                        }}
                       >
-                        <TypeIcon size={19} />
-                        <span className="project-method-label">
-                          <strong>{text(value)}</strong>
-                        </span>
-                      </Button>
+                        <TypeIcon size={15} />
+                        {text(value)}
+                      </TabsTrigger>
                     );
                   },
                 )}
+              </TabsList>
+            </Tabs>
+            <div className="project-studio-body" data-remote={kind === "ssh"}>
+              {kind !== "ssh" && (
+                <FolderPreview
+                  name={preview.trim() || text("untitled")}
+                  value={appearance}
+                  caption={kind === "clone" ? "Git" : text("local")}
+                />
+              )}
+              <div className="project-studio-fields" key={kind}>
+                {kind === "ssh" ? (
+                  body
+                ) : kind === "clone" ? (
+                  <form
+                    id={formId}
+                    className="project-dialog-form"
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      void clone.start();
+                    }}
+                  >
+                    <Input
+                      ref={nameInput}
+                      label={text("repository")}
+                      value={clone.repository}
+                      disabled={clone.busy}
+                      onChange={clone.changeRepository}
+                      placeholder="https://github.com/owner/repository.git"
+                    />
+                    <ProjectIdentityField
+                      label={text("folderName")}
+                      value={clone.name}
+                      appearance={appearance}
+                      onAppearanceChange={setAppearance}
+                      disabled={clone.busy}
+                      onChange={clone.changeName}
+                    />
+                    <div className="project-folder-field">
+                      <Input
+                        label={text("location")}
+                        value={clone.parent}
+                        disabled={clone.busy}
+                        onChange={clone.changeParent}
+                      />
+                      <Button
+                        disabled={clone.busy}
+                        onClick={() => {
+                          void clone.pick();
+                        }}
+                      >
+                        <FolderOpen size={14} />
+                        {text("choose")}
+                      </Button>
+                    </div>
+                    {clone.running && (
+                      <Progress
+                        completed={clone.task?.progress?.completed ?? 0}
+                        total={clone.task?.progress?.total}
+                        message={
+                          clone.task?.progress?.message ?? text("cloning")
+                        }
+                      />
+                    )}
+                    {clone.error && (
+                      <DialogNotice tone="error">
+                        {text(clone.error)}
+                      </DialogNotice>
+                    )}
+                  </form>
+                ) : (
+                  <form
+                    id={formId}
+                    className="project-dialog-form"
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      void submit();
+                    }}
+                  >
+                    <ProjectIdentityField
+                      ref={nameInput}
+                      label={text("name")}
+                      value={kind === "create" ? createName : importName}
+                      appearance={appearance}
+                      onAppearanceChange={setAppearance}
+                      disabled={working}
+                      onChange={(value) => {
+                        if (kind === "create") setCreateName(value);
+                        else setImportName(value);
+                        setError("");
+                      }}
+                    />
+                    <div className="project-folder-field">
+                      <Input
+                        label={text(kind === "create" ? "location" : "folder")}
+                        value={kind === "create" ? parent : folder}
+                        disabled={working}
+                        onChange={(value) => {
+                          if (kind === "create") setParent(value);
+                          else setFolder(value);
+                          setError("");
+                        }}
+                      />
+                      <Button
+                        disabled={working}
+                        onClick={() => {
+                          void pick();
+                        }}
+                      >
+                        <FolderOpen size={14} />
+                        {text("choose")}
+                      </Button>
+                    </div>
+                    {error && (
+                      <DialogNotice tone="error">{text(error)}</DialogNotice>
+                    )}
+                  </form>
+                )}
+                {kind !== "ssh" && (
+                  <AppearanceShortcuts
+                    label={text("appearance")}
+                    value={appearance}
+                    onChange={setAppearance}
+                    disabled={working}
+                  />
+                )}
               </div>
-            ) : kind === "ssh" ? (
-              body
-            ) : kind === "clone" ? (
-              <form
-                id={formId}
-                className="project-dialog-form"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  void clone.start();
-                }}
-              >
-                <Input
-                  ref={nameInput}
-                  label={text("repository")}
-                  value={clone.repository}
-                  disabled={clone.busy}
-                  onChange={clone.changeRepository}
-                  placeholder="https://github.com/owner/repository.git"
-                />
-                <ProjectIdentityField
-                  label={text("folderName")}
-                  value={clone.name}
-                  appearance={appearance}
-                  onAppearanceChange={setAppearance}
-                  disabled={clone.busy}
-                  onChange={clone.changeName}
-                />
-                <div className="project-folder-field">
-                  <Input
-                    label={text("location")}
-                    value={clone.parent}
-                    disabled={clone.busy}
-                    onChange={clone.changeParent}
-                  />
-                  <Button
-                    disabled={clone.busy}
-                    onClick={() => {
-                      void clone.pick();
-                    }}
-                  >
-                    <FolderOpen size={14} />
-                    {text("choose")}
-                  </Button>
-                </div>
-                {clone.running && (
-                  <Progress
-                    completed={clone.task?.progress?.completed ?? 0}
-                    total={clone.task?.progress?.total}
-                    message={clone.task?.progress?.message ?? text("cloning")}
-                  />
-                )}
-                {clone.error && (
-                  <DialogNotice tone="error">{text(clone.error)}</DialogNotice>
-                )}
-              </form>
-            ) : (
-              <form
-                id={formId}
-                className="project-dialog-form"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  void submit();
-                }}
-              >
-                <ProjectIdentityField
-                  ref={nameInput}
-                  label={text("name")}
-                  value={kind === "create" ? createName : importName}
-                  appearance={appearance}
-                  onAppearanceChange={setAppearance}
-                  disabled={working}
-                  onChange={(value) => {
-                    if (kind === "create") setCreateName(value);
-                    else setImportName(value);
-                    setError("");
-                  }}
-                />
-                <div className="project-folder-field">
-                  <Input
-                    label={text(kind === "create" ? "location" : "folder")}
-                    value={kind === "create" ? parent : folder}
-                    disabled={working}
-                    onChange={(value) => {
-                      if (kind === "create") setParent(value);
-                      else setFolder(value);
-                      setError("");
-                    }}
-                  />
-                  <Button
-                    disabled={working}
-                    onClick={() => {
-                      void pick();
-                    }}
-                  >
-                    <FolderOpen size={14} />
-                    {text("choose")}
-                  </Button>
-                </div>
-                {error && (
-                  <DialogNotice tone="error">{text(error)}</DialogNotice>
-                )}
-              </form>
-            )}
+            </div>
           </Dialog>
         );
       }}

@@ -135,11 +135,15 @@ export const activate: PluginModule["activate"] = async (host) => {
   const allocationRoot = (root: string, context: ToolContext) => () =>
     roots.forWorkspace(context.projectId, root, context.signal);
   const projectSetting = (input: unknown, context: ToolContext) => {
-    if (!context.projectId) throw new WorktreeRootUnavailable();
-    const { path } = input as { path?: string | null };
+    // A project settings dialog can be mounted inside an unscoped workspace.
+    const { path, projectId } = input as { path?: string | null; projectId?: string };
+    if (context.projectId && projectId && context.projectId !== projectId)
+      throw new WorktreeRootUnavailable();
+    const id = context.projectId ?? projectId;
+    if (!id) throw new WorktreeRootUnavailable();
     return path === undefined
-      ? roots.setting(context.projectId, context.signal)
-      : roots.update(context.projectId, path, context.signal);
+      ? roots.setting(id, context.signal)
+      : roots.update(id, path, context.signal);
   };
   const execute = async (
     action: string,

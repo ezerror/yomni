@@ -5,6 +5,7 @@ import { BarChart3, ArrowUpRight } from "lucide-react";
 import { History, RefreshCw } from "./icons.js";
 import { ModelButton } from "./model-controls.js";
 import { Tooltip } from "./tooltip.js";
+import { Dialog } from "./dialog.js";
 
 function resetLabel(timestamp: number | undefined, now: number, zh: boolean) {
   if (!timestamp) return "—";
@@ -143,26 +144,33 @@ export function AccountUsage({
   busy,
   onRefresh,
   resetCredits,
+  compact = false,
   locale = "en",
 }: {
+  compact?: boolean;
   status?: ModelAccountStatus | undefined;
+
   connected: boolean;
   busy?: boolean | undefined;
   onRefresh(): void;
-  resetCredits?: {
-    label: string;
-    expiresAt(date: string): string;
-    cardExpiresAt?(date: string): string;
-    cardGrantedAt?(date: string): string;
-    noExpiry?: string;
-    missingDetails?(count: number): string;
-    action?: import("react").ReactNode;
-    feedback?: import("react").ReactNode;
-  } | undefined;
+  resetCredits?:
+    | {
+        label: string;
+        expiresAt(date: string): string;
+        cardExpiresAt?(date: string): string;
+        cardGrantedAt?(date: string): string;
+        noExpiry?: string;
+        missingDetails?(count: number): string;
+        action?: import("react").ReactNode;
+        feedback?: import("react").ReactNode;
+      }
+    | undefined;
   locale?: "en" | "zh";
 }) {
   const zh = locale === "zh";
+  const [showCards, setShowCards] = useState(false);
   const [now, setNow] = useState(Date.now());
+
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 60000);
     return () => clearInterval(timer);
@@ -175,12 +183,35 @@ export function AccountUsage({
   );
   const resetSummary = status?.resetCredits;
   const resetCards = resetSummary?.cards ?? [];
-  const missingResetCards = Math.max(0, (resetSummary?.availableCount ?? 0) - resetCards.length);
+  const missingResetCards = Math.max(
+    0,
+    (resetSummary?.availableCount ?? 0) - resetCards.length,
+  );
   const formatResetDate = (date: number) =>
     new Intl.DateTimeFormat(zh ? "zh-CN" : "en", {
       dateStyle: "medium",
       timeStyle: "short",
     }).format(date);
+  const cardList = resetCredits && resetCards.length > 0 && (
+    <ul className="yomni-account-reset-card-list">
+      {resetCards.map(({ expiresAt, grantedAt }, index) => (
+        <li key={index}>
+          <span>
+            {expiresAt === null
+              ? (resetCredits.noExpiry ?? (zh ? "无到期时间" : "No expiry"))
+              : (resetCredits.cardExpiresAt ?? resetCredits.expiresAt)(
+                  formatResetDate(expiresAt),
+                )}
+          </span>
+          {grantedAt && resetCredits.cardGrantedAt && (
+            <small>
+              {resetCredits.cardGrantedAt(formatResetDate(grantedAt))}
+            </small>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
   return (
     <section
       className="yomni-account-usage"
@@ -274,30 +305,43 @@ export function AccountUsage({
             <>
               <div className="yomni-account-reset-credits-row">
                 <div>
-                  <span>{resetCredits.label}</span>{" "}
-                  <strong>{resetSummary.availableCount}</strong>
+                  {compact && resetCards.length ? (
+                    <ModelButton
+                      variant="quiet"
+                      size="small"
+                      onClick={() => setShowCards(true)}
+                    >
+                      {resetCredits.label} · {resetSummary.availableCount} ›
+                    </ModelButton>
+                  ) : (
+                    <>
+                      {resetCredits.label}{" "}
+                      <strong>{resetSummary.availableCount}</strong>
+                    </>
+                  )}
                   {resetCards.length === 0 && resetSummary.nextExpiresAt && (
-                    <small>{resetCredits.expiresAt(formatResetDate(resetSummary.nextExpiresAt))}</small>
+                    <small>
+                      {resetCredits.expiresAt(
+                        formatResetDate(resetSummary.nextExpiresAt),
+                      )}
+                    </small>
                   )}
                 </div>
                 {resetCredits.action}
               </div>
-              {resetCards.length > 0 && (
-                <ul className="yomni-account-reset-card-list">
-                  {resetCards.map(({ expiresAt, grantedAt }, index) => (
-                    <li key={index}>
-                      <span>
-                        {expiresAt === null
-                          ? (resetCredits.noExpiry ?? (zh ? "无到期时间" : "No expiry"))
-                          : (resetCredits.cardExpiresAt ?? resetCredits.expiresAt)(formatResetDate(expiresAt))}
-                      </span>
-                      {grantedAt && resetCredits.cardGrantedAt && (
-                        <small>{resetCredits.cardGrantedAt(formatResetDate(grantedAt))}</small>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              )}
+              {compact
+                ? showCards &&
+                  cardList && (
+                    <Dialog
+                      open
+                      title={resetCredits.label}
+                      onOpenChange={setShowCards}
+                      size="compact"
+                    >
+                      {cardList}
+                    </Dialog>
+                  )
+                : cardList}
               {missingResetCards > 0 && resetCredits.missingDetails && (
                 <small className="yomni-account-reset-missing">
                   {resetCredits.missingDetails(missingResetCards)}

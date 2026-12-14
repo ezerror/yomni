@@ -180,17 +180,6 @@
     translate: 0 -2px;
   }
 }
-:root[data-yomni-sweep]::view-transition-old(root),
-:root[data-yomni-sweep]::view-transition-new(root) {
-  animation: none;
-  mix-blend-mode: normal;
-}
-:root[data-yomni-sweep]::view-transition-old(root) {
-  z-index: 0;
-}
-:root[data-yomni-sweep]::view-transition-new(root) {
-  z-index: 1;
-}
 
 .yomni-panel-dock-launcher.yomni-quick-tools {
   display: grid;
@@ -475,4 +464,25 @@ button:hover .yomni-folder-flap {
   .yomni-shortcut-order .yomni-icon-button:active svg {
     transform: scale(0.85);
   }
+}
+
+.yomni-ribbon {
+  --ribbon-from: color-mix(in srgb, var(--yomni-accent) 68%, #9e98ff);
+  --ribbon-to: color-mix(in srgb, var(--yomni-accent) 37%, #ef9dc2);
+  opacity: 0.8;
+  stroke-width: 0.91;
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 9%,
+    #000 92%,
+    transparent
+  );
+}
+.yomni-ribbon path {
+  transition: none;
+}
+
+.yomni-dialog-overlay:has(.yomni-dialog-studio) {
+  backdrop-filter: blur(6px) saturate(0.85);
 }

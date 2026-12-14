@@ -10,28 +10,16 @@ import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
 import { Tide } from "@yomni/ui";
 import { ModelSelector } from "@yomni/ui/model-selector";
 import { Tooltip } from "@yomni/ui/tooltip";
+import type { LocalEmbeddingControls } from "./LocalEmbeddingModels";
 import type { ModelSettingsNavigation } from "./settings-navigation";
 import type { useConnectionProbes } from "./use-connection-probes";
-import { Button, IconButton, Select } from "@yomni/ui/primitives";
+import { Button } from "@yomni/ui/primitives";
 import { DialogNotice } from "@yomni/ui/dialog";
-import {
-  Check,
-  ChevronRight,
-  RefreshCw,
-  Cpu,
-  Settings2,
-} from "@yomni/ui/icons";
+import { RefreshCw, Cpu } from "@yomni/ui/icons";
 import { ModelBrandIcon } from "@yomni/ui/model-brand-icon";
 import { useModelCatalogCopy } from "./model-catalog-copy";
 import { connectionState, type ConnectionRow } from "./connection-rows";
 import "./model-overview.css";
-
-function profileKey(profile: ModelProfile) {
-  const connection = profile.connection;
-  if (connection?.kind === "account") return "account:" + connection.accountId;
-  if (connection?.kind === "agent") return "cli:" + connection.instanceId;
-  return "api:" + profile.id;
-}
 
 function choice(
   profile: ModelProfile,
@@ -51,23 +39,25 @@ export function ModelOverview({
   onCurrentModelChange,
   probes,
   profiles,
-  rows,
+  row,
+  local,
+  actions,
+  usageRef,
   loading,
-  onOpen,
-  onAdd,
 }: ModelSettingsNavigation & {
   probes: ReturnType<typeof useConnectionProbes>;
   profiles: readonly ModelProfile[];
-  rows: readonly ConnectionRow[];
+  row: ConnectionRow;
+  local: LocalEmbeddingControls;
+  actions: React.ReactNode;
+  usageRef: (el: HTMLDivElement | null) => void;
   loading: boolean;
-  onOpen: (key: string) => void;
-  onAdd: () => void;
 }) {
   const { t, i18n } = useTranslation("core");
   const zh = i18n.language.startsWith("zh");
   const copy = useModelCatalogCopy();
   const { models } = useApplicationServices();
-  const [picked, setPicked] = useState("");
+
   const [saved, setSaved] = useState<ModelSelection | null>();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -94,7 +84,7 @@ export function ModelOverview({
     setFailed(false);
     try {
       await models.setDefault(value);
-      setPicked("");
+
       setSaved(value);
     } catch {
       setFailed(true);
@@ -114,12 +104,15 @@ export function ModelOverview({
     primary.models.includes(saved.model)
       ? saved
       : choice(primary));
-  const profile = available.find((p) => profileKey(p) === picked) ?? primary;
-  const selected =
-    profile && (profile === primary ? defaultChoice : choice(profile));
-  const label = selected && modelLabel(profile, selected.model);
-  const row = profile && rows.find((item) => item.key === profileKey(profile));
-  const result = row && probes.results[row.key];
+  const result = probes.results[row.key];
+  const installed = local.models.filter((m) => m.installed);
+  const bytes = installed.reduce((total, m) => total + (m.sizeBytes ?? 0), 0);
+  const gb = bytes >= 1e9;
+  const size = new Intl.NumberFormat(i18n.language, {
+    style: "unit",
+    unit: gb ? "gigabyte" : "megabyte",
+    maximumFractionDigits: 1,
+  }).format(bytes / (gb ? 1e9 : 1e6));
   const currentProfile = available.find(
     (p) =>
       p.id === currentModel?.profileId && p.models.includes(currentModel.model),
@@ -233,22 +226,7 @@ export function ModelOverview({
       : efforts.map((id) => ({ value: id, label: t("model.reasoning." + id) }));
   const pending = loading || saved === undefined;
   const currentLabel = zh ? "当前会话" : "Current conversation";
-  function editButton(item: ConnectionRow, icon: React.ReactNode) {
-    const title = (zh ? "连接设置 · " : "Connection settings · ") + item.name;
-    return (
-      <Tooltip content={title}>
-        <IconButton
-          aria-label={title}
-          className="model-overview-edit"
-          size="small"
-          variant="quiet"
-          onClick={() => onOpen(item.key)}
-        >
-          {icon}
-        </IconButton>
-      </Tooltip>
-    );
-  }
+
   const newChatsLabel = zh ? "新对话" : "New chats";
   const reasoningLabel = zh ? "推理强度" : "Reasoning";
   return (
@@ -264,86 +242,78 @@ export function ModelOverview({
         </DialogNotice>
       )}
       <div className="model-overview-cards">
-        <div className="model-overview-primary yomni-workspace-heading">
-          <Tide live />
+        <div
+          className="model-overview-primary yomni-workspace-heading"
+          data-kind={row.kind}
+        >
+          <Tide live ribbon />
           <div className="model-overview-identity">
             <span className="model-connection-emblem">
-              {profile ? (
-                <ModelBrandIcon
-                  model={profile.providerId ?? profile.name}
-                  size={42}
-                />
+              {row.kind === "local" ? (
+                <Cpu size={30} />
               ) : (
-                <Cpu size={36} />
+                <ModelBrandIcon model={row.brand} size={33} />
               )}
             </span>
-            <div>
+            <div className="model-identity-label">
+              <h2>{row.name}</h2>
               <div>
-                {profile?.name ?? newChatsLabel} {row && state(row)}
+                {copy(row.category)} {state(row)}
               </div>
-              <h2>
-                {label ?? (pending ? "…" : zh ? "选择模型" : "Choose a model")}
-              </h2>
-              {row && (
-                <span>
-                  {copy(row.category)}
-                  {typeof result === "number" ? " · " + result + " ms" : ""}
-                </span>
-              )}
             </div>
+            {actions}
           </div>
-          <footer>
-            <div>
-              {row && probes.eligible(row) && (
+          <div className="model-usage-slot" ref={usageRef} />
+          {row.kind === "local" ? (
+            <div className="model-storage-summary">
+              <div>
+                <span>
+                  {zh ? "已下载" : "Downloaded"} {installed.length} /{" "}
+                  {local.models.length}
+                </span>
+                <strong>
+                  {installed.every((m) => m.sizeBytes) ? size : "—"}
+                </strong>
+              </div>
+              <div className="model-storage-track">
+                {local.models.map((m) => (
+                  <i key={m.id} data-installed={m.installed} />
+                ))}
+              </div>
+              <span>
+                {local.loading
+                  ? zh
+                    ? "正在加载…"
+                    : "Loading…"
+                  : (zh ? "已启用 " : "Enabled ") + row.count}
+              </span>
+            </div>
+          ) : (
+            <footer className="model-overview-status">
+              <span>
+                {row.count}{" "}
+                {zh ? "个模型" : row.count === 1 ? "model" : "models"}
+              </span>
+              {typeof result === "number" && <span>{result} ms</span>}
+              {probes.eligible(row) && (
                 <Button
                   size="small"
                   variant="outline"
                   disabled={pending || result === "testing"}
-                  onClick={() => void probes.test(row, selected?.model)}
+                  onClick={() => void probes.test(row)}
                 >
                   <RefreshCw size={14} />
                   {result === "testing"
                     ? zh
                       ? "测试中…"
                       : "Testing…"
-                    : result === "error"
-                      ? zh
-                        ? "重试"
-                        : "Retry"
-                      : zh
-                        ? "测试连接"
-                        : "Test connection"}
+                    : zh
+                      ? "测试连接"
+                      : "Test connection"}
                 </Button>
               )}
-              {row ? (
-                editButton(row, <Settings2 size={14} />)
-              ) : (
-                <Button
-                  size="small"
-                  variant="outline"
-                  disabled={pending}
-                  onClick={onAdd}
-                >
-                  {zh ? "添加连接" : "Add connection"}
-                </Button>
-              )}
-            </div>
-            {selected &&
-              (profile === primary ? (
-                <span>
-                  <Check size={14} />
-                  {zh ? "默认模型" : "Default model"}
-                </span>
-              ) : (
-                <Button
-                  size="small"
-                  disabled={busy || pending}
-                  onClick={() => void update(selected)}
-                >
-                  {zh ? "设为默认" : "Set as default"}
-                </Button>
-              ))}
-          </footer>
+            </footer>
+          )}
         </div>
         <section className="model-overview-options">
           <h3>{zh ? "模型选择" : "Model selection"}</h3>
@@ -352,100 +322,66 @@ export function ModelOverview({
           <div>
             <span>{reasoningLabel}</span>
             {active && options.length > 1 ? (
-              <Select
-                label={reasoningLabel}
-                width="compact"
-                disabled={busy || pending || reasoningLocked}
-                value={
-                  cli ? (active.cliReasoning ?? "") : active.reasoningEffort
-                }
-                options={options}
-                onValueChange={(id) => {
-                  if (cli) {
-                    const { cliReasoning, ...rest } = active;
-                    changeEffort(id ? { ...rest, cliReasoning: id } : rest);
-                  } else {
-                    const effort = efforts.find((e) => e === id);
-                    if (effort)
-                      changeEffort({ ...active, reasoningEffort: effort });
+              <div
+                className="model-effort"
+                role="group"
+                aria-label={reasoningLabel}
+              >
+                <span>
+                  {
+                    options.find(
+                      (o) =>
+                        o.value ===
+                        (cli
+                          ? (active.cliReasoning ?? "")
+                          : active.reasoningEffort),
+                    )?.label
                   }
-                }}
-              />
+                </span>
+                {options.map((option, i) => (
+                  <Tooltip key={option.value} content={option.label}>
+                    <Button
+                      variant="quiet"
+                      aria-label={option.label}
+                      aria-pressed={
+                        option.value ===
+                        (cli
+                          ? (active.cliReasoning ?? "")
+                          : active.reasoningEffort)
+                      }
+                      disabled={busy || pending || reasoningLocked}
+                      onClick={() => {
+                        const id = option.value;
+                        if (cli) {
+                          const { cliReasoning, ...rest } = active;
+                          changeEffort(
+                            id ? { ...rest, cliReasoning: id } : rest,
+                          );
+                        } else {
+                          const effort = efforts.find((e) => e === id);
+                          if (effort)
+                            changeEffort({
+                              ...active,
+                              reasoningEffort: effort,
+                            });
+                        }
+                      }}
+                    >
+                      <i
+                        style={{
+                          height:
+                            4 + Math.round((i * 14) / (options.length - 1)),
+                        }}
+                      />
+                    </Button>
+                  </Tooltip>
+                ))}
+              </div>
             ) : (
               <span>{options[0]?.label ?? "—"}</span>
             )}
           </div>
         </section>
-      </div>
-      <header>
-        <h3>{zh ? "已配置的连接" : "Configured connections"}</h3>
-        <span>
-          {
-            rows.filter((item) =>
-              available.some((p) => profileKey(p) === item.key),
-            ).length
-          }{" "}
-          / {rows.length} {zh ? "可选" : "selectable"}
-        </span>
-      </header>
-      <div className="model-overview-rows">
-        {rows.map((item) => {
-          const match = profiles.find((p) => profileKey(p) === item.key);
-          const preview = available.some((p) => profileKey(p) === item.key);
-          const elapsed = probes.results[item.key];
-          return (
-            <div
-              key={item.key}
-              className="model-overview-item"
-              data-active={item === row || undefined}
-            >
-              <Button
-                type="button"
-                variant="ghost"
-                className="model-overview-row"
-                aria-pressed={preview ? item === row : undefined}
-                onClick={() =>
-                  preview ? setPicked(item.key) : onOpen(item.key)
-                }
-              >
-                <span>
-                  {item.kind === "local" ? (
-                    <Cpu size={20} />
-                  ) : (
-                    <ModelBrandIcon model={item.brand} size={22} />
-                  )}
-                  <strong>{item.name}</strong>
-                </span>
-                <span>
-                  {item === row
-                    ? label
-                    : item.purpose === "embedding"
-                      ? t("embeddingModels.title", {
-                          defaultValue: zh ? "向量模型" : "Embedding models",
-                        })
-                      : match
-                        ? modelLabel(
-                            match,
-                            match.defaultModel || match.models[0] || "—",
-                          )
-                        : "—"}
-                </span>
-                <span>{copy(item.category)}</span>
-                {state(item)}
-                <span>
-                  {typeof elapsed === "number"
-                    ? elapsed + " ms"
-                    : elapsed === "error"
-                      ? "—"
-                      : item.count +
-                        " " +
-                        (zh ? "个模型" : item.count === 1 ? "model" : "models")}
-                </span>
-              </Button>
-              {editButton(item, <ChevronRight size={14} />)}
-            </div>
-          );
-        })}
       </div>
     </section>
   );

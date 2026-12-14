@@ -35,14 +35,16 @@ export const ProjectIdentityField = forwardRef<
   const { i18n } = useTranslation("core");
   return (
     <div className="project-identity-field">
-      <IconAppearancePicker
-        value={appearance}
-        onChange={onAppearanceChange}
-        label={text("appearance")}
-        locale={i18n.resolvedLanguage ?? i18n.language}
-        disabled={disabled}
-        fallback={remote ? <Server size={18} /> : <Folder size={18} />}
-      />
+      {remote && (
+        <IconAppearancePicker
+          value={appearance}
+          onChange={onAppearanceChange}
+          label={text("appearance")}
+          locale={i18n.resolvedLanguage ?? i18n.language}
+          disabled={disabled}
+          fallback={remote ? <Server size={18} /> : <Folder size={18} />}
+        />
+      )}
       <Input
         ref={ref}
         label={label ?? text("name")}

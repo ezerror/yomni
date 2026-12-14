@@ -80,6 +80,8 @@ async function capture(name) {
         viewport: [innerWidth, innerHeight],
         column: columnStyle && {
           width: Number.parseFloat(columnStyle.width),
+          collection: column.matches(".yomni-workbench-collection"),
+          connections: !!column.closest(".model-overview-page"),
           leftInset: Number.parseFloat(columnStyle.paddingInlineStart),
           rightInset: Number.parseFloat(columnStyle.paddingInlineEnd),
         },
@@ -112,10 +114,11 @@ async function capture(name) {
       };
     });
   expect(measurements.overflow, name).toEqual([]);
-  expect(measurements.column, name).toMatchObject({
-    leftInset: 20,
-    rightInset: 20,
-  });
+  const inset = measurements.column.collection
+    ? Math.min(32, Math.max(16, measurements.viewport[0] * 0.03))
+    : 20;
+  expect(measurements.column.leftInset, name).toBeCloseTo(inset, 1);
+  expect(measurements.column.rightInset, name).toBeCloseTo(inset, 1);
   if (measurements.pluginHeaderAlignment) {
     expect(
       Math.abs(measurements.pluginHeaderAlignment.left),
@@ -127,7 +130,9 @@ async function capture(name) {
     ).toBeLessThanOrEqual(1);
   }
   expect(
-    measurements.headings.every((h) => h.font === "21px"),
+    measurements.headings.every(
+      (h) => h.font === (measurements.column.collection ? "20px" : "21px"),
+    ),
     name,
   ).toBe(true);
   report.screenshots.push({ name, path, ...measurements });
@@ -224,14 +229,48 @@ try {
     await select(label);
     await capture(`page-light-${label}`);
   }
-  const origins = report.screenshots.map((s) => s.headings[0]?.x);
+  expect(
+    report.screenshots.find(({ column }) => column.connections).column.width,
+  ).toBe(1006);
+  const settings = report.screenshots.filter(
+    ({ column, name }) =>
+      !column.collection && !column.connections && name !== "page-light-插件",
+  );
+  expect(
+    report.screenshots.find(({ name }) => name === "page-light-插件").column
+      .width,
+  ).toEqual(
+    report.screenshots.find(({ name }) => name === "page-light-连接器").column
+      .width,
+  );
+  const origins = settings.map((s) => s.headings[0]?.x);
   expect(Math.max(...origins) - Math.min(...origins)).toBeLessThanOrEqual(1);
-  for (const { column } of report.screenshots)
+  for (const { column } of settings)
     expect(column.width - column.leftInset - column.rightInset).toBe(768);
   check(
-    "Settings, models and execution engines share a 768px column and title baseline",
+    "Preferences use a 768px column, while model management and collections use wider layouts",
   );
   await page.emulateMedia({ reducedMotion: "no-preference" });
+  await select("外观");
+  const motion = page.locator(".theme-motion-panel");
+  const waves = motion.getByRole("switch", { name: "持续流动" });
+  const reduce = motion.getByRole("switch", { name: "减少动态效果" });
+  await waves.click();
+  await expect(waves).not.toBeChecked();
+  await select("常规");
+  await select("外观");
+  await expect(waves).not.toBeChecked();
+  await waves.click();
+  await expect(waves).toBeChecked();
+  await reduce.click();
+  await expect(waves).toBeDisabled();
+  await expect(motion.getByRole("button", { name: /切换至/ })).toBeDisabled();
+  await reduce.click();
+  await expect(waves).toBeEnabled();
+  check(
+    "Motion preferences persist across pages and reduced motion disables both effects",
+  );
+  await select("插件");
   await page.evaluate(() => {
     const container = document.querySelector(".settings-content");
     window.settingsAnimations = [];
@@ -403,13 +442,22 @@ try {
   }
   await select("模型");
   await page
-    .locator(".model-overview-item").filter({hasText:"DeepSeek"}).first().locator(".model-overview-edit").click();
-  await expect(page.locator(".yomni-settings-split-back")).toBeVisible();
+    .locator(".connection-switcher")
+    .getByRole("tab", { name: /DeepSeek/ })
+    .first()
+    .click();
+  await expect(page.locator(".model-overview-identity")).toContainText(
+    "DeepSeek",
+  );
   await capture("modal-dark-narrow-provider");
-  await page.locator(".yomni-settings-split-back").click();
-  await expect(page.getByPlaceholder("搜索供应商")).toBeVisible();
+  await page
+    .locator(".connection-switcher")
+    .getByRole("tab", { name: /ONNX/ })
+    .click();
+  await expect(page.locator(".local-embedding-models")).toBeVisible();
+  await expect(page.locator(".connection-switcher")).toBeVisible();
   check(
-    "Narrow model settings navigate between providers and detail without squeezing columns",
+    "Narrow model settings keep the switcher visible while changing connections",
   );
 
   await resizeNativeWorkbench(app, page, 680, 720);

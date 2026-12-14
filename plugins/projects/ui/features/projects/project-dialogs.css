@@ -32,60 +32,7 @@
   border: 0;
   padding: 0 24px 20px;
 }
-.yomni-dialog.project-method-dialog .yomni-dialog-body {
-  padding: 6px 16px 16px;
-}
-.project-type-options {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-.yomni-dialog.project-method-dialog .project-type-options .project-type-option {
-  width: 100%;
-  min-height: 84px;
-  height: auto;
-  justify-content: flex-start;
-  gap: 12px;
-  padding: 14px;
-  text-align: left;
-  background: transparent;
-  border: 1px solid var(--yomni-line);
-  border-radius: 8px;
-  box-shadow: none;
-  color: var(--yomni-ink);
-}
-.yomni-dialog.project-method-dialog
-  .project-type-options
-  .project-type-option:hover,
-.yomni-dialog.project-method-dialog
-  .project-type-options
-  .project-type-option:focus-visible {
-  background: var(--yomni-soft);
-}
-.project-type-option > svg {
-  flex-shrink: 0;
-  color: var(--yomni-muted);
-  stroke-width: 1.5;
-}
-.project-method-label {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 4px;
-  flex: 1;
-  min-width: 0;
-  white-space: normal;
-}
-.project-method-label strong {
-  font-size: 14px;
-  line-height: 19px;
-  font-weight: 500;
-}
-.project-method-label > span {
-  color: var(--yomni-muted);
-  font-size: 12px;
-  line-height: 17px;
-}
+
 .project-folder-field {
   display: flex;
   align-items: flex-end;
@@ -190,14 +137,97 @@
   margin-top: 6px;
   padding-top: 6px;
 }
-@media (max-width: 420px) {
-  .project-type-options {
-    grid-template-columns: 1fr;
+.yomni-dialog.project-studio.project-flow-dialog {
+  width: min(706px, calc(100vw - 32px));
+  border-radius: 18px;
+  overflow: hidden;
+}
+.yomni-dialog.project-studio.project-flow-dialog .yomni-dialog-body {
+  display: block;
+  padding: 0;
+  overflow: auto;
+}
+.yomni-dialog.project-studio.project-flow-dialog .yomni-dialog-header {
+  padding: 19px 22px 14px 25px;
+}
+.project-studio .yomni-dialog-heading h2 {
+  font-size: 18px;
+}
+.yomni-dialog.project-studio.project-flow-dialog .yomni-dialog-footer {
+  padding: 14px 23px;
+  border-top: 1px solid var(--yomni-line);
+}
+.project-studio .yomni-tabs {
+  padding-inline: 18px;
+  border-bottom: 1px solid var(--yomni-line);
+}
+.project-studio .yomni-tabs-list {
+  border: 0;
+}
+.project-studio .yomni-tabs .yomni-tabs-trigger {
+  padding-inline: 10px;
+  gap: 7px;
+}
+.project-studio-body {
+  display: grid;
+  grid-template-columns: 35% minmax(0, 1fr);
+}
+.project-studio-body[data-remote="true"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+.project-studio-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 23px 28px 28px;
+  min-width: 0;
+  animation: var(--yomni-settings-reveal);
+}
+.project-studio-fields .yomni-input {
+  min-height: 35px;
+  border-radius: 9px;
+}
+.project-studio-fields .project-settings-row {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 7px;
+  margin-bottom: 15px;
+  padding: 0;
+}
+.project-studio-fields .project-settings-value {
+  flex-wrap: wrap;
+}
+.project-studio-fields form {
+  margin: 0;
+}
+@media (max-width: 660px) {
+  .project-studio-body {
+    display: block;
   }
-  .yomni-dialog.project-method-dialog
-    .project-type-options
-    .project-type-option {
-    min-height: 54px;
-    padding: 10px 12px;
+  .project-studio .yomni-folder-preview {
+    flex-direction: row;
+    justify-content: start;
+    gap: 8px;
+    padding-inline: 16px;
+    min-height: 92px;
+  }
+  .project-studio .yomni-folder-preview p {
+    display: none;
+  }
+  .project-studio .yomni-folder-art {
+    height: 90px;
+    width: 80px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .project-studio .yomni-folder-folio,
+  .project-studio .yomni-folder-orbits {
+    scale: 0.5;
+    flex: none;
+  }
+  .project-studio-fields {
+    padding: 16px;
   }
 }

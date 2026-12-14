@@ -3,6 +3,7 @@ import {
   cloneElement,
   isValidElement,
   useRef,
+  useId,
   useState,
   type CSSProperties,
   type ReactNode,
@@ -13,6 +14,7 @@ import { Tooltip } from "./tooltip.js";
 import { useUi } from "./provider.js";
 import {
   Folder,
+  Check,
   Code2,
   Terminal,
   Rocket,
@@ -261,5 +263,166 @@ export function IconAppearancePicker({
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>
+  );
+}
+
+export function FolderPreview({
+  value,
+  name,
+  caption,
+}: {
+  value: IconAppearance;
+  name: string;
+  caption: string;
+}) {
+  const id = "folder" + useId().replaceAll(":", "");
+  const color =
+    colors.find(([key]) => key === value.color)?.[1] || "var(--yomni-accent)";
+  return (
+    <div
+      className="yomni-folder-preview"
+      aria-hidden="true"
+      style={{ "--folder": color } as CSSProperties}
+    >
+      <div className="yomni-folder-art">
+        <div className="yomni-folder-orbits">
+          <i />
+          <i />
+          <i />
+        </div>
+        <div className="yomni-folder-folio">
+          <svg viewBox="0 0 150 116" className="yomni-folder-back">
+            <defs>
+              <linearGradient id={id} x1="0" y1="0" x2=".85" y2="1">
+                <stop stopColor="white" stopOpacity=".42" />
+                <stop offset=".65" stopColor="white" stopOpacity="0" />
+                <stop offset="1" stopOpacity=".14" />
+              </linearGradient>
+            </defs>
+            <path
+              d="M6 94V19Q6 6 20 6H51C62 6 63 19 75 19H128Q142 19 142 32V94Q142 108 128 108H20Q6 108 6 94"
+              fill="currentColor"
+            />
+            <path
+              d="M7 28V19Q7 7 20 7H51C62 7 63 20 75 20H128Q141 20 141 32V94Q141 107 128 107H20Q7 107 7 94Z"
+              fill={"url(#" + id + ")"}
+            />
+          </svg>
+          <div className="yomni-folder-leaf under" />
+          <div className="yomni-folder-leaf">
+            <i />
+            <i />
+            <i />
+          </div>
+          <div className="yomni-folder-front">
+            <AppearanceIcon value={value} size={32} />
+          </div>
+        </div>
+      </div>
+      <h3>{name}</h3>
+      <p>{caption}</p>
+    </div>
+  );
+}
+export function AppearanceShortcuts({
+  value,
+  onChange,
+  disabled,
+  label,
+  locale,
+}: {
+  value: IconAppearance;
+  onChange: (next: IconAppearance) => void;
+  disabled: boolean;
+  label: string;
+  locale?: string;
+}) {
+  const ui = useUi(),
+    zh = (locale ?? ui.locale).startsWith("zh");
+  return (
+    <div className="yomni-appearance-shortcuts">
+      <div>
+        <span>{zh ? "项目图标" : "Project icon"}</span>
+        <div>
+          {[
+            "folder",
+            "code",
+            "brush",
+            "headphones",
+            "book",
+            "brain",
+            "image",
+          ].map((key) => {
+            const entry = icons.find(([id]) => id === key)!;
+            const Glyph = entry[1],
+              hint = entry[zh ? 3 : 2];
+            return (
+              <Tooltip key={key} content={hint}>
+                <IconButton
+                  size="small"
+                  variant="quiet"
+                  type="button"
+                  disabled={disabled}
+                  aria-label={hint}
+                  aria-pressed={
+                    value.icon === key ||
+                    (value.icon === "auto" && key === "folder")
+                  }
+                  onClick={() => onChange({ ...value, icon: key })}
+                >
+                  <Glyph size={16} />
+                </IconButton>
+              </Tooltip>
+            );
+          })}
+          <IconAppearancePicker
+            value={value}
+            onChange={onChange}
+            disabled={disabled}
+            label={label}
+            locale={locale}
+            triggerText={zh ? "更多" : "More"}
+          />
+        </div>
+      </div>
+      <div>
+        <span>{zh ? "颜色" : "Color"}</span>
+        <div>
+          {["teal", "blue", "violet", "pink", "orange", "green", "slate"].map(
+            (key) => {
+              const entry = colors.find(([id]) => id === key)!;
+              const hint = entry[zh ? 3 : 2];
+              return (
+                <Tooltip key={key} content={hint}>
+                  <IconButton
+                    type="button"
+                    size="small"
+                    className="yomni-color-choice"
+                    disabled={disabled}
+                    aria-label={hint}
+                    aria-pressed={value.color === key}
+                    style={
+                      {
+                        "--sw": entry[1],
+                        background: entry[1],
+                        borderRadius: "50%",
+                        width: 23,
+                        height: 23,
+                        minHeight: 23,
+                        minWidth: 23,
+                        color: "white",
+                      } as CSSProperties
+                    }
+                    onClick={() => onChange({ ...value, color: key })}
+                  >
+                    {value.color === key && <Check size={14} />}
+                  </IconButton>
+                </Tooltip>
+              );
+            },
+          )}
+        </div>
+      </div>
+    </div>
   );
 }

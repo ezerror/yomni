@@ -16,6 +16,9 @@ const artifacts = join(
 );
 const profile = join(artifacts, "profile");
 const bin = join(artifacts, "bin");
+// Keep the native-only fixture independent of any reusable desktop subscription.
+const cliHome = join(artifacts, "codex-home");
+await mkdir(cliHome, { recursive: true });
 await mkdir(profile, { recursive: true });
 await mkdir(bin, { recursive: true });
 const fixture = await readFile(
@@ -42,6 +45,7 @@ const plugins = await prepareBundledPlugins();
 const env = {
   ...process.env,
   PATH: [bin, ...launchPath].join(delimiter),
+  CODEX_HOME: cliHome,
   YOMNI_DATA_DIR: profile,
   YOMNI_TEST_DATA: profile,
   YOMNI_DEFAULT_CONFIG: configFile,
@@ -86,16 +90,11 @@ async function openModels(zh) {
   }
 }
 async function openEditor(zh, existing = false, provider = /Codex/) {
-  const back = page.getByRole("button", {
-    name: zh ? "供应商" : "Providers",
-    exact: true,
-  });
-  if (await back.isVisible()) await back.click();
   if (existing) {
     await page
-      .locator(".model-overview-item").filter({hasText:"Codex CLI"}).first().locator(".model-overview-edit").click();
+      .locator(".connection-switcher").getByRole("tab", { name: /Codex CLI/ }).first().click();
     await page
-      .locator(".model-connection-detail")
+      .locator(".model-overview")
       .getByRole("button", {
         name: zh ? "连接设置" : "Connection settings",
         exact: true,
@@ -351,9 +350,9 @@ try {
   const apiFixture = menu.locator(
     `button[data-model-id="${apiModel.id}/fixture"]`,
   );
-  const codex = duplicate.filter({ hasText: /Codex CLI/i });
+  const codex = duplicate.and(menu.getByRole("button", { name: /Codex CLI/i }));
   await expect(duplicate).toHaveCount(2);
-  await expect(apiFixture).toContainText("DeepSeek");
+  await expect(apiFixture).toHaveAccessibleName(/DeepSeek/);
   await expect(codex).toHaveCount(1);
   await expect(
     menu.getByRole("button", { name: "快速模式", exact: true }),

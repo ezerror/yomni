@@ -169,10 +169,10 @@ try {
   await openCreate();
   const dialog = page.locator(".project-create-dialog");
   await expect(
-    dialog.getByRole("button", { name: "Create project", exact: true }),
+    dialog.getByRole("tab", { name: "Create project", exact: true }),
   ).toBeVisible();
   await expect(dialog.locator(".project-type-option")).toHaveCount(4);
-  await expect(dialog.locator(".yomni-dialog-footer")).toHaveCount(0);
+  await expect(dialog.locator(".yomni-dialog-footer")).toHaveCount(1);
   const cards = await dialog
     .locator(".project-type-option")
     .evaluateAll((items) =>
@@ -183,10 +183,10 @@ try {
     );
   assert.equal(cards[0].y, cards[1].y);
   assert.equal(cards[2].y, cards[3].y);
-  assert(cards[2].y > cards[0].y && cards[1].x > cards[0].x);
+  assert(cards[2].y === cards[0].y && cards[1].x > cards[0].x);
   await capture("new-project-dark-en");
   await dialog
-    .getByRole("button", { name: "Create project", exact: true })
+    .getByRole("tab", { name: "Create project", exact: true })
     .click();
   await dialog
     .getByRole("textbox", { name: "Project name", exact: true })
@@ -204,14 +204,18 @@ try {
   await expect(
     dialog.getByRole("textbox", { name: "Save location", exact: true }),
   ).toHaveValue(workspace);
-  await dialog.getByRole("button", { name: "Back", exact: true }).click();
   await dialog
-    .getByRole("button", { name: "Create project", exact: true })
+    .getByRole("tab", { name: "Clone Git repository", exact: true })
+    .click();
+  await dialog
+    .getByRole("tab", { name: "Create project", exact: true })
     .click();
   await expect(
     dialog.getByRole("textbox", { name: "Project name", exact: true }),
   ).toHaveValue("Project preview");
-  result.checks.push("Folder-picker cancel and Back preserve local draft");
+  result.checks.push(
+    "Folder-picker cancel and switching source preserve local draft",
+  );
   await dialog
     .getByRole("textbox", { name: "Project name", exact: true })
     .fill("CON");
@@ -276,7 +280,28 @@ try {
     .click();
   const rename = page.locator(".project-settings-dialog");
   await expect(rename).toBeVisible();
+  await rename.getByRole("tab", { name: "Working directory" }).click();
   await expect(rename.getByText(created.path, { exact: true })).toBeVisible();
+  await capture("working-directory");
+  await rename.getByRole("tab", { name: "Project tools" }).click();
+  await expect(
+    rename.getByText("Worktree directory", { exact: true }),
+  ).toBeVisible();
+  const defaultRoot = rename.getByText("Default directory", { exact: true });
+  await expect(defaultRoot).toBeVisible();
+  await picker(workspace);
+  await rename
+    .getByRole("button", { name: "Choose folder", exact: true })
+    .click();
+  await rename.getByRole("button", { name: "Save directory" }).click();
+  await expect(rename.getByText(workspace, { exact: true })).toBeVisible();
+  await capture("project-tools");
+  await rename.getByRole("button", { name: "Restore default" }).click();
+  await expect(defaultRoot).toBeVisible();
+  result.checks.push(
+    "The contributed project tools tab reads, saves and resets the worktree directory",
+  );
+  await rename.getByRole("tab", { name: "General" }).click();
   await expect(
     rename.getByRole("button", { name: "Save", exact: true }),
   ).toBeDisabled();
@@ -355,12 +380,15 @@ try {
   await openCreate();
   await picker(null);
   await dialog
-    .getByRole("button", { name: "Add local folder", exact: true })
+    .getByRole("tab", { name: "Add local folder", exact: true })
     .click();
   await expect(dialog.locator(".project-type-option")).toHaveCount(4);
+  await dialog
+    .getByRole("button", { name: "Choose folder", exact: true })
+    .click();
   await picker(importedFolder);
   await dialog
-    .getByRole("button", { name: "Add local folder", exact: true })
+    .getByRole("button", { name: "Choose folder", exact: true })
     .click();
   await expect(
     dialog.getByRole("textbox", { name: "Project name", exact: true }),
@@ -386,7 +414,7 @@ try {
   const count = afterImport.items.length;
   await openCreate();
   await dialog
-    .getByRole("button", { name: "Add local folder", exact: true })
+    .getByRole("tab", { name: "Add local folder", exact: true })
     .click();
   await dialog
     .getByRole("button", { name: "Choose folder", exact: true })
@@ -401,7 +429,7 @@ try {
   );
   await openCreate();
   await dialog
-    .getByRole("button", { name: "Clone Git repository", exact: true })
+    .getByRole("tab", { name: "Clone Git repository", exact: true })
     .click();
   await dialog
     .getByRole("textbox", { name: "Repository URL", exact: true })
@@ -464,7 +492,7 @@ try {
   );
   await openCreate();
   await dialog
-    .getByRole("button", { name: "Clone Git repository", exact: true })
+    .getByRole("tab", { name: "Clone Git repository", exact: true })
     .click();
   await dialog
     .getByRole("textbox", { name: "Repository URL", exact: true })
@@ -509,7 +537,7 @@ try {
     const before = cloneRequests;
     await openCreate();
     await dialog
-      .getByRole("button", { name: "Clone Git repository", exact: true })
+      .getByRole("tab", { name: "Clone Git repository", exact: true })
       .click();
     await dialog
       .getByRole("textbox", { name: "Repository URL", exact: true })
@@ -530,7 +558,9 @@ try {
         .getByRole("button", { name: "Continue in background", exact: true })
         .click();
       await expect(dialog).toHaveCount(0);
-      await page.locator(".yomni-task-center-trigger").click();
+      await page
+        .getByRole("button", { name: /^(Background tasks|后台任务)$/ })
+        .click();
       const taskCard = page
         .locator(".yomni-task-card")
         .filter({ hasText: "Clone Background clone" });
@@ -538,8 +568,7 @@ try {
       await capture("clone-background-task-dark-en");
       await taskCard
         .getByRole("button", {
-          name: "取消Clone Background clone",
-          exact: true,
+          name: /^(取消|Cancel )Clone Background clone$/,
         })
         .click();
       await expect(
@@ -571,7 +600,7 @@ try {
   cloneServer = undefined;
   await openCreate();
   await dialog
-    .getByRole("button", { name: "Add SSH remote folder", exact: true })
+    .getByRole("tab", { name: "Add SSH remote folder", exact: true })
     .click();
   await dialog
     .getByRole("button", { name: "New connection", exact: true })
@@ -593,17 +622,17 @@ try {
     .getByRole("menuitem", { name: "Add project…", exact: true })
     .click();
   await expect(
-    dialog.getByRole("button", { name: "Add SSH remote folder", exact: true }),
+    dialog.getByRole("tab", { name: "Add SSH remote folder", exact: true }),
   ).toBeVisible();
   await page.keyboard.press("Escape");
   result.checks.push("Composer Add project opens the same four-option dialog");
   await setAppearance("zh-CN", "light", 680);
   await openCreate();
   await expect(
-    dialog.getByRole("button", { name: "创建项目", exact: true }),
+    dialog.getByRole("tab", { name: "创建项目", exact: true }),
   ).toBeVisible();
   await capture("new-project-light-zh-narrow");
-  await dialog.getByRole("button", { name: "创建项目", exact: true }).click();
+  await dialog.getByRole("tab", { name: "创建项目", exact: true }).click();
   await dialog
     .getByRole("textbox", { name: "项目名称", exact: true })
     .fill("示例项目");
@@ -624,7 +653,7 @@ try {
   await page.keyboard.press("Escape");
   await openCreate();
   await dialog
-    .getByRole("button", { name: "添加 SSH 远程目录", exact: true })
+    .getByRole("tab", { name: "添加 SSH 远程目录", exact: true })
     .click();
   await capture("ssh-project-light-zh-narrow");
   const remoteBounds = await dialog.boundingBox();
