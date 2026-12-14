@@ -75,12 +75,13 @@
   color: var(--yomni-ink, var(--text));
 }
 
+.yomni-menu-popover.yomni-status-bar-compact-card[popover],
 .yomni-status-bar-compact-card[role="dialog"] {
   --yomni-status-bar-card-gutter: 14px;
   box-sizing: border-box;
   inline-size: min(302px, calc(100vw - 24px));
   min-inline-size: 0;
-  max-block-size: min(360px, var(--radix-popover-content-available-height));
+  max-block-size: min(360px, var(--radix-popover-content-available-height, calc(100dvh - 44px)));
   border-radius: 15px;
   border: 1px solid var(--yomni-line);
   background: var(--yomni-page);

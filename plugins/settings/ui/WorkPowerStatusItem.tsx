@@ -53,7 +53,7 @@ export function WorkPowerStatusItem() {
         <span className="yomni-work-power-dot" aria-hidden />
       </StatusBarButton>
       <PopoverMorph
-        className="yomni-menu-popover yomni-menu-dropdown yomni-menu-compact yomni-work-power-menu"
+        className="yomni-menu-popover yomni-menu-dropdown yomni-menu-compact yomni-status-bar-compact-card yomni-work-power-menu"
         open={open}
         anchor={anchor}
         placement="above-end"
@@ -61,7 +61,7 @@ export function WorkPowerStatusItem() {
           if (!next) close();
         }}
       >
-        <div className="yomni-work-power-header">
+        <div className="yomni-status-bar-card-header yomni-work-power-header">
           <strong>{title}</strong>
           <span role="status">{status}</span>
         </div>
