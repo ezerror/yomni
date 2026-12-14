@@ -20,6 +20,7 @@ import { SettingsWorkspace } from "@yomni/ui/settings-workspace";
 import { useThemeSweep } from "@yomni/ui";
 import { Tooltip } from "@yomni/ui/tooltip";
 import {
+  PanelLeft,
   Maximize2,
   Minimize2,
   ChevronRight,
@@ -92,7 +93,9 @@ export function SettingsPage(props: SettingsProps) {
         : { section: next, sectionPage: undefined },
     );
   }, [props.section]);
+  const [drawer, setDrawer] = useState(false);
   const choose = (next: string, page?: string) => {
+    setDrawer(false);
     if (next === section) return;
     requestSettingsNavigation(() => {
       setRoute({ section: next, sectionPage: page });
@@ -289,6 +292,8 @@ export function SettingsPage(props: SettingsProps) {
       : "Show as dialog";
   const sidebar = (
     <SettingsNavigation
+      drawer={drawer}
+      setDrawer={setDrawer}
       organize={organize}
       projectActions={props.projectActions}
       onBack={close}
@@ -333,6 +338,17 @@ export function SettingsPage(props: SettingsProps) {
         closeLabel={t("settings.back")}
       >
         <header className="studio-crumb">
+          <Tooltip content={zh ? "设置导航" : "Settings navigation"}>
+            <button
+              type="button"
+              className="studio-tool atlas-nav-trigger"
+              aria-label={zh ? "设置导航" : "Settings navigation"}
+              aria-expanded={drawer}
+              onClick={() => setDrawer(true)}
+            >
+              <PanelLeft size={16} />
+            </button>
+          </Tooltip>
           <span>{t("navigation.settings")}</span>
           <ChevronRight size={13} />
           {heading}

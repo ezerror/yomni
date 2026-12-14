@@ -412,3 +412,67 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+
+.desktop-settings-ui .studio-tool.atlas-nav-trigger {
+  display: none;
+}
+@container settings-workspace (700px < width <= 900px) {
+  .desktop-settings-ui .studio-tool.atlas-nav-trigger {
+    display: flex;
+  }
+  .desktop-settings-ui.yomni-scope
+    .yomni-animated-sidebar-provider
+    > .settings-nav.yomni-animated-sidebar {
+    display: none;
+  }
+  .desktop-settings-ui.yomni-scope .yomni-settings-workspace-content {
+    border-radius: 0;
+    border: none;
+  }
+}
+.yomni-dialog-layer .yomni-dialog.atlas-navigation-drawer {
+  inset: 0 auto 0 0;
+  transform: none;
+  height: 100dvh;
+  max-height: 100dvh;
+  width: 240px;
+  border-radius: 0;
+  border: 0;
+  background: var(--studio-sidebar);
+  animation: settings-drawer-in calc(0.2s * var(--yomni-motion-time-scale, 1))
+    var(--studio-ease);
+}
+.yomni-dialog.atlas-navigation-drawer > .yomni-dialog-header {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.yomni-dialog-layer .yomni-dialog.atlas-navigation-drawer > .yomni-dialog-body {
+  padding: 0;
+  overflow: hidden;
+  height: 100%;
+}
+.atlas-navigation-drawer .desktop-settings-ui,
+.atlas-navigation-drawer
+  .desktop-settings-ui
+  .settings-nav.yomni-animated-sidebar {
+  height: 100%;
+  width: 100% !important;
+}
+@keyframes settings-drawer-in {
+  from {
+    opacity: 0;
+    transform: translateX(-18px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .yomni-dialog-layer .yomni-dialog.atlas-navigation-drawer {
+    animation: none;
+  }
+}

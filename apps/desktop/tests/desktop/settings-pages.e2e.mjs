@@ -145,7 +145,17 @@ async function target(label) {
   return active;
 }
 async function select(label) {
-  if (await page.locator(".yomni-settings-compact-navigation").isVisible()) {
+  const drawer = page.locator(".atlas-nav-trigger");
+  if (await drawer.isVisible()) {
+    await drawer.click();
+    await page
+      .locator(".atlas-navigation-drawer")
+      .getByRole("button", { name: label, exact: true })
+      .click();
+    await expect(page.locator(".atlas-navigation-drawer")).toBeHidden();
+  } else if (
+    await page.locator(".yomni-settings-compact-navigation").isVisible()
+  ) {
     await page
       .locator(".yomni-settings-compact-navigation")
       .getByRole("combobox")
@@ -250,7 +260,7 @@ async function capture(label, mode, surface) {
   });
   await writeFile(join(output, "report.json"), JSON.stringify(report, null, 2));
   expect(stats.headings.length, `${label}: one page heading`).toBe(1);
-  const narrow = stats.viewport[0] <= 880;
+  const narrow = stats.viewport[0] <= 700;
   const inset = narrow
     ? 20
     : Math.min(72, Math.max(24, stats.viewport[0] * 0.04));
@@ -383,7 +393,7 @@ try {
     ...(atlas
       ? [
           ["page", "dark", 1440, 940],
-          ["page", "light", 854, 736],
+          ["page", "light", 876, 792],
         ]
       : []),
     ["page", "light", 1320, 900],

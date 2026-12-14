@@ -84,10 +84,14 @@ export function SettingsNavigation({
   locale,
   onSelect,
   ready = true,
+  drawer,
+  setDrawer,
   organize,
   projectActions,
   onBack,
 }: {
+  drawer: boolean;
+  setDrawer(open: boolean): void;
   organize: number;
   entries: readonly SettingsNavigationItem[];
   section: string;
@@ -193,114 +197,65 @@ export function SettingsNavigation({
     setQuery("");
     onSelect(entry.section);
   };
-  return (
-    <>
-      <AnimatedSidebar className="settings-nav" aria-label={labels.settings}>
-        <div className="settings-nav-header">
-          {onBack && (
-            <button type="button" className="studio-return" onClick={onBack}>
-              <ArrowLeft size={16} />
-              {zh ? "返回工作台" : "Back to workspace"}
-            </button>
-          )}
-          <div className="settings-nav-title">{labels.settings}</div>
-          <StudioSearch
-            label={labels.search}
-            value={query}
-            onChange={setQuery}
-            onKeyDown={(event) => {
-              if (event.nativeEvent.isComposing) return;
-              if (event.key === "Escape" && query) {
-                event.preventDefault();
-                event.stopPropagation();
-                setQuery("");
-              }
-              if (event.key === "Enter" && matches[0]) {
-                event.preventDefault();
-                openMatch(matches[0]);
-              }
-            }}
-          />
-        </div>
-        <AnimatedSidebarContent>
-          {term && !naming ? (
-            matches.length ? (
-              matches.map((entry) => (
-                <AnimatedSidebarItem
-                  key={entry.id}
-                  active={section === entry.section}
-                  icon={entry.icon}
-                  onClick={() => openMatch(entry)}
-                >
-                  {entry.label}
-                </AnimatedSidebarItem>
-              ))
-            ) : (
-              <p role="status" className="settings-nav-empty">
-                {labels.empty}
-              </p>
-            )
+  const navigation = (
+    <AnimatedSidebar className="settings-nav" aria-label={labels.settings}>
+      <div className="settings-nav-header">
+        {onBack && (
+          <button type="button" className="studio-return" onClick={onBack}>
+            <ArrowLeft size={16} />
+            {zh ? "返回工作台" : "Back to workspace"}
+          </button>
+        )}
+        <div className="settings-nav-title">{labels.settings}</div>
+        <StudioSearch
+          label={labels.search}
+          value={query}
+          onChange={setQuery}
+          onKeyDown={(event) => {
+            if (event.nativeEvent.isComposing) return;
+            if (event.key === "Escape" && query) {
+              event.preventDefault();
+              event.stopPropagation();
+              setQuery("");
+            }
+            if (event.key === "Enter" && matches[0]) {
+              event.preventDefault();
+              openMatch(matches[0]);
+            }
+          }}
+        />
+      </div>
+      <AnimatedSidebarContent>
+        {term && !naming ? (
+          matches.length ? (
+            matches.map((entry) => (
+              <AnimatedSidebarItem
+                key={entry.id}
+                active={section === entry.section}
+                icon={entry.icon}
+                onClick={() => openMatch(entry)}
+              >
+                {entry.label}
+              </AnimatedSidebarItem>
+            ))
           ) : (
-            <ReorderableSidebarGroups
-              groups={groups}
-              activeId={entries.find((entry) => entry.section === section)?.id}
-              onSelect={(id) => {
-                const entry = byId.get(id);
-                if (entry) onSelect(entry.section);
-              }}
-              onMove={(id, group, before) =>
-                save(moveSettingsNavigation(layout, id, group, before))
-              }
-              groupLabel={(group) =>
-                editor?.kind === "rename" && editor.groupId === group.id ? (
-                  <SidebarNameEditor
-                    label={labels.name}
-                    value={name}
-                    onChange={setName}
-                    onSubmit={commit}
-                    onCancel={() => closeEditor()}
-                  />
-                ) : (
-                  group.label
-                )
-              }
-              groupActions={(group) =>
-                group.id === UNGROUPED ||
-                (editor?.kind === "rename" &&
-                  editor.groupId === group.id) ? null : (
-                  <Tooltip
-                    content={labels.actions}
-                    open={openMenu === group.id || !!editor ? false : undefined}
-                  >
-                    <span>
-                      <Menu
-                        onOpenChange={(open) =>
-                          setOpenMenu(open ? group.id : null)
-                        }
-                        label={`${labels.actions}: ${group.label}`}
-                        size="compact"
-                        items={[
-                          {
-                            label: labels.rename,
-                            onSelect: () => openName("rename", group.id),
-                          },
-                          {
-                            label: labels.remove,
-                            onSelect: () =>
-                              setEditor({ kind: "remove", groupId: group.id }),
-                          },
-                        ]}
-                      />
-                    </span>
-                  </Tooltip>
-                )
-              }
-            />
-          )}
-          {editor?.kind === "create" && (
-            <AnimatedSidebarGroup
-              label={labels.create}
-              labelContent={
+            <p role="status" className="settings-nav-empty">
+              {labels.empty}
+            </p>
+          )
+        ) : (
+          <ReorderableSidebarGroups
+            groups={groups}
+            activeId={entries.find((entry) => entry.section === section)?.id}
+            onSelect={(id) => {
+              const entry = byId.get(id);
+              if (entry) onSelect(entry.section);
+            }}
+            onMove={(id, group, before) =>
+              save(moveSettingsNavigation(layout, id, group, before))
+            }
+            groupLabel={(group) =>
+              editor?.kind === "rename" && editor.groupId === group.id ? (
                 <SidebarNameEditor
                   label={labels.name}
                   value={name}
@@ -308,44 +263,115 @@ export function SettingsNavigation({
                   onSubmit={commit}
                   onCancel={() => closeEditor()}
                 />
-              }
-            >
-              {null}
-            </AnimatedSidebarGroup>
-          )}
-        </AnimatedSidebarContent>
-        {projectActions}
-        <AnimatedSidebarFooter className="settings-nav-footer">
-          <YomniLogo width={23} height={23} />
-          <b>Yomni</b>
-
-          <Tooltip
-            content={labels.organize}
-            open={openMenu === "navigation" || !!editor ? false : undefined}
-          >
-            <span>
-              <Menu
-                triggerRef={createButton}
-                label={labels.organize}
-                size="compact"
-                popupAlign="end"
-                onOpenChange={(open) => setOpenMenu(open ? "navigation" : null)}
-                items={[
-                  {
-                    label: labels.create,
-                    icon: Plus,
-                    onSelect: () => openName("create"),
-                  },
-                  {
-                    label: labels.reset,
-                    onSelect: () => setEditor({ kind: "reset" }),
-                  },
-                ]}
+              ) : (
+                group.label
+              )
+            }
+            groupActions={(group) =>
+              group.id === UNGROUPED ||
+              (editor?.kind === "rename" &&
+                editor.groupId === group.id) ? null : (
+                <Tooltip
+                  content={labels.actions}
+                  open={openMenu === group.id || !!editor ? false : undefined}
+                >
+                  <span>
+                    <Menu
+                      onOpenChange={(open) =>
+                        setOpenMenu(open ? group.id : null)
+                      }
+                      label={`${labels.actions}: ${group.label}`}
+                      size="compact"
+                      items={[
+                        {
+                          label: labels.rename,
+                          onSelect: () => openName("rename", group.id),
+                        },
+                        {
+                          label: labels.remove,
+                          onSelect: () =>
+                            setEditor({ kind: "remove", groupId: group.id }),
+                        },
+                      ]}
+                    />
+                  </span>
+                </Tooltip>
+              )
+            }
+          />
+        )}
+        {editor?.kind === "create" && (
+          <AnimatedSidebarGroup
+            label={labels.create}
+            labelContent={
+              <SidebarNameEditor
+                label={labels.name}
+                value={name}
+                onChange={setName}
+                onSubmit={commit}
+                onCancel={() => closeEditor()}
               />
-            </span>
-          </Tooltip>
-        </AnimatedSidebarFooter>
-      </AnimatedSidebar>
+            }
+          >
+            {null}
+          </AnimatedSidebarGroup>
+        )}
+      </AnimatedSidebarContent>
+      {projectActions}
+      <AnimatedSidebarFooter className="settings-nav-footer">
+        <YomniLogo width={23} height={23} />
+        <b>Yomni</b>
+
+        <Tooltip
+          content={labels.organize}
+          open={openMenu === "navigation" || !!editor ? false : undefined}
+        >
+          <span>
+            <Menu
+              triggerRef={createButton}
+              label={labels.organize}
+              size="compact"
+              popupAlign="end"
+              onOpenChange={(open) => setOpenMenu(open ? "navigation" : null)}
+              items={[
+                {
+                  label: labels.create,
+                  icon: Plus,
+                  onSelect: () => openName("create"),
+                },
+                {
+                  label: labels.reset,
+                  onSelect: () => setEditor({ kind: "reset" }),
+                },
+              ]}
+            />
+          </span>
+        </Tooltip>
+      </AnimatedSidebarFooter>
+    </AnimatedSidebar>
+  );
+  return (
+    <>
+      {drawer ? (
+        <Dialog
+          title={labels.settings}
+          open
+          onOpenChange={setDrawer}
+          className="atlas-navigation-drawer"
+          onEscapeKeyDown={(event) => {
+            if (query) {
+              event.preventDefault();
+              setQuery("");
+            }
+          }}
+        >
+          <div className="desktop-settings-ui yomni-scope yomni-settings-codex">
+            {navigation}
+          </div>
+        </Dialog>
+      ) : (
+        navigation
+      )}
       <Dialog
         open={arrange}
         title={labels.organize}

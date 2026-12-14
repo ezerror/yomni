@@ -467,7 +467,7 @@ body:has(.desktop-settings-ui.studio-palette[data-theme="light"])
   font: 600 15px/1.5 var(--studio-font);
   letter-spacing: -0.035em;
 }
-@media (max-width: 880px) {
+@media (max-width: 700px) {
   .yomni-settings-codex.yomni-scope:not(:where(.yomni-settings-codex *)) {
     --studio-inset: 20px;
     --studio-group-inset: 15px;
