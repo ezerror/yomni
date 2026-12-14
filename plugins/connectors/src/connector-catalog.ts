@@ -3,6 +3,47 @@ import type { ConnectorDefinition } from "@yomni/contracts";
 /** Presets are data, not individual plugins. No connections are enabled by this catalog. */
 export const builtinConnectors: readonly ConnectorDefinition[] = [
   {
+    id: "github",
+    name: "GitHub",
+    description: "Review pull requests, issues and code.",
+    locales: { zh: { description: "查看合并请求、议题和代码" } },
+    category: "development",
+    icon: "github",
+    docsUrl: "https://github.com/github/github-mcp-server",
+    fields: [
+      {
+        id: "token",
+        title: "Personal access token",
+        locales: { zh: { title: "个人访问令牌" } },
+        secret: true,
+        required: true,
+        target: { type: "header", name: "Authorization", prefix: "Bearer " },
+      },
+    ],
+    connection: {
+      type: "mcp",
+      config: { transport: "http", url: "https://api.githubcopilot.com/mcp/" },
+    },
+  },
+  {
+    id: "figma",
+    name: "Figma",
+    description: "Reference design files and components.",
+    locales: { zh: { description: "引用设计稿和组件" } },
+    category: "development",
+    icon: "figma",
+    docsUrl:
+      "https://developers.figma.com/docs/figma-mcp-server/remote-server-installation/",
+    connection: {
+      type: "mcp",
+      config: {
+        transport: "http",
+        url: "https://mcp.figma.com/mcp",
+        oauth: {},
+      },
+    },
+  },
+  {
     id: "deepwiki",
     name: "DeepWiki",
     description: "Ask questions about public GitHub repositories.",

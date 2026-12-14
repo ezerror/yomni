@@ -1,7 +1,16 @@
 "use client";
 import { AppearanceIcon } from "./icon-appearance.js";
 import { Menu } from "./menu.js";
-import { useId, type ComponentProps, type ReactNode } from "react";
+import { Dialog } from "./dialog.js";
+import {
+  GripVertical,
+  ArrowUp,
+  ArrowDown,
+  PinOff,
+  SlidersHorizontal,
+  Settings2,
+} from "lucide-react";
+import { useState, useId, type ComponentProps, type ReactNode } from "react";
 import {
   Folder,
   FolderOpen,
@@ -293,31 +302,102 @@ export function ResumeList({
 export interface WorkspaceShortcut {
   id: string;
   label: string;
-  icon: import("react").ComponentType<{ size?: number }>;
   image?: string | undefined;
   tone?: string | undefined;
+  detail?: string;
+  configured?: boolean;
+  icon: import("react").ComponentType<{ size?: number }>;
   run: () => void;
 }
-export function WorkspaceShortcuts({
-  items,
-  pinned,
-  onPin,
-  label,
-  customize,
-}: {
+export interface ShortcutPreferences {
+  order: readonly string[];
+  pins: readonly string[];
+}
+type ShortcutEditorProps = {
+  items: readonly WorkspaceShortcut[];
+  preferences: ShortcutPreferences;
+  onChange: (value: ShortcutPreferences | null) => void;
+  manage: () => void;
+  locale: string;
+};
+type SimpleShortcutProps = {
   items: readonly WorkspaceShortcut[];
   pinned: readonly string[];
   onPin: (id: string) => void;
   label: string;
   customize: string;
-}) {
+};
+export function WorkspaceShortcuts(
+  props: ShortcutEditorProps | SimpleShortcutProps,
+) {
+  const { items } = props;
+  const editor = "preferences" in props ? props : undefined;
+  const simple = "pinned" in props ? props : undefined;
+  const zh = editor?.locale.startsWith("zh");
+  const [edit, setEdit] = useState(false);
+  const [drag, setDrag] = useState<string>();
+  const [target, setTarget] = useState<string>();
   if (!items.length) return null;
-  const shown = pinned
-    .flatMap((id) => items.filter((item) => item.id === id))
-    .slice(0, 5);
+  const label = simple?.label ?? (zh ? "对话工具" : "Chat tools");
+  const customize = zh ? "自定义输入框" : "Customize composer";
+  const settings = zh ? "管理连接器" : "Manage connectors";
+  const pins = editor?.preferences.pins ?? simple!.pinned;
+  const remaining = new Map(items.map((item) => [item.id, item]));
+  const ordered: WorkspaceShortcut[] = [];
+  for (const id of editor?.preferences.order ?? pins) {
+    const item = remaining.get(id);
+    if (item) {
+      ordered.push(item);
+      remaining.delete(id);
+    }
+  }
+  ordered.push(...remaining.values());
+  const shown = ordered.filter((item) => pins.includes(item.id)).slice(0, 5);
+  const quick = simple
+    ? items
+    : ordered.filter(
+        (item, i) => i < 4 || item.configured || pins.includes(item.id),
+      );
+  const others = ordered.filter((item) => !quick.includes(item));
+  const action = ({ label, icon, run }: WorkspaceShortcut) => ({
+    label,
+    icon,
+    onSelect: run,
+  });
+  function move(from: number, to: number) {
+    if (
+      from < 0 ||
+      to < 0 ||
+      from >= ordered.length ||
+      to >= ordered.length ||
+      from === to
+    )
+      return;
+    const order = ordered.map((i) => i.id);
+    order.splice(to, 0, ...order.splice(from, 1));
+    editor?.onChange({ pins, order });
+  }
+  const control = (
+    name: string,
+    icon: ReactNode,
+    action: () => void,
+    disabled = false,
+  ) => (
+    <Tooltip content={name}>
+      <IconButton
+        type="button"
+        aria-label={name}
+        variant="ghost"
+        disabled={disabled}
+        onClick={action}
+      >
+        {icon}
+      </IconButton>
+    </Tooltip>
+  );
   return (
     <div className="yomni-workspace-shortcuts" role="group" aria-label={label}>
-      {shown.map(({ id, label, icon: Icon, image, tone, run }) => (
+      {shown.map(({ id, label, icon: Icon, run, tone, image }) => (
         <Tooltip key={id} content={label}>
           <IconButton
             type="button"
@@ -347,23 +427,155 @@ export function WorkspaceShortcuts({
         popupPlacement="above-start"
         triggerContent={<MoreHorizontal size={16} />}
         items={[
-          ...items.map(({ label, icon, run }) => ({
-            label,
-            icon,
-            onSelect: run,
-          })),
-          {
-            separatorBefore: true,
-            label: customize,
-            icon: Pin,
-            children: items.map((item) => ({
-              label: item.label,
-              checked: pinned.includes(item.id),
-              onSelect: () => onPin(item.id),
-            })),
-          },
+          ...quick.map(action),
+          ...(others.length
+            ? [
+                {
+                  label: zh ? "更多连接器" : "More connectors",
+                  icon: LayoutGrid,
+                  children: others.map(action),
+                },
+              ]
+            : []),
+          ...(editor
+            ? [
+                {
+                  separatorBefore: true,
+                  label: customize,
+                  icon: SlidersHorizontal,
+                  onSelect: () => setEdit(true),
+                },
+                { label: settings, icon: Settings2, onSelect: editor.manage },
+              ]
+            : [
+                {
+                  separatorBefore: true,
+                  label: simple!.customize,
+                  icon: Pin,
+                  children: items.map((item) => ({
+                    label: item.label,
+                    checked: pins.includes(item.id),
+                    onSelect: () => simple!.onPin(item.id),
+                  })),
+                },
+              ]),
         ]}
       />
+      {editor && edit && (
+        <Dialog
+          open
+          title={customize}
+          size="compact"
+          className="yomni-shortcut-editor"
+          icon={<SlidersHorizontal size={16} />}
+          onOpenChange={setEdit}
+          footerStart={
+            <Button
+              variant="quiet"
+              size="small"
+              onClick={() => {
+                setEdit(false);
+                editor.manage();
+              }}
+            >
+              {settings}
+            </Button>
+          }
+          footer={
+            <Button size="small" onClick={() => setEdit(false)}>
+              {zh ? "完成" : "Done"}
+            </Button>
+          }
+        >
+          <div className="yomni-shortcut-caption">
+            <span>
+              {zh ? "常用工具" : "Frequently used tools"} · {shown.length}/5
+            </span>
+            <Button
+              variant="quiet"
+              size="small"
+              onClick={() => editor.onChange(null)}
+            >
+              {zh ? "恢复默认" : "Restore defaults"}
+            </Button>
+          </div>
+          <div className="yomni-shortcut-order">
+            {ordered.map(({ id, label, detail, icon: Icon }, i) => {
+              const pinned = pins.includes(id);
+              return (
+                <div
+                  key={id}
+                  data-target={target === id || undefined}
+                  data-pinned={pinned || undefined}
+                  draggable
+                  onDragStart={(e) => {
+                    e.dataTransfer.effectAllowed = "move";
+                    e.dataTransfer.setData("text/plain", label);
+                    setDrag(id);
+                  }}
+                  onDragOver={(e) => {
+                    if (drag) {
+                      e.preventDefault();
+                      setTarget(id);
+                    }
+                  }}
+                  onDrop={(e) => {
+                    if (!drag) return;
+                    e.preventDefault();
+                    move(
+                      ordered.findIndex((a) => a.id === drag),
+                      i,
+                    );
+                    setDrag(undefined);
+                    setTarget(undefined);
+                  }}
+                  onDragEnd={() => {
+                    setDrag(undefined);
+                    setTarget(undefined);
+                  }}
+                >
+                  <GripVertical size={13} />
+                  <Icon size={17} />
+                  <strong>{label}</strong>
+                  <span>{detail}</span>
+                  {control(
+                    (zh ? "上移 " : "Move up ") + label,
+                    <ArrowUp size={13} />,
+                    () => move(i, i - 1),
+                    i === 0,
+                  )}
+                  {control(
+                    (zh ? "下移 " : "Move down ") + label,
+                    <ArrowDown size={13} />,
+                    () => move(i, i + 1),
+                    i === ordered.length - 1,
+                  )}
+                  {control(
+                    (pinned
+                      ? zh
+                        ? "取消固定 "
+                        : "Unpin "
+                      : zh
+                        ? "固定 "
+                        : "Pin ") + label,
+                    pinned ? <Pin size={14} /> : <PinOff size={14} />,
+                    () => {
+                      const next = pinned
+                        ? pins.filter((p) => p !== id)
+                        : [...pins, id];
+                      editor.onChange({
+                        order: ordered.map((a) => a.id),
+                        pins: next,
+                      });
+                    },
+                    !pinned && shown.length >= 5,
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </Dialog>
+      )}
     </div>
   );
 }

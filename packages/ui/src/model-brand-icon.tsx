@@ -3,6 +3,9 @@ import { Bot } from "./icons.js";
 import { modelBrandAssets as assets } from "./model-brand-assets.js";
 
 const brands: readonly [RegExp, string][] = [
+  [/^github$/i, assets.github],
+  [/^figma$/i, assets.figma],
+  [/^notion$/i, assets.notion],
   [/claude|anthropic/i, assets.anthropic],
   [/deepseek/i, assets.deepseek],
   [/gemini|google/i, assets.gemini],
@@ -25,6 +28,8 @@ const brands: readonly [RegExp, string][] = [
 ];
 
 const monochrome = new Set<string>([
+  assets.github,
+  assets.notion,
   assets.anthropic,
   assets.moonshot,
   assets.ollama,

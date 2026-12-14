@@ -257,7 +257,7 @@ app.on("second-instance", (_event, args, cwd) => forwardLaunch(args, cwd));
 function createWindow(): BrowserWindow {
   const { width, height } = screen.getPrimaryDisplay().workAreaSize;
   const restored = restoredWindow();
-  const nativeTitleBarOverlay = process.platform === "linux";
+  const nativeTitleBarOverlay = process.platform !== "darwin";
   const window = new BrowserWindow({
     title: applicationName,
     width: Math.min(1400, width),
@@ -269,9 +269,8 @@ function createWindow(): BrowserWindow {
     backgroundColor: "#edf1f6",
     icon: appIcon(),
     titleBarStyle: "hidden",
-    ...(process.platform === "win32" ? { frame: false } : {}),
     titleBarOverlay: nativeTitleBarOverlay
-      ? { color: "#00000000", symbolColor: "#536178", height: 36 }
+      ? { color: "#01000000", symbolColor: "#536178", height: 40 }
       : false,
     webPreferences: {
       preload: join(__dirname, "../preload/application.cjs"),
@@ -308,7 +307,7 @@ function showMainWindow(prepared?: BrowserWindow): BrowserWindow {
   if (!existing || window === prepared) {
     applicationWindows!.setInput(window, pendingApplicationInput);
     applicationWindows!.attach(window, PLATFORM_MAIN_WINDOW_SLOT, {
-      nativeTitleBarOverlay: process.platform === "linux",
+      nativeTitleBarOverlay: process.platform !== "darwin",
     });
   }
   const reveal = () => {

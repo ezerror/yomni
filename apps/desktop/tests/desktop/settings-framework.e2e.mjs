@@ -403,11 +403,7 @@ try {
   }
   await select("模型");
   await page
-    .locator(".model-overview-rows, .model-connection-list")
-    .getByRole("button")
-    .filter({ hasText: "DeepSeek" })
-    .first()
-    .click();
+    .locator(".model-overview-item").filter({hasText:"DeepSeek"}).first().locator(".model-overview-edit").click();
   await expect(page.locator(".yomni-settings-split-back")).toBeVisible();
   await capture("modal-dark-narrow-provider");
   await page.locator(".yomni-settings-split-back").click();

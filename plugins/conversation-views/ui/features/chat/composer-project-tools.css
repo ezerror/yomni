@@ -1,0 +1,13 @@
+.composer-connector-fields {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.composer-connector-fields .yomni-select-trigger {
+  min-width: 0;
+  max-width: 100%;
+}
+.composer-connector-dialog [role="status"] {
+  color: var(--yomni-muted);
+  font-size: 13px;
+}

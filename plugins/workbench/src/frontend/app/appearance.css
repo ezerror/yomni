@@ -21,8 +21,8 @@
 }
 .desktop-appearance .shell {
   grid-template-columns: var(--yomni-chat-sidebar-width) minmax(0, 1fr);
-  gap: var(--yomni-chat-panel-gap);
-  padding: 0 9px 9px 0;
+  gap: 0;
+  padding: 0;
   height: 100%;
 }
 .desktop-appearance .shell > .sidebar,
@@ -241,7 +241,8 @@
   background: linear-gradient(155deg,color-mix(in srgb,var(--yomni-accent) 10%,transparent),transparent 34%), var(--yomni-chrome-under);
 }
 .desktop-appearance:not(.theme-plugin-active) .application-layout > .shell {
-  background: transparent;
+  background: linear-gradient(165deg,color-mix(in srgb,var(--yomni-accent) 17%,var(--yomni-soft)),color-mix(in srgb,var(--yomni-ink) 3%,transparent) 47%,transparent)
+    left top / calc(var(--yomni-chat-sidebar-width) + 22px) 100% no-repeat;
 }
 .desktop-appearance .yomni-chat-topbar {
   font-weight: var(--font-ui-weight, 430);
@@ -269,9 +270,22 @@
   > .application-layout:has(+ .workspace-status-bars)
   > .yomni-chat-app
   > .yomni-chat-app-main {
-  border-block-end: 0;
-  border-end-start-radius: 0;
-  border-end-end-radius: 0;
+  border: 0;
+  border-radius: var(--yomni-theme-radius, 16px) 0 0 var(--yomni-theme-radius, 16px);
+  box-shadow: 0 0 0 1px var(--yomni-line);
+  background: var(--yomni-page);
+}
+.desktop-appearance .application-layout > .shell > .yomni-chat-app-sidebar {
+  border: 0;
+  border-radius: 0;
+  background-color: transparent;
+}
+.desktop-appearance .application-layout > .shell {
+  padding: 0;
+  gap: 0;
+}
+.desktop-appearance .application-layout > .shell:is(.sidebar-collapsed,[data-sidebar-state="collapsed"]) > .yomni-chat-app-main {
+  border-radius: 0;
 }
 
 .workspace-status-bars {
@@ -301,5 +315,3 @@
   visibility: hidden;
   pointer-events: none;
 }
-
-.desktop-appearance:not(.theme-plugin-active) .yomni-chat-app[data-variant=workspace]>.yomni-chat-app-sidebar {background-image:linear-gradient(165deg,color-mix(in srgb,var(--yomni-accent) 17%,var(--yomni-soft)),color-mix(in srgb,var(--yomni-ink) 3%,transparent) 47%,transparent)}

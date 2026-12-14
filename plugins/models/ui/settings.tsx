@@ -3,17 +3,13 @@ import type { ModelSettingsNavigation } from "./settings-navigation";
 import { useModelProfiles } from "./useModelProfiles";
 export { ModelApiUsageStatus, ModelQuotaStatus } from "./ModelQuotaStatus";
 export { AgentLaunchSettings } from "./AgentLaunchSettings";
-export default function ModelSettings({
-  initialPage,
-  onNavigateSettings,
-}: ModelSettingsNavigation) {
+export default function ModelSettings(navigation: ModelSettingsNavigation) {
   const api = useModelProfiles();
   return (
     <ModelSettingsPage
-      initialPage={initialPage}
+      {...navigation}
       profiles={api.profiles}
       onChanged={api.refresh}
-      onNavigateSettings={onNavigateSettings}
     />
   );
 }

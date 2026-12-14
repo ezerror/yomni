@@ -256,6 +256,7 @@ interface Props {
   ) => Promise<{ sessionId: string; runId: string }>;
   readonly conversation: Conversation | null;
   readonly profiles: readonly ModelProfile[];
+  readonly onOpenConnectors?: (page?: string) => void;
   readonly onOpenSettings: () => void;
 }
 
@@ -295,6 +296,7 @@ export function ChatWorkspace({
   onSend,
   conversation,
   profiles,
+  onOpenConnectors,
   onOpenSettings,
 }: Props): React.JSX.Element {
   const paneVisible = useConversationPaneVisible();
@@ -3894,7 +3896,15 @@ export function ChatWorkspace({
               )}
             <ChatComposer
               toolbarContext={!sidePanel && !workbenchView && !activeComposerDraft && !stageMode &&
-                <ComposerProjectTools key={accountKey + ":" + projectId} preferenceKey={JSON.stringify(["yomni.composer.shortcuts",accountKey,projectId])} />}
+                onOpenConnectors && <ComposerProjectTools
+                  connectors={services.connectors}
+                  key={JSON.stringify([accountKey, projectId, workspaceSessionId])}
+                  projectId={domainProjectId(projectId)}
+                  sessionId={workspaceSessionId}
+                  preferenceKey={JSON.stringify(["yomni.composer.connectors.v1",accountKey,projectId])}
+                  manage={onOpenConnectors}
+                  insert={(text) => setInput(input ? input + "\n" + text : text)}
+                />}
               preparationRef={composerPreparation}
               restored={{ sessionId: restoredSessionId, contribution: restoredComposer }}
               retainScopes={reserveComposerSpace && !sidePanel && !paneVisible}

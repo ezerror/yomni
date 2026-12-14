@@ -1,34 +1,3 @@
-.window-caption-controls {
-  position: fixed;
-  inset-block-start: 0;
-  inset-inline-end: 0;
-  z-index: 1;
-  display: flex;
-  pointer-events: auto;
-  -webkit-app-region: no-drag;
-}
-.window-caption-controls > .yomni-icon-button {
-  width: 46px;
-  height: 36px;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  color: var(--yomni-chrome-muted);
-  background: transparent;
-}
-.window-caption-controls > .yomni-icon-button:is(:hover, :focus-visible) {
-  background: color-mix(in srgb, var(--yomni-chrome-ink) 10%, transparent);
-  color: var(--yomni-chrome-ink);
-}
-.window-caption-controls > .yomni-icon-button::before {
-  content: none;
-}
-/* Full-window surfaces own this area, including pointer and keyboard input. */
-body:has(.yomni-chat-overlay-stack > iframe[data-plugin-document])
-  .window-caption-controls {
-  visibility: hidden;
-}
-
 /* Keep app commands in the existing status strip. Caption buttons stay at the window edge. */
 .window-titlebar {
   position: fixed;
@@ -54,29 +23,12 @@ body:has(.yomni-chat-overlay-stack > iframe[data-plugin-document])
 .desktop-appearance:has(.window-titlebar) .workspace-status-bars {
   background: var(--yomni-chrome-under, var(--yomni-page));
 }
-body:has(.window-titlebar) .window-caption-controls {
-  z-index: 16;
-}
-body:has(.window-titlebar)
-  .desktop-dialog-appearance
-  .window-caption-controls
-  > button.yomni-button.yomni-control-button.yomni-icon-button[type] {
-  width: 36px;
-  height: 44px;
-  border-radius: 0;
-}
-body:has(.window-caption-controls) .desktop-appearance {
-  --caption-width: 110px;
-}
-.desktop-appearance .application-layout {
-  padding-top: 5px;
-}
-.desktop-appearance .application-layout::before {
-  content: "";
-  position: absolute;
-  inset: 0 0 auto;
-  height: 5px;
-  -webkit-app-region: drag;
+.desktop-appearance {
+  --caption-width: max(
+    0px,
+    calc(100vw - env(titlebar-area-width, 100vw) - env(titlebar-area-x, 0px))
+  );
+  --caption-inset: env(titlebar-area-height, 0px);
 }
 .desktop-appearance
   :is(
@@ -132,9 +84,7 @@ body:has(.window-caption-controls) .desktop-appearance {
   .yomni-settings-workspace-content {
   padding-block-start: var(--caption-inset, 0);
 }
-body:has(.window-caption-controls) .desktop-appearance {
-  --caption-inset: 34px;
-}
+
 body:has(.yomni-chat-overlay-stack > iframe[data-plugin-document])
   .application-layout
   * {

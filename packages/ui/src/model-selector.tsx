@@ -91,6 +91,7 @@ export interface ModelSelectorProps {
   inline?: boolean;
   showRuntime?: boolean;
   separateReasoning?: boolean;
+  closeOnSelect?: boolean;
   onPendingChange?: ((pending: boolean) => void) | undefined;
 }
 
@@ -146,6 +147,7 @@ export function ModelSelector({
   inline = false,
   showRuntime = true,
   separateReasoning = false,
+  closeOnSelect = false,
   onPendingChange,
 }: ModelSelectorProps) {
   const { portal, externalPortal, locale: themeLocale } = useUi();
@@ -297,7 +299,8 @@ export function ModelSelector({
     setSelectionError(false);
     try {
       if (id !== value) await onValueChange(id);
-      setReasoningOpen(false);
+      if (closeOnSelect && !inline) show(false);
+      else setReasoningOpen(false);
     } catch {
       setSelectionError(true);
     } finally {

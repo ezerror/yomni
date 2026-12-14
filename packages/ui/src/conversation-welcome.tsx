@@ -46,7 +46,7 @@ export function ConversationWelcomeIdentity({
 }) {
   return (
     <span className="yomni-workspace-identity">
-      <Tide />
+      <Tide live />
       {brand != null ? (
         <span className="yomni-welcome-brand">{brand}</span>
       ) : (

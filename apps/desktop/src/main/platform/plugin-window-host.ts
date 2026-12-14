@@ -368,6 +368,7 @@ export class PluginWindowHost {
         const { height, ...colors } = input.titleBar;
         window.setTitleBarOverlay({
           ...colors,
+          color: "#01000000",
           ...(height === undefined ? {} : { height }),
         });
       }

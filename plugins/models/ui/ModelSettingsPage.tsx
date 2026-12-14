@@ -1,4 +1,4 @@
-import {Tide} from "@yomni/ui";
+import { Tide } from "@yomni/ui";
 import {
   Fragment,
   useEffect,
@@ -40,6 +40,7 @@ import type { CliResetOutcome } from "@yomni/contracts/model-cli";
 import type { ModelAccountStatus } from "@yomni/contracts";
 import {
   Plus,
+  RefreshCw,
   Search,
   Pencil,
   Trash2,
@@ -72,6 +73,8 @@ import {
   type ConnectionRow,
   type EditableConnectionRow,
 } from "./connection-rows";
+import { useConnectionProbes } from "./use-connection-probes";
+import { Tooltip } from "@yomni/ui/tooltip";
 import { ModelOverview } from "./ModelOverview";
 import "./models.css";
 import "@yomni/ui/model-controls.css";
@@ -94,6 +97,8 @@ export function ModelSettingsPage(props: Props) {
 
 function ModelConnections({
   initialPage,
+  currentModel,
+  onCurrentModelChange,
   profiles,
   onChanged,
   onNavigateSettings,
@@ -327,6 +332,7 @@ function ModelConnections({
       setQuery(value);
     });
   }
+  const probes = useConnectionProbes(rows);
   const overview = !detailOpen && !directoryOpen && !initialPage;
   return (
     <SettingsSurface
@@ -343,9 +349,25 @@ function ModelConnections({
       />
       <SettingsPage title={overview ? (zh ? "模型与账户" : "Models & accounts") : zh ? "模型" : "Models"}
         actions={overview ? (
-          <Button size="small" variant="outline" onClick={()=>setAdding(true)}>
-            <Plus size={14}/>{zh ? "新增供应商" : "Add provider"}
-          </Button>
+          <>
+            <Tooltip content={zh
+              ? "向每个已启用的对话 API 发送一次测试请求，可能产生费用"
+              : "Send a test request to each enabled chat API. Charges may apply."}>
+              <Button
+                size="small"
+                variant="outline"
+                disabled={loading || !probes.available || probes.busy}
+                onClick={() => void probes.all()}
+              >
+                <RefreshCw size={14} />
+                {probes.busy ? (zh ? "测试中…" : "Testing…") : (zh ? "测试全部" : "Test all")}
+              </Button>
+            </Tooltip>
+            <Button size="small" variant="outline" onClick={() => setAdding(true)}>
+              <Plus size={14} />
+              {zh ? "新增供应商" : "Add provider"}
+            </Button>
+          </>
         ) : !initialPage && (
           <Button size="small" variant="quiet" disabled={busy || editorBusy}
             onClick={() => navigate(() => {
@@ -372,6 +394,9 @@ function ModelConnections({
         )}
         {overview ? (
           <ModelOverview
+            currentModel={currentModel}
+            onCurrentModelChange={onCurrentModelChange}
+            probes={probes}
             profiles={profiles}
             rows={rows}
             loading={loading}

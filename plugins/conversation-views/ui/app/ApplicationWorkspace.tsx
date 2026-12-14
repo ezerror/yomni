@@ -2,7 +2,7 @@ import { ProjectRail, ResumeList, ProjectMark, workspaceAge } from "@yomni/ui";
 import { ConversationActivityProvider } from "../features/conversations/useConversationActivity";
 import type { ComposerPreparation } from "../features/chat/ChatComposer";
 import { NativeConversationList } from "../features/conversations/NativeConversationList";
-import { conversationModel } from "../features/chat/conversation-model";
+import { conversationModel, conversationModelLocked, saveConversationModel } from "../features/chat/conversation-model";
 import { useProjectScopeRestore } from "./use-project-scope-restore";
 import { useApplicationContributions } from "@yomni/ui-runtime";
 import {
@@ -91,7 +91,6 @@ import {
 } from "../features/chat/useRunStreams";
 import { useGlobalModel } from "./useGlobalModel";
 import { AgentInstallView } from "../features/chat/AgentInstallView";
-import { saveConversationModel } from "../features/chat/conversation-model";
 import { lazy, Suspense, useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback } from "react";
 import { I18nextProvider, useTranslation } from "react-i18next";
 import { PanelProvider, usePanels } from "@yomni/ui-runtime";
@@ -1035,6 +1034,7 @@ function ProjectApp({
   const streamStore = useRunStreamStore(conversations.refresh);
   const runningSessions = useRunningSessions(streamStore);
   const [selection, setSelection] = useGlobalModel(api.enabledProfiles);
+  const [, refreshModel] = useState(0);
   const statusScope = (sessionId: string) =>
     JSON.stringify([accountKey, projectId, sessionId, conversations.draftGeneration]);
   const [statusSelections, setStatusSelections] = useState(
@@ -2289,6 +2289,7 @@ function ProjectApp({
         </ApplicationPlatformProvider>,
       ),
   });
+  const settingsConversation = conversations.active;
   const renderSettings = () => (
     <SettingsPage
       onPresentationChange={setSettingsPresentation}
@@ -2304,6 +2305,11 @@ function ProjectApp({
       onBack={() => setSettings(null)}
       profiles={api.profiles}
       onProfilesChanged={api.refresh}
+      currentModel={settingsConversation ? conversationModel(settingsConversation, selection) : undefined}
+      onCurrentModelChange={settingsConversation && !conversationModelLocked(settingsConversation) ? (value: import("@yomni/contracts").ModelSelection) => {
+        saveConversationModel(settingsConversation, value);
+        refreshModel((current) => current + 1);
+      } : undefined}
     />
   );
   const openScopedConversation = useStableEvent((id: string, messageId?: string) =>
@@ -2504,7 +2510,11 @@ function ProjectApp({
             turnExecutor,
           )
         }
-        onOpenSettings={() => setSettings("models")}
+        onOpenConnectors={(page) => {
+          setSettingsPage(page ?? "");
+          setSettings("connectors");
+        }}
+        onOpenSettings={() => { setSettingsPage(""); setSettings("models"); }}
       />
     );
     return retained ? (

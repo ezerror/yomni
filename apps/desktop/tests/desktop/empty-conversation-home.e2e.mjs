@@ -118,8 +118,43 @@ try {
   await resizeNativeWorkbench(app, page, 1180, 820);
   await expectHome("new draft");
   const shortcuts = page.locator(".composer .yomni-workspace-shortcuts");
+  if (process.platform === "win32") {
+    const bounds = await bar().evaluate((el) => {
+      const overlay = navigator.windowControlsOverlay.getTitlebarAreaRect();
+      const rect = el.getBoundingClientRect();
+      return {
+        top: rect.top,
+        right: rect.right,
+        width: innerWidth,
+        usableRight: overlay.right,
+        end: rect.right - parseFloat(getComputedStyle(el).paddingRight),
+      };
+    });
+    expect(bounds.top).toBe(0);
+    expect(bounds.right).toBe(bounds.width);
+    expect(bounds.end).toBeLessThanOrEqual(bounds.usableRight);
+  }
+  const wave = page.locator(".yomni-workspace-identity .yomni-tide path").first();
+  await page.emulateMedia({reducedMotion:"no-preference"});
+  const initial = await wave.getAttribute("d");
+  await expect.poll(()=>wave.getAttribute("d")).not.toBe(initial);
+  await page.emulateMedia({reducedMotion:"reduce"});
+  await page.waitForTimeout(250);
+  const stationary = await wave.getAttribute("d");
+  await page.waitForTimeout(250);
+  expect(await wave.getAttribute("d")).toBe(stationary);
+  await page.emulateMedia({reducedMotion:"no-preference"});
   await shortcuts.locator(".yomni-menu-trigger").click();
-  await expect(page.getByText("固定到输入框", { exact: true })).toBeVisible();
+  await page.getByRole("menuitem",{name:"自定义输入框"}).click();
+  const editor = page.locator(".yomni-shortcut-editor");
+  await editor.getByRole("button",{name:"固定 Notion",exact:true}).click();
+  await expect(editor.getByRole("button",{name:"取消固定 Notion"})).toBeVisible();
+  await editor.getByRole("button",{name:"恢复默认"}).click();
+  await expect(editor.getByRole("button",{name:"固定 Notion",exact:true})).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(editor).toBeHidden();
+  await shortcuts.getByRole("button",{name:"GitHub"}).press("Enter");
+  await expect(page.locator(".composer-connector-dialog")).toContainText("设置连接");
   await page.keyboard.press("Escape");
   await page.locator(".composer-invite").click();
   await expect(page.locator(".composer-mentions[data-invitation]")).toContainText("选择项目");

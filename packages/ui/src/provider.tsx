@@ -4,10 +4,10 @@ import {
   createContext,
   useContext,
   useState,
+  useSyncExternalStore,
   type CSSProperties,
   type ReactNode,
 } from "react";
-import { useReducedMotion } from "motion/react";
 import { createPortal } from "react-dom";
 import {
   appearanceVariables,
@@ -179,9 +179,23 @@ export function cx(...values: (string | false | undefined)[]) {
   return values.filter(Boolean).join(" ");
 }
 
+const motionQuery =
+  typeof window !== "undefined"
+    ? window.matchMedia?.("(prefers-reduced-motion: reduce)")
+    : undefined;
+function subscribeMotion(notify: () => void) {
+  motionQuery?.addEventListener("change", notify);
+  return () => motionQuery?.removeEventListener("change", notify);
+}
+const reducedBySystem = () => motionQuery?.matches ?? false;
+
 export function useUiReducedMotion() {
-  const system = useReducedMotion();
-  return useUi().motion === "reduced" || Boolean(system);
+  const system = useSyncExternalStore(
+    subscribeMotion,
+    reducedBySystem,
+    () => false,
+  );
+  return useUi().motion === "reduced" || system;
 }
 
 /** Playback speed scales time; intensity scales decorative movement, never layout size. */

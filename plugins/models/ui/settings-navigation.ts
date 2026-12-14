@@ -1,4 +1,8 @@
+import type { ModelSelection } from "@yomni/contracts";
+
 export interface ModelSettingsNavigation {
+  currentModel?: ModelSelection | undefined;
+  onCurrentModelChange?: ((selection: ModelSelection) => void) | undefined;
   initialPage?: string | undefined;
   onNavigateSettings?: ((section: string, page?: string) => void) | undefined;
 }

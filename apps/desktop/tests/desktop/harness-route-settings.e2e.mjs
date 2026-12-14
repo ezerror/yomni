@@ -191,9 +191,7 @@ async function openSettings(zh) {
     await page.getByRole("option", { name: label, exact: true }).click();
   } else await nav.click();
   await page
-    .locator(".model-overview-rows, .model-connection-list")
-    .getByRole("button", { name: /Route Lab/ })
-    .click();
+    .locator(".model-overview-item").filter({hasText:"Route Lab"}).first().locator(".model-overview-edit").click();
   await page
     .locator('[data-model-id="route-model"]')
     .getByRole("button", { name: zh ? "编辑模型" : "Edit model", exact: true })

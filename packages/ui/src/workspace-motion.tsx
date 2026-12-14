@@ -8,7 +8,7 @@ export function Tide({
   live?: boolean;
   className?: string;
 }) {
-  const { reduced } = useUiMotion(),
+  const { reduced, speed, intensity } = useUiMotion(),
     ref = useRef<SVGSVGElement>(null);
   useLayoutEffect(() => {
     let el = ref.current!,
@@ -20,6 +20,7 @@ export function Tide({
       tx = 0,
       ty = 0,
       ts = 0,
+      elapsed = 0,
       first = true,
       stop = false;
     function draw(t: number) {
@@ -29,11 +30,13 @@ export function Tide({
         frame = requestAnimationFrame(draw);
         return;
       }
+      if (!first) elapsed += Math.min(64, t - ts);
       first = false;
       ts = t;
       mx += (tx - mx) * 0.11;
       my += (ty - my) * 0.11;
-      const u = live && !reduced ? t * 0.0022 : 0;
+      const u =
+        live && !reduced && intensity > 0 ? elapsed * speed * 0.00065 : 0;
       for (let i = 0; i < paths.length; i++) {
         const a = i / (paths.length - 1),
           f = a * 2 - 1;
@@ -46,6 +49,7 @@ export function Tide({
             78 +
             f * 15 +
             env *
+              intensity *
               (32 * Math.sin(6.9 * r + 0.9 + f * 1.35 + u) +
                 17 * Math.cos(11.2 * r - 1.1 + f * 0.72 - u * 0.66) +
                 7 * Math.sin(14 * r + f * 1.3 + mx * 2.8) +
@@ -54,11 +58,15 @@ export function Tide({
         }
         paths[i]!.setAttribute("d", d);
       }
-      if (!reduced && (live || Math.abs(tx - mx) + Math.abs(ty - my) > 0.006))
+      if (
+        !reduced &&
+        intensity > 0 &&
+        (live || Math.abs(tx - mx) + Math.abs(ty - my) > 0.006)
+      )
         frame = requestAnimationFrame(draw);
     }
     const move = (e: PointerEvent | null) => {
-      if (reduced || live) return;
+      if (reduced || !intensity) return;
       const r = box.getBoundingClientRect();
       if (!r.width || !r.height) return;
       tx = e ? (e.clientX - r.x) / r.width - 0.5 : 0;
@@ -66,16 +74,31 @@ export function Tide({
       if (!frame) frame = requestAnimationFrame(draw);
     };
     const leave = () => move(null);
+    const observer =
+      live &&
+      !reduced &&
+      intensity > 0 &&
+      typeof IntersectionObserver !== "undefined"
+        ? new IntersectionObserver(([entry]) => {
+            if (!entry || stop) return;
+            if (!entry.isIntersecting) {
+              cancelAnimationFrame(frame);
+              frame = 0;
+            } else if (!frame) frame = requestAnimationFrame(draw);
+          })
+        : undefined;
+    observer?.observe(el);
     draw(0);
     box.addEventListener("pointermove", move);
     box.addEventListener("pointerleave", leave);
     return () => {
       stop = true;
+      observer?.disconnect();
       cancelAnimationFrame(frame);
       box.removeEventListener("pointermove", move);
       box.removeEventListener("pointerleave", leave);
     };
-  }, [live, reduced]);
+  }, [live, reduced, speed, intensity]);
   return (
     <svg
       ref={ref}

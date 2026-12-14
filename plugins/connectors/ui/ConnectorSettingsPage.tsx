@@ -67,7 +67,13 @@ export function ConnectorSettingsPage({
     setFilter("all");
     setTab(next);
   };
-  const [selection, setSelection] = useState<Selection>(null);
+  const [selection, setSelection] = useState<Selection>(() => {
+    if (initialPage?.startsWith("configure:"))
+      return { type: "instance", id: initialPage.slice("configure:".length) };
+    if (initialPage?.startsWith("add:"))
+      return { type: "definition", id: initialPage.slice("add:".length) };
+    return null;
+  });
   const route = connectorInstanceRoute(initialPage, projectId);
   const {
     scope,

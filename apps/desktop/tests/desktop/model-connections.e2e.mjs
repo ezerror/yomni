@@ -352,7 +352,22 @@ try {
     .click();
   await expect(page.locator(".model-overview-rows")).toContainText("DeepSeek");
   await capture("models-overview-light");
-  await page.locator(".model-overview-row").filter({hasText:"DeepSeek"}).first().click();
+  const overview = page.locator(".model-overview");
+  const newChats = overview.getByRole("button", { name: "新对话", exact: true });
+  await expect(newChats).toContainText("DeepSeek Chat");
+  await overview.locator(".model-overview-row").filter({ hasText: "团队 API" }).click();
+  await expect(overview.locator(".model-overview-primary")).toContainText("team-chat");
+  await expect(newChats).toContainText("DeepSeek Chat");
+  await newChats.click();
+  const picker = page.locator(".yomni-model-picker:visible");
+  await picker.getByText("team-chat", { exact: true }).first().click();
+  await expect(picker).toBeHidden();
+  await expect(newChats).toContainText("team-chat");
+  await overview.locator(".model-overview-row").filter({ hasText: "DeepSeek" }).first().click();
+  await overview.getByRole("button", { name: "设为默认" }).click();
+  await expect(newChats).toContainText("DeepSeek Chat");
+  report.checks.push("Preview preserves the default until explicitly selected and the picker closes after switching");
+  await page.locator(".model-overview-item").filter({hasText:"DeepSeek"}).first().locator(".model-overview-edit").click();
   await expect(page.locator(".model-connection-list")).toContainText(
     "DeepSeek",
   );
@@ -453,7 +468,7 @@ try {
       .locator(".settings-nav")
       .getByRole("button", { name: "模型", exact: true })
       .click();
-    await page.locator(".model-overview-row").filter({hasText:"DeepSeek"}).first().click();
+    await page.locator(".model-overview-item").filter({hasText:"DeepSeek"}).first().locator(".model-overview-edit").click();
     await expect(page.locator(".model-connection-list")).toContainText(
       "DeepSeek",
     );
@@ -1284,7 +1299,7 @@ try {
   } else {
     await modelsPage.click();
   }
-  await page.locator(".model-overview-row").filter({hasText:"DeepSeek"}).first().click();
+  await page.locator(".model-overview-item").filter({hasText:"DeepSeek"}).first().locator(".model-overview-edit").click();
   await expect(
     page
       .locator(".model-connections-filters")
@@ -1319,8 +1334,7 @@ try {
       .getByRole("button", { name: "模型", exact: true })
       .click();
     await page
-      .locator(".model-overview-rows")
-      .getByRole("button", { name: /Codex CLI/ })
+      .locator(".model-overview-item").filter({hasText:"Codex CLI"}).locator(".model-overview-edit")
       .click();
     await app.evaluate(({ BrowserWindow }) => {
       const window = BrowserWindow.getAllWindows().find(
