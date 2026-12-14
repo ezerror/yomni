@@ -119,6 +119,7 @@ for (const name of names) {
             "agent-tools",
             "preference-scope",
             "skills",
+            "projects",
             "worktrees",
             "agent-support",
             "history-search",

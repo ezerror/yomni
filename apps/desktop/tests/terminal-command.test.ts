@@ -1,4 +1,6 @@
 import { namedUiOwner } from "./fixtures/named-ui-owner";
+import { PUBLIC_COMMAND_DEFINITIONS } from "@yomni/contracts";
+import { registerFileNavigation } from "../src/main/plugins/navigation/file-navigation-service";
 import { PluginRuntime, parsePluginManifest } from "@yomni/plugin-host";
 import { readPluginManifest } from "@yomni/plugin-host/testing";
 import { builtOwnerSource } from "../../../tools/test-fixtures/agent-tools-runtime";
@@ -38,6 +40,15 @@ async function terminalRuntime(transport: {
     () => new AbortController().signal,
   );
   processes.register();
+  registerFileNavigation(runtime);
+  runtime.commands.register(
+    "yomni.host.interactions",
+    PUBLIC_COMMAND_DEFINITIONS.filter(
+      (definition) => definition.id === "yomni.toast.show",
+    ).map((definition) => ({ ...definition, run: async () => "fixture-toast" })),
+    new AbortController().signal,
+    true,
+  );
   runtime.add(namedUiOwner("conversation-views"));
   runtime.add(nativeWorkspaceSource());
   const models = readPluginManifest(

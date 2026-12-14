@@ -143,30 +143,84 @@
     "provides": {
       "access": [
         {"id":"yomni.git.project.repositories","title":"List project repositories","description":"Find repositories and resolve a selected repository for this conversation.","locales":{"zh":{"title":"列出项目仓库","description":"查找仓库并解析会话所选的仓库。"}},"effect":"read","scope":"conversation","group":{"id":"yomni.git","title":"Git and changes","locales":{"zh":{"title":"Git 与变更"}}},"target":{"kind":"command","id":"yomni.git.project.repositories"}},
-        {"id":"yomni.git.task-review.open","title":"Open task changes","description":"Open the captured changes for a task owned by the calling plugin.","effect":"execute","scope":"conversation","target":{"kind":"service-method","contract":"yomni.git.task-review","operation":"open"},"locales":{"zh":{"title":"打开任务改动","description":"在调用插件创建的任务会话中查看本轮差异或文件预览。"}}},
+        {"id":"yomni.git.task-review.open","title":"Open task changes","description":"Open the captured changes for a task owned by the calling plugin.","effect":"execute","scope":"conversation","target":{"kind":"service-method","contract":"yomni.git.task-review","operation":"open"},"locales":{"zh":{"title":"打开任务改动","description":"在调用插件创建的任务会话中查看本轮差异或文件预览。"}},"group":{"id":"yomni.git","title":"Git and changes","locales":{"zh":{"title":"Git 与变更"}}}},
         {
           "id": "yomni.git.pull-request.status",
           "title": "Read followed pull request",
           "description": "Read the GitHub origin and the pull request followed in this conversation.",
-          "locales": { "zh": { "title": "读取跟踪的拉取请求", "description": "读取当前仓库来源和会话跟踪的拉取请求。" } },
-          "effect": "read", "scope": "conversation",
-          "target": { "kind": "command", "id": "yomni.git.pull-request.status" }
+          "locales": {
+            "zh": {
+              "title": "读取跟踪的拉取请求",
+              "description": "读取当前仓库来源和会话跟踪的拉取请求。"
+            }
+          },
+          "effect": "read",
+          "scope": "conversation",
+          "target": {
+            "kind": "command",
+            "id": "yomni.git.pull-request.status"
+          },
+          "group": {
+            "id": "yomni.git",
+            "title": "Git and changes",
+            "locales": {
+              "zh": {
+                "title": "Git 与变更"
+              }
+            }
+          }
         },
         {
           "id": "yomni.git.pull-request.follow",
           "title": "Follow a GitHub pull request",
           "description": "Check a pull request for changes and send updates to this conversation’s inbox.",
-          "locales": { "zh": { "title": "跟踪 GitHub 拉取请求", "description": "定期读取状态并将进展发送到当前会话的收件箱。" } },
-          "effect": "write", "scope": "conversation",
-          "target": { "kind": "command", "id": "yomni.git.pull-request.follow" }
+          "locales": {
+            "zh": {
+              "title": "跟踪 GitHub 拉取请求",
+              "description": "定期读取状态并将进展发送到当前会话的收件箱。"
+            }
+          },
+          "effect": "write",
+          "scope": "conversation",
+          "target": {
+            "kind": "command",
+            "id": "yomni.git.pull-request.follow"
+          },
+          "group": {
+            "id": "yomni.git",
+            "title": "Git and changes",
+            "locales": {
+              "zh": {
+                "title": "Git 与变更"
+              }
+            }
+          }
         },
         {
           "id": "yomni.git.pull-request.stop",
           "title": "Stop following a pull request",
           "description": "Remove this conversation’s pull request subscription.",
-          "locales": { "zh": { "title": "停止跟踪拉取请求", "description": "移除当前会话的拉取请求订阅。" } },
-          "effect": "write", "scope": "conversation",
-          "target": { "kind": "command", "id": "yomni.git.pull-request.stop" }
+          "locales": {
+            "zh": {
+              "title": "停止跟踪拉取请求",
+              "description": "移除当前会话的拉取请求订阅。"
+            }
+          },
+          "effect": "write",
+          "scope": "conversation",
+          "target": {
+            "kind": "command",
+            "id": "yomni.git.pull-request.stop"
+          },
+          "group": {
+            "id": "yomni.git",
+            "title": "Git and changes",
+            "locales": {
+              "zh": {
+                "title": "Git 与变更"
+              }
+            }
+          }
         },
         {
           "id": "yomni.git.review-annotations.available",

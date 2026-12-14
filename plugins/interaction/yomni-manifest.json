@@ -219,6 +219,15 @@
           "target": {
             "kind": "command",
             "id": "yomni.interaction.presentation.draft"
+          },
+          "group": {
+            "id": "yomni.interaction",
+            "title": "Questions and approvals",
+            "locales": {
+              "zh-CN": {
+                "title": "提问与审批"
+              }
+            }
           }
         },
         {
@@ -237,6 +246,15 @@
             "kind": "service-method",
             "contract": "yomni.questions.attachments",
             "operation": "draft"
+          },
+          "group": {
+            "id": "yomni.interaction",
+            "title": "Questions and approvals",
+            "locales": {
+              "zh-CN": {
+                "title": "提问与审批"
+              }
+            }
           }
         },
         {
@@ -255,6 +273,15 @@
             "kind": "service-method",
             "contract": "yomni.questions.attachments",
             "operation": "pick"
+          },
+          "group": {
+            "id": "yomni.interaction",
+            "title": "Questions and approvals",
+            "locales": {
+              "zh-CN": {
+                "title": "提问与审批"
+              }
+            }
           }
         },
         {
@@ -272,6 +299,15 @@
           "target": {
             "kind": "command",
             "id": "yomni.interaction.presentation.pick-files"
+          },
+          "group": {
+            "id": "yomni.interaction",
+            "title": "Questions and approvals",
+            "locales": {
+              "zh-CN": {
+                "title": "提问与审批"
+              }
+            }
           }
         },
         {

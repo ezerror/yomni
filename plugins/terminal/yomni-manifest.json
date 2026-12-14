@@ -996,6 +996,214 @@
           }
         },
         {
+          "id": "yomni.terminal.restart",
+          "title": "Restart shell",
+          "description": "Restart an exited shell in the same terminal.",
+          "locales": {
+            "zh-CN": {
+              "title": "重启 Shell",
+              "description": "在原终端中重新启动已退出的 Shell。"
+            }
+          },
+          "effect": "execute",
+          "scope": "conversation",
+          "group": {
+            "id": "yomni.terminal",
+            "title": "Terminals",
+            "locales": {
+              "zh-CN": {
+                "title": "终端"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "yomni.terminal.restart"
+          }
+        },
+        {
+          "id": "yomni.terminal.split",
+          "title": "Split terminal",
+          "description": "Start a new pane in the current directory.",
+          "locales": {
+            "zh-CN": {
+              "title": "拆分终端",
+              "description": "在当前目录启动新的终端窗格。"
+            }
+          },
+          "effect": "execute",
+          "scope": "conversation",
+          "group": {
+            "id": "yomni.terminal",
+            "title": "Terminals",
+            "locales": {
+              "zh-CN": {
+                "title": "终端"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "yomni.terminal.split"
+          }
+        },
+        {
+          "id": "yomni.terminal.reference.focus",
+          "title": "Open terminal reference",
+          "description": "Locate referenced output in its original terminal.",
+          "locales": {
+            "zh-CN": {
+              "title": "打开终端引用",
+              "description": "切换到原终端并定位引用的输出。"
+            }
+          },
+          "effect": "execute",
+          "scope": "conversation",
+          "group": {
+            "id": "yomni.terminal",
+            "title": "Terminals",
+            "locales": {
+              "zh-CN": {
+                "title": "终端"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "yomni.terminal.reference.focus"
+          }
+        },
+        {
+          "id": "yomni.terminal.link",
+          "title": "Open terminal link",
+          "description": "Resolve and open a file or web link in terminal output.",
+          "locales": {
+            "zh-CN": {
+              "title": "打开终端链接",
+              "description": "解析并打开终端输出中的文件或网页链接。"
+            }
+          },
+          "effect": "execute",
+          "scope": "conversation",
+          "group": {
+            "id": "yomni.terminal",
+            "title": "Terminals",
+            "locales": {
+              "zh-CN": {
+                "title": "终端"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "yomni.terminal.link"
+          }
+        },
+        {
+          "id": "yomni.terminal.scrollback",
+          "title": "Manage terminal history",
+          "description": "Read or reset the visible terminal history boundary.",
+          "locales": {
+            "zh-CN": {
+              "title": "管理终端历史",
+              "description": "读取或重置终端的可见历史起点。"
+            }
+          },
+          "effect": "write",
+          "scope": "conversation",
+          "group": {
+            "id": "yomni.terminal",
+            "title": "Terminals",
+            "locales": {
+              "zh-CN": {
+                "title": "终端"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "yomni.terminal.scrollback"
+          }
+        },
+        {
+          "id": "yomni.terminal.quick-commands.list",
+          "title": "List quick commands",
+          "description": "Read saved commands available to this terminal.",
+          "locales": {
+            "zh-CN": {
+              "title": "列出快捷命令",
+              "description": "读取当前终端可用的已保存命令。"
+            }
+          },
+          "effect": "read",
+          "scope": "conversation",
+          "group": {
+            "id": "yomni.terminal",
+            "title": "Terminals",
+            "locales": {
+              "zh-CN": {
+                "title": "终端"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "yomni.terminal.quick-commands.list"
+          }
+        },
+        {
+          "id": "yomni.terminal.quick-commands.change",
+          "title": "Edit quick commands",
+          "description": "Save, edit or remove a terminal quick command.",
+          "locales": {
+            "zh-CN": {
+              "title": "编辑快捷命令",
+              "description": "保存、修改或移除终端快捷命令。"
+            }
+          },
+          "effect": "write",
+          "scope": "conversation",
+          "group": {
+            "id": "yomni.terminal",
+            "title": "Terminals",
+            "locales": {
+              "zh-CN": {
+                "title": "终端"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "yomni.terminal.quick-commands.change"
+          }
+        },
+        {
+          "id": "yomni.terminal.quick-commands.run-new",
+          "title": "Run in a new terminal",
+          "description": "Start a terminal and run a saved quick command.",
+          "locales": {
+            "zh-CN": {
+              "title": "在新终端运行",
+              "description": "启动新终端并运行已保存的快捷命令。"
+            }
+          },
+          "effect": "execute",
+          "scope": "conversation",
+          "group": {
+            "id": "yomni.terminal",
+            "title": "Terminals",
+            "locales": {
+              "zh-CN": {
+                "title": "终端"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "yomni.terminal.quick-commands.run-new"
+          }
+        },
+        {
           "id": "yomni.terminal.presentation.read",
           "title": "Read terminal operation",
           "description": "Read command output, execution state and available controls for a terminal conversation card.",

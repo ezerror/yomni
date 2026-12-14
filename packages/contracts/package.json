@@ -173,6 +173,11 @@
       "import": "./dist/skills.js",
       "require": "./dist/skills.cjs"
     },
+    "./projects": {
+      "types": "./dist/types/projects.d.ts",
+      "import": "./dist/projects.js",
+      "require": "./dist/projects.cjs"
+    },
     "./worktrees": {
       "types": "./dist/types/worktrees.d.ts",
       "import": "./dist/worktrees.js",
