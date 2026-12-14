@@ -1,5 +1,5 @@
 import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   scopedPlugins,
@@ -93,6 +93,8 @@ export function SettingsPage(props: SettingsProps) {
         : { section: next, sectionPage: undefined },
     );
   }, [props.section]);
+  const drawerButton = useRef<HTMLButtonElement>(null);
+  const [navigationTip, setNavigationTip] = useState(false);
   const [drawer, setDrawer] = useState(false);
   const choose = (next: string, page?: string) => {
     setDrawer(false);
@@ -338,9 +340,20 @@ export function SettingsPage(props: SettingsProps) {
         closeLabel={t("settings.back")}
       >
         <header className="studio-crumb">
-          <Tooltip content={zh ? "设置导航" : "Settings navigation"}>
+          <Tooltip
+            content={zh ? "设置导航" : "Settings navigation"}
+            open={navigationTip && !drawer}
+            onOpenChange={(open) => {
+              if (
+                !open ||
+                drawerButton.current?.matches(":hover, :focus-visible")
+              )
+                setNavigationTip(open);
+            }}
+          >
             <button
               type="button"
+              ref={drawerButton}
               className="studio-tool atlas-nav-trigger"
               aria-label={zh ? "设置导航" : "Settings navigation"}
               aria-expanded={drawer}

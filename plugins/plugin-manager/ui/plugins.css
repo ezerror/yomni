@@ -1328,7 +1328,7 @@
   width: 100%;
   max-width: var(--yomni-settings-page-width);
   margin-inline: auto;
-  padding: 24px var(--yomni-settings-page-inset) 0;
+  padding: clamp(26px, 4.7vh, 52px) var(--yomni-settings-page-inset) 0;
 }
 .plugin-settings-header > .yomni-settings-heading {
   margin-bottom: 16px;

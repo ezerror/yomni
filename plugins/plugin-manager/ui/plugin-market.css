@@ -2,7 +2,7 @@
   scrollbar-gutter: stable;
 }
 .yomni-scope.plugin-settings-view.yomni-settings-codex {
-  --yomni-settings-content-width: 1088px;
+  --yomni-settings-content-width: var(--studio-width, 1088px);
 }
 .market-global-actions,
 .market-entry-actions,

@@ -106,6 +106,36 @@ export function PluginFrontend({
         }
       }
       theme = pluginThemeSnapshot();
+      // Native documents cannot inherit the settings workspace's CSS variables.
+      // Use the existing surface palette, leaving custom themes and accents intact.
+      const studio = element.closest(".desktop-settings-ui.studio-default");
+      if (studio && !theme.pluginId) {
+        const styles = getComputedStyle(studio);
+        const token = (key: string) =>
+          styles.getPropertyValue("--studio-" + key).trim();
+        const accent = token("a");
+        const colors = { ...theme.colors };
+        for (const [name, key] of [
+          ["page", "paper"],
+          ["card", "layer"],
+          ["ink", "ink"],
+          ["muted", "muted"],
+          ["line", "hair"],
+          ["soft", "hover"],
+        ] as const) {
+          const color = token(key);
+          if (color && color.length <= 64) colors[name] = color;
+        }
+        theme = {
+          ...theme,
+          colors,
+          accent:
+            studio.classList.contains("studio-palette") &&
+            /^#[\da-f]{6}$/i.test(accent)
+              ? accent
+              : theme.accent,
+        };
+      }
       const bounds = frontendBounds(element, theme);
       const { visible } = bounds;
       if (!id && !visible && !prewarm) return;
