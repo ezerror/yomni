@@ -1,5 +1,6 @@
 "use client";
 import { useState, type ReactNode } from "react";
+import { ArrowUpRight } from "./icons.js";
 import { cx } from "./provider.js";
 import {
   Card,
@@ -50,7 +51,7 @@ export interface CatalogCardProps {
   /** Full-width media in gallery view. Row view uses the smaller icon instead. */
   cover?: ReactNode;
   byline?: ReactNode;
-  layout?: "cover" | "row";
+  layout?: "cover" | "row" | "tile";
   metadata?: ReactNode;
   action?: ReactNode;
   children?: ReactNode;
@@ -101,6 +102,36 @@ export function CatalogCard({
   className,
   density = "default",
 }: CatalogCardProps) {
+  if (layout === "tile")
+    return (
+      <article
+        id={id}
+        className={cx("atlas-tile", className)}
+        data-layout="tile"
+      >
+        <button
+          type="button"
+          className="yomni-catalog-card-open"
+          onClick={onOpen}
+          aria-label={title}
+        >
+          <i aria-hidden className="yomni-catalog-card-icon">
+            {icon}
+          </i>
+          <b>{title}</b>
+          <ArrowUpRight size={15} />
+          <span>{description || byline}</span>
+        </button>
+        <div>
+          <div className="yomni-catalog-card-metadata">
+            {metadata}
+            {badge}
+          </div>
+          {action}
+        </div>
+        {children}
+      </article>
+    );
   if (layout)
     return (
       <Card

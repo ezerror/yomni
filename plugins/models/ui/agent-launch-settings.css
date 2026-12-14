@@ -186,3 +186,20 @@
     justify-content: end;
   }
 }
+
+.agent-launch-directory .agent-launch-list-row {
+  min-height: 76px;
+}
+.agent-launch-directory .agent-launch-list-identity {
+  gap: 14px;
+}
+.agent-launch-directory .agent-launch-list-icon {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+}
+.agent-launch-directory .agent-launch-list-icon > svg {
+  width: 26px;
+  height: 26px;
+}

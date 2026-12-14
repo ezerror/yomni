@@ -6,11 +6,15 @@ import "./build-reference-css.mjs";
 import "./verify-reference.mjs";
 await import("./build-assistant-avatar-art.mjs");
 await import("./build-component-loaders.mjs");
-await copyFile(new URL("../vendor/liquid-glass/LICENSE", import.meta.url), new URL("../dist/liquid-glass/LICENSE", import.meta.url));
+await copyFile(
+  new URL("../vendor/liquid-glass/LICENSE", import.meta.url),
+  new URL("../dist/liquid-glass/LICENSE", import.meta.url),
+);
 for (const file of [
   "workspace-motion.css",
   "studio.css",
   "studio-controls.css",
+  "settings-atlas.css",
   "yomni-brand.css",
   "identity-badge.css",
   "inbox.css",

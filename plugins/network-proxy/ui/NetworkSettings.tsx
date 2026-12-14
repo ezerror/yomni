@@ -1,3 +1,4 @@
+import { ConnectionPreview } from "@yomni/ui/settings";
 import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
 
 import { useEffect, useState } from "react";
@@ -30,6 +31,8 @@ export function NetworkSettings(): React.JSX.Element {
   const [savedSettings, setSavedSettings] = useState<NetworkProxySettings>({
     mode: "system",
   });
+  const [testing, setTesting] = useState(false);
+
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<
     { ok: boolean; message: string } | undefined
@@ -77,6 +80,7 @@ export function NetworkSettings(): React.JSX.Element {
   const run = async (action: "save" | "test") => {
     setBusy(true);
     setStatus(undefined);
+    setTesting(action === "test");
     try {
       if (action === "save") {
         const saved = await services.network.save(build());
@@ -110,6 +114,7 @@ export function NetworkSettings(): React.JSX.Element {
         ),
       });
     } finally {
+      setTesting(false);
       setBusy(false);
     }
   };
@@ -153,6 +158,30 @@ export function NetworkSettings(): React.JSX.Element {
           </Button>
         }
       >
+        <ConnectionPreview
+          state={
+            testing
+              ? "busy"
+              : status?.ok
+                ? "success"
+                : status
+                  ? "error"
+                  : "idle"
+          }
+          via={
+            mode === "direct"
+              ? ""
+              : mode === "system"
+                ? label("系统代理", "System proxy")
+                : label("自定义代理", "Custom proxy")
+          }
+          target={label("模型服务", "Model service")}
+          status={
+            testing
+              ? label("正在连接…", "Connecting…")
+              : (status?.message ?? label("待检测", "Not tested"))
+          }
+        />
         <SettingsPanel title={label("代理", "Proxy")}>
           <Form>
             <FormItem variant="inline" label={label("代理模式", "Proxy mode")}>
@@ -175,7 +204,10 @@ export function NetworkSettings(): React.JSX.Element {
                     label: label("自定义代理", "Custom proxy"),
                   },
                 ]}
-                onValueChange={(value) => setMode(value as NetworkProxyMode)}
+                onValueChange={(value) => {
+                  setStatus(undefined);
+                  setMode(value as NetworkProxyMode);
+                }}
               />
             </FormItem>
             {mode === "custom" && (
@@ -191,7 +223,10 @@ export function NetworkSettings(): React.JSX.Element {
                     value={url}
                     placeholder="http://127.0.0.1:7890"
                     disabled={!loaded || busy}
-                    onChange={setUrl}
+                    onChange={(v) => {
+                      setStatus(undefined);
+                      setUrl(v);
+                    }}
                   />
                 </FormItem>
                 <FormItem
@@ -205,7 +240,10 @@ export function NetworkSettings(): React.JSX.Element {
                     value={bypass}
                     placeholder={DEFAULT_BYPASS}
                     disabled={!loaded || busy}
-                    onChange={setBypass}
+                    onChange={(v) => {
+                      setStatus(undefined);
+                      setBypass(v);
+                    }}
                   />
                 </FormItem>
               </>
@@ -225,14 +263,6 @@ export function NetworkSettings(): React.JSX.Element {
               {label("保存", "Save")}
             </Button>
           </SettingsFormActions>
-        )}
-        {status && (
-          <p
-            role={status.ok ? "status" : "alert"}
-            className="yomni-settings-feedback"
-          >
-            {status.message}
-          </p>
         )}
       </SettingsPage>
     </SettingsSurface>

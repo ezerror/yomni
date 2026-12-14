@@ -1,7 +1,7 @@
-import { useLayoutEffect, useState } from "react";
+import { useLayoutEffect } from "react";
 import { SettingsPage, type SettingsProps } from "./SettingsPage";
 import { SettingsContainer } from "./SettingsContainer";
-import { readSettingsPresentation } from "./settings-presentation";
+import { useSettingsPresentation } from "./settings-presentation";
 import { requestSettingsNavigation } from "@yomni/ui/settings";
 import { ToolSetupSettings } from "./ToolSetupSettings";
 export { SettingsPage } from "./SettingsPage";
@@ -27,7 +27,7 @@ export default function Settings(props: SettingsViewProps) {
 }
 
 function FullSettings(props: SettingsViewProps) {
-  const [presentation] = useState(readSettingsPresentation);
+  const presentation = useSettingsPresentation();
   const close = () =>
     requestSettingsNavigation(() => (props.onClose ?? props.onBack)?.());
   useLayoutEffect(() => {

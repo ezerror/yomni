@@ -8,11 +8,7 @@ body {
 .usage-settings-ui .yomni-settings-page {
   container: usage / inline-size;
 }
-.usage-range {
-  display: flex;
-  align-items: center;
-  margin-bottom: 16px;
-}
+
 .usage-stats {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));

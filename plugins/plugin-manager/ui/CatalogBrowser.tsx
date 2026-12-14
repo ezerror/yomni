@@ -289,7 +289,7 @@ export function CatalogBrowser<T extends CatalogItem>({
           key={item.id}
           {...card(item)}
           title={item.name}
-          layout={list ? "row" : "cover"}
+          layout={list ? "row" : "tile"}
           onOpen={() => openItem(item)}
         />
       ))}

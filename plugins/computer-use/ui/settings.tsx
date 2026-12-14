@@ -1,3 +1,5 @@
+import { SettingsStepper } from "@yomni/ui/settings";
+import { WindowScopePreview } from "@yomni/ui/settings";
 import { useEffect, useState } from "react";
 import { yomni } from "@yomni/plugin-sdk";
 import { mountPlugin, useSettings } from "@yomni/plugin-sdk/react";
@@ -108,6 +110,10 @@ function Settings() {
       className="computer-settings yomni-settings-codex"
     >
       <SettingsPage title={t("电脑操控", "Computer Use")}>
+        <WindowScopePreview
+          desktop={s.values.allowDesktop === true}
+          foreground={s.values.allowForeground === true}
+        />
         <SettingsPanel title={t("连接与控制", "Connection and control")}>
           <div className="computer-status" role="status" aria-live="polite">
             <strong>
@@ -252,10 +258,8 @@ function Settings() {
               variant="inline"
               label={t("操作超时（秒）", "Operation timeout (seconds)")}
             >
-              <Input
+              <SettingsStepper
                 label={t("操作超时（秒）", "Operation timeout (seconds)")}
-                hideLabel
-                type="number"
                 min={5}
                 max={120}
                 value={Number(s.values.timeoutSeconds ?? 30)}

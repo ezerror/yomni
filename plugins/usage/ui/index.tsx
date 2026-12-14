@@ -1,12 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, RefreshCw } from "@yomni/ui/icons";
 import {
-  AreaChart,
   BarChart,
   Button,
   ColumnChart,
   DialogNotice,
-  DonutChart,
   Tabs,
   TabsList,
   TabsTrigger,
@@ -14,6 +12,10 @@ import {
   UsageRankList,
   UsageStat,
 } from "@yomni/ui";
+import { Dialog } from "@yomni/ui/dialog";
+import { ModelBrandIcon } from "@yomni/ui/model-brand-icon";
+import { Wrench } from "@yomni/ui/icons";
+import { SettingsTrend, SettingsShare } from "@yomni/ui/settings";
 import { TokenActivity } from "@yomni/ui/agent";
 import {
   SettingsPage,
@@ -124,10 +126,64 @@ function UsageSettings() {
   useEffect(() => {
     if (snapshot) void refresh();
   }, [snapshot, refresh]);
-  const days = useMemo(
-    () => data?.daily.slice(-range) ?? [],
-    [data?.daily, range],
-  );
+  const [selected, inspect] = useState<{
+    name: string;
+    rows: [string, string][];
+  } | null>(null);
+  const [dimension, setDimension] = useState("models");
+  const days = useMemo(() => {
+    const byDate = new Map(data?.daily.map((d) => [d.date, d]));
+    const now = new Date();
+    return Array.from({ length: range }, (_, i) => {
+      const d = new Date(
+        now.getFullYear(),
+        now.getMonth(),
+        now.getDate() - range + 1 + i,
+      );
+      const date = [
+        d.getFullYear(),
+        String(d.getMonth() + 1).padStart(2, "0"),
+        String(d.getDate()).padStart(2, "0"),
+      ].join("-");
+      return (
+        byDate.get(date) ?? {
+          date,
+          runs: 0,
+          tokens: 0,
+          inputTokens: 0,
+          outputTokens: 0,
+        }
+      );
+    });
+  }, [data?.daily, range]);
+  const series = (
+    [
+      ["tokens", "Tokens"],
+      ["runs", t("请求次数", "Requests")],
+      ["inputTokens", t("输入 Token", "Input tokens")],
+      ["outputTokens", t("输出 Token", "Output tokens")],
+    ] as const
+  ).map(([key, label]) => ({
+    label,
+    values: days.map((d) => d[key]),
+    format: (n: number) =>
+      key === "runs" ? n.toLocaleString(locale) : compact(n, locale),
+  }));
+  const ranking =
+    dimension === "tools"
+      ? data?.tools.map((tool) => ({
+          name: friendly(tool.tool),
+          runs: tool.runs,
+          tokens: 0,
+        }))
+      : dimension === "profiles"
+        ? data?.profiles.map((row) => ({
+            ...row,
+            name: profileName(row.name, zh),
+          }))
+        : data?.models;
+  const field = dimension === "tools" ? "runs" : "tokens";
+  const sum = ranking?.reduce((v, r) => v + r[field], 0) ?? 0;
   const visibleModels =
     data?.models.slice(modelPage * 10, modelPage * 10 + 10) ?? [];
   const modelPages = Math.max(1, Math.ceil((data?.models.length ?? 0) / 10));
@@ -148,37 +204,37 @@ function UsageSettings() {
         width="wide"
         title={t("用量统计", "Usage statistics")}
         actions={
-          <Button
-            variant="outline"
-            size="small"
-            disabled={loading}
-            aria-busy={loading || undefined}
-            onClick={() => void refresh()}
-          >
-            <RefreshCw size={15} />
-            {t("刷新", "Refresh")}
-          </Button>
+          <>
+            <Button
+              variant="outline"
+              size="small"
+              disabled={loading}
+              aria-busy={loading || undefined}
+              onClick={() => void refresh()}
+            >
+              <RefreshCw size={15} />
+              {t("刷新", "Refresh")}
+            </Button>
+            <Tabs
+              variant="quiet"
+              value={String(range)}
+              onValueChange={(value) =>
+                setRange(Number(value) as 7 | 30 | 90 | 365)
+              }
+            >
+              <TabsList aria-label={t("趋势日期范围", "Trend date range")}>
+                {([7, 30, 90, 365] as const).map((value) => (
+                  <TabsTrigger key={value} value={String(value)}>
+                    {value === 365
+                      ? t("全年", "Year")
+                      : t(`${value} 天`, `${value} days`)}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            </Tabs>
+          </>
         }
       >
-        <div className="usage-range">
-          <Tabs
-            variant="quiet"
-            value={String(range)}
-            onValueChange={(value) =>
-              setRange(Number(value) as 7 | 30 | 90 | 365)
-            }
-          >
-            <TabsList aria-label={t("趋势日期范围", "Trend date range")}>
-              {([7, 30, 90, 365] as const).map((value) => (
-                <TabsTrigger key={value} value={String(value)}>
-                  {value === 365
-                    ? t("全年", "Year")
-                    : t(`近 ${value} 天`, `Last ${value} days`)}
-                </TabsTrigger>
-              ))}
-            </TabsList>
-          </Tabs>
-        </div>
         {error && <DialogNotice tone="error">{error}</DialogNotice>}
         {loadError && <DialogNotice tone="error">{loadError}</DialogNotice>}
         {loading && !data && (
@@ -186,6 +242,92 @@ function UsageSettings() {
         )}
         {data && (
           <>
+            <SettingsTrend
+              metrics={series}
+              dates={days.map((day) =>
+                new Date(day.date + "T12:00:00").toLocaleDateString(locale, {
+                  month: "short",
+                  day: "numeric",
+                }),
+              )}
+              onInspect={(i) =>
+                inspect({
+                  name: days[i]!.date,
+                  rows: series.map((m) => [
+                    m.label,
+                    m.values[i]!.toLocaleString(locale),
+                  ]),
+                })
+              }
+            />
+            <div className="atlas-ranking">
+              <Tabs
+                variant="underline"
+                value={dimension}
+                onValueChange={setDimension}
+              >
+                <TabsList aria-label={t("累计分布", "All-time distribution")}>
+                  <TabsTrigger value="models">
+                    {t("模型", "Models")}
+                  </TabsTrigger>
+                  <TabsTrigger value="profiles">
+                    {t("配置", "Profiles")}
+                  </TabsTrigger>
+                  <TabsTrigger value="tools">{t("工具", "Tools")}</TabsTrigger>
+                </TabsList>
+              </Tabs>
+              <small>{t("全部时间", "All time")}</small>
+            </div>
+            <div className="atlas-ranks">
+              {ranking?.length ? (
+                ranking.slice(0, 6).map((r, i) => (
+                  <SettingsShare
+                    key={dimension + i}
+                    name={r.name}
+                    value={compact(r[field], locale)}
+                    ratio={sum ? r[field] / sum : 0}
+                    icon={
+                      dimension === "tools" ? (
+                        <Wrench size={18} />
+                      ) : (
+                        <ModelBrandIcon model={r.name} size={20} />
+                      )
+                    }
+                    onInspect={() =>
+                      inspect({
+                        name: r.name,
+                        rows:
+                          field === "runs"
+                            ? [[t("调用", "Calls"), String(r.runs)]]
+                            : [
+                                [t("请求次数", "Requests"), String(r.runs)],
+                                ["Tokens", r.tokens.toLocaleString(locale)],
+                              ],
+                      })
+                    }
+                  />
+                ))
+              ) : (
+                <p>{t("暂无数据", "No data")}</p>
+              )}
+            </div>
+            <Dialog
+              open={!!selected}
+              onOpenChange={(v) => {
+                if (!v) inspect(null);
+              }}
+              title={selected?.name ?? ""}
+            >
+              <dl className="atlas-detail">
+                {selected?.rows.map(([n, v]) => (
+                  <div key={n}>
+                    <dt>{n}</dt>
+                    <dd>{v}</dd>
+                  </div>
+                ))}
+              </dl>
+            </Dialog>
+            <TokenActivity days={data.daily} endDate={days.at(-1)!.date} />
             <div className="usage-stats">
               <UsageStat
                 label={t("累计 Token", "Total tokens")}
@@ -219,36 +361,6 @@ function UsageSettings() {
                 label={t("峰值 Token", "Peak tokens")}
                 value={compact(data.peakTokens, locale)}
               />
-            </div>
-            <TokenActivity
-              days={data.daily}
-              endDate={new Date().toISOString().slice(0, 10)}
-            />
-            <div className="usage-charts">
-              <SettingsPanel title={t("按模型消耗统计", "Usage by model")}>
-                <DonutChart
-                  formatValue={(value) => compact(value, locale)}
-                  data={data.models.map((item) => ({
-                    label: item.name,
-                    value: item.tokens,
-                  }))}
-                  centerLabel={t("总 Token", "Total tokens")}
-                  emptyLabel={t("暂无数据", "No data")}
-                />
-              </SettingsPanel>
-              <SettingsPanel title={t("Token 使用趋势", "Token usage trend")}>
-                <AreaChart
-                  formatValue={(value) => compact(value, locale)}
-                  peakLabel={t("峰值", "max")}
-                  data={days.map((day) => ({
-                    label: day.date,
-                    value: day.tokens,
-                    detail: `${t("输入", "Input")} ${compact(day.inputTokens, locale)} · ${t("输出", "Output")} ${compact(day.outputTokens, locale)}`,
-                  }))}
-                  unit="Token"
-                  emptyLabel={t("暂无数据", "No data")}
-                />
-              </SettingsPanel>
             </div>
             <div className="usage-details">
               <SettingsPanel title={t("活动洞察", "Activity insights")}>

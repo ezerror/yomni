@@ -1,3 +1,4 @@
+import { SettingsPreview } from "@yomni/ui/settings";
 import { yomni } from "@yomni/plugin-sdk";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -307,20 +308,13 @@ function PetSettings() {
             className="pets-library"
             aria-label={t("我的宠物", "My pets")}
           >
-            {!!data.pets.length && (
-              <header>
-                <h2>{t("我的宠物", "My pets")}</h2>
-                <span className="pets-library-count">{data.pets.length}</span>
-              </header>
-            )}
             {!data.pets.length && (
               <SettingsEmptyState title={t("还没有宠物", "No pets yet")} />
             )}
             {highlighted && (
-              <div className="pets-current">
+              <SettingsPreview wave className="pets-current atlas-companion">
                 <PetPreview pet={highlighted} zh={zh} animated />
                 <div className="pets-current-copy">
-                  <span>{t("当前选择", "Selected pet")}</span>
                   <strong>{highlighted.name}</strong>
                   <small className="pets-current-status">
                     <i
@@ -347,11 +341,11 @@ function PetSettings() {
                     ? t("隐藏宠物", "Hide pet")
                     : t("显示宠物", "Show pet")}
                 </Button>
-              </div>
+              </SettingsPreview>
             )}
             {otherPets.length > 0 && (
               <div className="pets-gallery-tools">
-                <h3>{t("选择宠物", "Choose a pet")}</h3>
+                <h3>{t("我的宠物", "My pets")}</h3>
                 {otherPets.length > 3 && (
                   <Input
                     label={t("搜索宠物", "Search pets")}

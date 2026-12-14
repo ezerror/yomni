@@ -467,3 +467,6 @@ export function SettingsBreadcrumbs({
     </nav>
   );
 }
+
+export * from "./settings-atlas.js";
+export * from "./settings-trend.js";

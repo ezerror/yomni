@@ -1,6 +1,7 @@
+import { NotificationPreview } from "@yomni/ui/settings";
 import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
 import { useState } from "react";
-import { Switch } from "@yomni/ui/primitives";
+import { Button, Switch } from "@yomni/ui/primitives";
 import {
   Form,
   FormItem,
@@ -14,6 +15,7 @@ import { useNotifications } from "./useNotifications";
 export function NotificationSettings() {
   const services = useApplicationServices();
   const { snapshot, error } = useNotifications();
+  const [preview, replay] = useState(0);
   const [saveError, setSaveError] = useState("");
   const { i18n } = useTranslation();
   const zh = i18n.language.startsWith("zh");
@@ -45,7 +47,22 @@ export function NotificationSettings() {
   ];
   return (
     <SettingsSurface locale={zh ? "zh-CN" : "en"}>
-      <SettingsPage title={text("通知", "Notifications")}>
+      <SettingsPage
+        title={text("通知", "Notifications")}
+        actions={
+          <Button variant="outline" onClick={() => replay((n) => n + 1)}>
+            {text("预览提醒", "Preview notification")}
+          </Button>
+        }
+      >
+        <NotificationPreview
+          key={preview}
+          title={text("任务完成", "Task completed")}
+          message={text(
+            "设计稿已整理到项目文件夹",
+            "Design files are ready in your project folder",
+          )}
+        />
         {(error || saveError) && <p role="alert">{error || saveError}</p>}
         <SettingsPanel title={text("提醒方式", "Delivery")}>
           <Form>

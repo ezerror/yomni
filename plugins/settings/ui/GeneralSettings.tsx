@@ -1,3 +1,4 @@
+import { Tabs, TabsList, TabsTrigger } from "@yomni/ui";
 import { useTranslation } from "react-i18next";
 import type { ReactNode } from "react";
 import { resolveLocale } from "@yomni/contracts";
@@ -82,18 +83,20 @@ export function GeneralSettings({
             variant="inline"
             label={zh ? "设置打开方式" : "Open settings as"}
           >
-            <Select
-              label={zh ? "设置打开方式" : "Open settings as"}
-              width="compact"
+            <Tabs
+              variant="quiet"
               value={presentation}
-              options={[
-                { value: "page", label: zh ? "页面" : "Page" },
-                { value: "modal", label: zh ? "弹窗" : "Dialog" },
-              ]}
-              onValueChange={(value) =>
-                saveSettingsPresentation(value as SettingsPresentation)
+              onValueChange={(v) =>
+                saveSettingsPresentation(v as SettingsPresentation)
               }
-            />
+            >
+              <TabsList aria-label={zh ? "设置打开方式" : "Open settings as"}>
+                <TabsTrigger value="page">{zh ? "页面" : "Page"}</TabsTrigger>
+                <TabsTrigger value="modal">
+                  {zh ? "弹窗" : "Dialog"}
+                </TabsTrigger>
+              </TabsList>
+            </Tabs>
           </FormItem>
           <FormItem variant="inline" label={t("settings.language")}>
             <Select

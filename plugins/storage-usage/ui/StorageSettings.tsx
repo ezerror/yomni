@@ -12,7 +12,8 @@ import {
   SettingsPanel,
   SettingsSurface,
 } from "@yomni/ui/settings";
-import { StorageBar } from "@yomni/ui/storage-bar";
+import { StoragePreview } from "@yomni/ui/settings";
+
 import type {
   StorageConfigureBlockedReason,
   StorageSnapshot,
@@ -67,17 +68,6 @@ const categoryNames = {
   cache: "Cache",
   logs: "Logs",
   other: "Other",
-};
-const colors = {
-  chats: "#e7b83b",
-  attachments: "#cc8b54",
-  plugins: "#a283cd",
-  workspaces: "#6195be",
-  worktrees: "#43b77b",
-  electron: "#6ba7a0",
-  cache: "#d18f8b",
-  logs: "#9a9fb2",
-  other: "#85878b",
 };
 export function formatBytes(value: number, locale: string) {
   const units = ["B", "KB", "MB", "GB", "TB"];
@@ -179,49 +169,41 @@ export function StorageSettings() {
   };
   return (
     <SettingsSurface locale={locale.startsWith("zh") ? "zh-CN" : "en"}>
-      <SettingsPage title={t("Storage")}>
-        <div className="storage-settings">
-          <SettingsPanel
-            title={t("This device")}
-            variant="preferences"
-            actions={
-              <Button
-                size="small"
-                variant="secondary"
-                disabled={busy}
-                onClick={refresh}
-              >
-                {t(busy ? "Refreshing…" : "Refresh")}
-              </Button>
-            }
+      <SettingsPage
+        title={t("Storage")}
+        actions={
+          <Button
+            size="small"
+            variant="secondary"
+            disabled={busy}
+            onClick={refresh}
           >
-            <strong className="storage-settings-total">
-              {snapshot?.usage
-                ? t("Yomni uses {{size}}", {
-                    size: formatBytes(snapshot.usage.totalBytes, locale),
-                  })
-                : t("Measuring storage…")}
-            </strong>
-            {(failed || snapshot?.status === "error") && (
-              <DialogNotice tone="error">
-                {t("Could not measure storage. Refresh to retry.")}
-              </DialogNotice>
-            )}
-            {snapshot?.usage && (
-              <StorageBar
-                label={t("Storage usage by category")}
-                segments={snapshot.usage.categories.map(
-                  ({ category, bytes }) => ({
-                    id: category,
-                    label: t(categoryNames[category]),
-                    value: bytes,
-                    formattedValue: formatBytes(bytes, locale),
-                    color: colors[category],
-                  }),
-                )}
-              />
-            )}
-          </SettingsPanel>
+            {t(busy ? "Refreshing…" : "Refresh")}
+          </Button>
+        }
+      >
+        <div className="storage-settings">
+          <StoragePreview
+            title={t("This device")}
+            total={
+              snapshot?.usage
+                ? formatBytes(snapshot.usage.totalBytes, locale)
+                : t("Measuring storage…")
+            }
+            segments={
+              snapshot?.usage?.categories.map(({ category, bytes }) => ({
+                id: category,
+                label: t(categoryNames[category]),
+                value: bytes,
+                formattedValue: formatBytes(bytes, locale),
+              })) ?? []
+            }
+          />
+          {(failed || snapshot?.status === "error") && (
+            <DialogNotice tone="error">
+              {t("Could not measure storage. Refresh to retry.")}
+            </DialogNotice>
+          )}
           {operationFailure && (
             <DialogNotice tone="error">
               {t(

@@ -18,14 +18,8 @@ body {
   line-height: 20px;
   font-weight: 600;
 }
-.pets-current {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 8px var(--yomni-settings-group-inset);
-  border: 1px solid var(--yomni-settings-divider);
-  border-radius: 8px;
-  background: var(--yomni-card);
+.pets-current.atlas-hero {
+  padding-block: 16px;
 }
 .pets-current .pets-preview {
   flex: 0 0 116px;
@@ -296,4 +290,53 @@ body {
   .pets-current > button {
     margin-left: auto;
   }
+}
+
+.pets-settings .pets-gallery {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0;
+  border: 1px solid var(--studio-hair);
+  border-radius: 16px;
+  background: var(--studio-wash);
+  padding: 0 21px;
+}
+.pets-settings .pets-gallery li {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.pets-settings .pets-gallery li + li {
+  border-top: 1px solid var(--studio-hair);
+}
+.pets-settings .pets-gallery .pets-card-select.yomni-button {
+  flex-direction: row;
+  gap: 10px;
+  min-height: 56px;
+  align-items: center;
+}
+.pets-settings .pets-gallery .pets-preview,
+.pets-settings .pets-gallery .pets-preview :is(img, canvas) {
+  flex: 0 0 30px;
+  width: 30px;
+  height: 30px;
+  background: none;
+  border: 0;
+}
+.pets-settings .pets-gallery .pets-card-body {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: 1;
+  gap: 8px;
+  padding-block: 0;
+}
+.pets-settings .pets-gallery-tools {
+  margin-top: 26px;
+}
+.pets-settings .pets-gallery-tools h3 {
+  font-size: 15px;
+}
+.pets-settings .pets-current-copy strong {
+  font-size: 21px;
 }

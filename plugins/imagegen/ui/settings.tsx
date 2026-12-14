@@ -1,3 +1,5 @@
+import { MediaPreview } from "@yomni/ui/settings";
+import { ModelBrandIcon } from "@yomni/ui/model-brand-icon";
 import { useEffect, useState } from "react";
 import { mountPlugin, useSettings } from "@yomni/plugin-sdk/react";
 import { yomni } from "@yomni/plugin-sdk";
@@ -73,6 +75,19 @@ function Settings() {
           <DialogNotice>{t("正在加载…", "Loading…")}</DialogNotice>
         ) : (
           <>
+            <MediaPreview
+              icon={<ModelBrandIcon model="openai" size={32} />}
+              provider={cli ? "Codex CLI" : "OpenAI API"}
+              model={String(
+                cli
+                  ? s.values.cliModel ||
+                      selected?.models[0] ||
+                      selected?.name ||
+                      "Codex"
+                  : (s.values.model ?? "gpt-image-1.5"),
+              )}
+              variation={cli ? 1 : 0}
+            />
             <SettingsPanel
               title={t("生图渠道", "Image provider")}
               variant="preferences"

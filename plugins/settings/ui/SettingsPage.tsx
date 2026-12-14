@@ -12,10 +12,16 @@ import {
   type PluginSlotItem,
   type PluginSettingsDescriptor,
 } from "@yomni/contracts";
+import {
+  saveSettingsPresentation,
+  useSettingsPresentation,
+} from "./settings-presentation";
 import { SettingsWorkspace } from "@yomni/ui/settings-workspace";
 import { useThemeSweep } from "@yomni/ui";
 import { Tooltip } from "@yomni/ui/tooltip";
 import {
+  Maximize2,
+  Minimize2,
   ChevronRight,
   X,
   Sun,
@@ -272,12 +278,20 @@ export function SettingsPage(props: SettingsProps) {
     !Object.keys(overrides?.colors ?? {}).length;
   const customAccent =
     theme === "dark" ? preferences.darkAccent : preferences.lightAccent;
+  const [organize, showOrganize] = useState(0);
+  const modal = useSettingsPresentation() === "modal";
+  const modeLabel = modal
+    ? zh
+      ? "展开为页面"
+      : "Expand to page"
+    : zh
+      ? "切换为弹窗"
+      : "Show as dialog";
   const sidebar = (
     <SettingsNavigation
+      organize={organize}
       projectActions={props.projectActions}
       onBack={close}
-      dark={theme === "dark"}
-      toggleTheme={toggleTheme}
       entries={navigationEntries}
       section={section}
       locale={locale}
@@ -331,6 +345,30 @@ export function SettingsPage(props: SettingsProps) {
               onClick={toggleTheme}
             >
               {theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
+            </button>
+          </Tooltip>
+          <Tooltip content={zh ? "整理侧栏" : "Organize sidebar"}>
+            <button
+              type="button"
+              className="studio-tool"
+              aria-label={zh ? "整理侧栏" : "Organize sidebar"}
+              onClick={() => showOrganize((n) => n + 1)}
+            >
+              <SlidersHorizontal size={16} />
+            </button>
+          </Tooltip>
+          <Tooltip content={modeLabel}>
+            <button
+              type="button"
+              className="studio-tool"
+              aria-label={modeLabel}
+              onClick={() =>
+                requestSettingsNavigation(() =>
+                  saveSettingsPresentation(modal ? "page" : "modal"),
+                )
+              }
+            >
+              {modal ? <Maximize2 size={16} /> : <Minimize2 size={16} />}
             </button>
           </Tooltip>
           {close && (

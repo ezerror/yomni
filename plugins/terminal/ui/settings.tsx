@@ -1,3 +1,5 @@
+import { SettingsStepper } from "@yomni/ui/settings";
+import { TerminalPreview } from "@yomni/ui/settings";
 import { useEffect, useState } from "react";
 import { FolderOpen } from "@yomni/ui/icons";
 import {
@@ -92,6 +94,15 @@ function TerminalSettings() {
           </DialogNotice>
         ) : (
           <SettingsColumns columns={1}>
+            <TerminalPreview
+              shell={
+                shellOptions.find((item) => item.value === shell)?.label ??
+                shellOptions[0]!.label
+              }
+              font={String(value("fontFamily") || "monospace")}
+              size={Number(value("fontSize"))}
+              spacing={Number(value("lineHeight"))}
+            />
             <SettingsPanel title={t("智能体环境", "Agent environment")}>
               <Form>
                 <FormItem
@@ -187,23 +198,18 @@ function TerminalSettings() {
                   />
                 </FormItem>
                 <FormItem variant="inline" label={t("字号", "Font size")}>
-                  <Input
+                  <SettingsStepper
                     label={t("字号", "Font size")}
-                    hideLabel
-                    type="number"
                     min={6}
                     max={72}
                     unit="px"
-                    unitWidth="full"
                     value={Number(value("fontSize"))}
                     onChange={(next) => number("fontSize", next)}
                   />
                 </FormItem>
                 <FormItem variant="inline" label={t("行高", "Line height")}>
-                  <Input
+                  <SettingsStepper
                     label={t("行高", "Line height")}
-                    hideLabel
-                    type="number"
                     min={0.5}
                     max={3}
                     step={0.1}
@@ -225,10 +231,16 @@ function TerminalSettings() {
                 <FormItem
                   variant="inline"
                   span="full"
-                  label={t("允许终端程序写入剪贴板", "Allow TUI clipboard writes")}
+                  label={t(
+                    "允许终端程序写入剪贴板",
+                    "Allow TUI clipboard writes",
+                  )}
                 >
                   <Switch
-                    label={t("允许终端程序写入剪贴板", "Allow TUI clipboard writes")}
+                    label={t(
+                      "允许终端程序写入剪贴板",
+                      "Allow TUI clipboard writes",
+                    )}
                     checked={value("allowTuiClipboard") !== false}
                     onCheckedChange={(next) => set("allowTuiClipboard", next)}
                   />
@@ -251,54 +263,99 @@ function TerminalSettings() {
                 <FormItem variant="inline" label={t("点击链接", "Link click")}>
                   <Select
                     label={t("点击链接", "Link click")}
-                    value={terminalLinkClickBehavior(value("linkClickBehavior"))}
+                    value={terminalLinkClickBehavior(
+                      value("linkClickBehavior"),
+                    )}
                     onValueChange={(next) => set("linkClickBehavior", next)}
                     options={[
-                      { value: "actions", label: t("显示操作菜单", "Show actions") },
+                      {
+                        value: "actions",
+                        label: t("显示操作菜单", "Show actions"),
+                      },
                       { value: "open", label: t("直接打开", "Open directly") },
-                      { value: "none", label: t("仅组合键打开", "Open with Ctrl/Cmd") },
+                      {
+                        value: "none",
+                        label: t("仅组合键打开", "Open with Ctrl/Cmd"),
+                      },
                     ]}
                   />
                 </FormItem>
-                <FormItem variant="inline" label={t("中键点击网址", "Middle-click a URL")}>
+                <FormItem
+                  variant="inline"
+                  label={t("中键点击网址", "Middle-click a URL")}
+                >
                   <Select
                     label={t("中键点击网址", "Middle-click a URL")}
-                    value={terminalLinkClickBehavior(value("middleLinkClickBehavior"), "open")}
-                    onValueChange={(next) => set("middleLinkClickBehavior", next)}
+                    value={terminalLinkClickBehavior(
+                      value("middleLinkClickBehavior"),
+                      "open",
+                    )}
+                    onValueChange={(next) =>
+                      set("middleLinkClickBehavior", next)
+                    }
                     options={[
                       { value: "open", label: t("直接打开", "Open directly") },
-                      { value: "actions", label: t("显示操作菜单", "Show actions") },
-                      { value: "none", label: t("交给终端", "Leave to terminal") },
+                      {
+                        value: "actions",
+                        label: t("显示操作菜单", "Show actions"),
+                      },
+                      {
+                        value: "none",
+                        label: t("交给终端", "Leave to terminal"),
+                      },
                     ]}
                   />
                 </FormItem>
-                <FormItem variant="inline" label={t("网址打开位置", "Open URLs in")}>
+                <FormItem
+                  variant="inline"
+                  label={t("网址打开位置", "Open URLs in")}
+                >
                   <Select
                     label={t("网址打开位置", "Open URLs in")}
-                    value={value("openWebLinksInYomni") === false ? "system" : "yomni"}
-                    onValueChange={(next) => set("openWebLinksInYomni", next === "yomni")}
+                    value={
+                      value("openWebLinksInYomni") === false
+                        ? "system"
+                        : "yomni"
+                    }
+                    onValueChange={(next) =>
+                      set("openWebLinksInYomni", next === "yomni")
+                    }
                     options={[
                       { value: "yomni", label: "Yomni" },
-                      { value: "system", label: t("系统浏览器", "System browser") },
+                      {
+                        value: "system",
+                        label: t("系统浏览器", "System browser"),
+                      },
                     ]}
                   />
                 </FormItem>
                 {value("openWebLinksInYomni") === false && (
                   <FormItem
                     variant="inline"
-                    label={t("Shift+Ctrl/Cmd 点击网址时在 Yomni 中打开", "Open URLs in Yomni with Shift+Ctrl/Cmd+click")}
+                    label={t(
+                      "Shift+Ctrl/Cmd 点击网址时在 Yomni 中打开",
+                      "Open URLs in Yomni with Shift+Ctrl/Cmd+click",
+                    )}
                   >
                     <Switch
-                      label={t("Shift+Ctrl/Cmd 点击网址时在 Yomni 中打开", "Open URLs in Yomni with Shift+Ctrl/Cmd+click")}
+                      label={t(
+                        "Shift+Ctrl/Cmd 点击网址时在 Yomni 中打开",
+                        "Open URLs in Yomni with Shift+Ctrl/Cmd+click",
+                      )}
                       checked={value("shiftOpensOtherWebBrowser") === true}
-                      onCheckedChange={(next) => set("shiftOpensOtherWebBrowser", next)}
+                      onCheckedChange={(next) =>
+                        set("shiftOpensOtherWebBrowser", next)
+                      }
                     />
                   </FormItem>
                 )}
                 <FormItem
                   variant="inline"
                   label={t("右键复制或粘贴", "Right-click to copy or paste")}
-                  help={t("按住 Shift 右键可打开终端菜单。", "Shift+right-click opens the terminal menu.")}
+                  help={t(
+                    "按住 Shift 右键可打开终端菜单。",
+                    "Shift+right-click opens the terminal menu.",
+                  )}
                 >
                   <Switch
                     label={t("右键复制或粘贴", "Right-click to copy or paste")}
@@ -306,21 +363,36 @@ function TerminalSettings() {
                     onCheckedChange={(next) => set("rightClickPaste", next)}
                   />
                 </FormItem>
-                <FormItem variant="inline" label={t("选中即复制", "Copy on selection")}>
+                <FormItem
+                  variant="inline"
+                  label={t("选中即复制", "Copy on selection")}
+                >
                   <Switch
                     label={t("选中即复制", "Copy on selection")}
                     checked={value("copyOnSelect") === true}
                     onCheckedChange={(next) => set("copyOnSelect", next)}
                   />
                 </FormItem>
-                <FormItem variant="inline" label={t("复制时去除公共缩进", "Trim shared indentation when copying")}>
+                <FormItem
+                  variant="inline"
+                  label={t(
+                    "复制时去除公共缩进",
+                    "Trim shared indentation when copying",
+                  )}
+                >
                   <Switch
-                    label={t("复制时去除公共缩进", "Trim shared indentation when copying")}
+                    label={t(
+                      "复制时去除公共缩进",
+                      "Trim shared indentation when copying",
+                    )}
                     checked={value("trimSelectionGutter") !== false}
                     onCheckedChange={(next) => set("trimSelectionGutter", next)}
                   />
                 </FormItem>
-                <FormItem variant="inline" label={t("输入时滚动到底部", "Scroll to bottom on input")}>
+                <FormItem
+                  variant="inline"
+                  label={t("输入时滚动到底部", "Scroll to bottom on input")}
+                >
                   <Switch
                     label={t("输入时滚动到底部", "Scroll to bottom on input")}
                     checked={value("scrollOnUserInput") !== false}

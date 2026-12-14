@@ -1,7 +1,14 @@
+import { BrowserPreview } from "@yomni/ui/settings";
 import { BrowserImportDialog } from "./browser-import-dialog";
 import { browserData } from "./data-command";
 import { useEffect, useState } from "react";
-import { Button, DialogNotice, Input, UiProvider, isImeComposing } from "@yomni/ui";
+import {
+  Button,
+  DialogNotice,
+  Input,
+  UiProvider,
+  isImeComposing,
+} from "@yomni/ui";
 import {
   Form,
   FormItem,
@@ -166,6 +173,7 @@ export function BrowserSettings() {
             </span>
           }
         >
+          <BrowserPreview start={String(s.values.startPage ?? "")} />
           <SettingsPanel
             variant="preferences"
             title={t("偏好设置", "Preferences")}
@@ -191,7 +199,11 @@ export function BrowserSettings() {
                     s.setValues((current) => ({ ...current, startPage: value }))
                   }
                   onKeyDown={(event) => {
-                    if (event.key === "Enter" && !isImeComposing(event.nativeEvent)) event.currentTarget.blur();
+                    if (
+                      event.key === "Enter" &&
+                      !isImeComposing(event.nativeEvent)
+                    )
+                      event.currentTarget.blur();
                   }}
                 />
               </FormItem>

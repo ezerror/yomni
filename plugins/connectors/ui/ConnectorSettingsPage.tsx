@@ -470,7 +470,7 @@ export function ConnectorSettingsPage({
                       <h2>{group.title}</h2>
                       <span>{group.entries.length}</span>
                     </header>
-                    <div className="connector-grid">
+                    <div className="atlas-grid">
                       {group.entries.map((entry) => {
                         const open = () => {
                           if (busy) return;
@@ -490,7 +490,7 @@ export function ConnectorSettingsPage({
                           <CatalogCard
                             key={entry.id}
                             id={"service-" + entry.id}
-                            layout="row"
+                            layout="tile"
                             className="connector-card"
                             title={entry.name}
                             description={entry.description}
@@ -547,11 +547,11 @@ export function ConnectorSettingsPage({
                       <h2>{group.title}</h2>
                       <span>{group.rows.length}</span>
                     </header>
-                    <div className="connector-rows yomni-workbench-rows">
+                    <div className="atlas-grid">
                       {group.rows.map((row) => (
                         <CatalogCard
                           key={row.id}
-                          layout="row"
+                          layout="tile"
                           id={"connection-" + row.id}
                           className="connector-card connector-instance-card"
                           title={row.displayName}

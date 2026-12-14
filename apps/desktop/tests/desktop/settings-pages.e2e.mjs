@@ -17,6 +17,7 @@ import {
 
 const root = resolve(fileURLToPath(new URL("../../../..", import.meta.url)));
 const host = join(root, "apps/desktop");
+const atlas = process.argv.includes("--atlas");
 const interactionsOnly = process.argv.includes("--interactions-only");
 const appearanceOnly = process.argv.includes("--appearance-only");
 const output = join(host, "artifacts/desktop", `settings-pages-${Date.now()}`);
@@ -379,6 +380,12 @@ try {
   expect(new Set(report.labels).size).toBe(expectedPages.length);
   expect(report.labels).not.toContain("个人账户");
   for (const [presentation, theme, width, height] of [
+    ...(atlas
+      ? [
+          ["page", "dark", 1440, 940],
+          ["page", "light", 854, 736],
+        ]
+      : []),
     ["page", "light", 1320, 900],
     ["modal", "light", 1320, 900],
     ["page", "dark", 920, 760],
@@ -400,6 +407,38 @@ try {
   await resizeNativeWorkbench(app, page, 1320, 900);
   await open("modal");
   if (!appearanceOnly) {
+    if (atlas) {
+      await attempt("usage keyboard inspection", async () => {
+        const s = await select("用量统计");
+        const chart = s.page.locator(".atlas-chart");
+        await chart.press("Home");
+        await expect(chart).toHaveAttribute("aria-valuenow", "1");
+        await chart.press("ArrowRight");
+        await expect(chart).toHaveAttribute("aria-valuenow", "2");
+        await chart.press("Enter");
+        const dialog = s.page.getByRole("dialog").last();
+        await expect(dialog).toBeVisible();
+        await capture("用量统计", "daily-detail", s);
+        await s.page.keyboard.press("Escape");
+        await expect(dialog).toBeHidden();
+      });
+      await attempt("terminal font preview", async () => {
+        const s = await select("终端设置");
+        const font = s.page.getByRole("spinbutton", { name: "字号" });
+        const initial = await font.inputValue();
+        await s.page.getByRole("button", { name: "增加字号" }).click();
+        await expect(font).toHaveValue(String(Number(initial) + 1));
+        await s.page.getByRole("button", { name: "减少字号" }).click();
+        await expect(font).toHaveValue(initial);
+      });
+      await attempt("settings presentation round trip", async () => {
+        await select("常规");
+        await page.getByRole("button", { name: "展开为页面" }).click();
+        await expect(page.locator(".settings-dialog")).toBeHidden();
+        await page.getByRole("button", { name: "切换为弹窗" }).click();
+        await expect(page.locator(".settings-dialog")).toBeVisible();
+      });
+    }
     const interactions = [
       ["桌面宠物", "添加宠物"],
       ["存储", "清理…"],
@@ -408,7 +447,7 @@ try {
       ["浏览器设置", "打开导入"],
       ["图片生成", "生图渠道"],
       ["终端设置", "运行位置"],
-      ["搜索引擎设置", "搜索引擎"],
+      ["搜索引擎设置", "DuckDuckGo"],
       ["电脑操控", "驱动详情与帮助"],
     ];
     for (const [label, action] of interactions)
@@ -420,7 +459,11 @@ try {
         const combo = surface.page
           .getByRole("combobox", { name: action, exact: true })
           .first();
-        if (await combo.count()) {
+        if (label === "搜索引擎设置") {
+          await button.click();
+          await expect(button).toHaveAttribute("aria-pressed", "true");
+          await button.click();
+        } else if (await combo.count()) {
           await combo.click();
           await expect(surface.page.getByRole("listbox")).toBeVisible();
         } else if (await button.count()) await button.click();
@@ -475,6 +518,8 @@ try {
         .getByRole("textbox", { name: "命令", exact: true })
         .fill("echo preview");
       await capture("Hooks", "editing", s);
+      await s.page.getByRole("button", { name: "完成", exact: true }).click();
+      await expect(s.page.locator(".atlas-machine")).toHaveCount(1);
       await s.page
         .getByRole("button", { name: "重新加载", exact: true })
         .click();

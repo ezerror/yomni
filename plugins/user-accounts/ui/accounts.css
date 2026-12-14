@@ -356,16 +356,14 @@ html.account-window,
   color: var(--danger);
   overflow-wrap: anywhere;
 }
-.account-settings {
+.account-settings.atlas-hero {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 8px 14px;
   min-height: 80px;
   margin: 0 0 var(--yomni-settings-group-gap);
-  padding: 14px 16px;
-  border-radius: var(--yomni-settings-radius);
-  background: var(--yomni-settings-group-surface);
+  padding: clamp(18px, 3.6cqw, 32px);
   container: account-card / inline-size;
 }
 .account-settings .user-avatar,
@@ -420,9 +418,9 @@ html.account-window,
 }
 .account-profile-name {
   color: var(--yomni-ink);
-  font-size: 16px;
+  font-size: 21px;
   font-weight: 550;
-  line-height: 22px;
+  line-height: 1.5;
 }
 .account-profile-email,
 .account-code-sent {

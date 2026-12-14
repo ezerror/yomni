@@ -1,3 +1,8 @@
+import { SettingsStepper } from "@yomni/ui/settings";
+import { Dialog } from "@yomni/ui/dialog";
+import { Tooltip } from "@yomni/ui/tooltip";
+import { SettingsEntry } from "@yomni/ui/settings";
+import { Workflow, Pencil, Trash2 } from "@yomni/ui/icons";
 import { useEffect, useRef, useState } from "react";
 import { mountPlugin, usePluginSnapshot } from "@yomni/plugin-sdk/react";
 import { yomni } from "@yomni/plugin-sdk";
@@ -88,6 +93,10 @@ function HookSettings() {
   const t = (cn: string, en: string) => (zh ? cn : en);
   const [scope, setScope] = useState<"global" | "project">("global");
   const [state, setState] = useState<State>();
+  const [rule, edit] = useState<Rule | null>(null),
+    [deleting, remove] = useState<Rule | null>(null);
+  const patch = (values: Partial<Rule>) =>
+    edit((current) => (current ? { ...current, ...values } : null));
   const [rules, setRules] = useState<Rule[]>([]);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -193,8 +202,10 @@ function HookSettings() {
         actions={
           <>
             <Button
-              variant="outline"
-              onClick={() => setRules((old) => [...old, fresh()])}
+              variant="primary"
+              onClick={() =>
+                edit({ ...fresh(), name: t("新钩子", "New hook") })
+              }
               disabled={busy || !state || rules.length >= 64}
             >
               {t("添加规则", "Add rule")}
@@ -250,112 +261,204 @@ function HookSettings() {
           </p>
         )}
         <fieldset className="hooks-rules" disabled={busy || projectChanged}>
-          {rules.map((rule, index) => (
-            <SettingsPanel
-              key={rule.id}
-              title={rule.name || t("新钩子", "New hook")}
-              actions={
-                <Button
-                  data-tone="danger"
-                  variant="quiet"
-                  onClick={() =>
-                    setRules((old) => old.filter((_, i) => i !== index))
+          {rules.length > 0 && (
+            <SettingsPanel title={t("规则", "Rules")}>
+              {rules.map((item, index) => (
+                <SettingsEntry
+                  key={item.id}
+                  icon={<Workflow size={21} />}
+                  title={item.name || t("新钩子", "New hook")}
+                  meta={
+                    (zh ? label[item.event] : item.event) +
+                    " · " +
+                    item.timeoutMs +
+                    " ms"
                   }
-                >
-                  {t("删除规则", "Delete rule")}
-                </Button>
-              }
-            >
-              <Form>
-                <FormItem variant="inline" label={t("启用规则", "Enable rule")}>
-                  <Switch
-                    label={t("启用规则", "Enable rule")}
-                    checked={rule.enabled}
-                    onCheckedChange={(enabled) => change(index, { enabled })}
-                  />
-                </FormItem>
-                <FormItem
-                  variant="inline"
-                  controlWidth="long"
-                  label={t("规则名称", "Rule name")}
-                >
-                  <Input
-                    label={t("规则名称", "Rule name")}
-                    hideLabel
-                    value={rule.name}
-                    maxLength={120}
-                    onChange={(name) => change(index, { name })}
-                  />
-                </FormItem>
-                <FormItem variant="inline" label={t("事件", "Event")}>
-                  <Select
-                    label={t("事件", "Event")}
-                    value={rule.event}
-                    options={events.map((value) => ({
-                      value,
-                      label: zh ? label[value] : value,
-                    }))}
-                    onValueChange={(value) =>
-                      change(index, {
-                        event: value as Event,
-                        toolPattern: undefined,
-                      })
-                    }
-                  />
-                </FormItem>
-                {(rule.event === "beforeTool" ||
-                  rule.event === "afterTool") && (
-                  <FormItem
-                    variant="inline"
-                    label={t("工具名匹配", "Tool name pattern")}
-                    help={t("* 表示全部工具。", "* matches all tools.")}
-                  >
-                    <Input
-                      label={t("工具名匹配", "Tool name pattern")}
-                      hideLabel
-                      value={rule.toolPattern ?? ""}
-                      placeholder="*"
-                      onChange={(toolPattern) =>
-                        change(index, { toolPattern: toolPattern || undefined })
-                      }
-                    />
-                  </FormItem>
-                )}
-                <FormItem
-                  variant="inline"
-                  controlWidth="short"
-                  label={t("超时（毫秒）", "Timeout (ms)")}
-                >
-                  <Input
-                    label={t("超时（毫秒）", "Timeout (ms)")}
-                    hideLabel
-                    type="number"
-                    min={100}
-                    max={30000}
-                    value={rule.timeoutMs}
-                    onChange={(value) => {
-                      if (value && Number.isFinite(Number(value)))
-                        change(index, { timeoutMs: Number(value) });
-                    }}
-                  />
-                </FormItem>
-                <FormItem variant="stacked" label={t("命令", "Command")}>
-                  <Textarea
-                    label={t("命令", "Command")}
-                    hideLabel
-                    className="hooks-command"
-                    spellCheck={false}
-                    value={rule.command}
-                    onChange={(event) =>
-                      change(index, { command: event.target.value })
-                    }
-                    placeholder={t("输入 shell 命令", "Enter a shell command")}
-                  />
-                </FormItem>
-              </Form>
+                  onOpen={() => edit(item)}
+                  actions={
+                    <>
+                      <Switch
+                        label={item.name || t("启用规则", "Enable rule")}
+                        checked={item.enabled}
+                        onCheckedChange={(enabled) =>
+                          change(index, { enabled })
+                        }
+                      />
+                      <Tooltip content={t("编辑规则", "Edit rule")}>
+                        <Button
+                          variant="quiet"
+                          size="icon"
+                          aria-label={t("编辑规则", "Edit rule")}
+                          onClick={() => edit(item)}
+                        >
+                          <Pencil size={15} />
+                        </Button>
+                      </Tooltip>
+                      <Tooltip content={t("删除规则", "Delete rule")}>
+                        <Button
+                          variant="quiet"
+                          size="icon"
+                          aria-label={t("删除规则", "Delete rule")}
+                          onClick={() => remove(item)}
+                        >
+                          <Trash2 size={15} />
+                        </Button>
+                      </Tooltip>
+                    </>
+                  }
+                />
+              ))}
             </SettingsPanel>
-          ))}
+          )}
         </fieldset>
+        <Dialog
+          title={t("删除规则？", "Delete rule?")}
+          open={!!deleting}
+          onOpenChange={(open) => {
+            if (!open) remove(null);
+          }}
+          footer={
+            <>
+              <Button variant="quiet" onClick={() => remove(null)}>
+                {t("取消", "Cancel")}
+              </Button>
+              <Button
+                disabled={busy || projectChanged}
+                onClick={() => {
+                  setRules((list) =>
+                    list.filter((row) => row.id !== deleting?.id),
+                  );
+                  remove(null);
+                }}
+              >
+                {t("删除规则", "Delete rule")}
+              </Button>
+            </>
+          }
+        >
+          {deleting?.name}
+        </Dialog>
+        {rule && (
+          <Dialog
+            title={
+              rules.some((row) => row.id === rule.id)
+                ? t("编辑规则", "Edit rule")
+                : t("添加规则", "Add rule")
+            }
+            open
+            onOpenChange={(open) => {
+              if (!open) edit(null);
+            }}
+            footer={
+              <>
+                <Button variant="quiet" onClick={() => edit(null)}>
+                  {t("取消", "Cancel")}
+                </Button>
+                <Button
+                  disabled={
+                    busy ||
+                    projectChanged ||
+                    !rule.command.trim() ||
+                    !rule.name.trim()
+                  }
+                  onClick={() => {
+                    setRules((list) =>
+                      list.some((row) => row.id === rule.id)
+                        ? list.map((row) => (row.id === rule.id ? rule : row))
+                        : [...list, rule],
+                    );
+                    edit(null);
+                  }}
+                >
+                  {t("完成", "Done")}
+                </Button>
+              </>
+            }
+          >
+            <Form>
+              <FormItem variant="inline" label={t("启用规则", "Enable rule")}>
+                <Switch
+                  label={t("启用规则", "Enable rule")}
+                  checked={rule.enabled}
+                  onCheckedChange={(enabled) => patch({ enabled })}
+                />
+              </FormItem>
+              <FormItem
+                variant="inline"
+                controlWidth="long"
+                label={t("规则名称", "Rule name")}
+              >
+                <Input
+                  label={t("规则名称", "Rule name")}
+                  hideLabel
+                  value={rule.name}
+                  maxLength={120}
+                  onChange={(name) => patch({ name })}
+                />
+              </FormItem>
+              <FormItem variant="inline" label={t("事件", "Event")}>
+                <Select
+                  label={t("事件", "Event")}
+                  value={rule.event}
+                  options={events.map((value) => ({
+                    value,
+                    label: zh ? label[value] : value,
+                  }))}
+                  onValueChange={(value) =>
+                    patch({
+                      event: value as Event,
+                      toolPattern: undefined,
+                    })
+                  }
+                />
+              </FormItem>
+              {(rule.event === "beforeTool" || rule.event === "afterTool") && (
+                <FormItem
+                  variant="inline"
+                  label={t("工具名匹配", "Tool name pattern")}
+                  help={t("* 表示全部工具。", "* matches all tools.")}
+                >
+                  <Input
+                    label={t("工具名匹配", "Tool name pattern")}
+                    hideLabel
+                    value={rule.toolPattern ?? ""}
+                    placeholder="*"
+                    onChange={(toolPattern) =>
+                      patch({ toolPattern: toolPattern || undefined })
+                    }
+                  />
+                </FormItem>
+              )}
+              <FormItem
+                variant="inline"
+                controlWidth="short"
+                label={t("超时（毫秒）", "Timeout (ms)")}
+              >
+                <SettingsStepper
+                  label={t("超时（毫秒）", "Timeout (ms)")}
+                  min={100}
+                  max={30000}
+                  value={rule.timeoutMs}
+                  onChange={(value) => {
+                    if (value && Number.isFinite(Number(value)))
+                      patch({ timeoutMs: Number(value) });
+                  }}
+                />
+              </FormItem>
+              <FormItem variant="stacked" label={t("命令", "Command")}>
+                <Textarea
+                  label={t("命令", "Command")}
+                  hideLabel
+                  className="hooks-command"
+                  spellCheck={false}
+                  value={rule.command}
+                  onChange={(event) => patch({ command: event.target.value })}
+                  placeholder={t("输入 shell 命令", "Enter a shell command")}
+                />
+              </FormItem>
+            </Form>
+          </Dialog>
+        )}
         {!state && !error && !snapshotError && (
           <DialogNotice>{t("正在读取规则…", "Loading rules…")}</DialogNotice>
         )}

@@ -1,13 +1,8 @@
+import { SettingsStepper } from "@yomni/ui/settings";
+import { SettingsChoices } from "@yomni/ui/settings";
 import { useEffect, useState } from "react";
 import { FolderOpen, Globe, ScanSearch } from "@yomni/ui/icons";
-import {
-  Button,
-  Checkbox,
-  DialogNotice,
-  Input,
-  Textarea,
-  UiProvider,
-} from "@yomni/ui";
+import { Button, DialogNotice, Input, Textarea, UiProvider } from "@yomni/ui";
 import {
   FieldRow,
   Form,
@@ -58,53 +53,40 @@ export function SearchSettings() {
           </DialogNotice>
         ) : (
           <>
+            <SettingsChoices
+              label={t("搜索引擎", "Search engines")}
+              selected={engines}
+              options={searchEngines.map((id) => ({
+                value: id,
+                label: engineNames[id],
+              }))}
+              onToggle={(value, checked) => {
+                const id = searchEngines.find((engine) => engine === value);
+                if (!id) return;
+                s.setValues((current) => {
+                  const next = new Set(selectedEngines(current));
+                  if (checked) next.add(id);
+                  else next.delete(id);
+                  return next.size
+                    ? {
+                        ...current,
+                        searchEngines: searchEngines
+                          .filter((engine) => next.has(engine))
+                          .join(","),
+                      }
+                    : current;
+                });
+              }}
+            />
             <SettingsColumns columns={1}>
               <SettingsPanel title={t("搜索", "Search")}>
                 <Form>
                   <FormItem
-                    variant="stacked"
-                    label={t("搜索引擎", "Search engines")}
-                  >
-                    <div
-                      className="search-engine-options"
-                      role="group"
-                      aria-label={t("搜索引擎", "Search engines")}
-                    >
-                      {searchEngines.map((id) => (
-                        <div key={id} className="search-engine-option">
-                          <Checkbox
-                            label={engineNames[id]}
-                            checked={engines.includes(id)}
-                            disabled={engines.length === 1 && engines[0] === id}
-                            onCheckedChange={(checked) =>
-                              s.setValues((current) => {
-                                const next = new Set(selectedEngines(current));
-                                if (checked) next.add(id);
-                                else next.delete(id);
-                                return next.size
-                                  ? {
-                                      ...current,
-                                      searchEngines: searchEngines
-                                        .filter((value) => next.has(value))
-                                        .join(","),
-                                    }
-                                  : current;
-                              })
-                            }
-                          />
-                          <span aria-hidden="true">{engineNames[id]}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </FormItem>
-                  <FormItem
                     variant="inline"
                     label={t("搜索超时（秒）", "Search timeout (seconds)")}
                   >
-                    <Input
+                    <SettingsStepper
                       label={t("搜索超时（秒）", "Search timeout (seconds)")}
-                      hideLabel
-                      type="number"
                       min={5}
                       max={60}
                       value={Number(s.values.timeoutSeconds ?? 30)}

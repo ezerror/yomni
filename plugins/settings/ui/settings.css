@@ -1,8 +1,8 @@
 @import "./settings-preferences.css";
 .settings-dialog.yomni-dialog {
   overflow: clip;
-  width: min(1200px, calc(100vw - 48px));
-  height: min(820px, calc(100dvh - 48px));
+  width: min(1190px, 94vw);
+  height: min(940px, 93dvh);
   max-height: calc(100dvh - 48px);
   border-radius: 12px;
 }
@@ -183,7 +183,7 @@
   color: var(--studio-sub);
 }
 .desktop-settings-ui .studio-return {
-  margin: 10px 0 19px;
+  margin: 10px 0;
   font-size: 12px;
   color: var(--studio-sub);
 }
@@ -202,7 +202,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 5px 16px 10px;
+  padding: 0 5px 12px 10px;
   font: 600 22px/1.35 var(--studio-font);
   letter-spacing: -0.035em;
   color: var(--studio-ink);
@@ -217,7 +217,7 @@
 .desktop-settings-ui.yomni-scope
   .settings-nav
   > .yomni-animated-sidebar-content {
-  padding: 3px 0 20px;
+  padding: 3px 0 7px;
   mask-image: linear-gradient(to bottom, black calc(100% - 15px), transparent);
   overflow: auto;
   scrollbar-width: none;
@@ -227,7 +227,7 @@
   overscroll-behavior: contain;
 }
 .desktop-settings-ui .settings-nav .yomni-animated-sidebar-group {
-  margin: 21px 0 0;
+  margin: 11px 0 0;
   gap: 0;
 }
 .desktop-settings-ui .settings-nav .yomni-animated-sidebar-group-heading {
@@ -249,7 +249,7 @@
   gap: 1px;
 }
 .desktop-settings-ui .settings-nav button.yomni-animated-sidebar-item {
-  height: 34px;
+  height: 30px;
   padding: 0 11px;
   gap: 11px;
   font: 13px/1.5 var(--studio-font);
@@ -288,7 +288,7 @@
   box-shadow: 0 0 10px color-mix(in srgb, var(--studio-a) 44%, transparent);
 }
 .studio-projects {
-  padding: 10px 0;
+  padding: 4px 0;
   border-top: 1px solid var(--studio-hair);
   flex: none;
 }
@@ -348,7 +348,6 @@
 .studio-crumb > div {
   flex: 1;
 }
-.desktop-settings-ui .studio-tool.compact-theme,
 .settings-dialog .desktop-settings-ui .studio-close,
 .settings-dialog .desktop-settings-ui .studio-return {
   display: none;
@@ -391,4 +390,25 @@
   .desktop-settings-ui .settings-nav .settings-nav-footer {
     height: 38px;
   }
+}
+
+.atlas-organize {
+  border-bottom: 1px solid var(--yomni-line);
+}
+.atlas-organize summary {
+  padding: 13px 0;
+  cursor: pointer;
+  font-weight: 550;
+  outline: none;
+}
+.atlas-organize > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+}
+.atlas-organize > div > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }

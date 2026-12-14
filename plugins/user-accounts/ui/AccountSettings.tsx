@@ -1,3 +1,4 @@
+import { SettingsPreview } from "@yomni/ui/settings";
 import {
   useApplicationServices,
   observeAccountSession,
@@ -62,7 +63,11 @@ export function AccountSettings({ api }: AccountPanelProps) {
   }, [userAccounts, platform, attempt, skipSignIn]);
 
   return (
-    <section className="account-settings" aria-label={text("account")}>
+    <SettingsPreview
+      wave
+      className="account-settings atlas-profile"
+      aria-label={text("account")}
+    >
       {skipSignIn ? (
         <>
           <UserAvatar user={null} />
@@ -93,7 +98,7 @@ export function AccountSettings({ api }: AccountPanelProps) {
           aria-label={text("account")}
         />
       )}
-    </section>
+    </SettingsPreview>
   );
 }
 

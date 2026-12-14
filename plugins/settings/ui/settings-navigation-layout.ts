@@ -93,6 +93,7 @@ const defaultGroups = [
       "plugin:yomni.imagegen",
       "plugin:yomni.computer-use",
       "plugin:yomni.hooks",
+      "plugin:yomni.websearch",
     ],
   },
   { id: OTHER_GROUP, sections: [] },

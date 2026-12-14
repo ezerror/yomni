@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   AnimatedSidebar,
   AnimatedSidebarContent,
@@ -8,8 +8,8 @@ import {
   ReorderableSidebarGroups,
   SidebarNameEditor,
 } from "@yomni/ui/animated-sidebar";
-import { Button, StudioSearch } from "@yomni/ui/primitives";
-import { ArrowLeft, Plus, Moon, Sun } from "@yomni/ui/icons";
+import { Button, Select, StudioSearch } from "@yomni/ui/primitives";
+import { ArrowLeft, Plus } from "@yomni/ui/icons";
 import { YomniLogo } from "@yomni/ui/yomni-logo";
 import { Menu } from "@yomni/ui/menu";
 import { Dialog } from "@yomni/ui/dialog";
@@ -84,11 +84,11 @@ export function SettingsNavigation({
   locale,
   onSelect,
   ready = true,
+  organize,
   projectActions,
   onBack,
-  dark,
-  toggleTheme,
 }: {
+  organize: number;
   entries: readonly SettingsNavigationItem[];
   section: string;
   locale: string;
@@ -96,24 +96,19 @@ export function SettingsNavigation({
   ready?: boolean;
   projectActions?: ReactNode;
   onBack?: (() => void) | undefined;
-  dark: boolean;
-  toggleTheme(): void;
 }) {
   const zh = locale.startsWith("zh");
-  const themeLabel = dark
-    ? zh
-      ? "切换到浅色"
-      : "Switch to light"
-    : zh
-      ? "切换到深色"
-      : "Switch to dark";
   const labels = messages[locale.startsWith("zh") ? "zh" : "en"];
   const { layout, save } = useSettingsNavigation(entries, ready);
   const [editor, setEditor] = useState<Editor | null>(null);
   const [name, setName] = useState("");
+  const [arrange, show] = useState(false);
   const [query, setQuery] = useState("");
   const [openMenu, setOpenMenu] = useState<string | null>(null);
   const createButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (organize) show(true);
+  }, [organize]);
   const byId = new Map(entries.map((entry) => [entry.id, entry]));
   const groups = layout.groups
     .map((group) => ({
@@ -208,19 +203,7 @@ export function SettingsNavigation({
               {zh ? "返回工作台" : "Back to workspace"}
             </button>
           )}
-          <div className="settings-nav-title">
-            {labels.settings}
-            <Tooltip content={themeLabel}>
-              <button
-                className="studio-tool"
-                type="button"
-                aria-label={themeLabel}
-                onClick={toggleTheme}
-              >
-                {dark ? <Sun size={16} /> : <Moon size={16} />}
-              </button>
-            </Tooltip>
-          </div>
+          <div className="settings-nav-title">{labels.settings}</div>
           <StudioSearch
             label={labels.search}
             value={query}
@@ -363,6 +346,54 @@ export function SettingsNavigation({
           </Tooltip>
         </AnimatedSidebarFooter>
       </AnimatedSidebar>
+      <Dialog
+        open={arrange}
+        title={labels.organize}
+        onOpenChange={show}
+        footer={
+          <>
+            <Button
+              variant="quiet"
+              onClick={() => {
+                show(false);
+                setEditor({ kind: "reset" });
+              }}
+            >
+              {labels.reset}
+            </Button>
+            <Button
+              onClick={() => {
+                show(false);
+                openName("create");
+              }}
+            >
+              {labels.create}
+            </Button>
+          </>
+        }
+      >
+        {groups.map((group) => (
+          <details key={group.id} className="atlas-organize">
+            <summary>
+              {group.label} · {group.items.length}
+            </summary>
+            {group.items.map((item) => (
+              <div key={item.id}>
+                <span>{item.label}</span>
+                <Select
+                  label={item.label}
+                  width="compact"
+                  value={group.id}
+                  options={groups.map((g) => ({ value: g.id, label: g.label }))}
+                  onValueChange={(to) =>
+                    save(moveSettingsNavigation(layout, item.id, to))
+                  }
+                />
+              </div>
+            ))}
+          </details>
+        ))}
+      </Dialog>
       <Dialog
         open={!!editor && !naming}
         onOpenChange={(open) => {
