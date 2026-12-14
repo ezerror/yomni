@@ -90,3 +90,23 @@ test("account references and startup receipts stay isolated through closing and 
   expect(two.readComposerDraftReceipt(scope)).toBeUndefined();
   release(); closeTwo();
 });
+
+test("keeps edits in memory without restoring them after restart when draft retention is off", () => {
+  disk();
+  const key = composerDraftKey("project");
+  const controller = createComposerDraftStore("one");
+  const close = controller.retain();
+  controller.updateComposerDraft(key, { input: "previous" });
+  localStorage.setItem("yomni.inputPreferences", JSON.stringify({ drafts: false }));
+  controller.updateComposerDraft(key, { input: "temporary" });
+  expect(controller.readComposerDraft(key).input).toBe("temporary");
+  expect(createComposerDraftStore("one").readComposerDraft(key).input).toBe("");
+  controller.moveNewComposerDraft("project", "session");
+  const target = composerDraftKey("project", "session");
+  expect(controller.readComposerDraft(target).input).toBe("temporary");
+  expect(createComposerDraftStore("one").readComposerDraft(target).input).toBe("");
+  localStorage.setItem("yomni.inputPreferences", JSON.stringify({ drafts: true }));
+  controller.updateComposerDraft(target, { input: "remember" });
+  expect(createComposerDraftStore("one").readComposerDraft(target).input).toBe("remember");
+  close();
+});

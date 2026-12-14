@@ -219,7 +219,8 @@ type Cache = {
   attemptedAt: number;
   promise?: Promise<ModelProviderUsage>;
 };
-export const API_USAGE_READ = "yomni.model-api.usage.read";
+export const usageReadPermission = (pluginId: string) => pluginId + ".usage.read";
+export const API_USAGE_READ = usageReadPermission("yomni.model-api");
 
 export class ProviderUsageService {
   private cache = new Map<string, Cache>();
@@ -250,7 +251,7 @@ export class ProviderUsageService {
     raw: unknown,
     context: ServiceCallContext,
   ): Promise<readonly ModelEndpointUsageEntry[]> {
-    assertServiceCallPermissions(context, [API_USAGE_READ], { readOnly: true });
+    assertServiceCallPermissions(context, [usageReadPermission(this.host.pluginId)], { readOnly: true });
     const { forceRefresh } = z
       .object({ forceRefresh: z.boolean().default(false) })
       .strict()

@@ -2,6 +2,19 @@ import type {
   NotificationPreferences,
   NotificationRecord,
 } from "@yomni/contracts";
+export function suppressReminder(
+  item: NotificationRecord,
+  preferences: NotificationPreferences,
+  now = Date.now(),
+) {
+  return (
+    (preferences.doNotDisturb &&
+      (preferences.quietUntil === undefined || preferences.quietUntil > now)) ||
+    preferences.mutedSources.includes(item.source) ||
+    !!preferences.mutedKinds?.includes(item.kind ?? "message")
+  );
+}
+
 export function notificationDelivery(
   item: NotificationRecord,
   preferences: NotificationPreferences,
@@ -11,11 +24,7 @@ export function notificationDelivery(
     sessionId?: string | undefined;
   },
 ): "none" | "desktop" {
-  if (
-    !preferences.desktop ||
-    preferences.doNotDisturb ||
-    preferences.mutedSources.includes(item.source)
-  )
+  if (!preferences.desktop || suppressReminder(item, preferences))
     return "none";
   if (
     context.focused &&

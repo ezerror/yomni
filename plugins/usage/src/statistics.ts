@@ -16,6 +16,7 @@ export interface UsageRecord {
   tools?: { owner: string; tool: string }[];
 }
 export interface DailyUsage {
+  durationMs: number;
   date: string;
   tokens: number;
   inputTokens: number;
@@ -135,6 +136,7 @@ export function aggregate(records: readonly UsageRecord[], now = new Date()) {
     }
     const date = dayKey(record.createdAt);
     const current = daily.get(date) ?? {
+      durationMs: 0,
       date,
       tokens: 0,
       inputTokens: 0,
@@ -145,6 +147,7 @@ export function aggregate(records: readonly UsageRecord[], now = new Date()) {
     current.inputTokens += record.inputTokens;
     current.outputTokens += record.outputTokens;
     current.runs += 1;
+    current.durationMs += record.durationMs;
     daily.set(date, current);
     if (date === today) {
       // Cached input and reasoning output are already included in provider totals.

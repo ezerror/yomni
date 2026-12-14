@@ -1,3 +1,9 @@
+import {
+  composerConnectorDirectory,
+  composerShortcutKey,
+  useComposerShortcuts,
+} from "@yomni/ui-runtime/preference-storage";
+import { usePluginUi } from "@yomni/ui-runtime";
 import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
 
 import { useLayoutEffect, useRef, useState } from "react";
@@ -86,6 +92,16 @@ export function ConnectorSettingsPage({
     clearError,
     perform,
   } = useConnectors(route ? route.projectId : projectId, sessionId, level);
+  const workspace = usePluginUi();
+  const shortcuts = composerConnectorDirectory(catalog, instances, zh);
+  const { preferences, save } = useComposerShortcuts(
+    composerShortcutKey(
+      workspace.accountKey,
+      projectId || workspace.projectId || "independent",
+    ),
+    shortcuts,
+  );
+  const [pinError, setPinError] = useState(false);
   useLayoutEffect(() => {
     if (loading || selection || !opener.current || !list.current) return;
     const card = list.current.querySelector<HTMLElement>(
@@ -249,7 +265,21 @@ export function ConnectorSettingsPage({
     selectTab("custom");
     setSelection({ type: "custom", id: "new" });
   };
-  const back = () => setSelection(null);
+  const back = () => {
+    setPinError(false);
+    setSelection(null);
+  };
+  const shortcut = shortcuts.find((item) =>
+    instance
+      ? item.instance?.id === instance.id
+      : selection?.type === "definition"
+        ? item.id === definition?.id
+        : !!customId && item.instance?.id === customId,
+  );
+  const pinned = !!shortcut && preferences.pins.includes(shortcut.id);
+  const atLimit =
+    !pinned &&
+    shortcuts.filter((i) => preferences.pins.includes(i.id)).length >= 5;
   const groups =
     tab === "catalog"
       ? [
@@ -394,6 +424,26 @@ export function ConnectorSettingsPage({
               }
             />
           )}
+        {selection && shortcut && (
+          <div className="connector-scope">
+            <Switch
+              showLabel
+              label={zh ? "固定到输入框" : "Pin to composer"}
+              checked={pinned}
+              disabled={atLimit || busy}
+              onCheckedChange={(on) =>
+                setPinError(
+                  !save({
+                    ...preferences,
+                    pins: on
+                      ? [...preferences.pins, shortcut.id]
+                      : preferences.pins.filter((id) => id !== shortcut.id),
+                  }),
+                )
+              }
+            />
+          </div>
+        )}
         <div className="connector-scope">
           <span>{zh ? "管理范围" : "Scope"}</span>
           <Select
@@ -430,6 +480,20 @@ export function ConnectorSettingsPage({
           />
         </div>
       </SettingsToolbar>
+      {selection && shortcut && atLimit && (
+        <DialogNotice>
+          {zh
+            ? "已固定 5 项，请先取消固定一项。"
+            : "Unpin one of the five shortcuts first."}
+        </DialogNotice>
+      )}
+      {pinError && (
+        <DialogNotice tone="error">
+          {zh
+            ? "未能保存快捷方式，请重试。"
+            : "Could not save the shortcut. Try again."}
+        </DialogNotice>
+      )}
       {loading ? null : customId ? (
         <McpDetail
           key={customId}

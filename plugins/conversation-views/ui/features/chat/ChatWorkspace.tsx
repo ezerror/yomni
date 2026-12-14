@@ -1,4 +1,4 @@
-import { useInputPreferences } from "@yomni/ui-runtime/preference-storage";
+import { composerShortcutKey, useInputPreferences } from "@yomni/ui-runtime/preference-storage";
 import { ComposerProjectTools } from "./ComposerProjectTools";
 import { YomniLogo } from "@yomni/ui/yomni-logo";
 import { scopedComposer as scopedComposerForPlatform } from "@yomni/plugin-sdk/application-clients";
@@ -3904,7 +3904,7 @@ export function ChatWorkspace({
                   key={JSON.stringify([accountKey, projectId, workspaceSessionId])}
                   projectId={domainProjectId(projectId)}
                   sessionId={workspaceSessionId}
-                  preferenceKey={JSON.stringify(["yomni.composer.connectors.v1",accountKey,projectId])}
+                  preferenceKey={composerShortcutKey(accountKey, projectId)}
                   manage={onOpenConnectors}
                   insert={(text) => setInput(input ? input + "\n" + text : text)}
                 />}

@@ -28,6 +28,7 @@
     "yaml": "^2.8.1",
     "@modelcontextprotocol/sdk": "^1.30.0",
     "@yomni/ui": "0.1.0",
+    "@yomni/ui-runtime": "0.1.0",
     "@types/react": "^19.2.17",
     "@types/react-dom": "^19.2.3",
     "react": "^19.1.1",

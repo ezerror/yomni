@@ -22,7 +22,7 @@ import {
 import { NotificationService } from "./notification-service";
 import { NotificationStore } from "./notification-store";
 import { NotificationPresentations } from "./presentations";
-import { notificationDelivery } from "./notification-policy";
+import { notificationDelivery, suppressReminder } from "./notification-policy";
 import { ActivityNotifications } from "./activity-notifications";
 import { RequestNotifications } from "./request-notifications";
 import { isSnoozed } from "../shared/inbox-state";
@@ -41,6 +41,11 @@ const preferencesSchema = z
     desktop: z.boolean(),
     sound: z.boolean(),
     doNotDisturb: z.boolean(),
+    quietUntil: z.number().int().positive().safe().optional(),
+    mutedKinds: z
+      .array(z.enum(["question", "approval", "result", "message"]))
+      .max(4)
+      .optional(),
     mutedSources: z.array(z.string().max(200)).max(200),
   })
   .strict();
@@ -89,6 +94,7 @@ export class NotificationsOwner {
     this.service.isViewed = (input, projectId) =>
       this.presentations.isViewed(input, projectId);
     const off = this.service.subscribe((snapshot, notice) => {
+      this.scheduleResume(snapshot.preferences);
       this.presentations.changed(snapshot);
       host.invalidateUi?.();
       for (const id of this.sourceGenerations.keys())
@@ -102,6 +108,7 @@ export class NotificationsOwner {
     });
     host.lifetime.defer(async () => {
       off();
+      clearTimeout(this.resumeTimer);
       await this.activity.close();
       await this.requests.close();
       this.nativeController?.abort();
@@ -125,6 +132,7 @@ export class NotificationsOwner {
   }
   async initialize() {
     await this.store.initialize();
+    this.scheduleResume(this.service.snapshot().preferences);
     if (this.service.snapshot().items.some((item) => item.pending))
       await this.service.mutate((next) => {
         for (const item of next.items)
@@ -332,8 +340,32 @@ export class NotificationsOwner {
       next.items = next.items.filter((item) => !item.read || item.pending);
     });
   }
+  private resumeTimer: ReturnType<typeof setTimeout> | undefined;
+  private scheduleResume(preferences: NotificationPreferences) {
+    clearTimeout(this.resumeTimer);
+    const until = preferences.quietUntil;
+    if (!preferences.doNotDisturb || !until || this.host.signal.aborted) return;
+    this.resumeTimer = setTimeout(
+      () => {
+        if (this.host.signal.aborted) return;
+        if (Date.now() < until)
+          return this.scheduleResume(this.service.snapshot().preferences);
+        this.track(
+          this.nativeOperation(() =>
+            this.service.mutate((state) => {
+              if (state.preferences.quietUntil !== until) return;
+              state.preferences.doNotDisturb = false;
+              delete state.preferences.quietUntil;
+            }),
+          ),
+        );
+      },
+      Math.min(2147483647, Math.max(0, until - Date.now())),
+    );
+  }
   preferences(raw: unknown) {
     const value: NotificationPreferences = preferencesSchema.parse(raw);
+    if (!value.doNotDisturb) delete value.quietUntil;
     return this.service.mutate((next) => {
       next.preferences = value;
     });
@@ -420,6 +452,7 @@ export class NotificationsOwner {
       const item = snapshot.items.find((item) => item.id === id);
       if (
         !item ||
+        suppressReminder(item, snapshot.preferences) ||
         isSnoozed(item) ||
         (item.read && !item.pending) ||
         (pending && !item.pending)

@@ -85,6 +85,9 @@ export interface NotificationPreferences {
   desktop: boolean;
   sound: boolean;
   doNotDisturb: boolean;
+  /** Optional absolute end, in milliseconds since epoch. Omit for manual resume. */
+  quietUntil?: number | undefined;
+  mutedKinds?: NonNullable<NotificationInput["kind"]>[] | undefined;
   mutedSources: string[];
 }
 export interface NotificationSnapshot {

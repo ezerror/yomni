@@ -1,3 +1,4 @@
+import { useInputPreferences } from "@yomni/ui-runtime/preference-storage";
 import { applicationServices } from "@yomni/plugin-sdk/application-clients";
 import type { ConversationWorkflowSnapshot as Conversation } from "@yomni/contracts/conversation-workflow";
 import { committedDraft } from "./process-render-identity";
@@ -415,7 +416,8 @@ const ProcessTurn = memo(function ProcessTurn({
     [steps, liveActivity],
   );
   const pendingIds = new Set(pendingActivity.map((message) => message.id));
-  const { items, final, last } = useMemo(
+  const { tools: showTools } = useInputPreferences();
+  const { items: processItems, final, last } = useMemo(
     () => projectConversationProcess(steps, running, live, pendingActivity),
     [steps, live, pendingActivity, running],
   );
@@ -435,6 +437,17 @@ const ProcessTurn = memo(function ProcessTurn({
   const results = useMemo(
     () => new Map([...indexToolResults(steps), ...(liveResults ?? [])]),
     [steps, liveResults],
+  );
+  // Live interactions, search targets and generated previews must remain reachable.
+  const items = useMemo(
+    () => showTools ? processItems : processItems.filter((item) =>
+      item.kind !== "tools" || item.calls.some((call) =>
+        call.id === findMatch?.toolCallId ||
+        call.cliActivity?.kind === "image-view" ||
+        (running && !results.has(call.id)),
+      ),
+    ),
+    [showTools, processItems, findMatch?.toolCallId, running, results],
   );
   const filePaths = useMemo(
     () => toolFilePaths(items.flatMap((item) => item.kind === "tools" ? item.calls : []), results, definitions),

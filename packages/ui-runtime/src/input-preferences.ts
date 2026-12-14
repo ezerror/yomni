@@ -10,6 +10,8 @@ export const defaultInputPreferences = {
   voice: true,
   follow: true,
   collapse: true,
+  tools: true,
+  drafts: true,
 };
 export type InputPreferences = typeof defaultInputPreferences;
 export type WindowBinding = "newChat" | "palette" | "sidebar" | "settings";
@@ -69,7 +71,7 @@ export function parseInputPreferences(raw: string | null) {
       new Set(windowBindings.map((k) => next[k])).size !== windowBindings.length
     )
       for (const k of windowBindings) next[k] = defaults[k];
-    for (const k of ["voice", "follow", "collapse"] as const)
+    for (const k of ["voice", "follow", "collapse", "tools", "drafts"] as const)
       if (typeof data[k] === "boolean") next[k] = data[k];
     if (data.send === "Ctrl+Enter") next.send = data.send;
     return next;

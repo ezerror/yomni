@@ -30,6 +30,8 @@ export function InputSettings({ zh }: { zh: boolean }) {
     settings: t("Settings", "设置"),
   };
   const flags = {
+    tools: t("Show tool calls", "显示工具调用"),
+    drafts: t("Keep unsent drafts after restart", "保留未发送草稿"),
     follow: t("Follow incoming replies", "自动跟随回复"),
     collapse: t("Collapse reasoning by default", "自动折叠思考过程"),
     voice: t("Show voice input", "显示语音输入"),
@@ -183,6 +185,7 @@ export function InputSettings({ zh }: { zh: boolean }) {
             <SettingsPanel title={t("Conversation", "会话")}>
               <Form>
                 {toggle("follow")}
+                {toggle("tools")}
                 {toggle("collapse")}
               </Form>
             </SettingsPanel>
@@ -191,6 +194,7 @@ export function InputSettings({ zh }: { zh: boolean }) {
                 <FormItem variant="inline" label={send}>
                   {sendSelect}
                 </FormItem>
+                {toggle("drafts")}
                 {toggle("voice")}
               </Form>
             </SettingsPanel>

@@ -1,3 +1,4 @@
+import { suppressReminder } from "./notification-policy";
 import type {
   NotificationAnchor,
   NotificationPresentation,
@@ -135,13 +136,14 @@ export class NotificationPresentations {
       const banners = state.banners.flatMap((item) => {
         const current = snapshot.items.find((record) => record.id === item.id);
         return current &&
+          !suppressReminder(current,snapshot.preferences) &&
           !isSnoozed(current) &&
           (!current.read || current.pending) &&
           (!item.pending || current.pending)
           ? [current]
           : [];
       });
-      if (snapshot.preferences.doNotDisturb || !banners.length)
+      if (!banners.length)
         this.close(clientId);
       else
         this.emit({

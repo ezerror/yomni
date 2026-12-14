@@ -51,6 +51,7 @@ describe("usage statistics", () => {
     expect(result.currentStreak).toBe(3);
     expect(result.longestStreak).toBe(3);
     expect(result.longestDurationMs).toBe(90_000);
+    expect(result.daily.reduce((sum, day) => sum + day.durationMs, 0)).toBe(result.totalDurationMs);
     expect(result.models.map((item) => item.name)).toEqual([
       "model",
       "model-pro",

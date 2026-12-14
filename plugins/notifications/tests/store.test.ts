@@ -445,3 +445,16 @@ test("interactive actions are owner/project bound, validate values, reject dupli
     service.action(fresh.id, "answer", { selected: ["one"], text: "" }),
   ).rejects.toThrow("Enable");
 });
+
+test("quiet hours expire and muted event types stay in the inbox", async () => {
+  const { service } = await fixture();
+  const item = await service.publish("worker","Worker",{title:"Ready",body:"",kind:"result"});
+  const prefs = { ...service.snapshot().preferences, doNotDisturb:true };
+  const view = {focused:false};
+  expect(notificationDelivery(item,{...prefs,quietUntil:Date.now()+60_000},view)).toBe("none");
+  const resumed = {...prefs, quietUntil:Date.now()-1};
+  expect(notificationDelivery(item,resumed,view)).toBe("desktop");
+  expect(notificationDelivery(item,{...resumed,mutedKinds:["result"]},view)).toBe("none");
+  expect(notificationDelivery(item,{...resumed,mutedKinds:["approval"]},view)).toBe("desktop");
+  expect(service.snapshot().items).toHaveLength(1);
+});

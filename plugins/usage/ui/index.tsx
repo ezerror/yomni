@@ -28,6 +28,7 @@ import { mountPlugin, usePluginSnapshot } from "@yomni/plugin-sdk/react";
 import { yomni } from "@yomni/plugin-sdk";
 
 interface Day {
+  durationMs: number;
   date: string;
   tokens: number;
   inputTokens: number;
@@ -148,6 +149,7 @@ function UsageSettings() {
       return (
         byDate.get(date) ?? {
           date,
+          durationMs: 0,
           runs: 0,
           tokens: 0,
           inputTokens: 0,
@@ -160,6 +162,7 @@ function UsageSettings() {
     [
       ["tokens", "Tokens"],
       ["runs", t("请求次数", "Requests")],
+      ["durationMs", t("运行时长", "Run time")],
       ["inputTokens", t("输入 Token", "Input tokens")],
       ["outputTokens", t("输出 Token", "Output tokens")],
     ] as const
@@ -167,7 +170,14 @@ function UsageSettings() {
     label,
     values: days.map((d) => d[key]),
     format: (n: number) =>
-      key === "runs" ? n.toLocaleString(locale) : compact(n, locale),
+      key === "durationMs"
+        ? n < 60000
+          ? Math.round(n / 1000) + (zh ? " 秒" : "s")
+          : time(n, zh)
+        : key === "runs"
+          ? n.toLocaleString(locale)
+          : compact(n, locale),
+    duration: key === "durationMs",
   }));
   const ranking =
     dimension === "tools"
@@ -255,7 +265,9 @@ function UsageSettings() {
                   name: days[i]!.date,
                   rows: series.map((m) => [
                     m.label,
-                    m.values[i]!.toLocaleString(locale),
+                    m.duration
+                      ? m.format(m.values[i]!)
+                      : m.values[i]!.toLocaleString(locale),
                   ]),
                 })
               }

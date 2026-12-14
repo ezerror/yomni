@@ -193,6 +193,15 @@ test("owns durable projectless history, concurrent deduplication and preferences
     doNotDisturb: true,
     mutedSources: ["example.publisher"],
   });
+  const until = Date.now() + 60_000;
+  await f.ui().preferences({
+    desktop: false,
+    sound: true,
+    doNotDisturb: true,
+    quietUntil: until,
+    mutedKinds: ["result", "approval"],
+    mutedSources: ["example.publisher"],
+  });
   const old = f.ui();
   await f.runtime.reconcile(new Set());
   await expect(old.snapshot()).rejects.toThrow();
@@ -201,6 +210,8 @@ test("owns durable projectless history, concurrent deduplication and preferences
   expect((await f.ui().snapshot()).preferences).toMatchObject({
     desktop: false,
     doNotDisturb: true,
+    quietUntil: until,
+    mutedKinds: ["result", "approval"],
   });
   expect(
     f.runtime

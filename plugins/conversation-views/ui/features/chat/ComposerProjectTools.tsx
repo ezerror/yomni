@@ -1,86 +1,20 @@
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type {
-  ConnectorCatalogEntry,
-  ConnectorInstance,
-} from "@yomni/contracts";
+import {
+  composerConnectorDirectory,
+  useComposerShortcuts,
+} from "@yomni/ui-runtime/preference-storage";
 import {
   type useApplicationServices,
   observeServiceEvents,
 } from "@yomni/plugin-sdk/application-clients";
-import {
-  ConnectorBrandIcon,
-  WorkspaceShortcuts,
-  type ShortcutPreferences,
-} from "@yomni/ui";
+import { ConnectorBrandIcon, WorkspaceShortcuts } from "@yomni/ui";
 import { Dialog } from "@yomni/ui/dialog";
 import { Button, Input, Select } from "@yomni/ui/primitives";
 import { Plus, Settings2 } from "@yomni/ui/icons";
 import "./composer-project-tools.css";
 
-function stored(key: string): ShortcutPreferences | null {
-  try {
-    const value = JSON.parse(localStorage.getItem(key) ?? "null");
-    const ids = (v: unknown): v is string[] =>
-      Array.isArray(v) && v.every((x) => typeof x === "string");
-    if (ids(value?.order) && ids(value?.pins)) return value;
-  } catch {
-    /* Fall back to catalog order. */
-  }
-  return null;
-}
-
-interface Entry {
-  id: string;
-  label: string;
-  detail: string;
-  brand: string;
-  instance?: ConnectorInstance | undefined;
-}
-
-function directory(
-  catalog: readonly ConnectorCatalogEntry[],
-  instances: readonly ConnectorInstance[],
-  zh: boolean,
-) {
-  const result: Entry[] = [];
-  const known = new Set<string>();
-  function add(
-    definition?: ConnectorCatalogEntry,
-    instance?: ConnectorInstance,
-    primary = true,
-  ) {
-    const id = (primary && definition?.id) || instance?.id;
-    if (!id) return;
-    const label =
-      instance?.name ??
-      (zh ? definition?.locales?.zh?.name : undefined) ??
-      definition!.name;
-    const detail =
-      (zh ? definition?.locales?.zh?.description : undefined) ??
-      definition?.description ??
-      instance?.description ??
-      "MCP";
-    result.push({
-      id,
-      label,
-      detail,
-      brand: definition?.id ?? instance?.definitionId ?? "",
-      instance,
-    });
-    if (instance) known.add(instance.id);
-  }
-  for (const definition of catalog) {
-    if (definition.connection.type !== "mcp" || !definition.available) continue;
-    const matches = instances.filter((i) => i.definitionId === definition.id);
-    add(definition, matches[0]);
-    for (const extra of matches.slice(1)) add(definition, extra, false);
-  }
-  for (const instance of instances)
-    if (instance.connectionType === "mcp" && !known.has(instance.id))
-      add(undefined, instance);
-  return result;
-}
+type Entry = ReturnType<typeof composerConnectorDirectory>[number];
 
 function mark(name: string, size = 16) {
   return <ConnectorBrandIcon definitionId={name} size={size} />;
@@ -103,8 +37,8 @@ export function ComposerProjectTools({
 }) {
   const { i18n } = useTranslation("core");
   const zh = i18n.language.startsWith("zh");
-  const [preferences, setPreferences] = useState(() => stored(preferenceKey));
   const [entries, setEntries] = useState<Entry[]>([]);
+  const { preferences, save } = useComposerShortcuts(preferenceKey, entries);
   const [active, setActive] = useState("");
   const [tool, setTool] = useState("");
   const [query, setQuery] = useState("");
@@ -124,7 +58,7 @@ export function ComposerProjectTools({
         .then(([catalog, instances]) => {
           if (revision !== current) return;
           setFailed(false);
-          setEntries(directory(catalog, instances, zh));
+          setEntries(composerConnectorDirectory(catalog, instances, zh));
         })
         .catch(() => {
           if (current === revision) setFailed(true);
@@ -135,25 +69,11 @@ export function ComposerProjectTools({
       (signal) => connectors.changes(signal),
       refresh,
     );
-    const sync = (e: StorageEvent) => {
-      if (e.key === preferenceKey) setPreferences(stored(preferenceKey));
-    };
-    window.addEventListener("storage", sync);
     return () => {
       revision++;
       stop();
-      window.removeEventListener("storage", sync);
     };
   }, [connectors, scope, zh, preferenceKey]);
-  function save(value: ShortcutPreferences | null) {
-    setPreferences(value);
-    try {
-      if (value) localStorage.setItem(preferenceKey, JSON.stringify(value));
-      else localStorage.removeItem(preferenceKey);
-    } catch {
-      /* Retain the current draft's preferences in memory. */
-    }
-  }
   const items = useMemo(
     () =>
       entries.map((entry) => ({
@@ -210,12 +130,7 @@ export function ComposerProjectTools({
         locale={i18n.language}
         manage={() => manage()}
         onChange={save}
-        preferences={
-          preferences ?? {
-            order: [],
-            pins: items.slice(0, 2).map((item) => item.id),
-          }
-        }
+        preferences={preferences}
       />
       {entry && (
         <Dialog

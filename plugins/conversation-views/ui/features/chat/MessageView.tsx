@@ -170,7 +170,7 @@ export const MessageView = memo(function MessageView({
     : label(`思考用时 ${Math.floor(thinkingDuration / 1000)} 秒`, `Thought for ${Math.floor(thinkingDuration / 1000)}s`);
   const [copied, setCopied] = useState<"content" | "link">();
   const link = useContext(MessageLinkContext)?.(message.id);
-  const { collapse } = useInputPreferences();
+  const { collapse, tools: showTools } = useInputPreferences();
   const [reasoningExpanded, setReasoningExpanded] = useState<boolean>();
   const savedReasoningOpen = cliReasoningId ? disclosures?.get("reasoning", message.id) ??
     disclosures?.get("reasoning", cliReasoningId) : undefined;
@@ -219,7 +219,7 @@ export const MessageView = memo(function MessageView({
   };
   if (message.delegationReport) return <SubagentReport message={message} />;
   if (message.role === "tool")
-    return <UnpairedToolMessage message={message} sessionId={sessionId} />;
+    return !showTools ? <></> : <UnpairedToolMessage message={message} sessionId={sessionId} />;
   const showActions = !editing && !live && !intermediate &&
     (!!message.content || !!message.attachments?.length) &&
     !message.toolCalls?.length;

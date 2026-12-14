@@ -1,3 +1,4 @@
+import { readInputPreferences } from "@yomni/ui-runtime/preference-storage";
 import type {
   Attachment,
   ChatMessage,
@@ -240,13 +241,14 @@ function updateComposerDraft(
   listeners.get(key)?.forEach((listener) => listener());
   try {
     if (
-      !next.input &&
-      !next.attachments.length &&
-      !next.references?.length &&
-      !next.skill &&
-      !next.execution &&
-      !next.turnAgent &&
-      !next.executor
+      !readInputPreferences().drafts ||
+      (!next.input &&
+        !next.attachments.length &&
+        !next.references?.length &&
+        !next.skill &&
+        !next.execution &&
+        !next.turnAgent &&
+        !next.executor)
     )
       localStorage.removeItem(key);
     else localStorage.setItem(key, JSON.stringify(next));
@@ -328,8 +330,10 @@ function moveNewComposerDraft(
       value.execution ||
       value.turnAgent ||
       value.executor
-    )
-      localStorage.setItem(target, JSON.stringify(value));
+    ) {
+      if (readInputPreferences().drafts) localStorage.setItem(target, JSON.stringify(value));
+      else localStorage.removeItem(target);
+    }
     localStorage.removeItem(source);
   } catch {
     /* The in-memory migration still preserves unsent input. */

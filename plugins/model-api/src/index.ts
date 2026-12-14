@@ -14,7 +14,11 @@ import {
   MODEL_ENDPOINT_CONTRACT,
   MODEL_ENDPOINT_USAGE_CONTRACT,
 } from "@yomni/contracts/model-endpoint";
-import { API_USAGE_READ, ProviderUsageService } from "./account-usage";
+import {
+  API_USAGE_READ,
+  ProviderUsageService,
+  usageReadPermission,
+} from "./account-usage";
 import { discover, test } from "./configuration";
 import { ApiBackgroundTransport } from "./background-transport";
 import {
@@ -23,6 +27,7 @@ import {
 } from "@yomni/contracts/model-background-transport";
 
 export const activate: PluginModule["activate"] = async (host) => {
+  const usagePermission = usageReadPermission(host.pluginId);
   const background = new ApiBackgroundTransport(host);
   const usage = new ProviderUsageService(host);
   host.lifetime.defer(() => usage.close());
@@ -46,8 +51,11 @@ export const activate: PluginModule["activate"] = async (host) => {
   });
   host.signal.throwIfAborted();
   return {
-    permissions: manifest.declarations.provides
-      .permissions as PluginPermissionDefinition[],
+    permissions: manifest.declarations.provides.permissions.map((permission) =>
+      permission.id === API_USAGE_READ
+        ? { ...permission, id: usagePermission }
+        : permission,
+    ) as PluginPermissionDefinition[],
     services: {
       [`${host.pluginId}.embeddings`]: {
         ...MODEL_EMBEDDINGS_CONTRACT,
@@ -74,7 +82,7 @@ export const activate: PluginModule["activate"] = async (host) => {
         ...MODEL_ENDPOINT_USAGE_CONTRACT,
         methods: {
           snapshot: {
-            requiredPermissions: [API_USAGE_READ],
+            requiredPermissions: [usagePermission],
             call: (input, context) => usage.snapshot(input, context),
           },
         },
