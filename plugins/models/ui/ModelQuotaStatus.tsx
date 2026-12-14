@@ -11,7 +11,7 @@ import {
   formatProviderBalance,
   ProviderUsageCard,
 } from "@yomni/ui/account-usage";
-import { ModelBrandIcon, PopoverMorph, StatusBarButton } from "@yomni/ui";
+import { Tide, ModelBrandIcon, PopoverMorph, StatusBarButton } from "@yomni/ui";
 import { usePagePreparation } from "@yomni/ui-runtime";
 import {
   selectCodexQuotaConnection,
@@ -323,12 +323,16 @@ function QuotaForProfile({
         onOpenChange={setOpen}
         anchor={anchor}
         placement="above-start"
-        className={
-          source === "api"
-            ? "yomni-status-bar-popover model-quota-api-popover"
-            : "yomni-status-bar-popover"
-        }
+        className="yomni-status-bar-popover studio-status-popover"
       >
+        <div className="studio-feature studio-status-card">
+          <Tide live ribbon />
+          {source === "api" && (
+            <div className="studio-identity">
+              <span className="studio-emblem"><ModelBrandIcon model={title} size={23} /></span>
+              <div className="studio-id"><h2>{title}<small>API</small></h2></div>
+            </div>
+          )}
         {source === "api" ? (
           <ProviderUsageCard
             value={apiUsage}
@@ -345,6 +349,7 @@ function QuotaForProfile({
           </p>
         ) : (
           <AccountUsage
+            overview={{ name: title, brand: "openai", enabled: true }}
             status={status}
             connected={status?.state !== "signed-out"}
             busy={busy}
@@ -352,6 +357,7 @@ function QuotaForProfile({
             onRefresh={reload}
           />
         )}
+        </div>
       </PopoverMorph>
     </>
   );

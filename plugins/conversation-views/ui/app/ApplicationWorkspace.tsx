@@ -1,3 +1,6 @@
+import { useInputPreferences } from "@yomni/ui-runtime/preference-storage";
+import { Tooltip } from "@yomni/ui/tooltip";
+import { PanelLeft } from "@yomni/ui/icons";
 import { ProjectRail, ResumeList, ProjectMark, workspaceAge } from "@yomni/ui";
 import { ConversationActivityProvider } from "../features/conversations/useConversationActivity";
 import type { ComposerPreparation } from "../features/chat/ChatComposer";
@@ -948,7 +951,7 @@ function ProjectApp({
     presentation?: SidebarProjectPresentation,
   ) => React.ReactNode;
   projectSelector: (
-    variant: "inline" | "composer" | "dialog" | "settings",
+    variant: "inline" | "composer" | "dialog" | "settings" | "rail",
     request?: { close: () => void; select: (id: string) => Promise<boolean> },
   ) => React.ReactNode;
   navigation?: ApplicationNavigation | undefined;
@@ -1775,6 +1778,7 @@ function ProjectApp({
   const [sidebarManuallyCollapsed, setSidebarManuallyCollapsed] =
     useState(false);
   const [sidebarDragWidth, setSidebarDragWidth] = useState<number | null>(null);
+  const shortcuts = useInputPreferences();
   const [rail, setRail] = useState(()=>localStorage.getItem("yomni.sidebar.rail")==="true");
   const toggleRail=()=>{ localStorage.setItem("yomni.sidebar.rail",String(!rail)); setRail(!rail); };
   const [sidebarWidth, setSidebarWidth] = useState(() => {
@@ -2762,7 +2766,8 @@ function ProjectApp({
       className: `shell${sidebarCollapsed && sidebarDragWidth === null ? " sidebar-collapsed" : ""}${sidebarDragWidth !== null ? " sidebar-dragging" : ""}${activeWorkbench || pageSettings || builtinWorkbenchPage ? " workbench-mode" : ""}${pageSettings ? " settings-page-mode" : ""}`,
       navigation: (
         <>
-          {rail && sidebarVisible && projectItems.length > 0 && <ProjectRail
+          {rail && sidebarVisible && <ProjectRail
+            addAction={projectSelector("rail")}
             items={projectItems.map(item=>({id:item.id,name:item.name,icon:<ProjectMark project={item} size={18} open={item.id === projectId} />}))} activeId={projectId} disabled={projectBusy}
             label={t("navigation.projectWork")} closeLabel={t("navigation.hideRail")}
             onClose={toggleRail} onSelect={id=>{
@@ -2772,6 +2777,13 @@ function ProjectApp({
             }}/>}
           {showActivityBar && (
             <ActivityBar
+              leading={
+                <Tooltip content={(i18n.language.startsWith("zh") ? "展开侧边栏" : "Expand sidebar") + " (" + shortcuts.sidebar + ")"} side="right">
+                  <button type="button" aria-label={i18n.language.startsWith("zh") ? "展开侧边栏" : "Expand sidebar"} onClick={() => setSidebarCollapsed(false)}>
+                    <PanelLeft size={16} />
+                  </button>
+                </Tooltip>
+              }
               footer={
                 <ConversationRegion view={conversations.view} background={retainProjectConversations()} render={({ active }) => (
                 <SidebarFooter
@@ -2843,7 +2855,7 @@ function ProjectApp({
       ),
       sidebar: (
         <Sidebar
-          rail={rail} onToggleRail={projectItems.length ? toggleRail : undefined}
+          rail={rail} onToggleRail={toggleRail}
           workspaceContent={inSection ? undefined : content?.sidebar}
           sections={sections}
           modeControl={modeSwitcher}

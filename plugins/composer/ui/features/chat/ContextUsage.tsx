@@ -7,25 +7,35 @@ export function ContextUsage({
   context,
   compacting,
   model,
+  sessionMetrics,
+  liveMetrics,
 }: {
   context?: RunMetrics["context"];
+  sessionMetrics?: RunMetrics | undefined;
+  liveMetrics?: RunMetrics | undefined;
   compacting?: boolean;
   model?: string | undefined;
 }) {
   const { i18n } = useTranslation();
   const anchor = useRef<HTMLSpanElement>(null);
   const [boundary, setBoundary] = useState<Element | null>(null);
+  const metrics = sessionMetrics ?? liveMetrics;
+  const hasUsage = !!metrics && metrics.usage.inputTokens + metrics.usage.outputTokens > 0;
   useLayoutEffect(() => {
     setBoundary(
       anchor.current?.closest(".yomni-chat-app-main, .yomni-panel-dock-content") ??
         null,
     );
-  }, [context !== undefined]);
-  if (!context) return null;
+  }, [context !== undefined, hasUsage]);
+  if (!context && !hasUsage) return null;
   return (
     <span ref={anchor} style={{ display: "contents" }}>
       <AgentContextUsage
-        context={context}
+        context={context ?? { inputTokens: 0, inputBudget: 0 }}
+        totals={hasUsage && metrics ? {
+          usage: metrics.usage, estimated: metrics.usageSource === "estimate",
+          scope: sessionMetrics ? "session" : "turn",
+        } : undefined}
         compacting={compacting}
         model={model}
         collisionBoundary={boundary}

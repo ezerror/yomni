@@ -1,3 +1,5 @@
+import { Tooltip } from "@yomni/ui/tooltip";
+import { IconButton } from "@yomni/ui/primitives";
 import { SidebarSection } from "./app/SidebarSection";
 import { type ReactNode, useState } from "react";
 import type { ConversationWorkflowSummary } from "@yomni/contracts/conversation-workflow";
@@ -16,11 +18,12 @@ interface ProjectUiProps {
   readonly onSelectProject?: (id: string) => void | Promise<boolean>;
   readonly onProjectAdded?: (id: string) => void;
   readonly onNew?: (id: string) => void;
+  readonly selectedOnly?: boolean;
   readonly selectedProject?: string;
   readonly revealKey?: number;
   readonly conversations?: readonly ConversationWorkflowSummary[];
   readonly statusIds?: readonly string[];
-  readonly variant?: "inline" | "composer" | "dialog" | "settings";
+  readonly variant?: "inline" | "composer" | "dialog" | "settings" | "rail";
   readonly onClose?: () => void;
   readonly layout?: string;
   readonly onLayout?: (value: string) => void;
@@ -60,6 +63,7 @@ export function ProjectNavigation(props: ProjectUiProps) {
           conversations={props.conversations}
           statusIds={new Set(props.statusIds)}
           revealKey={props.revealKey}
+          selectedOnly={props.selectedOnly ?? false}
           selectedProject={props.selectedProject}
           onProjectAdded={props.onProjectAdded}
           renderConversations={props.renderConversations}
@@ -85,6 +89,22 @@ export function ProjectSelector(props: ProjectUiProps) {
   const text = useProjectDialogText();
   const [dialog, show] = useState<"settings" | "add">();
   if (!state.snapshot) return null;
+  if (props.variant === "rail") {
+    return (
+      <>
+        <Tooltip content={text("title")} side="right">
+          <IconButton type="button" variant="ghost" disabled={state.busy}
+            aria-label={text("title")} aria-haspopup="dialog" aria-expanded={dialog === "add"}
+            onClick={() => show("add")}>
+            <Plus size={16} />
+          </IconButton>
+        </Tooltip>
+        {dialog === "add" && (
+          <ProjectCreateDialog close={() => show(undefined)} added={props.onProjectAdded} />
+        )}
+      </>
+    );
+  }
   if (props.variant === "settings") {
     const project = state.snapshot.items.find(
       (p) => p.id === (props.selectedProject ?? state.snapshot?.activeId),

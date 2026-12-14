@@ -52,7 +52,6 @@ import { useModelCatalogCopy } from "./model-catalog-copy";
 import { LocalEmbeddingModels } from "./LocalEmbeddingModels";
 import { useLocalEmbeddingControls } from "./use-local-embedding-controls";
 import { ConnectionDetails } from "./ConnectionDetails";
-import { ProviderAccountUsage } from "./ProviderAccountUsage";
 import { ProviderDirectory, type ProviderChoice } from "./ProviderDirectory";
 import { ServiceProfileDialog } from "./ServiceProfileDialog";
 import { AgentConnectionEditor } from "./AgentConnectionEditor";
@@ -570,14 +569,6 @@ function ModelConnections({
               }
             />
             <main className="model-connection-detail" key={current.key}>
-              {current.kind === "api" &&
-                current.profile.purpose !== "embedding" && (
-                  <ProviderAccountUsage
-                    key={current.key}
-                    profile={current.profile}
-                    compact
-                  />
-                )}
 
               {current.kind === "local" ? (
                 <LocalEmbeddingModels {...local} />

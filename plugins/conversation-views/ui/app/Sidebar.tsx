@@ -8,7 +8,7 @@ import { domainProjectId } from "./project-scope";
 import { AnimatedSidebarHeader } from "@yomni/ui/animated-sidebar";
 import { Tooltip } from "@yomni/ui/tooltip";
 import { Tide } from "@yomni/ui";
-import { Columns2, SquarePen, Plus, Search } from "@yomni/ui/icons";
+import { PanelLeftClose, Columns2, SquarePen, Plus, Search } from "@yomni/ui/icons";
 import { YomniBrand } from "@yomni/ui/yomni-brand";
 import { useTranslation } from "react-i18next";
 import { useState } from "react";
@@ -33,6 +33,7 @@ import "./sidebar.css";
 type SidebarSections =
   readonly import("@yomni/ui-runtime").WorkspaceSidebarSection[];
 export interface SidebarProjectPresentation {
+  readonly selectedOnly?: boolean;
   readonly sections?: SidebarSections | undefined;
   readonly layout: string;
   readonly onLayout: (value: string) => void;
@@ -69,6 +70,7 @@ interface Props extends Omit<ConversationListProps, "activeId"> {
 }
 export function Sidebar({
   rail,
+  onCollapse,
   onToggleRail,
   modeControl,
   workspaceContent,
@@ -98,10 +100,12 @@ export function Sidebar({
   onDelete,
   busy,
 }: Props): React.JSX.Element {
-  const { palette } = useInputPreferences();
-  const { t } = useTranslation("core");
+  const { palette, sidebar } = useInputPreferences();
+  const { t, i18n } = useTranslation("core");
+  const collapseLabel = i18n.language.startsWith("zh") ? "收起侧边栏" : "Collapse sidebar";
   const platform = useApplicationPlatform();
-  const [layout, setLayout] = useSidebarLayout();
+  const [preferredLayout, setLayout] = useSidebarLayout();
+  const layout = rail ? "projects" : preferredLayout;
   const [showProjectChats, setShowProjectChats] = useState(
     () => localStorage.getItem("yomni.sidebar.recent-projects") === "true",
   );
@@ -128,14 +132,14 @@ export function Sidebar({
   return (
     <>
       <AnimatedSidebarHeader className="yomni-workspace-heading">
-        <Tide />
+        <Tide live />
         <div className="app-sidebar-brand">
           {modeControl ?? <YomniBrand className="app-sidebar-logo" />}
         </div>
         {showNotifications && (
           <NotificationEntry anchored clientId={notificationClientId} />
         )}
-        {onToggleRail && (
+        {!rail && onToggleRail && (
           <Tooltip
             content={t(rail ? "navigation.hideRail" : "navigation.showRail")}
           >
@@ -152,6 +156,11 @@ export function Sidebar({
             </button>
           </Tooltip>
         )}
+        <Tooltip content={collapseLabel + " (" + sidebar + ")"}>
+          <button type="button" className="app-sidebar-header-action" aria-label={collapseLabel} onClick={onCollapse}>
+            <PanelLeftClose size={15} />
+          </button>
+        </Tooltip>
       </AnimatedSidebarHeader>
       <Tooltip
         content={
@@ -196,6 +205,7 @@ export function Sidebar({
             render={(statusIds) =>
               projects(statusIds, {
                 sections,
+                selectedOnly: rail,
                 layout,
                 onLayout: setLayout,
                 conversationStyle: detailed ? "cards" : "classic",
@@ -236,9 +246,9 @@ export function Sidebar({
                         }
                         layout={layout}
                         onLayout={setLayout}
-                        showProjectChats={showProjectChats}
+                        showProjectChats={!rail && showProjectChats}
                         onShowProjectChats={
-                          layout === "projects"
+                          !rail && layout === "projects"
                             ? () =>
                                 setShowProjectChats((value) => {
                                   localStorage.setItem(
@@ -260,7 +270,7 @@ export function Sidebar({
                               !item.hidden
                             ) &&
                             (layout === "merged" ||
-                              showProjectChats ||
+                              (!rail && showProjectChats) ||
                               !item.projectId),
                         )}
                         archived={false}

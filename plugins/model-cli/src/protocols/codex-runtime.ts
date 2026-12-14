@@ -10,7 +10,7 @@ import type {
 import { MODEL_CONNECTION_ERRORS } from "@yomni/contracts/model-inference";
 import type { AgentRpc, RpcMessage } from "../transport/stdio-rpc";
 
-import { CodexTurnUsage } from "./usage";
+import { CodexTurnUsage, codexUsage } from "./usage";
 import { CodexTurnActivity } from "./codex-turn-activity";
 import { recoverCodexInterruption } from "./codex-interruption";
 import { harnessTurnInput } from "./session-input";
@@ -55,6 +55,7 @@ export class CodexRuntime implements AgentRuntime {
     const queue: RpcMessage[] = [];
     const processedImages = new Set<string>();
     const usage = new CodexTurnUsage();
+    let lastContext = "";
     const activity = new CodexTurnActivity();
     let threadId = "";
     let turnId = "";
@@ -251,8 +252,23 @@ export class CodexRuntime implements AgentRuntime {
             rpc.reject(message.id, "Unsupported interactive request in Yomni");
           continue;
         }
-        if (message.method === "thread/tokenUsage/updated")
-          usage.accept(params.tokenUsage);
+        if (message.method === "thread/tokenUsage/updated" && params.tokenUsage) {
+          const update = params.tokenUsage;
+          usage.accept(update);
+          // Thread totals span prior requests. Only the last request occupies the window.
+          const last = codexUsage(update.last);
+          const budget = update.modelContextWindow;
+          if (last && Number.isSafeInteger(budget) && budget > 0) {
+            const key = JSON.stringify([budget, last]);
+            if (key !== lastContext) {
+              lastContext = key;
+              yield {
+                type: "context-usage", phase: "end",
+                inputTokens: last.inputTokens, inputBudget: budget, usage: last,
+              };
+            }
+          }
+        }
         if (
           message.method === "item/commandExecution/outputDelta" &&
           typeof params.itemId === "string" &&

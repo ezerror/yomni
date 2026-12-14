@@ -83,6 +83,8 @@ export class ClaudeRuntime implements AgentRuntime {
     input: ReturnType<typeof harnessTurnInput>,
   ): AsyncIterable<AgentEvent> {
     const { binding } = input;
+    let latest: ReturnType<typeof claudeUsage>;
+    let latestModel: string | undefined;
     const { images, references } = await harnessAttachments(
       request,
       input.messages,
@@ -240,6 +242,8 @@ export class ClaudeRuntime implements AgentRuntime {
           }
         }
         if (message.type === "assistant") {
+          latest = claudeUsage(message.message?.usage);
+          latestModel = message.message?.model;
           const snapshot = { text: "", thinking: "" };
           for (const block of message.message?.content ?? []) {
             const kind: unknown = block.type;
@@ -279,6 +283,13 @@ export class ClaudeRuntime implements AgentRuntime {
             ...(binding?.requireSameThread ? { requireSameThread: true } : {}),
           });
           const usage = claudeUsage(message.usage);
+          // The result is cumulative. Use only the latest assistant request for occupancy.
+          const budget = message.modelUsage?.[latestModel ?? this.selection.model]?.contextWindow;
+          if (latest && Number.isSafeInteger(budget) && budget > 0)
+            yield {
+              type: "context-usage", phase: "end",
+              inputTokens: latest.inputTokens, inputBudget: budget, usage: latest,
+            };
           yield { type: "completed", ...(usage ? { usage } : {}) };
           return;
         }

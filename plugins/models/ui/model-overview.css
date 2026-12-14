@@ -307,3 +307,16 @@
   border-radius: 14px;
   padding: 0 16px 3px;
 }
+
+.model-overview-status .model-balance-summary,
+.model-overview-status:has(.yomni-provider-usage) :is(.studio-quota,.model-test-summary) { display: none; }
+.model-overview-status:has(.yomni-provider-usage) .model-balance-summary { display: inline; }
+.model-overview-status:has(.yomni-provider-usage) footer {
+  border-top: 1px solid var(--studio-hair);
+  padding-top: 8px;
+  margin-top: 9px;
+}
+.model-overview-primary:has(.yomni-provider-usage) > .yomni-ribbon {
+  top: 63px;
+  height: 78px;
+}

@@ -202,7 +202,7 @@ export async function prepareCodexTerminalHandoff(
       signal: lifetime,
       async requestFinish(options) {
         await sync(options?.interrupt);
-        return true;
+        return true as const;
       },
       release,
     };

@@ -783,15 +783,13 @@ export function ProviderUsageCard({
                 {money(balance.total, balance.currency)}
               </strong>
             </Tooltip>
-            {!compact && (
-              <span>
+            <span>
                 {zh ? "充值" : "Paid"}{" "}
                 {money(balance.toppedUp, balance.currency)}
                 <i>·</i>
                 {zh ? "赠送" : "Granted"}{" "}
                 {money(balance.granted, balance.currency)}
               </span>
-            )}
           </div>
         ))}
       {!!value.account?.windows.length && (

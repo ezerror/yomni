@@ -7,6 +7,7 @@ import {
   harnessDefaultEffort,
 } from "@yomni/model-catalog";
 import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
+import { ProviderAccountUsage } from "./ProviderAccountUsage";
 import { StudioMeter } from "@yomni/ui/account-usage";
 import { modelLifecycleLabel } from "@yomni/ui/model-selector";
 import { Tide } from "@yomni/ui";
@@ -295,6 +296,9 @@ export function ModelOverview({
             </div>
           ) : (
             <div className="model-overview-status studio-measure">
+              {row.kind === "api" && row.profile.purpose !== "embedding" && (
+                <ProviderAccountUsage key={row.key} profile={row.profile} compact />
+              )}
               <div className="studio-quota">
                 <div>
                   <span>
@@ -305,8 +309,12 @@ export function ModelOverview({
                 </div>
               </div>
               <footer>
-                <span>
+                <span className="model-test-summary">
                   {row.category === "api" ? "API" : copy(row.category)}
+                </span>
+                <span className="model-balance-summary">
+                  {row.count} {zh ? "个模型" : row.count === 1 ? "model" : "models"}
+                  {typeof result === "number" && " · " + result + " ms"}
                 </span>
                 {probes.eligible(row) && (
                   <Button

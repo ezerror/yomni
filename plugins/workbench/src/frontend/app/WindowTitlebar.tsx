@@ -4,10 +4,9 @@ import { useTranslation } from "react-i18next";
 import {
   ArrowLeft,
   ArrowRight,
-  PanelLeft,
   Menu as MenuIcon,
 } from "@yomni/ui/icons";
-import { IconButton, Menu, Tooltip, type MenuItem } from "@yomni/ui";
+import { Menu, type MenuItem } from "@yomni/ui";
 import { windowShortcut } from "./window-shortcuts";
 import "./window-titlebar.css";
 
@@ -152,17 +151,7 @@ export function WindowTitlebar(): React.JSX.Element {
         items={items}
         size="compact"
       />
-      {navigation.sidebar && (
-        <Tooltip content={t("titlebar.toggleSidebar") + " (Ctrl+B)"}>
-          <IconButton
-            variant="ghost"
-            aria-label={t("titlebar.toggleSidebar")}
-            onClick={() => emit("yomni.toggle-sidebar")}
-          >
-            <PanelLeft size={14} />
-          </IconButton>
-        </Tooltip>
-      )}
+
     </header>
   );
 }

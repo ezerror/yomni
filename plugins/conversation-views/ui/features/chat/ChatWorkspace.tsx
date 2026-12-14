@@ -3957,6 +3957,7 @@ export function ChatWorkspace({
                   ? undefined
                   : (stream.metrics?.context ?? cumulative?.context)
               }
+              sessionMetrics={activeComposerDraft ? undefined : cumulative ?? undefined}
               liveMetrics={activeComposerDraft ? undefined : liveMetrics}
               liveStartedAt={stream.startedAt}
               runKey={

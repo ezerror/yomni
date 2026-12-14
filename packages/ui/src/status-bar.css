@@ -76,15 +76,15 @@
 }
 
 .yomni-status-bar-compact-card[role="dialog"] {
-  --yomni-status-bar-card-gutter: 10px;
+  --yomni-status-bar-card-gutter: 14px;
   box-sizing: border-box;
-  inline-size: min(272px, calc(100vw - 24px));
+  inline-size: min(302px, calc(100vw - 24px));
   min-inline-size: 0;
   max-block-size: min(360px, var(--radix-popover-content-available-height));
-  border-radius: 8px;
-  corner-shape: superellipse(1.5);
+  border-radius: 15px;
+  border: 1px solid var(--yomni-line);
   background: var(--yomni-page);
-  box-shadow: 0 6px 18px light-dark(#0000001a, #0000005c);
+  box-shadow: 0 14px 42px light-dark(#1d22321f, #0006);
 }
 
 .yomni-status-bar-compact-card > .yomni-status-bar-card-header {
@@ -93,8 +93,9 @@
   align-items: center;
   gap: 6px;
   box-sizing: border-box;
-  min-block-size: 34px;
-  padding: 4px var(--yomni-status-bar-card-gutter);
+  min-block-size: 42px;
+  background: linear-gradient(115deg, color-mix(in srgb, var(--yomni-accent) 9%, transparent), transparent);
+  padding: 6px var(--yomni-status-bar-card-gutter);
   border-block-end: 1px solid var(--yomni-line);
 }
 

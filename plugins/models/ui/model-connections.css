@@ -422,39 +422,6 @@
   }
 }
 
-.model-connection-detail .yomni-provider-usage-compact {
-  margin: 0 0 8px;
-  border: 0;
-  padding: 0 0 5px;
-  background: none;
-}
-.model-connection-detail .yomni-provider-usage-compact[data-kind="balance"] {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 10px;
-}
-.yomni-provider-usage-compact[data-kind="balance"] > header {
-  display: contents;
-}
-.yomni-provider-usage-compact[data-kind="balance"] > header .yomni-button {
-  order: 4;
-  margin: 0;
-}
-.yomni-provider-usage-compact[data-kind="balance"] > p {
-  flex-basis: 100%;
-  order: 5;
-}
-.yomni-provider-usage-compact[data-kind="balance"]
-  .yomni-provider-balance
-  > strong {
-  font-size: 13px;
-}
-.model-connection-detail
-  .yomni-provider-usage-compact
-  .yomni-provider-dashboard {
-  margin: 0;
-}
 .model-cli-maintenance {
   border-bottom: 1px solid var(--yomni-settings-divider);
   padding: 8px 0;

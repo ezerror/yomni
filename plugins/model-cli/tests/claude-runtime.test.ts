@@ -450,3 +450,26 @@ it("uses the confirmed canvas allow mode for a Claude tool request", async () =>
   }
   expect(f.decisions[0].behavior).toBe("allow");
 });
+
+it("reports the latest Claude context separately from cumulative usage", async () => {
+  const f = fixture(false, false, [
+    { type: "assistant", message: {
+      model: "claude-test",
+      content: [{ type: "text", text: "Done" }],
+      usage: { input_tokens: 25, cache_read_input_tokens: 50, output_tokens: 5 },
+    } },
+    { type: "result", subtype: "success", session_id: "claude-session",
+      modelUsage: { "claude-test": { contextWindow: 200000 } },
+      usage: { input_tokens: 125, cache_read_input_tokens: 50, output_tokens: 30 },
+    },
+  ]);
+  const runtime = new ClaudeRuntime("claude", {
+    load: async () => undefined, save: async () => {}, approve: async () => false,
+  }, { profileId: "profile", model: "sonnet", reasoningEffort: "none" }, f.spawn);
+  const events = [];
+  for await (const event of runtime.run(input)) events.push(event);
+  expect(events.slice(-2)).toMatchObject([
+    { type: "context-usage", inputBudget: 200000, usage: { inputTokens: 75, outputTokens: 5 } },
+    { type: "completed", usage: { inputTokens: 175, outputTokens: 30 } },
+  ]);
+});

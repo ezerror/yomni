@@ -289,6 +289,8 @@ export interface ChatComposerProps {
   readonly onAttachmentError?: (error: string) => void;
   readonly context?: import("@yomni/contracts").RunMetrics["context"];
   readonly liveStartedAt?: number | undefined;
+  /** Aggregate of persisted turns, separate from the last model context. */
+  readonly sessionMetrics?: import("@yomni/contracts").RunMetrics | undefined;
   readonly liveMetrics?: import("@yomni/contracts").RunMetrics | undefined;
   readonly runKey?: string | undefined;
   readonly runActivity?: "waiting" | "generating" | "tool";

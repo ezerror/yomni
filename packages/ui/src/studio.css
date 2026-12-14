@@ -1,5 +1,6 @@
 /* Settings studio. Theme overrides are inherited by the workspace and floating layers. */
 .yomni-settings-codex.yomni-scope:not(:where(.yomni-settings-codex *)),
+.studio-status-popover,
 .studio-reset-dialog {
   --studio-font:
     "Segoe UI Variable Text", "Segoe UI", "Noto Sans SC", "Microsoft YaHei UI",
@@ -517,3 +518,55 @@ body:has(.desktop-settings-ui.studio-palette[data-theme="light"])
 .yomni-dialog-layer .studio-reset-dialog .studio-ticket-time {
   min-height: 56px;
 }
+
+/* Monetary balances have no fixed maximum. Keep the currency and its parts together. */
+.studio-feature .yomni-provider-usage.yomni-provider-usage-compact {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 8px;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  container-type: normal;
+}
+.studio-feature .yomni-provider-usage-compact > header {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-weight: 550;
+  color: var(--studio-ink);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.studio-feature .yomni-provider-usage-compact > header > span:first-child {
+  color: inherit;
+  font-size: inherit;
+}
+.studio-feature .yomni-provider-usage-compact .yomni-provider-balance {
+  grid-column: 1 / -1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.studio-feature .yomni-provider-usage-compact .yomni-provider-balance strong {
+  color: var(--studio-ink);
+  font: 600 25px/1.3 var(--studio-font);
+  letter-spacing: -.04em;
+  font-variant-numeric: tabular-nums;
+}
+.studio-feature .yomni-provider-usage-compact .yomni-provider-balance span {
+  color: var(--studio-sub);
+  font-size: 12px;
+}
+.studio-feature .yomni-provider-usage-compact > :is(p,.yomni-account-quota) {
+  grid-column: 1 / -1;
+  margin-block: 3px;
+}
+.studio-feature .yomni-provider-usage-compact .yomni-provider-dashboard {
+  grid-column: 2;
+  grid-row: 1;
+  align-self: center;
+  margin: 0;
+}
+.studio-feature .yomni-provider-usage-compact:has(.yomni-provider-dashboard) > header { grid-column: 1; }
+.studio-feature .yomni-provider-usage-compact > header .yomni-button { margin-left: 0; }

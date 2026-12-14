@@ -29,6 +29,7 @@ import { ProjectRow } from "./ProjectRow";
 import "./projects.css";
 
 interface Props {
+  selectedOnly?: boolean;
   layout: string;
   onLayout: (value: string) => void;
   conversationStyle: "classic" | "cards";
@@ -60,6 +61,7 @@ export function ProjectPicker({
   revealKey,
   renderConversations,
   onNew,
+  selectedOnly,
   selectedProject,
   onSelectProject,
   snapshot,
@@ -193,6 +195,16 @@ export function ProjectPicker({
       )}
     </div>
   );
+  if (selectedOnly) {
+    const current = visibleProjects.find((project) => project.id === selectedProject);
+    return current ? (
+      <SidebarSection id="projects">
+        <div className="project-picker">
+          <div className="project-list" id="sidebar-projects">{renderProject(current)}</div>
+        </div>
+      </SidebarSection>
+    ) : <></>;
+  }
   return (
     <>
       <SidebarSection id="projects" acceptsProjects>

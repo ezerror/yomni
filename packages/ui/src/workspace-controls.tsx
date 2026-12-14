@@ -150,6 +150,7 @@ export function workspaceAge(value: string, locale: string, now = Date.now()) {
 }
 
 export function ProjectRail({
+  addAction,
   items,
   activeId,
   onSelect,
@@ -158,6 +159,7 @@ export function ProjectRail({
   closeLabel,
   disabled,
 }: {
+  addAction?: ReactNode;
   items: readonly { id: string; name: string; icon?: ReactNode }[];
   activeId?: string | undefined;
   label: string;
@@ -168,6 +170,17 @@ export function ProjectRail({
 }) {
   return (
     <nav className="yomni-project-rail" aria-label={label}>
+      <Tooltip content={closeLabel}>
+        <IconButton
+          type="button"
+          variant="ghost"
+          aria-label={closeLabel}
+          onClick={onClose}
+        >
+          <PanelLeftClose size={15} />
+        </IconButton>
+      </Tooltip>
+      {addAction}
       <div>
         {items.map((item) => (
           <Tooltip key={item.id} content={item.name}>
@@ -188,16 +201,7 @@ export function ProjectRail({
           </Tooltip>
         ))}
       </div>
-      <Tooltip content={closeLabel}>
-        <IconButton
-          type="button"
-          variant="ghost"
-          aria-label={closeLabel}
-          onClick={onClose}
-        >
-          <PanelLeftClose size={15} />
-        </IconButton>
-      </Tooltip>
+
     </nav>
   );
 }

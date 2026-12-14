@@ -461,3 +461,27 @@
   height: 1lh;
   line-height: inherit;
 }
+
+.yomni-context-popover:has(.yomni-session-totals) {
+  background: var(--yomni-page);
+  border: 1px solid var(--yomni-line);
+}
+.yomni-context-popover:has(.yomni-session-totals) .yomni-context-window {
+  border: 0;
+  border-radius: 0;
+}
+.yomni-session-totals {
+  color: var(--yomni-ink);
+  font: 12px/1.55 var(--yomni-font);
+  font-variant-numeric: tabular-nums;
+  padding: 13px 16px 15px;
+  background: linear-gradient(115deg, color-mix(in srgb, var(--yomni-accent) 6%, transparent), transparent);
+}
+.yomni-context-window + .yomni-session-totals { border-top: 1px solid var(--yomni-line); }
+.yomni-session-totals :is(header,div) { display:flex; justify-content:space-between; align-items:baseline; gap:6px; }
+.yomni-session-totals header { font-size: 13px; }
+.yomni-session-totals :is(p,small,span) { color: var(--yomni-muted); font-weight: 430; }
+.yomni-session-totals p { margin: 5px 0 0; font-size: 11px; overflow-wrap:anywhere; }
+.yomni-session-totals b { color: var(--yomni-ink); font-weight:550; }
+.yomni-session-split { background: color-mix(in srgb,var(--yomni-ink) 24%,transparent); border-radius:4px; overflow:hidden; margin:10px 0 7px; height:4px; }
+.yomni-session-split i { height:100%; background:var(--yomni-accent); }

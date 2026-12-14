@@ -11,6 +11,7 @@ import { resolveWorkbenchOrder } from "./workbench-placement";
 export { workbenchTitle } from "./WorkbenchNavigation";
 
 export function ActivityBar({
+  leading,
   hasUnread = false,
   items,
   active,
@@ -24,6 +25,7 @@ export function ActivityBar({
   onMove,
   order,
 }: {
+  leading?: React.ReactNode;
   hasUnread?: boolean;
   footer?: React.ReactNode;
   entries?: readonly WorkbenchNavigationItem[];
@@ -51,6 +53,7 @@ export function ActivityBar({
         sidebar={false}
         onMove={(id, sidebar) => onMove?.(id, sidebar)}
       >
+        {leading}
         <Tooltip content={newConversation} side="right">
           <button
             type="button"

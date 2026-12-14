@@ -198,6 +198,7 @@ export function ChatComposer({
   onAttachments,
   onAttachmentError,
   context,
+  sessionMetrics,
   liveMetrics,
   liveStartedAt,
   runKey,
@@ -1691,7 +1692,9 @@ export function ChatComposer({
               <ContextUsage
                 context={context}
                 compacting={compacting}
-                model={liveMetrics?.model}
+                model={liveMetrics?.model ?? sessionMetrics?.model}
+                sessionMetrics={sessionMetrics}
+                liveMetrics={liveMetrics}
               />
             )}
             {onScheduleMessage && executionMode === "default" && (

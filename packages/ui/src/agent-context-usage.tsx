@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { Popover } from "radix-ui";
-import { LoaderCircle } from "./icons.js";
+import { BarChart3, LoaderCircle } from "./icons.js";
 import { cx, useUi, useUiReducedMotion } from "./provider.js";
 import { AgentContextWindow } from "./agent-context-window.js";
 import { contextUsageSummary } from "./context-usage-data.js";
@@ -25,6 +25,11 @@ export interface AgentContextMetrics {
 }
 export interface AgentContextUsageProps {
   context: AgentContextMetrics;
+  totals?: {
+    usage: import("@yomni/contracts").TokenUsage;
+    scope: "session" | "turn";
+    estimated: boolean;
+  } | undefined;
   compacting?: boolean | undefined;
   model?: string | undefined;
   locale?: "zh" | "en";
@@ -36,6 +41,7 @@ const compact = (value: number) =>
 
 export function AgentContextUsage({
   context,
+  totals,
   compacting = false,
   model,
   locale = "zh",
@@ -48,6 +54,13 @@ export function AgentContextUsage({
   const { portal } = useUi();
   const reduced = useUiReducedMotion();
   const zh = locale !== "en";
+  const usage = totals?.usage;
+  const total = (usage?.inputTokens ?? 0) + (usage?.outputTokens ?? 0);
+  const title = totals?.scope === "session"
+    ? zh ? "会话累计" : "Session total"
+    : zh ? "本次运行" : "Current run";
+  const hasWindow = data.budget > 0 || !usage;
+  const count = (n: number) => n.toLocaleString(zh ? "zh-CN" : "en-US");
   const [open, setOpen] = useState(false);
   const [present, setPresent] = useState(false);
   const content = useRef<HTMLDivElement>(null);
@@ -85,8 +98,8 @@ export function AgentContextUsage({
             data.budget > 0 && data.percent >= 85 && "is-warning",
             className,
           )}
-          aria-label={zh ? "上下文占用" : "Context usage"}
-          aria-description={`${data.estimated ? "≈" : ""}${compact(data.total)} / ${compact(data.budget)} (${percent}%)`}
+          aria-label={hasWindow ? (zh ? "上下文占用" : "Context usage") : title}
+          aria-description={!hasWindow ? count(total) + " tokens" : `${data.estimated ? "≈" : ""}${compact(data.total)} / ${compact(data.budget)} (${percent}%)`}
         >
           {compacting ? (
             <LoaderCircle
@@ -94,6 +107,8 @@ export function AgentContextUsage({
               className="yomni-context-spinner"
               aria-hidden="true"
             />
+          ) : !hasWindow ? (
+            <BarChart3 size={14} />
           ) : (
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <circle
@@ -112,7 +127,7 @@ export function AgentContextUsage({
               />
             </svg>
           )}
-          <span>{data.budget > 0 ? `${percent}%` : "—"}</span>
+          <span>{data.budget > 0 ? `${percent}%` : !hasWindow ? (totals?.estimated ? "≈" : "") + compact(total) : "—"}</span>
         </button>
       </Popover.Trigger>
       <Popover.Portal container={portal} forceMount={present || undefined}>
@@ -135,14 +150,28 @@ export function AgentContextUsage({
           collisionPadding={12}
           collisionBoundary={collisionBoundary ?? undefined}
           className={cx("yomni-context-popover", reduced && "is-reduced")}
-          aria-label={zh ? "上下文窗口" : "Context window"}
+          aria-label={hasWindow ? (zh ? "上下文窗口" : "Context window") : title}
         >
-          <AgentContextWindow
+          {hasWindow && <AgentContextWindow
             context={context}
             compacting={compacting}
             model={model}
             locale={locale}
-          />
+          />}
+          {usage && (
+            <section className="yomni-session-totals">
+              <header><b>{title}</b><strong>{totals?.estimated ? "≈ " : ""}{count(total)} <small>Tokens</small></strong></header>
+              {!hasWindow && <p>{model} · {zh ? "未提供上下文窗口" : "Context window unavailable"}</p>}
+              <div className="yomni-session-split" aria-hidden>
+                <i style={{ width: (100 * usage.inputTokens / Math.max(total, 1)) + "%" }} />
+              </div>
+              <div><span>{zh ? "输入" : "Input"} <b>{count(usage.inputTokens)}</b></span>
+                <span>{zh ? "输出" : "Output"} <b>{count(usage.outputTokens)}</b></span></div>
+              {!!(usage.cacheReadTokens || usage.cacheWriteTokens) && (
+                <p>{zh ? "输入含缓存" : "Cached input"} · {count(usage.cacheReadTokens ?? 0)} {zh ? "读" : "read"} / {count(usage.cacheWriteTokens ?? 0)} {zh ? "写" : "written"}</p>
+              )}
+            </section>
+          )}
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>

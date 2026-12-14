@@ -184,8 +184,8 @@ class FixtureRpc implements AgentRpc {
         };
         for (const tokenUsage of [
           { last: first, total: first },
-          { last: second, total },
-          { last: second, total },
+          { last: second, total, modelContextWindow: 1000 },
+          { last: second, total, modelContextWindow: 1000 },
         ])
           this.emit({
             method: "thread/tokenUsage/updated",
@@ -726,6 +726,10 @@ describe("Codex external runtime", () => {
       },
       { type: "message-phase", phase: "final_answer" },
       { type: "text-delta", text: "answer" },
+      {
+        type: "context-usage", phase: "end", inputTokens: 120, inputBudget: 1000,
+        usage: { inputTokens: 120, outputTokens: 15, reasoningTokens: 0 },
+      },
       {
         type: "completed",
         usage: { inputTokens: 220, outputTokens: 40, reasoningTokens: 9 },
