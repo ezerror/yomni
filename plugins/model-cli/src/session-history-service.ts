@@ -406,10 +406,18 @@ export class SessionHistory {
       ).length === 1;
   }
 
-  private async checkedPath(record: HistoryRecord) {
+  private async checkDirectory(record: HistoryRecord) {
+    const directory = record.scanDirectory;
+    if (directory && (await realpath(directory.path).catch(() => undefined)) !== directory.resolved)
+      throw new Error("Transcript directory changed. Refresh history.");
+  }
+
+  private async checkedPath(record: HistoryRecord, deleting = false) {
+    await this.checkDirectory(record);
     const file = await lstat(record.path);
     const resolvedPath = await realpath(record.path);
-    const resolvedRoot = await realpath(record.database ? dirname(record.root) : record.root);
+    const resolvedRoot = !deleting && record.scanDirectory ? record.scanDirectory.resolved
+      : await realpath(record.database ? dirname(record.root) : record.root);
     if (!file.isFile() || file.isSymbolicLink() || !inDirectory(resolvedRoot, resolvedPath))
       throw new Error("Transcript is unavailable");
     return { file, resolvedPath };
@@ -418,6 +426,7 @@ export class SessionHistory {
   async perform(key: string, action: AgentSessionHistoryAction, context: HistoryContext): Promise<HistoryActionResult> {
     context.signal.throwIfAborted();
     let record = this.record(key);
+    if (action !== "copy-id") await this.checkDirectory(record);
     if (action === "delete") {
       if (!this.canDelete(record)) throw new Error("This session action is unavailable");
       const fingerprint = this.files.get(record.path)?.fingerprint;
@@ -510,7 +519,7 @@ export class SessionHistory {
     signal.throwIfAborted();
     const record = this.record(key);
     if (!this.canDelete(record)) throw new Error("This session action is unavailable");
-    const { file, resolvedPath } = await this.checkedPath(record);
+    const { file, resolvedPath } = await this.checkedPath(record, true);
     const saved = this.files.get(record.path);
     const current = transcriptVersion(file) + "//";
     if (!saved || saved.fingerprint !== current) throw new Error("Transcript changed. Refresh before deleting.");

@@ -49,6 +49,16 @@ const win32FolderSkips = process.platform === "win32" ? [
 ] : [];
 const reference = [
   {
+    test: "src/main/ai-vault/discovery/session-scanner-root-aliases.test.ts",
+    imports: ["../session-scanner"],
+    target: canonical(fileURLToPath(new URL("./orca-history-roots.mjs", import.meta.url))),
+  },
+  {
+    test: "src/main/ai-vault-search/indexing/session-search-root-aliases.test.ts",
+    imports: ["../storage/session-search-store", "./session-search-index-consumer", "./session-search-pass"],
+    target: canonical(fileURLToPath(new URL("./orca-history-roots.mjs", import.meta.url))),
+  },
+  {
     test: "src/main/acp/discovery/acp-listing-account.test.ts",
     imports: ["./acp-listing-account"],
     target: protocol("acp-listing-account"),
@@ -143,6 +153,10 @@ const reference = [
   },
 ];
 const redirect = new Map();
+// The record writers share a module with an unrelated Orca parsing helper.
+// Keep the actual writers, fail if a fixture tries to parse with that helper.
+redirect.set(root + "/src/main/ai-vault-search/indexing/session-search-transcript-fixtures.ts::../../ai-vault/parse-cache/session-scanner-parse-cache",
+  canonical(fileURLToPath(new URL("./orca-history-roots.mjs", import.meta.url))));
 // The deadline test replaces the file reader with a hung read. Resolve that
 // mock against the loader used by the implementation under test as well.
 redirect.set(root + "/src/main/claude/transcripts/claude-tool-return-without-request-deadline.test.ts::./claude-transcript-tail-text",
@@ -463,6 +477,7 @@ async function run(target, temp, suites = reference) {
   const report = join(temp, target + ".json");
   const resolved = new Set();
   const transformed = new Set();
+  const dependencies = new Map();
   const plugin = {
     name: "compare-cli-protocols",
     enforce: "pre",
@@ -485,6 +500,11 @@ async function run(target, temp, suites = reference) {
         return fileURLToPath(import.meta.resolve("zod"));
       }
       if (target !== "yomni" || !importer) return;
+      if (id.startsWith(".")) {
+        const file = canonical(resolve(importer, "..", id + ".ts"));
+        if (!dependencies.has(file)) dependencies.set(file, new Set());
+        dependencies.get(file).add(canonical(importer));
+      }
       if (id === "orca:transcript-stream" && canonical(importer).endsWith("/orca-jsonl-reader.mjs"))
         return root + "/src/main/native-chat/transcript-filesystem/wsl-transcript-fs-access.ts";
       const path = redirect.get(canonical(importer) + "::" + id);
@@ -541,7 +561,8 @@ async function run(target, temp, suites = reference) {
       assert(transformed.has(expected), "Did not load " + expected);
       if (target === "yomni") {
         assert(resolved.has(replacement), "Missed test import " + id);
-        assert(!transformed.has(original), "Reference implementation leaked into the Yomni run");
+        assert(!transformed.has(original), "Reference implementation leaked into the Yomni run: " + original +
+          " via " + [...(dependencies.get(original) ?? [])].join(", "));
       }
     }
   }

@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { lstat, open, readdir, stat } from "node:fs/promises";
+import { lstat, open, readdir, realpath, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { antigravityStep, antigravityWorkspaces } from "./antigravity-history";
@@ -19,6 +19,7 @@ export type HistoryAgent = "codex" | "claude" | "pi" | "omp" | "prime-agent" | "
   | "codebuddy" | "qoder" | "copilot" | "cursor" | "kimi" | "muse" | "opencode" | "hermes" | "zcode" | JsonAgent;
 
 export interface HistoryRecord {
+  scanDirectory?: { path: string; resolved: string };
   entry: AgentSessionHistoryEntry;
   id: string;
   path: string;
@@ -541,6 +542,7 @@ export async function scanSessionHistory(
   agents: ReadonlySet<string> = new Set(historyAgents),
   cache?: HistoryFileCache,
   onRecords?: (records: readonly HistoryRecord[]) => void,
+  claudeProjects?: readonly string[],
 ): Promise<{ records: HistoryRecord[]; partial: boolean }> {
   const configured = (value: string | undefined, fallback: string) =>
     value && isAbsolute(value) ? resolve(value) : join(home, fallback);
@@ -573,7 +575,8 @@ export async function scanSessionHistory(
   const agyPaths = new Map<string,string>();
   let enrichAgy: Awaited<ReturnType<typeof antigravityWorkspaces>> | undefined;
   let partial = false;
-  async function capture(path: string, reader: (cursor: Cursor, logPath?: string) => Promise<HistoryRecord[]>, companion?: "wal" | { log: string }) {
+  async function capture(path: string, reader: (cursor: Cursor, logPath?: string) => Promise<HistoryRecord[]>, companion?: "wal" | { log: string },
+    directory?: HistoryRecord["scanDirectory"]) {
     if (pathOrder.has(path)) return;
     pathOrder.set(path, pathOrder.size);
     try {
@@ -590,9 +593,11 @@ export async function scanSessionHistory(
         ...(log ? [transcriptVersion(log)] : [])].join("/");
       const existing = cache?.read(path);
       // A child can stay unchanged while a referenced parent is moved or rewritten.
-      const matched = existing?.fingerprint === fingerprint && !existing.records.some(r => r.codexAncestors);
+      const matched = existing?.fingerprint === fingerprint && !existing.records.some(r =>
+        r.codexAncestors || r.scanDirectory?.resolved !== directory?.resolved);
       const cursor = transcriptCursor();
       const records = matched ? existing.records : await reader(cursor, log ? logPath : undefined);
+      if (!matched && directory) for (const record of records) record.scanDirectory = directory;
       if (cursor.skippedRecords.length) {
         partial = true;
         for (const record of records) record.skippedRecords = cursor.skippedRecords;
@@ -629,12 +634,30 @@ export async function scanSessionHistory(
     }
   }
   const directories = sources.flatMap(([agent, roots, kinds]) =>
-    [...new Set(roots)].flatMap((root) =>
+    agent === "claude" && claudeProjects
+      ? claudeProjects.map(directory => ({ agent, root: dirname(directory), directory }))
+      : [...new Set(roots)].flatMap((root) =>
       kinds.map((kind) => ({ agent, root, directory: join(root, kind) })),
     ),
   );
+  // Keep the first spelling (the configured home) for launch and indexing.
+  // Sharing files doesn't imply that two CLI accounts are interchangeable.
+  const visited = new Set<string>();
   for (const { agent, root, directory } of directories) {
     if (!agents.has(agent)) continue;
+    signal.throwIfAborted();
+    let resolved;
+    try {
+      resolved = await realpath(directory);
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code;
+      if (code !== "ENOENT" && code !== "ENOTDIR") partial = true;
+      continue;
+    }
+    const identity = agent + "\0" + (process.platform === "win32" ? resolved.toLowerCase() : resolved);
+    if (visited.has(identity)) continue;
+    visited.add(identity);
+    const scanDirectory = { path: directory, resolved };
     if (agent === "codex" && !titlesByRoot.has(root)) {
       const cursor = transcriptCursor();
       const titles = await codexTitles(root, signal, cursor).catch(() => {
@@ -654,7 +677,7 @@ export async function scanSessionHistory(
       await capture(path, async cursor => {
         const record = await readEntry(path, agent, root, signal, codexSources, cursor, parentId);
         return record ? [record] : [];
-      });
+      }, undefined, scanDirectory);
     }, agent === "codex");
   }
   if (agents.has("antigravity")) {
