@@ -14,8 +14,16 @@ export async function compareCodexChildren(upstream, local) {
     {...call,tool:"sendInput"}, {...call,receiverThreadIds:1}, {...call,tool:null},
   ];
   for (const item of items) assert.deepEqual(impl.codexHelperIds(item),ref.codexChildThreadIdsInItem(item));
+  const histories = [
+    {}, {thread:{turns:[{items}]}}, {data:[{items:[activity]},{items:[call]}]},
+    {thread:{turns:[{items:[call]}]},data:[{items:[activity]}]},
+    {thread:{turns:[null,{items:1},{items:[undefined,{},call]}]}},
+    {data:[{items:Array.from({length:500},(_,i)=>({...activity,agentThreadId:"old"+i}))}]},
+  ];
+  for (const result of histories)
+    assert.deepEqual(Array.from(impl.codexHistoryHelpers(result),h=>h.id),ref.codexChildThreadIdsInHistory(result));
   const prompts = ["","   ","  hello\n there ", "a".repeat(80),"a".repeat(78)+"🌳more", "项目".repeat(55)];
   for (const prompt of prompts)
     assert.equal(impl.codexHelperLabel({...call,prompt}) ?? null,collab.codexCollabHelperLabel(prompt));
-  return { aliases:aliases.length, items:items.length, labels:prompts.length };
+  return { aliases:aliases.length, items:items.length, labels:prompts.length, histories:histories.length };
 }

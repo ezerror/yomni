@@ -98,6 +98,7 @@ export class CodexRuntime implements AgentRuntime {
     let threadId = "";
     let turnId = "";
     let starting = false;
+    let resuming: string | undefined;
     let watchdog: ReturnType<typeof setTimeout> | undefined;
     let interruption: Promise<unknown> | undefined;
     let editThread: string | undefined;
@@ -106,8 +107,10 @@ export class CodexRuntime implements AgentRuntime {
       request.signal.throwIfAborted();
       if (editConflict) throw new Error("Codex activity changed. Reopen the conversation before editing.");
     };
-    const route = (message: RpcMessage, bytes?: number) => {
-      const frame = turnId ? children.receive(message, threadId, turnId) : { message };
+    const route = (message: RpcMessage, bytes?: number, recovering = false): void => {
+      if (turnId && !recovering && children.defer(message,threadId,bytes,
+        (held,size) => route(held,size,true), () => wake?.())) return;
+      const frame = turnId ? children.receive(message, threadId, turnId, recovering) : { message };
       if (!frame || (!frame.child && !approvals.receive(message, threadId, turnId))) return;
       queue.push(frame, bytes);
       wake?.();
@@ -122,7 +125,7 @@ export class CodexRuntime implements AgentRuntime {
       if (editThread && message.method === "turn/started" &&
           (!message.params?.threadId || message.params.threadId === editThread))
         editConflict = true;
-      if (starting) early.push({message}, bytes);
+      if (starting || (!turnId && resuming && target && target !== resuming)) early.push({message}, bytes);
       else route(message, bytes);
     });
     const abort = () => {
@@ -186,6 +189,7 @@ export class CodexRuntime implements AgentRuntime {
       // replacing the first input (which has no retained binding).
       const resume = edit ? { ...edit.stored, requireSameThread: true as const } : binding;
       if (resume) {
+        if (!edit) resuming = resume.threadId;
         try {
           thread = await resumeCodexThread(
             rpc,
@@ -213,6 +217,8 @@ export class CodexRuntime implements AgentRuntime {
       thread ??= await rpc.request<any>("thread/start", threadParams);
       threadId = thread.thread.id;
       lease?.claim(threadId);
+      if (resuming && threadId === resuming && binding) children.restore(threadId,thread);
+      else resuming = undefined;
       if (!this.ports.imageTask && typeof thread.thread.name === "string" && thread.thread.name.trim())
         yield { type: "session-title", title: thread.thread.name };
       await this.ports.imageTask?.progress?.("thread-created", threadId, "");
@@ -311,6 +317,7 @@ export class CodexRuntime implements AgentRuntime {
       while (true) {
         request.signal.throwIfAborted();
         queue.check();
+        if (parentConfirmed && !children.waiting) break;
         if (!queue.length)
           await new Promise<void>((resolve) => {
             wake = resolve;
@@ -473,11 +480,11 @@ export class CodexRuntime implements AgentRuntime {
     } finally {
       queue.throttle(false);
       if (childTimer) clearTimeout(childTimer);
-      children.close();
       approvals.close();
       questions.close();
       request.signal.removeEventListener("abort", abort);
       if (interruption) await interruption;
+      children.close();
       if (watchdog) clearTimeout(watchdog);
       unsubscribe();
       rpc.close();

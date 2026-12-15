@@ -4,6 +4,7 @@ import type { CodexThreadLease } from "../codex-thread-ownership";
 import type { AgentRpc, RpcMessage } from "../transport/stdio-rpc";
 import { CodexApprovals } from "./codex-approvals";
 import { CodexQuestions } from "./codex-questions";
+import { CodexBacklog } from "./codex-backlog";
 import { codexTool } from "./tool-events";
 
 type Fields = Record<string, any>;
@@ -36,6 +37,18 @@ export function codexHelperLabel(item: Fields): string | undefined {
   return label.slice(0, 79).replace(/[\uD800-\uDBFF]$/, "") + "…";
 }
 
+export function* codexHistoryHelpers(result: Fields) {
+  for (const turns of [result.thread?.turns, result.data]) {
+    if (!Array.isArray(turns)) continue;
+    for (const turn of turns) {
+      if (!Array.isArray(turn?.items)) continue;
+      for (const item of turn.items) {
+        for (const id of codexHelperIds(item)) yield { id, label:codexHelperLabel(item) };
+      }
+    }
+  }
+}
+
 type Child = {
   thread: string;
   turn: string;
@@ -56,6 +69,9 @@ export class CodexChildren {
   private readonly running = new Map<string, Child>();
   private readonly seen = new Set<string>();
   private readonly interrupts = new Set<Promise<unknown>>();
+  private readonly checking = new Map<string, CodexBacklog>();
+  private resumed = false;
+  private closed = false;
   private stopping = false;
   private parentDone = false;
   private outstanding = 0;
@@ -67,7 +83,50 @@ export class CodexChildren {
     private readonly lease?: CodexThreadLease,
   ) {}
 
-  get waiting() { return this.outstanding > 0; }
+  get waiting() { return this.outstanding > 0 || this.checking.size > 0; }
+
+  restore(root: string, result: Fields) {
+    if (result.thread?.id !== root) return;
+    this.resumed = true;
+    for (const {id,label} of codexHistoryHelpers(result)) this.announce(id,root,label);
+  }
+
+  /** Paginated resumes omit turns. Only probe on a live start, never on
+   * historical references. Hold just that thread until its origin is proven. */
+  defer(message: RpcMessage, root: string, bytes: number | undefined,
+    deliver: (message: RpcMessage, bytes?: number) => void, wake: () => void) {
+    if (!this.resumed || this.closed) return false;
+    const p = message.params;
+    const thread = p?.threadId;
+    if (!text(thread) || thread === root) return false;
+    const pending = this.checking.get(thread);
+    if (pending) {
+      pending.push({message},bytes);
+      return true;
+    }
+    if (this.stopping || this.parentDone || this.announced.has(thread) || message.id !== undefined ||
+        message.method !== "turn/started" || !text(p?.turn?.id) || p?._meta?.isReplay) return false;
+    const buffer = new CodexBacklog(this.rpc);
+    this.checking.set(thread,buffer);
+    buffer.push({message},bytes);
+    const lookup = async () => {
+      const result = await this.rpc.request<Fields>("thread/read",{threadId:thread,includeTurns:false},1500)
+        .catch(() => undefined);
+      if (this.closed) return;
+      const source = result?.thread;
+      const parent = source?.source?.subAgent?.thread_spawn?.parent_thread_id;
+      const valid = source?.id === thread && (parent === root || this.running.has(parent));
+      if (valid) this.announced.set(thread,this.announced.get(thread));
+      this.checking.delete(thread);
+      if (valid) buffer.drainEarly(deliver);
+      else buffer.drainEarly(frame => this.refuse(frame));
+      wake();
+    };
+    const task = lookup().catch(() => this.rpc.close());
+    this.interrupts.add(task);
+    void task.finally(() => this.interrupts.delete(task));
+    return true;
+  }
 
   private announce(id: string, root: string, label?: string) {
     if (id !== root && !this.parentDone) this.announced.set(id, this.announced.get(id) ?? label);
@@ -95,13 +154,15 @@ export class CodexChildren {
   }
 
   close() {
+    this.closed = true;
+    this.checking.clear();
     for (const child of this.running.values()) {
       child.approvals.close(false);
       child.questions.close();
     }
   }
 
-  receive(message: RpcMessage, root: string, parentTurn: string): CodexFrame | undefined {
+  receive(message: RpcMessage, root: string, parentTurn: string, recovering = false): CodexFrame | undefined {
     const {method, params:p = {}, id} = message;
     const thread = p.threadId;
     if (method === "connection/closed") this.close();
@@ -114,7 +175,7 @@ export class CodexChildren {
       return this.refuse(message);
     if (!parentFrame && id === undefined && method === "turn/started") {
       const turn = p.turn?.id;
-      if (!text(turn) || this.parentDone || this.running.has(thread)) return;
+      if (!text(turn) || (this.parentDone && !recovering) || this.running.has(thread)) return;
       const key = JSON.stringify([thread,turn]);
       if (this.seen.has(key)) return;
       try { this.lease?.claim(thread); } catch { return; } // Another chat owns this thread.

@@ -21,11 +21,13 @@ const answer = (threadId="child",turnId="h",text="child result") => ({
 });
 const parentEnd=turn("main","p","completed");
 
-function run(early:RpcMessage[]=[],options:{hold?:boolean;history?:number;decline?:boolean;locked?:boolean}={}) {
+function run(early:RpcMessage[]=[],options:{hold?:boolean;history?:number;decline?:boolean;locked?:boolean;
+  onResume?:RpcMessage[];read?:(params:unknown)=>Promise<unknown>}={}) {
   const controller = new AbortController();
   const saved: ThreadBinding[] = [];
   const events: AgentEvent[] = [];
   const interrupts: object[] = [];
+  const calls: string[] = [];
   const owners = new CodexThreadOwners();
   if(options.locked) owners.open(systemCodexHome()).claim("child");
   let emit!: (m:RpcMessage)=>void;
@@ -38,6 +40,9 @@ function run(early:RpcMessage[]=[],options:{hold?:boolean;history?:number;declin
   const rpc:AgentRpc={
     subscribe(fn){emit=fn;return ()=>{};},close(){},reply,reject,notify(){},
     async request<T>(method:string,params?:unknown):Promise<T>{
+      calls.push(method);
+      if(method==="thread/resume")options.onResume?.forEach(emit);
+      if(method==="thread/read")return await options.read?.(params) as T;
       if(method==="thread/start"||method==="thread/resume")
         return {thread:{id:"main",turns:[{items:Array.from({length:options.history??0},(_,i)=>({
           type:"collabAgentToolCall",tool:"spawnAgent",receiverThreadIds:["old"+i],
@@ -61,7 +66,7 @@ function run(early:RpcMessage[]=[],options:{hold?:boolean;history?:number;declin
     })) events.push(event);
   })().then(()=>"ok",error=>String(error));
   return {started,send:(...frames:RpcMessage[])=>frames.forEach(emit),controller,saved,events,interrupts,result,
-    hostApproval,ask,reply,reject,owners};
+    hostApproval,ask,reply,reject,owners,calls};
 }
 
 const announcements:Record<string,RpcMessage>={
@@ -114,17 +119,126 @@ it("does not merge nested or snake-case foreign answers into the parent",async()
 it.each([50,500])("stops only live turns, ignoring %i historical references",async history=>{
   const f=run([],{history});
   await f.started;
-  f.send(turn("old1","old"),spawn(),turn(),turn(),spawn("done"),turn("done","done"),turn("done","done","completed"));
+  f.send({...turn("old1","old"),params:{...turn("old1","old").params,_meta:{isReplay:true}}},
+    spawn(),turn(),turn(),spawn("done"),turn("done","done"),turn("done","done","completed"));
   f.controller.abort();
   f.send(spawn("late"),turn("late","late"),approve("late","late"));
   expect(await f.result).not.toBe("ok");
   expect(f.interrupts).toHaveLength(3);
+  expect(f.calls).not.toContain("thread/read");
   expect(f.interrupts).toEqual(expect.arrayContaining([
     {threadId:"main",turnId:"p"},{threadId:"child",turnId:"h"},{threadId:"late",turnId:"late"},
   ]));
   expect(f.saved.at(-1)?.pending).toBe(true);
   expect(f.hostApproval).not.toHaveBeenCalled();
 });
+
+it.each(["resume","start","live"])("recovers an active historical helper during %s without replaying its prompt",async phase=>{
+  const frames=[turn("old1"),approve("old1","h")];
+  const f=run(phase==="start"?frames:[],{history:3,onResume:phase==="resume"?frames:[],decline:true});
+  await f.started;
+  if(phase==="live")f.send(...frames);
+  await vi.waitFor(()=>expect(f.reply.mock.calls.length+f.reject.mock.calls.length).toBe(1));
+  f.send(answer("old1"),turn("old1","h","completed"),parentEnd);
+  expect(await f.result).toBe("ok");
+  expect(f.reply).toHaveBeenCalledWith(7,{decision:"decline"});
+  expect(f.events).toContainEqual(expect.objectContaining({name:"subAgent",status:"completed",output:"child result"}));
+  expect(f.calls).toEqual(["thread/resume","turn/start"]);
+});
+
+it("does not adopt a child approval merely because its ID appears in history",async()=>{
+  const f=run([approve("old1","h"),answer("old1")],{history:3});
+  await f.started;
+  f.send(parentEnd);
+  expect(await f.result).toBe("ok");
+  expect(f.reject).toHaveBeenCalledOnce();
+  expect(f.hostApproval).not.toHaveBeenCalled();
+  expect(f.events).toEqual([{type:"completed"}]);
+});
+
+const metadata=(id="child",parent="main")=>({
+  thread:{id,source:{subAgent:{thread_spawn:{parent_thread_id:parent}}}},
+});
+
+it.each([true,false])("only interrupts proven descendants when stopped during verification (owned=%s)",async owned=>{
+  let resolve!:(value:unknown)=>void;
+  const waiting=new Promise<unknown>(done=>{resolve=done;});
+  const f=run([],{history:1,read:()=>waiting});
+  await f.started;
+  f.send(turn(),approve());
+  f.controller.abort();
+  resolve(metadata("child",owned?"main":"someone"));
+  expect(await f.result).not.toBe("ok");
+  expect(f.interrupts).toEqual([{threadId:"main",turnId:"p"},...(owned?[{threadId:"child",turnId:"h"}]:[])]);
+  expect(f.saved.at(-1)?.pending).toBe(true);
+  expect(f.hostApproval).not.toHaveBeenCalled();
+});
+
+it("does not issue a child metadata probe for replayed starts",async()=>{
+  const f=run([],{history:1,read:async()=>metadata()});
+  await f.started;
+  f.send({...turn(),params:{...turn().params,_meta:{isReplay:true}}},approve(),parentEnd);
+  expect(await f.result).toBe("ok");
+  expect(f.calls).not.toContain("thread/read");
+  expect(f.hostApproval).not.toHaveBeenCalled();
+});
+
+it("saves the parent while a slow metadata lookup is pending and finishes if proof fails",async()=>{
+  let resolve!:(value:unknown)=>void;
+  const waiting=new Promise<unknown>(done=>{resolve=done;});
+  const f=run([],{history:1,read:()=>waiting});
+  await f.started;
+  f.send(turn(),approve(),parentEnd);
+  await vi.waitFor(()=>expect(f.saved.at(-1)?.lastTurnId).toBe("p"));
+  expect(f.events.some(e=>e.type==="completed")).toBe(false);
+  resolve({});
+  expect(await f.result).toBe("ok");
+  expect(f.reject).toHaveBeenCalledOnce();
+  expect(f.events).toEqual([{type:"completed"}]);
+});
+
+it("verifies a live helper omitted from resume without loading the entire history",async()=>{
+  const read=vi.fn(async(_params:unknown)=>metadata());
+  const f=run([turn(),turn(),approve()],{history:1,read,decline:true});
+  await f.started;
+  await vi.waitFor(()=>expect(f.reply.mock.calls.length+f.reject.mock.calls.length).toBe(1));
+  f.send(answer(),turn("child","h","completed"),parentEnd);
+  expect(await f.result).toBe("ok");
+  expect(read).toHaveBeenCalledExactlyOnceWith({threadId:"child",includeTurns:false});
+  expect(f.reply).toHaveBeenCalledWith(7,{decision:"decline"});
+  expect(f.calls.filter(c=>c==="turn/start")).toHaveLength(1);
+});
+
+it("keeps the parent checkpoint and queued result while metadata is in flight",async()=>{
+  let resolve!:(value:unknown)=>void;
+  const waiting=new Promise<unknown>(done=>{resolve=done;});
+  const f=run([],{history:1,read:()=>waiting});
+  await f.started;
+  f.send(turn(),parentEnd,answer(),turn("child","h","completed"));
+  resolve(metadata());
+  expect(await f.result).toBe("ok");
+  expect(f.events.at(-2)).toMatchObject({name:"subAgent",status:"completed",output:"child result"});
+  expect(f.saved.at(-1)?.lastTurnId).toBe("p");
+});
+
+it.each(["unknown","another parent","wrong id","another owner","unavailable"])(
+  "rejects recovered helper with %s",async kind=>{
+    const read=vi.fn(async()=>{
+      if(kind==="unavailable")throw new Error("unavailable");
+      if(kind==="another parent")return metadata("child","another");
+      if(kind==="wrong id")return metadata("other");
+      return kind==="unknown"?{}:metadata();
+    });
+    const f=run([turn(),approve(),answer()],{history:1,read,locked:kind==="another owner"});
+    await f.started;
+    f.send(parentEnd);
+    expect(await f.result).toBe("ok");
+    expect(f.hostApproval).not.toHaveBeenCalled();
+    expect(f.reject).toHaveBeenCalledOnce();
+    expect(f.events).toEqual([{type:"completed"}]);
+    expect(f.interrupts).toHaveLength(0);
+  },
+);
 
 it("isolates child questions, usage, failure and tool identities from the parent",async()=>{
   const f=run([spawn(),turn()]);
