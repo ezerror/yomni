@@ -32,6 +32,11 @@ const local = canonical(fileURLToPath(new URL("../src/transport/acp/", import.me
 const protocol = name => canonical(fileURLToPath(new URL("../src/protocols/" + name + ".ts", import.meta.url)));
 const reference = [
   {
+    test: "src/main/ai-vault/parsing/session-scanner-jsonl-reader.test.ts",
+    imports: ["./session-scanner-jsonl-reader"],
+    target: canonical(fileURLToPath(new URL("./orca-jsonl-reader.mjs", import.meta.url))),
+  },
+  {
     test: "src/main/acp/acp-dialects/antigravity-dialect.test.ts",
     imports: ["./antigravity-dialect", "../../antigravity/antigravity-model-listing"],
     target: protocol("antigravity-acp"),
@@ -377,6 +382,8 @@ async function run(target, temp) {
         return fileURLToPath(import.meta.resolve("zod"));
       }
       if (target !== "yomni" || !importer) return;
+      if (id === "orca:transcript-stream" && canonical(importer).endsWith("/orca-jsonl-reader.mjs"))
+        return root + "/src/main/native-chat/transcript-filesystem/wsl-transcript-fs-access.ts";
       const path = redirect.get(canonical(importer) + "::" + id);
       if (path) {
         resolved.add(path);
@@ -430,6 +437,8 @@ async function run(target, temp) {
     }
   }
   assert.equal(result.testResults.length, reference.length);
+  if (target === "yomni")
+    assert(transformed.has(canonical(fileURLToPath(new URL("../src/transcript-lines.ts", import.meta.url)))));
   assert.equal(result.numTotalTests, names.length);
   assert.equal(result.success, true);
   return names.sort();

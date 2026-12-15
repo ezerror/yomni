@@ -3,7 +3,7 @@ import { lstat, open, readdir, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { antigravityStep, antigravityWorkspaces } from "./antigravity-history";
-import { createInterface } from "node:readline";
+import { snapshotLines, transcriptCursor } from "./transcript-lines";
 import type { AgentSessionHistoryEntry, AgentSessionHistoryMessage } from "@yomni/contracts/model-cli";
 import { clipHistoryText, historyDisplayText } from "./session-history-text";
 import { isCodexInterruptNotice, transcriptStream } from "./codex-rollout";
@@ -29,6 +29,7 @@ export interface HistoryRecord {
   codexAncestors?: readonly string[];
   database?: true;
   antigravityOpeningAt?: number;
+  skippedRecords?: ReturnType<typeof transcriptCursor>["skippedRecords"];
 }
 
 interface SessionData {
@@ -130,16 +131,17 @@ function grokMessage(row: Json, messages: AgentSessionHistoryMessage[]) {
   addMessage(messages, row.type, text);
 }
 
-async function readPairedTranscript(path: string, signal: AbortSignal, agent: "kiro" | "grok") {
+type Cursor = ReturnType<typeof transcriptCursor>;
+
+async function readPairedTranscript(path: string, signal: AbortSignal, agent: "kiro" | "grok", cursor: Cursor) {
   const messages: AgentSessionHistoryMessage[] = [];
   const file = await open(path);
   try {
     const info = await file.stat();
     if (!info.isFile() || !info.size) return messages;
     const stream = file.createReadStream({ autoClose: false, end: info.size - 1, signal });
-    const reader = createInterface({ input: stream, crlfDelay: Infinity });
     try {
-      for await (const line of reader) {
+      for await (const line of snapshotLines(stream, cursor, signal)) {
         signal.throwIfAborted();
         let row: Json;
         try { row = object(JSON.parse(line)); } catch { continue; }
@@ -155,7 +157,6 @@ async function readPairedTranscript(path: string, signal: AbortSignal, agent: "k
         addMessage(messages, row.kind === "Prompt" ? "user" : "assistant", contentText(blocks));
       }
     } finally {
-      reader.close();
       stream.destroy();
     }
     return messages;
@@ -164,7 +165,7 @@ async function readPairedTranscript(path: string, signal: AbortSignal, agent: "k
   }
 }
 
-async function readMetadata(path: string, agent: JsonAgent, root: string, signal: AbortSignal, logPath?: string) {
+async function readMetadata(path: string, agent: JsonAgent, root: string, signal: AbortSignal, cursor: Cursor, logPath?: string) {
   const file = await open(path);
   try {
     const stat = await file.stat();
@@ -237,7 +238,7 @@ async function readMetadata(path: string, agent: JsonAgent, root: string, signal
       cwd ??= string(row.working_directory) ?? string(row.workingDirectory);
     }
     if (logPath && (agent === "kiro" || agent === "grok")) {
-      const transcript = await readPairedTranscript(logPath, signal, agent);
+      const transcript = await readPairedTranscript(logPath, signal, agent, cursor);
       if (transcript.length) messages = transcript;
     }
     if (!messages.some((message) => message.role === "user")) addMessage(messages, "user", prompt);
@@ -259,6 +260,7 @@ async function readEntry(
   root: string,
   signal: AbortSignal,
   sources: CodexHistorySources,
+  cursor: Cursor,
   parentId?: string,
 ): Promise<HistoryRecord | undefined> {
   const file = await open(path);
@@ -266,8 +268,7 @@ async function readEntry(
     const stat = await file.stat();
     if (!stat.isFile() || !stat.size) return;
     const stream = transcriptStream(file, path, stat.size, signal);
-    const reader = agent === "codex" ? undefined : createInterface({ input: stream, crlfDelay: Infinity });
-    const lines = reader ?? codexLines(stream, signal);
+    const lines = agent === "codex" ? codexLines(stream, signal) : snapshotLines(stream, cursor, signal);
     let id: string | undefined;
     let cwd: string | undefined;
     let model: string | undefined;
@@ -416,7 +417,6 @@ async function readEntry(
         }
       }
     } finally {
-      reader?.close();
       stream.destroy();
     }
     if (agent === "antigravity") {
@@ -457,7 +457,7 @@ async function readEntry(
   }
 }
 
-async function codexTitles(root: string, signal: AbortSignal) {
+async function codexTitles(root: string, signal: AbortSignal, cursor: Cursor) {
   const titles = new Map<string, string>();
   const file = await open(join(root, "session_index.jsonl")).catch((error: NodeJS.ErrnoException) => {
     if (error.code === "ENOENT" || error.code === "ENOTDIR") return;
@@ -466,7 +466,7 @@ async function codexTitles(root: string, signal: AbortSignal) {
   if (!file) return titles;
   try {
     const stream = file.createReadStream({ autoClose: false, signal });
-    const lines = createInterface({ input: stream, crlfDelay: Infinity });
+    const lines = snapshotLines(stream, cursor, signal);
     try {
       for await (const line of lines) {
         signal.throwIfAborted();
@@ -477,7 +477,6 @@ async function codexTitles(root: string, signal: AbortSignal) {
         if (id && title) titles.set(id, title);
       }
     } finally {
-      lines.close();
       stream.destroy();
     }
     return titles;
@@ -571,7 +570,7 @@ export async function scanSessionHistory(
   const agyPaths = new Map<string,string>();
   let enrichAgy: Awaited<ReturnType<typeof antigravityWorkspaces>> | undefined;
   let partial = false;
-  async function capture(path: string, reader: (logPath?: string) => Promise<HistoryRecord[]>, companion?: "wal" | { log: string }) {
+  async function capture(path: string, reader: (cursor: Cursor, logPath?: string) => Promise<HistoryRecord[]>, companion?: "wal" | { log: string }) {
     if (pathOrder.has(path)) return;
     pathOrder.set(path, pathOrder.size);
     try {
@@ -589,8 +588,14 @@ export async function scanSessionHistory(
       const existing = cache?.read(path);
       // A child can stay unchanged while a referenced parent is moved or rewritten.
       const matched = existing?.fingerprint === fingerprint && !existing.records.some(r => r.codexAncestors);
-      const records = matched ? existing.records : await reader(log ? logPath : undefined);
-      if (!matched) cache?.write(path, fingerprint, records);
+      const cursor = transcriptCursor();
+      const records = matched ? existing.records : await reader(cursor, log ? logPath : undefined);
+      if (cursor.skippedRecords.length) {
+        partial = true;
+        for (const record of records) record.skippedRecords = cursor.skippedRecords;
+      }
+      if (matched && records.some(record => record.skippedRecords?.length)) partial = true;
+      if (!matched && (records.length || !cursor.skippedRecords.length)) cache?.write(path, fingerprint, records);
       const titled = records.filter(record => record.entry.agent !== "antigravity" ||
         !agyPaths.has(record.id) || agyPaths.get(record.id) === record.path).map((record) => {
         if (record.entry.agent === "antigravity" && agyPaths.has(record.id) && enrichAgy) return enrichAgy(record);
@@ -628,10 +633,12 @@ export async function scanSessionHistory(
   for (const { agent, root, directory } of directories) {
     if (!agents.has(agent)) continue;
     if (agent === "codex" && !titlesByRoot.has(root)) {
-      const titles = await codexTitles(root, signal).catch(() => {
+      const cursor = transcriptCursor();
+      const titles = await codexTitles(root, signal, cursor).catch(() => {
         signal.throwIfAborted();
         return new Map<string, string>();
       });
+      if (cursor.skippedRecords.length) partial = true;
       titlesByRoot.set(root, titles);
     }
     await discover(directory, ".jsonl", async (path) => {
@@ -641,8 +648,8 @@ export async function scanSessionHistory(
       if (agent === "kimi" && basename(path) !== "wire.jsonl" && basename(path) !== "context.jsonl") return;
       const parentId = basename(dirname(path)) === "subagents"
         ? basename(dirname(dirname(path))) : undefined;
-      await capture(path, async () => {
-        const record = await readEntry(path, agent, root, signal, codexSources, parentId);
+      await capture(path, async cursor => {
+        const record = await readEntry(path, agent, root, signal, codexSources, cursor, parentId);
         return record ? [record] : [];
       });
     }, agent === "codex");
@@ -661,8 +668,8 @@ export async function scanSessionHistory(
     if (agyPaths.size) enrichAgy = await antigravityWorkspaces(root,signal);
     for (const path of agyPaths.values()) {
       signal.throwIfAborted();
-      await capture(path, async () => {
-        const record = await readEntry(path,"antigravity",root,signal,codexSources);
+      await capture(path, async cursor => {
+        const record = await readEntry(path,"antigravity",root,signal,codexSources,cursor);
         return record ? [record] : [];
       });
     }
@@ -686,8 +693,8 @@ export async function scanSessionHistory(
     if (!agents.has(agent)) continue;
     await discover(directory, ".json", async (path) => {
       if (!accepts(path)) return;
-      await capture(path, async (logPath) => {
-        const record = await readMetadata(path, agent, directory, signal, logPath);
+      await capture(path, async (cursor, logPath) => {
+        const record = await readMetadata(path, agent, directory, signal, cursor, logPath);
         return record ? [record] : [];
       }, agent === "kiro" ? { log: path + "l" } :
         agent === "grok" ? { log: join(dirname(path), "chat_history.jsonl") } : undefined);
