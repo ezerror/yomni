@@ -5,7 +5,7 @@ import { mkdtemp, readFile, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { startVitest } from "vitest/node";
+import { createVitest, startVitest } from "vitest/node";
 import { openCodeActivity } from "../src/protocols/opencode-activity.ts";
 import { openCodeToolFormat } from "../src/protocols/acp-tool-format.ts";
 import { acpTool } from "../src/protocols/tool-events.ts";
@@ -57,6 +57,57 @@ redirect.set(root + "/src/main/claude/transcripts/claude-tool-return-without-req
 for (const { test, imports, target } of reference) {
   for (const id of imports) {
     redirect.set(root + "/" + test + "::" + id, target ?? local + id.split("/").at(-1) + ".ts");
+  }
+}
+
+// Replay the recorded input, never the provider's projection code. The plugin
+// stores a cancelled tool result where Orca keeps an interrupted tool-call row.
+async function replayCodex() {
+  const project = await createVitest("test", {
+    root: fileURLToPath(new URL("../", import.meta.url)), config: false, cache: false, watch: false,
+  });
+  const reports = [];
+  try {
+    const { readCodexHistory } = await project.import("/src/protocols/codex-history-items.ts");
+    const { recordMessages, restoreRecordMessages } = await project.import("@yomni/plugin-sdk/conversation-records");
+    for (const [label, count, failed, cancelled, duration] of [
+      ["a", 4, 1, 1, 21244], ["b", 3, 1, 2, 11362], ["r24", 1, 0, 1, 7678], ["c", 3, 0, 0, 12035],
+    ]) {
+      const file = "codex-rollout-" + label + "-" + (label === "r24" ? "0.166.0" : "0.162.1") + ".jsonl";
+      const path = join(root, "src/main/codex/__fixtures__", file);
+      const bytes = await readFile(path);
+      const id = JSON.parse(bytes.toString("utf8").split("\n", 1)[0]).payload.id;
+      const turns = await readCodexHistory(path, id, new AbortController().signal);
+      const messages = [...turns.values()].flat();
+      const restored = restoreRecordMessages(recordMessages(messages));
+      const tools = restored.filter(message => message.role === "tool");
+      const cancelledTools = tools.filter(tool => tool.outcome === "cancelled");
+      const failedTools = tools.filter(tool => tool.outcome === "failed");
+      assert.equal(tools.length, count, file);
+      assert.equal(cancelledTools.length, cancelled, file + " interrupted");
+      assert.equal(failedTools.length, failed, file + " failed");
+      for (const tool of cancelledTools) {
+        assert.equal(tool.commandOutcome, undefined);
+        assert.equal(tool.content, "");
+      }
+      if (failed) assert.deepEqual(failedTools[0].commandOutcome, { exitCode: 7, durationMs: label === "a" ? 0 : 11872 });
+      assert(restored.some(message => message.turnDurationMs === duration), file + " duration");
+      if (label === "b") {
+        const earlier = turns.get("01a1b0e1-897d-73e0-b910-5b854abbfcb7");
+        assert(earlier?.some(m => m.toolCallId === "codex:exec-b421ed59-e65b-4311-acc8-685624133938" && m.outcome === "cancelled"));
+      }
+      if (label === "c") {
+        const calls = restored.flatMap(m => m.toolCalls ?? []);
+        assert.deepEqual(calls.slice(0, 2).map(call => call.input.changes[0].diff),
+          ["before\n", "@@ -1 +1 @@\n-before\n+after\n"]);
+        assert.equal(calls[2].input.displayCommand, "cat codex-exec-import-sample.txt");
+        assert.equal(tools[2].content, "after\n");
+      }
+      reports.push({ file, sha256: createHash("sha256").update(bytes).digest("hex"), count, failed, cancelled });
+    }
+    return reports;
+  } finally {
+    await project.close();
   }
 }
 
@@ -300,7 +351,8 @@ try {
   const actual = await run("yomni", temp);
   assert.deepEqual(actual, baseline, "Different reference and plugin test cases");
   assert.deepEqual(await fingerprints(), inputs, "Test source changed between runs");
-  const fixtures = { ...await replayMenus(), childSessions: await replayOpenCode(), claude: await replayClaude() };
+  const fixtures = { ...await replayMenus(), childSessions: await replayOpenCode(),
+    claude: await replayClaude(), codex: await replayCodex() };
   console.log(JSON.stringify({ matched: actual.length, inputs, targets: [...redirect.values()], fixtures }));
 } finally {
   await rm(temp, { recursive: true, force: true });

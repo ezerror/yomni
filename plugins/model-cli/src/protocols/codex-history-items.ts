@@ -102,13 +102,26 @@ function rolloutItem(item: Json, interrupted: boolean): Json {
 }
 
 type SavedTurn = {
-  events: Map<string, { item: Json; at: number; date: string }>;
+  events: Map<string, { item: Json; at: number; date: string; terminal: boolean; cancelled: boolean }>;
+  started?: boolean;
+  ended?: boolean;
   calls: Map<string, { call: Json; output?: unknown; at: number; date: string }>;
   responses: { message: ChatMessage; at: number }[];
   legacyText: { message: ChatMessage; at: number }[];
   interrupted: boolean;
   durationMs?: number;
 };
+
+// An exit of -1 alone cannot distinguish a failed process from one killed by
+// the user's stop. A background process can also belong to an earlier turn.
+function stoppedCommand(item: Json, payload: Json, stoppedAt: number | undefined) {
+  const processId = item.process_id ?? item.processId;
+  return stoppedAt !== undefined &&
+    ["unified_exec_startup", "unifiedExecStartup"].includes(item.source) &&
+    typeof processId === "string" && processId.length > 0 &&
+    Number.isFinite(payload.started_at_ms) && Number.isFinite(payload.completed_at_ms) &&
+    payload.started_at_ms <= stoppedAt && stoppedAt <= payload.completed_at_ms;
+}
 
 /** Read full tool history on demand without adding outputs to the sidebar index. */
 export async function readCodexHistory(path: string, threadId: string, signal: AbortSignal) {
@@ -127,6 +140,8 @@ export async function readCodexHistory(path: string, threadId: string, signal: A
     const turns = new Map<string, SavedTurn>();
     let verified = false;
     let turnId = "";
+    let latestStart = -Infinity;
+    let stoppedAt: number | undefined;
     let at = 0;
     try {
       for await (const line of lines) {
@@ -150,6 +165,20 @@ export async function readCodexHistory(path: string, threadId: string, signal: A
           turns.set(key, turn);
         }
         const date = typeof row.timestamp === "string" ? row.timestamp : stat.mtime.toISOString();
+        if (row.type === "event_msg" && key && payload.turn_id === key) {
+          const time = typeof row.timestamp === "string" ? Date.parse(row.timestamp) : NaN;
+          if (payload.type === "task_started" && !turn.started && !turn.ended &&
+              Number.isFinite(time) && time > latestStart) {
+            turn.started = true;
+            latestStart = time;
+            stoppedAt = undefined;
+          }
+          if (!turn.ended && (payload.type === "turn_aborted" || payload.type === "task_complete")) {
+            turn.ended = true;
+            if (payload.type === "turn_aborted" && payload.reason === "interrupted" &&
+                turn.started && Number.isFinite(time) && time >= latestStart) stoppedAt = time;
+          }
+        }
         if (row.type === "event_msg" && payload.type === "turn_aborted") turn.interrupted = true;
         if (row.type === "event_msg" && ["task_complete", "turn_aborted"].includes(payload.type) &&
             typeof payload.duration_ms === "number") turn.durationMs = payload.duration_ms;
@@ -166,8 +195,15 @@ export async function readCodexHistory(path: string, threadId: string, signal: A
             const prior = existing?.item;
             const inherit = prior && rolloutType(prior) === "fileChange" && rolloutType(item) === "fileChange" &&
               restoreChanges(item.changes, prior.changes);
+            const terminal = payload.type === "item_completed" &&
+              ["completed", "failed", "declined", "interrupted"].includes(item.status);
+            const cancelled = terminal && rolloutType(item) === "commandExecution" &&
+              item.status === "failed" && (item.exit_code ?? item.exitCode) === -1 &&
+              (existing?.terminal ? existing.cancelled :
+                !!turn.started && payload.turn_id === key && stoppedCommand(item, payload, stoppedAt));
             turn.events.set(item.id, {
               item: inherit ? { ...item, changes: prior.changes } : item, at: existing?.at ?? at, date,
+              terminal: !!existing?.terminal || terminal, cancelled,
             });
           }
         }
@@ -199,8 +235,14 @@ export async function readCodexHistory(path: string, threadId: string, signal: A
         if (!roles.has(message.role) && !eventKinds.has(eventKind)) timeline.push({ messages: [message], at });
       }
       const nativeKinds = new Set<string>();
-      for (const { item, at, date } of turn.events.values()) {
+      for (const { item, at, date, cancelled } of turn.events.values()) {
         const normalized = rolloutItem(item, turn.interrupted);
+        if (cancelled) {
+          normalized.status = "interrupted";
+          normalized.aggregatedOutput = "";
+          delete normalized.exitCode;
+          delete normalized.durationMs;
+        }
         if ((normalized.type === "agentMessage" && roles.has("assistant")) ||
             (normalized.type === "userMessage" && roles.has("user"))) continue;
         const messages = itemMessages(normalized, date);
@@ -282,7 +324,16 @@ export function mergeCodexTools(existing: readonly ChatMessage[], saved: readonl
         ...(changed && calls ? { toolCalls: calls } : {}),
       };
     }
-    if (message.role !== "tool" || previous.role !== "tool" || (!previous.content && !previous.commandOutcome)) return message;
+    if (message.role !== "tool" || previous.role !== "tool" || message.outcome === "cancelled") return message;
+    // App Server can repeat the synthetic -1 without the timeline evidence
+    // available in the rollout. Never override a distinct command or real exit.
+    if (matchingText && message.toolCallId && message.toolCallId === previous.toolCallId &&
+        message.outcome === "failed" && message.commandOutcome?.exitCode === -1 &&
+        previous.outcome === "cancelled" && !previous.commandOutcome && !previous.content) {
+      const { commandOutcome: _, ...rest } = message;
+      filled = true;
+      return { ...rest, outcome: "cancelled" as const, content: "" };
+    }
     const output = !message.content && previous.content;
     const outcome = !message.commandOutcome && previous.commandOutcome;
     if (!output && !outcome) return message;
