@@ -196,13 +196,28 @@ it("keeps account instances encrypted and redacted while retaining omitted crede
   await f.client.remove(a);
   expect((await f.client.list()).map((row) => row.id)).toEqual([b]);
 });
-it("provides all 13 built-in presets and binds each configured transport field", async () => {
+it("provides the built-in presets and binds each configured transport field", async () => {
   const f = await fixture();
   const definitions = (await f.client.catalog()).filter(
     (row) => row.source.kind === "builtin",
   );
-  expect(definitions).toHaveLength(13);
-  expect(new Set(definitions.map((row) => row.id)).size).toBe(13);
+  expect(definitions.map((row) => row.id).sort()).toEqual([
+    "builtin:deepwiki",
+    "builtin:dida365",
+    "builtin:didi",
+    "builtin:dify",
+    "builtin:figma",
+    "builtin:github",
+    "builtin:notion",
+    "builtin:openalex",
+    "builtin:tencent-ardot",
+    "builtin:tencent-docs",
+    "builtin:tencent-lexiang",
+    "builtin:tencent-meeting",
+    "builtin:tencent-weiyun",
+    "builtin:youdao-note",
+    "builtin:yuque",
+  ]);
   for (const definition of definitions)
     await f.client.create({
       definitionId: definition.id,

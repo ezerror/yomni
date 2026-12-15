@@ -125,6 +125,7 @@ it("connects the shipped application regions through their public declarations",
         "yomni.network-proxy.settings",
         "yomni.notifications.settings",
         "yomni.plugin-manager.settings",
+        "yomni.storage-usage.diagnostics",
         "yomni.storage-usage.settings",
       ],
     );

@@ -157,6 +157,7 @@ describe("runtime service connection diagnostics", () => {
       serviceHandle: vi.fn(() => handle),
     };
     const plugins = Object.assign(Object.create(PluginService.prototype), {
+      options: {},
       runtime,
       sources: new Map([[owner, source]]),
       presentationStarts: new WeakMap(),
@@ -210,6 +211,7 @@ describe("runtime service connection diagnostics", () => {
       f.runtime.reconcile(selected, f.bind(), new Set([f.consumer.id]));
     const demand = vi.fn((id: string) => f.runtime.demand(id));
     const plugins = Object.assign(Object.create(PluginService.prototype), {
+      options: {},
       runtime: f.runtime,
       sources: new Map([[f.consumer.id, { manifest: f.consumer }]]),
       demand,
@@ -302,6 +304,7 @@ describe("runtime service connection diagnostics", () => {
         [other.id]: f.bind()[f.consumer.id]!,
       };
       const plugins = Object.assign(Object.create(PluginService.prototype), {
+        options: {},
         runtime: f.runtime,
         sources: new Map([
           [f.consumer.id, { manifest: f.consumer }],

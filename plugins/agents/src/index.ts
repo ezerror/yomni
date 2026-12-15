@@ -80,6 +80,7 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
     const tools: ToolContribution[] = manifest.tools.map((definition) => ({
       definition: {
         ...definition,
+        approvalReadOnly: definition.approvalReadOnly === true ? true : undefined,
         contextCategory: "agents",
         requiredPermissions: definition.requiredPermissions,
       },

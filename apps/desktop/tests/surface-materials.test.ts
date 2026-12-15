@@ -310,6 +310,7 @@ async function deferredMaterials() {
     new Set([owner.id]),
   );
   const plugins = Object.assign(Object.create(PluginService.prototype), {
+    options: {},
     runtime,
     sources: new Map([[owner.id, { manifest: owner }]]),
     serviceConnections: (id: string) => runtime.serviceConnections(id),

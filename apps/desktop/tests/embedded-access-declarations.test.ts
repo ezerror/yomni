@@ -4,6 +4,7 @@ import {
 } from "../src/main/platform/directory-grants-source";
 import { configurationLifecycleSource } from "../src/main/platform/configuration-lifecycle-source";
 import { commandsSource } from "../src/main/platform/commands-source";
+import { diagnosticsSource } from "../src/main/platform/diagnostics-source";
 import { networkSource } from "../src/main/platform/network-source";
 import { storageSource } from "../src/main/platform/storage-source";
 import { resourceUsageSource } from "../src/main/platform/resource-usage-source";
@@ -29,6 +30,10 @@ const interaction = readPluginManifest(
 const sources = [
   directoryGrantsSource(new DirectoryGrantRegistry(async (owner) => owner)),
   configurationLifecycleSource({ forget: async () => {} }),
+  diagnosticsSource({} as never, {
+    save: async () => ({ saved: false }),
+    open: async () => {},
+  }),
   commandsSource({
     list: () => [],
     executeMenu: async () => {},

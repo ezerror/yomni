@@ -28,10 +28,7 @@ it.each([
       renderToStaticMarkup(
         createElement(
           "strong",
-          {
-            className: "yomni-tool-execution-target",
-            title: target,
-          },
+          { className: "yomni-tool-execution-target" },
           createElement("span", null, target),
         ),
       ),
@@ -98,7 +95,7 @@ it("shared layout honours explicit tool summaries without overriding them with t
         },
       }),
     );
-    expect(html).toContain("工具名称");
+    expect(html).toContain(name === "terminal_execute" ? "已运行" : "工具名称");
     expect(html).toContain("><span>工具自己提供的摘要</span></strong>");
     expect(html).not.toContain("业务数据");
     expect(html).not.toContain("echo secret");
