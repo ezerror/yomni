@@ -47,9 +47,11 @@ export async function codexWriterRequest<T>(
   params: unknown,
   signal: AbortSignal,
   retryBusy = true,
+  beforeRetry?: () => void,
 ): Promise<T> {
   for (let attempt = 0; ; attempt++) {
     signal.throwIfAborted();
+    if (attempt) beforeRetry?.();
     try {
       return await rpc.request<T>(method, params);
     } catch (error) {
@@ -59,6 +61,7 @@ export async function codexWriterRequest<T>(
         !/already has an active writer/i.test(error.message)
       )
         throw error;
+      beforeRetry?.();
       await delay(100 * 2 ** attempt, undefined, { signal });
     }
   }

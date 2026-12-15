@@ -6,6 +6,7 @@ import {
   type ThreadBinding,
 } from "../src/protocols/codex-runtime";
 import type { AgentRpc, RpcMessage } from "../src/transport/stdio-rpc";
+import { StdioRpc } from "../src/transport/stdio-rpc";
 import { codexTool } from "../src/protocols/tool-events";
 import { harnessTurnInput } from "../src/protocols/session-input";
 import type { AskNative } from "../src/protocols/native-questions";
@@ -669,6 +670,424 @@ it.each([
   expect(saves).toEqual([]);
   expect(rpc.calls.every((call) => call.method === "thread/turns/list")).toBe(
     true,
+  );
+});
+
+describe("Codex turn delivery and reply ordering", () => {
+  it.each(["busy", "stalled", "disconnect"])(
+    "keeps the checkpoint pending through %s on a real stdio pipe",
+    async (mode) => {
+      const code = `
+      const send=value=>console.log(JSON.stringify(value));
+      const mode=process.argv[1];
+      const params={threadId:"thread-1",turn:{id:"turn-1",status:"inProgress"}};
+      require("node:readline").createInterface({input:process.stdin}).on("line",line=>{
+        const {id,method,params:input}=JSON.parse(line);
+        if(method==="thread/start")return send({id,result:{thread:{id:"thread-1"}}});
+        if(method==="turn/start"){
+          send({method:"turn/started",params});
+          if(mode==="busy")return send({id,error:{message:"thread already has an active writer"}});
+          send({method:"turn/completed",params:{...params,_meta:{isReplay:true},turn:{id:"turn-1",status:"completed"}}});
+          if(mode==="disconnect"){
+            send({id,result:{turn:{id:"turn-1"}}});
+            process.stdin.destroy();
+          }
+          return;
+        }
+        if(method==="turn/interrupt"){
+          send({method:"fixture/interrupt",params:input});
+          return send({id,error:{message:"stop refused"}});
+        }
+        send({id,result:{}});
+      });
+    `;
+      const controller = new AbortController();
+      const rpc = new StdioRpc(process.execPath, ["-e", code, mode], false);
+      const calls = vi.spyOn(rpc, "request");
+      const stopped: unknown[] = [];
+      rpc.subscribe((frame) => {
+        if (frame.method === "turn/started" && mode === "stalled") controller.abort();
+        if (frame.method === "fixture/interrupt") stopped.push(frame.params);
+      });
+      const saves: ThreadBinding[] = [];
+      const runtime = new CodexRuntime(
+        {
+          connect: async () => rpc,
+          load: async () => undefined,
+          save: async (_, value) => {
+            saves.push(value);
+          },
+          approve: async () => false,
+        },
+        selection,
+      );
+      try {
+        await expect(
+          collect(runtime, {
+            ...request,
+            signal: AbortSignal.any([controller.signal, AbortSignal.timeout(6000)]),
+          }),
+        ).rejects.toThrow(mode === "busy" ? /confirm/i : /closed|disconnected|abort/i);
+        expect(calls.mock.calls.filter(([method]) => method === "turn/start")).toHaveLength(1);
+        expect(stopped).toEqual(mode === "stalled" ? [{ threadId: "thread-1", turnId: "turn-1" }] : []);
+        expect(saves.at(-1)?.pending).toBe(true);
+        expect(saves.at(-1)?.pendingTurnId).toBe(mode === "disconnect" ? "turn-1" : undefined);
+      } finally {
+        rpc.close();
+        await rpc.waitForExit();
+      }
+    },
+    10000,
+  );
+  it.each(["turn/started", "turn/completed", "connection/closed", "item/started", "late-start"])(
+    "never retries a busy response after %s has made delivery uncertain",
+    async (evidence) => {
+      const rpc = new FixtureRpc();
+      rpc.mode = "wait";
+      const call = rpc.request.bind(rpc);
+      let sent = 0;
+      rpc.request = async (method, params) => {
+        const result = await call(method, params);
+        if (method === "turn/start") {
+          if (++sent === 1) {
+            const emit = () =>
+              rpc.emit({
+                method: evidence === "late-start" ? "turn/started" : evidence,
+                params: {
+                  threadId: "thread-1",
+                  turn: {
+                    id: "turn-1",
+                    status: evidence === "turn/completed" ? "completed" : "inProgress",
+                  },
+                  item: { id: "tool" },
+                },
+              });
+            if (evidence === "late-start") setTimeout(emit, 5);
+            else emit();
+            throw new Error("thread already has an active writer");
+          }
+          rpc.complete();
+        }
+        return result;
+      };
+      const saves: ThreadBinding[] = [];
+      let current = rpc;
+      const runtime = new CodexRuntime(
+        {
+          connect: async () => current,
+          load: async () => saves.at(-1),
+          save: async (_, value) => {
+            saves.push(value);
+          },
+          approve: async () => false,
+        },
+        selection,
+      );
+      await expect(collect(runtime)).rejects.toThrow(/confirm/i);
+      expect(sent).toBe(1);
+      expect(saves.at(-1)).toMatchObject({ pending: true });
+      expect(saves.at(-1)?.pendingTurnId).toBeUndefined();
+      current = new FixtureRpc();
+      current.turnPage = { data: [{ id: "turn-1", status: "inProgress" }] };
+      await expect(collect(runtime, { ...edited, messages: [edited.messages.at(-1)!] })).rejects.toThrow(
+        /unconfirmed/,
+      );
+      expect(current.calls.some((c) => c.method === "turn/start")).toBe(false);
+    },
+  );
+  it.each(["replayed", "foreign", "quiet"])(
+    "retries a genuine writer refusal despite %s noise",
+    async (mode) => {
+      const rpc = new FixtureRpc();
+      rpc.mode = "wait";
+      const call = rpc.request.bind(rpc);
+      let sent = 0;
+      rpc.request = async (method, params) => {
+        const result = await call(method, params);
+        if (method === "turn/start") {
+          if (++sent === 1) {
+            if (mode !== "quiet")
+              rpc.emit({
+                method: "turn/started",
+                params: {
+                  threadId: mode === "foreign" ? "another" : "thread-1",
+                  turn: { id: "old" },
+                  _meta: { isReplay: mode === "replayed" },
+                },
+              });
+            throw new Error("thread already has an active writer");
+          }
+          rpc.complete();
+        }
+        return result;
+      };
+      const runtime = new CodexRuntime(
+        {
+          connect: async () => rpc,
+          load: async () => undefined,
+          save: async () => {},
+          approve: async () => false,
+        },
+        selection,
+      );
+      expect((await collect(runtime)).at(-1)?.type).toBe("completed");
+      expect(sent).toBe(2);
+    },
+  );
+  it.each(["frame", "turn", "item"])(
+    "ignores replayed %s events before the receipt, including stale completion and approvals",
+    async (where) => {
+      const rpc = new FixtureRpc();
+      rpc.mode = "wait";
+      const call = rpc.request.bind(rpc);
+      const approve = vi.fn(async () => false);
+      const reject = vi.spyOn(rpc, "reject");
+      rpc.request = async (method, params) => {
+        const result = await call(method, params);
+        if (method === "turn/start") {
+          const meta = { isReplay: true };
+          const replay = {
+            threadId: "thread-1",
+            turnId: "turn-1",
+            ...(where === "frame"
+              ? { _meta: meta }
+              : where === "turn"
+                ? { turn: { id: "turn-1", _meta: meta } }
+                : { item: { id: "x", _meta: meta } }),
+          };
+          rpc.emit({ method: "item/agentMessage/delta", params: { ...replay, delta: "old" } });
+          rpc.emit({
+            method: "item/commandExecution/requestApproval",
+            id: 51,
+            params: { ...replay, itemId: "x", command: "test" },
+          });
+          rpc.emit({
+            method: "turn/completed",
+            params: {
+              ...replay,
+              turn: { ...("turn" in replay && replay.turn), id: "turn-1", status: "completed" },
+            },
+          });
+          rpc.emit({ method: "connection/closed", params: { message: "lost live response" } });
+        }
+        return result;
+      };
+      const saves: ThreadBinding[] = [];
+      const runtime = new CodexRuntime(
+        {
+          connect: async () => rpc,
+          load: async () => undefined,
+          save: async (_, value) => {
+            saves.push(value);
+          },
+          approve,
+        },
+        selection,
+      );
+      const events: AgentEvent[] = [];
+      await expect(
+        (async () => {
+          for await (const event of runtime.run(request)) events.push(event);
+        })(),
+      ).rejects.toThrow(/lost live response/);
+      expect(events).toEqual([]);
+      expect(approve).not.toHaveBeenCalled();
+      expect(reject).toHaveBeenCalledTimes(1);
+      expect(saves.at(-1)).toMatchObject({ pending: true, pendingTurnId: "turn-1" });
+    },
+  );
+  it.each(["refused", "exit", "timeout"])(
+    "keeps Stop pending and issues at most one interrupt on %s",
+    async (kind) => {
+      const rpc = new FixtureRpc();
+      rpc.mode = "wait";
+      const controller = new AbortController();
+      const call = rpc.request.bind(rpc);
+      rpc.request = async (method, params) => {
+        const result = await call(method, params);
+        if (method === "turn/start") {
+          rpc.emit({ method: "turn/started", params: { threadId: "thread-1", turn: { id: "turn-1" } } });
+          controller.abort();
+          if (kind === "timeout") throw new Error("CLI request timed out: turn/start");
+        }
+        if (method === "turn/interrupt") {
+          if (kind === "refused") throw new Error("refused");
+          rpc.emit({ method: "connection/closed", params: { message: "server exited" } });
+        }
+        return result;
+      };
+      const saves: ThreadBinding[] = [];
+      const runtime = new CodexRuntime(
+        {
+          connect: async () => rpc,
+          load: async () => undefined,
+          save: async (_, value) => {
+            saves.push(value);
+          },
+          approve: async () => false,
+        },
+        selection,
+      );
+      vi.useFakeTimers();
+      try {
+        await expect(collect(runtime, { ...request, signal: controller.signal })).rejects.toThrow();
+        await vi.advanceTimersByTimeAsync(600000);
+        expect(rpc.calls.filter((c) => c.method === "turn/interrupt")).toEqual([
+          { method: "turn/interrupt", params: { threadId: "thread-1", turnId: "turn-1" } },
+        ]);
+        expect(saves.at(-1)?.pending).toBe(true);
+        expect(saves.at(-1)?.pendingTurnId).toBe(kind === "timeout" ? undefined : "turn-1");
+        expect(rpc.closed).toBe(true);
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
+  it.each([false, true])(
+    "targets a late Start notification once when the reply stalls (receipt during Stop: %s)",
+    async (late) => {
+      const rpc = new FixtureRpc();
+      rpc.mode = "wait";
+      const controller = new AbortController();
+      const stalled = Promise.withResolvers<void>();
+      const call = rpc.request.bind(rpc);
+      const close = rpc.close.bind(rpc);
+      rpc.close = () => {
+        close();
+        stalled.resolve();
+      };
+      rpc.request = async (method, params) => {
+        const result = await call(method, params);
+        if (method === "turn/start") {
+          controller.abort();
+          setTimeout(
+            () =>
+              rpc.emit({
+                method: "turn/started",
+                params: { threadId: "thread-1", turn: { id: "turn-1" } },
+              }),
+            500,
+          );
+          await stalled.promise;
+          if (!late) throw new Error("CLI disconnected");
+        }
+        if (method === "turn/interrupt") stalled.resolve();
+        return result;
+      };
+      const saves: ThreadBinding[] = [];
+      const runtime = new CodexRuntime(
+        {
+          connect: async () => rpc,
+          load: async () => undefined,
+          save: async (_, value) => {
+            saves.push(value);
+          },
+          approve: async () => false,
+        },
+        selection,
+      );
+      vi.useFakeTimers();
+      try {
+        const stopped = expect(
+          collect(runtime, { ...request, signal: controller.signal }),
+        ).rejects.toThrow();
+        await vi.advanceTimersByTimeAsync(10000);
+        await stopped;
+        expect(rpc.calls.filter((c) => c.method === "turn/interrupt")).toEqual([
+          { method: "turn/interrupt", params: { threadId: "thread-1", turnId: "turn-1" } },
+        ]);
+        expect(saves.at(-1)?.pending).toBe(true);
+        expect(saves.at(-1)?.pendingTurnId).toBe(late ? "turn-1" : undefined);
+        expect(rpc.closed).toBe(true);
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
+  it.each(["replay", "foreign", "completed", "conflict", "resumed"])(
+    "does not guess a Stop target from %s activity without a receipt",
+    async (kind) => {
+      const rpc = new FixtureRpc();
+      rpc.mode = "wait";
+      const controller = new AbortController();
+      const call = rpc.request.bind(rpc);
+      rpc.request = async (method, params) => {
+        const result = await call(method, params);
+        if (method === "turn/start") {
+          const p = {
+            threadId: kind === "foreign" ? "other" : "thread-1",
+            turn: { id: "turn-1" },
+            _meta: { isReplay: kind === "replay" },
+          };
+          rpc.emit({ method: "turn/started", params: p });
+          if (kind === "completed") rpc.emit({ method: "turn/completed", params: p });
+          if (kind === "conflict")
+            rpc.emit({ method: "turn/started", params: { ...p, turn: { id: "different" } } });
+          controller.abort();
+          throw new Error("CLI request timed out: turn/start");
+        }
+        return result;
+      };
+      const runtime = new CodexRuntime(
+        {
+          connect: async () => rpc,
+          load: async () =>
+            kind === "resumed" ? { threadId: "thread-1", lastMessageId: "user-0" } : undefined,
+          save: async () => {},
+          approve: async () => false,
+        },
+        selection,
+      );
+      await expect(
+        collect(runtime, {
+          ...request,
+          signal: controller.signal,
+          messages: [{ ...request.messages[0]!, id: "user-0" }, ...request.messages],
+        }),
+      ).rejects.toThrow(/timed out/);
+      expect(rpc.calls.some((c) => c.method === "turn/interrupt")).toBe(false);
+    },
+  );
+  it.each(["empty", "wrong-thread", "other-start"])(
+    "does not accept a turn receipt marked %s as proof of completion",
+    async (kind) => {
+      const rpc = new FixtureRpc();
+      rpc.mode = "wait";
+      const call = rpc.request.bind(rpc);
+      rpc.request = async (method, params) => {
+        const result = await call(method, params);
+        if (method === "turn/start") {
+          if (kind === "other-start")
+            rpc.emit({
+              method: "turn/started",
+              params: { threadId: "thread-1", turn: { id: "different" } },
+            });
+          if (kind === "wrong-thread") result.threadId = "other";
+          if (kind === "empty") result.turn.id = "";
+          rpc.emit({
+            method: "turn/completed",
+            params: { threadId: "thread-1", turn: { id: result.turn.id, status: "completed" } },
+          });
+          rpc.emit({ method: "connection/closed", params: { message: "closed" } });
+        }
+        return result;
+      };
+      const saves: ThreadBinding[] = [];
+      const runtime = new CodexRuntime(
+        {
+          connect: async () => rpc,
+          load: async () => undefined,
+          save: async (_, value) => {
+            saves.push(value);
+          },
+          approve: async () => false,
+        },
+        selection,
+      );
+      await expect(collect(runtime)).rejects.toThrow(/confirm/i);
+      expect(saves.at(-1)?.pending).toBe(true);
+      expect(saves.at(-1)?.pendingTurnId).toBeUndefined();
+    },
   );
 });
 

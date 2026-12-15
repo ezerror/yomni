@@ -20,6 +20,7 @@ import { CodexApprovals } from "./codex-approvals";
 import { CodexChildren, codexThreadId } from "./codex-children";
 import { CodexBacklog } from "./codex-backlog";
 import { recoverCodexInterruption } from "./codex-interruption";
+import { CodexStart, replayedCodexFrame } from "./codex-start";
 import { codexEditBase, codexReplacement, rewindCodexEdit, verifyCodexRetained } from "./codex-rewind";
 import { harnessTurnInput } from "./session-input";
 import { codexApprovalTool, codexTool } from "./tool-events";
@@ -98,6 +99,8 @@ export class CodexRuntime implements AgentRuntime {
     let threadId = "";
     let turnId = "";
     let starting = false;
+    const start = new CodexStart();
+    let newThread = false;
     let resuming: string | undefined;
     let watchdog: ReturnType<typeof setTimeout> | undefined;
     let interruption: Promise<unknown> | undefined;
@@ -117,6 +120,11 @@ export class CodexRuntime implements AgentRuntime {
       wake?.();
     };
     const unsubscribe = rpc.subscribe((message, bytes) => {
+      if (replayedCodexFrame(message)) {
+        if (message.id !== undefined) rpc.reject(message.id, "Historical requests cannot be answered.");
+        return;
+      }
+      if (starting) start.observe(message, threadId);
       const target = codexThreadId(message.params ?? {});
       if (target === null) {
         if (message.id !== undefined) rpc.reject(message.id, "Conflicting Codex thread IDs.");
@@ -129,6 +137,9 @@ export class CodexRuntime implements AgentRuntime {
       if (starting || (!turnId && resuming && target && target !== resuming)) early.push({message}, bytes);
       else route(message, bytes);
     });
+    let parentInterrupt: Promise<unknown> | undefined;
+    const interruptOnce = (id: string) => parentInterrupt ??=
+      rpc.request("turn/interrupt", { threadId, turnId: id }, 1500).catch(() => undefined);
     const abort = () => {
       queue.throttle(false);
       approvals.close();
@@ -138,8 +149,7 @@ export class CodexRuntime implements AgentRuntime {
         const deadline = new Promise<void>((resolve) => {
           watchdog = setTimeout(resolve, 1500);
         });
-        const parent = parentConfirmed ? Promise.resolve() :
-          rpc.request("turn/interrupt", { threadId, turnId }).catch(() => undefined);
+        const parent = parentConfirmed ? Promise.resolve() : interruptOnce(turnId);
         interruption = Promise.race([
           parent.then(() => children.drain()),
           deadline,
@@ -147,7 +157,11 @@ export class CodexRuntime implements AgentRuntime {
       } else if (starting) {
         // The server may already be executing this turn. Give its receipt
         // a bounded chance to arrive so Stop targets the exact turn.
-        watchdog = setTimeout(() => rpc.close(), 1500);
+        watchdog = setTimeout(() => {
+          const hint = newThread && start.stopHint();
+          if (hint) void interruptOnce(hint).finally(() => rpc.close());
+          else rpc.close();
+        }, 1500);
       } else rpc.close();
       wake?.();
     };
@@ -215,6 +229,7 @@ export class CodexRuntime implements AgentRuntime {
           binding = undefined;
         }
       }
+      newThread = !thread;
       thread ??= await rpc.request<any>("thread/start", threadParams);
       threadId = thread.thread.id;
       lease?.claim(threadId);
@@ -303,9 +318,10 @@ export class CodexRuntime implements AgentRuntime {
         },
         request.signal,
         !edit,
+        () => start.beforeRetry(),
       );
       starting = false;
-      turnId = started.turn.id;
+      turnId = start.receipt(started, threadId);
       approvals.started(turnId);
       early.drainEarly(route);
       queue.throttle(!request.signal.aborted);
@@ -476,6 +492,11 @@ export class CodexRuntime implements AgentRuntime {
       }
       yield { type: "completed", ...(usage.value ? { usage: usage.value } : {}) };
     } catch (error) {
+      if (starting && newThread && request.signal.aborted &&
+          error instanceof Error && error.message === "CLI request timed out: turn/start") {
+        const observed = start.stopHint();
+        if (observed) await interruptOnce(observed);
+      }
       if (writerConflict(error)) throw writerBusy(threadId || "未知");
       throw error;
     } finally {
