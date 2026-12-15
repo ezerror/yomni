@@ -13,6 +13,7 @@ import { inheritedCodexSessionKeys } from "./adapters/codex-launch-environment";
 import { matchesNativeHome, systemCodexHome } from "./native-session-home";
 import { codexTerminalTokenEnv, startCodexTerminalServer } from "./adapters/codex-terminal-server";
 import type { ConnectionService } from "./connection-service";
+import type { CodexThreadLease } from "./codex-thread-ownership";
 import { applyCodexTerminalModel, codexTerminalModelOptions } from "./codex-terminal-model";
 import { codexTurnMessages, readCodexHistory, repairCodexHistory, type CodexHistoryTurn } from "./protocols/codex-history-items";
 import { withoutCodexPermissionOverrides } from "./adapters/codex-permissions";
@@ -42,7 +43,12 @@ export async function prepareCodexTerminalHandoff(
   const { recordsQuery: query, recordsWrite: write, workspaceContext } = host.services ?? {};
   if (!sessionId || !query || !write || !workspaceContext)
     throw terminalHandoffError("TERMINAL_SESSION", "Reopen this Codex conversation and retry.");
-  const relinquish = connections.acquireCodexConversation(sessionId);
+  const releaseChat = connections.acquireCodexConversation(sessionId);
+  let lease: CodexThreadLease | undefined;
+  const relinquish = () => {
+    lease?.close();
+    releaseChat();
+  };
   const preparing = AbortSignal.any([context.signal, lifetime]);
   const scope = { sessionId, ...(projectId ? { projectId } : {}), signal: host.signal };
   const records = conversationRecordsClient({ query, write });
@@ -77,6 +83,8 @@ export async function prepareCodexTerminalHandoff(
     const nativeRoot = systemCodexHome(env);
     if (!matchesNativeHome(binding?.nativeRoot, nativeRoot))
       throw terminalHandoffError("TERMINAL_CONNECTION", "Reconnect the original Codex configuration before switching to Terminal.");
+    lease = connections.codexThreads.open(nativeRoot);
+    if (binding) lease.claim(binding.threadId);
     const approval = binding?.codexApproval ?? await connections.terminalCodexApproval(context, mode);
     const windowsSandbox = await connections.codexWindowsSandbox();
     const startServer = () => startCodexTerminalServer(executable, cwd, env, preparing, approval, windowsSandbox);
@@ -95,13 +103,19 @@ export async function prepareCodexTerminalHandoff(
     const options = codexTerminalModelOptions(connection, selection);
     let base = await recordHistoryBase(record.messages);
     let originalThreadId = binding?.threadId;
+    let claimError: unknown;
     let closing = false;
     const loadedThreads = () => rpc.request<{ data: string[] }>("thread/loaded/list", { limit: 2 });
     const observe = async () => {
       if (closing || lifetime.aborted || originalThreadId) return;
       try {
         const { data } = await loadedThreads();
-        if (data.length === 1) originalThreadId = data[0];
+        if (closing || lifetime.aborted) return;
+        if (data.length === 1 && data[0]) {
+          originalThreadId = data[0];
+          try { lease?.claim(originalThreadId); }
+          catch (error) { claimError = error; }
+        }
       } catch {
         return;
       }
@@ -113,6 +127,7 @@ export async function prepareCodexTerminalHandoff(
     let synced = false;
     const syncOnce = async (interrupt: boolean) => {
       if (synced) return;
+      if (claimError) throw claimError;
       // The TUI creates the first rollout. Its private server can only contain
       // sessions opened by this terminal, so there is no global-history guess.
       const loaded = await loadedThreads();
@@ -120,6 +135,7 @@ export async function prepareCodexTerminalHandoff(
         throw new Error("Return to the original Codex thread in Terminal before switching.");
       const threadId = originalThreadId ?? loaded.data[0];
       if (!threadId) { synced = true; return; }
+      lease?.claim(threadId);
       // The TUI can be closed before it opens the bound thread (for example on
       // the sign-in screen). Load it into the private server before reading turns.
       if (binding && !loaded.data.includes(threadId)) {

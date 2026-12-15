@@ -1,4 +1,5 @@
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { CodexThreadOwners } from "../src/codex-thread-ownership";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ConversationRecordCommit } from "@yomni/contracts/conversation-records";
@@ -264,8 +265,10 @@ it.each([false, true])("commits the terminal's tools once after handoff or confi
       recordsQuery: { call: async () => record }, recordsWrite: { call: commit },
       workspaceContext: { call: async () => ({ path: dir }) },
     } } as unknown as PluginContext;
+    const codexThreads = new CodexThreadOwners();
     const connections = {
       acquireCodexConversation: () => relinquish,
+      codexThreads,
       store: {
         get: async () => ({ models: ["fixture"] }),
         loadConversationBinding: async () => ({
@@ -279,6 +282,8 @@ it.each([false, true])("commits the terminal's tools once after handoff or confi
       { model: "fixture", profileId: "profile", reasoningEffort: "none" },
       { projectId: "project", sessionId: "chat", signal } as ServiceCallContext,
       signal, "codex", { executable: "codex", name: "Codex", args: [], env:{CODEX_HOME:dir} }, [], "own");
+    const other=codexThreads.open(dir);
+    expect(()=>other.claim("original")).toThrow(/active Codex turn/);
     if (active) {
       await expect(launch.requestFinish?.()).rejects.toMatchObject({ code: "managed-terminal-busy" });
       expect(interrupt).not.toHaveBeenCalled();
@@ -286,6 +291,8 @@ it.each([false, true])("commits the terminal's tools once after handoff or confi
       await expect(launch.requestFinish?.({ interrupt: true })).resolves.toBe(true);
     }
     await Promise.all([launch.requestFinish?.(), launch.requestFinish?.(), launch.release?.()]);
+    expect(()=>other.claim("original")).not.toThrow();
+    other.close();
     expect(interrupt).toHaveBeenCalledTimes(active ? 1 : 0);
     expect(commit).toHaveBeenCalledOnce();
     expect(close).toHaveBeenCalledOnce();

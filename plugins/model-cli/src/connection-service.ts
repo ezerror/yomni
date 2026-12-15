@@ -20,6 +20,7 @@ import type {
 } from "@yomni/contracts";
 import type { RuntimePorts, ConnectionAdapter } from "./adapter";
 import { ConnectionStore } from "./connection-store";
+import { CodexThreadOwners } from "./codex-thread-ownership";
 import { discoverClis, discoveryEnvironment, findCli, withCliVersion } from "./discovery";
 import { createAdapters } from "./adapters/registry";
 import type { ApiCliRoute, ApiHarnessId } from "./api-harness";
@@ -462,6 +463,7 @@ export class ConnectionService {
       connection,
       input,
       {
+        ...(connection.adapterId === "codex" && !apiRoute && !remoteWorkspace && { codexThreads: this.codexThreads }),
         ...(historyInputBudget === undefined ? {} : { historyInputBudget }),
         ...(this.diagnostic ? { diagnostic: this.diagnostic } : {}),
         ...(apiRoute ? { apiRoute } : {}),
@@ -533,6 +535,7 @@ export class ConnectionService {
     });
     return mode;
   }
+  readonly codexThreads = new CodexThreadOwners();
   private readonly activeCodexConversations = new Set<string>();
   acquireCodexConversation(sessionId: string) {
     if (this.activeCodexConversations.has(sessionId))

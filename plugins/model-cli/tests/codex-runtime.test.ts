@@ -951,7 +951,7 @@ describe("Codex external runtime", () => {
     for await (const event of events) remaining.push(event);
     expect(approve).toHaveBeenCalledWith(
       expect.objectContaining({ itemId: "shell", command: "test" }),
-      request,
+      { ...request, signal: expect.any(AbortSignal) },
       { id: "run:shell", name: "cli.commandExecution" },
     );
     expect(rpc.replies).toEqual([{ id: 7, result: { decision: "decline" } }]);

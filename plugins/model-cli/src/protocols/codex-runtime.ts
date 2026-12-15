@@ -13,8 +13,10 @@ import type { AgentRpc, RpcMessage } from "../transport/stdio-rpc";
 import { CodexTurnUsage, codexUsage } from "./usage";
 import { CodexUsageLimits } from "./codex-usage-limits";
 import { checkNativeHome, systemCodexHome } from "../native-session-home";
+import type { CodexThreadLease } from "../codex-thread-ownership";
 import { CodexTurnActivity } from "./codex-turn-activity";
 import { CodexQuestions } from "./codex-questions";
+import { CodexApprovals } from "./codex-approvals";
 import { recoverCodexInterruption } from "./codex-interruption";
 import { codexEditBase, codexReplacement, rewindCodexEdit, verifyCodexRetained } from "./codex-rewind";
 import { harnessTurnInput } from "./session-input";
@@ -59,9 +61,21 @@ export class CodexRuntime implements AgentRuntime {
       this.ports.isolatedHome ?? systemCodexHome();
     checkNativeHome(stored?.nativeRoot, nativeRoot);
     request.signal.throwIfAborted();
+    const lease = nativeRoot ? this.ports.codexThreads?.open(nativeRoot) : undefined;
+    try {
+      if (stored) lease?.claim(stored.threadId);
+      yield* this.runTurn(request, stored, nativeRoot, lease);
+    } finally {
+      lease?.close();
+    }
+  }
+
+  private async *runTurn(request: ModelRequest, stored: ThreadBinding | undefined, nativeRoot: string | undefined,
+    lease: CodexThreadLease | undefined): AsyncIterable<AgentEvent> {
     await this.ports.imageTask?.progress?.("connecting", "", "");
     const rpc = await this.ports.connect(request.workspacePath, request);
     const questions = new CodexQuestions(rpc, request.signal, this.ports.imageTask ? undefined : this.ports.ask);
+    const approvals = new CodexApprovals(rpc);
     let wake: (() => void) | undefined;
     const queue: RpcMessage[] = [];
     const processedImages = new Set<string>();
@@ -87,6 +101,7 @@ export class CodexRuntime implements AgentRuntime {
       if (editConflict) throw new Error("Codex activity changed. Reopen the conversation before editing.");
     };
     const unsubscribe = rpc.subscribe((message) => {
+      if (!approvals.receive(message, threadId, turnId)) return;
       if (editThread && message.method === "turn/started" &&
           (!message.params?.threadId || message.params.threadId === editThread))
         editConflict = true;
@@ -94,6 +109,7 @@ export class CodexRuntime implements AgentRuntime {
       wake?.();
     });
     const abort = () => {
+      approvals.close();
       if (threadId && turnId) {
         if (watchdog) clearTimeout(watchdog);
         const deadline = new Promise<void>((resolve) => {
@@ -177,6 +193,7 @@ export class CodexRuntime implements AgentRuntime {
       }
       thread ??= await rpc.request<any>("thread/start", threadParams);
       threadId = thread.thread.id;
+      lease?.claim(threadId);
       if (!this.ports.imageTask && typeof thread.thread.name === "string" && thread.thread.name.trim())
         yield { type: "session-title", title: thread.thread.name };
       await this.ports.imageTask?.progress?.("thread-created", threadId, "");
@@ -263,6 +280,7 @@ export class CodexRuntime implements AgentRuntime {
       );
       starting = false;
       turnId = started.turn.id;
+      approvals.started(turnId);
       if (request.signal.aborted) abort();
       await this.ports.save(request.sessionId, {
         ...pending,
@@ -279,16 +297,19 @@ export class CodexRuntime implements AgentRuntime {
         request.signal.throwIfAborted();
         const message = queue.shift();
         if (!message) continue;
+        if (approvals.withdrawn(message)) continue;
         const params = message.params ?? {};
         if (message.method === "connection/closed")
           throw new Error(String(params.message));
-        if (params.threadId && params.threadId !== threadId) continue;
+        if (params.threadId && params.threadId !== threadId || params.turnId && params.turnId !== turnId) {
+          if (message.id !== undefined) rpc.reject(message.id, "Unknown Codex thread or turn.");
+          continue;
+        }
         if (message.method === "thread/name/updated" && params.threadId === threadId) {
           if (!this.ports.imageTask && typeof params.threadName === "string" && params.threadName.trim())
             yield { type: "session-title", title: params.threadName };
           continue;
         }
-        if (params.turnId && params.turnId !== turnId) continue;
         if (message.id === undefined && message.method === "account/rateLimits/updated") {
           quota.observe("notification:" + message.method, params);
           continue;
@@ -310,19 +331,13 @@ export class CodexRuntime implements AgentRuntime {
             throw this.requestError(detail, "CODEX_REQUEST_FAILED: ");
         }
         if (message.id !== undefined && message.method) {
-          if (
-            [
-              "item/commandExecution/requestApproval",
-              "item/fileChange/requestApproval",
-            ].includes(message.method)
-          ) {
+          if (approvals.isApproval(message)) {
             const tool = codexApprovalTool(message.method, params);
             if (tool && !activity.hasItem(tool.id)) {
               yield { ...tool, order: activity.order(tool.id) };
             }
             const call = tool ? externalToolCallIdentity(request.runId, tool) : undefined;
-            const allow = await this.ports.approve(params, request, call);
-            rpc.reply(message.id, { decision: allow ? "accept" : "decline" });
+            await approvals.answer(message, signal => this.ports.approve(params, { ...request, signal }, call));
           } else
             rpc.reject(message.id, "Unsupported interactive request in Yomni");
           continue;
@@ -415,6 +430,7 @@ export class CodexRuntime implements AgentRuntime {
       if (writerConflict(error)) throw writerBusy(threadId || "未知");
       throw error;
     } finally {
+      approvals.close();
       questions.close();
       request.signal.removeEventListener("abort", abort);
       if (interruption) await interruption;

@@ -26,10 +26,12 @@ import {
 } from "../src/protocols/acp-session.ts";
 
 const source = process.argv[2];
-assert(source, "Usage: node tests/orca-protocol-parity.mjs <local-orca-root> [reference-dependency-root]");
+assert(source, "Usage: node tests/orca-protocol-parity.mjs <local-orca-root> [reference-dependency-root] [--baseline src/...test.ts ...]");
 const canonical = path => path.replaceAll("\\", "/");
 const root = canonical(await realpath(source));
-const orcaRequire = createRequire(join(resolve(process.argv[3] ?? root), "package.json"));
+const args = process.argv.slice(3);
+const dependencies = args[0]?.startsWith("--") ? root : args.shift() ?? root;
+const orcaRequire = createRequire(join(resolve(dependencies), "package.json"));
 const local = canonical(fileURLToPath(new URL("../src/transport/acp/", import.meta.url)));
 const protocol = name => canonical(fileURLToPath(new URL("../src/protocols/" + name + ".ts", import.meta.url)));
 const reference = [
@@ -167,8 +169,8 @@ async function replayCodex() {
   }
 }
 
-async function fingerprints() {
-  return Promise.all(reference.map(async ({ test }) => ({
+async function fingerprints(suites = reference) {
+  return Promise.all(suites.map(async ({ test }) => ({
     test,
     sha256: createHash("sha256").update(await readFile(join(root, test))).digest("hex"),
   })));
@@ -391,7 +393,7 @@ async function replayCatalogs(temp) {
   }
 }
 
-async function run(target, temp) {
+async function run(target, temp, suites = reference) {
   const report = join(temp, target + ".json");
   const resolved = new Set();
   const transformed = new Set();
@@ -427,7 +429,7 @@ async function run(target, temp) {
       transformed.add(canonical(id));
     },
   };
-  const ctx = await startVitest("test", reference.map(item => item.test), {
+  const ctx = await startVitest("test", suites.map(item => item.test), {
     config: false,
     root,
     run: true,
@@ -451,7 +453,7 @@ async function run(target, temp) {
   await ctx.close();
   const result = JSON.parse(await readFile(report, "utf8"));
   const names = [];
-  for (const { test, imports } of reference) {
+  for (const { test, imports } of suites) {
     const file = result.testResults.find(entry => canonical(entry.name) === root + "/" + test);
     assert(file?.assertionResults.length, "Missing tests in " + test);
     for (const item of file.assertionResults) {
@@ -469,7 +471,7 @@ async function run(target, temp) {
       }
     }
   }
-  assert.equal(result.testResults.length, reference.length);
+  assert.equal(result.testResults.length, suites.length);
   if (target === "yomni") {
     for (const module of ["transcript-lines", "session-history", "session-history-service", "cursor-history", "protocols/droid-activity"])
       assert(transformed.has(canonical(fileURLToPath(new URL("../src/" + module + ".ts", import.meta.url)))));
@@ -479,8 +481,22 @@ async function run(target, temp) {
   return names.sort();
 }
 
-const temp = await mkdtemp(join(tmpdir(), "yomni-acp-compare-"));
-try {
+// Reference-only batches document expected behavior before a Yomni adapter
+// exists. Keep the report disjoint from the dual-run "matched" count.
+async function baselineOnly(temp, files) {
+  assert(files.length && new Set(files).size === files.length, "Supply distinct Orca test paths");
+  const suites = await Promise.all(files.map(async test => {
+    assert(/^src\/.+\.test\.[cm]?[tj]sx?$/.test(test) && canonical(await realpath(join(root, test))) === root + "/" + test,
+      "Expected a repo-relative Orca test path: " + test);
+    return {test, imports:[]};
+  }));
+  const inputs = await fingerprints(suites);
+  const cases = await run("orca", temp, suites);
+  assert.deepEqual(await fingerprints(suites), inputs, "Reference tests changed while running");
+  console.log(JSON.stringify({ mode:"orca-only", inputs, cases, passed:cases.length }));
+}
+
+async function compare(temp) {
   const inputs = await fingerprints();
   const baseline = await run("orca", temp);
   const actual = await run("yomni", temp);
@@ -491,6 +507,15 @@ try {
     claude: await replayClaude(), codex: await replayCodex(), ...await replayCatalogs(temp),
     grok: await replayAcpWorker(root, temp, "grok"), opencode: await replayAcpWorker(root, temp, "opencode") };
   console.log(JSON.stringify({ matched: actual.length, inputs, targets: [...redirect.values()], fixtures }));
+}
+
+const temp = await mkdtemp(join(tmpdir(), "yomni-acp-compare-"));
+try {
+  if (args[0] === "--baseline") await baselineOnly(temp, args.slice(1).map(canonical));
+  else {
+    assert(!args.length, "Unexpected option: " + args[0]);
+    await compare(temp);
+  }
 } finally {
   await rm(temp, { recursive: true, force: true });
 }
