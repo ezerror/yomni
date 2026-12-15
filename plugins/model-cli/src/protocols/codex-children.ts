@@ -203,7 +203,7 @@ export class CodexChildren {
       child.questions.close();
     }
     if (!child.approvals.receive(message,thread,child.turn)) return;
-    if (method === "serverRequest/resolved") child.questions.handle(message,thread,child.turn);
+    child.questions.receive(message,thread,child.turn);
     return {message,child};
   }
 

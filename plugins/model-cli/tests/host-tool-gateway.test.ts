@@ -56,9 +56,9 @@ it("retires only the resolved Codex question, persists both outcomes and preserv
       } }, "thread", "turn");
     }
     await vi.waitFor(() => expect(calls).toHaveLength(1));
-    questions.handle({method:"serverRequest/resolved",params:{threadId:"thread",requestId:1}}, "thread", "turn");
+    questions.receive({method:"serverRequest/resolved",params:{threadId:"thread",requestId:1}}, "thread", "turn");
     await vi.waitFor(() => expect(replies).toHaveLength(1));
-    await questions.finish();
+    questions.close();
     yield { type:"completed" };
   };
   const stream = run();
@@ -71,6 +71,46 @@ it("retires only the resolved Codex question, persists both outcomes and preserv
     expect(calls.map(signal => signal.aborted)).toEqual([true,false]);
     expect(request.signal.aborted).toBe(false);
   } finally { gateway.close(); }
+});
+
+it.each(["before execution","during execution","on disconnect"])("persists a native question withdrawn %s",async stage=>{
+  const request:ModelRequest={
+    signal:AbortSignal.timeout(2500), sessionId:"s" as SessionId,runId:"r" as RunId,tools:[],messages:[],
+  };
+  let running!:()=>void;
+  const started=new Promise<void>(resolve=>{running=resolve;});
+  let release!:()=>void;
+  const held=new Promise<void>(resolve=>{release=resolve;});
+  const execute=vi.fn(async()=>{running();await held;return "late answer";});
+  const gateway=new HostToolGateway(request,{
+    definitions:()=>[{id:"ask_user_question",title:"Ask",description:"Ask",inputSchema:{type:"object"},requiredPermissions:[]}],
+    title:name=>name,completedCall:()=>undefined,execute,
+  });
+  const controller=new AbortController();
+  const run=async function* ():AsyncGenerator<AgentEvent>{
+    void gateway.questionHandler()!("key",[{id:"q1",question:"City?",multiSelect:false,options:[]}],
+      controller.signal).catch(()=>undefined);
+    await started;
+    controller.abort();
+    if(stage==="on disconnect")throw new Error("CLI disconnected");
+    yield {type:"completed"};
+  };
+  const stream=run();
+  const events:AgentEvent[]=[];
+  try {
+    const drain=async()=>{
+      for await(const event of gateway.merge(()=>stream.next())){
+        events.push(event);
+        if(stage==="before execution" && event.type==="tool-round-prepared")running();
+      }
+    };
+    if(stage==="on disconnect")await expect(drain()).rejects.toThrow("CLI disconnected");
+    else await drain();
+    expect(events.map(e=>e.type)).toEqual(["tool-round-prepared","tool-started","tool-finished","messages",
+      ...(stage==="on disconnect"?[]:["completed"])]);
+    expect(execute).toHaveBeenCalledTimes(stage==="before execution"?0:1);
+    expect(events[2]).toMatchObject({message:{content:"The question was withdrawn."}});
+  }finally{release();gateway.close();}
 });
 
 const reviewedImage = {id:"3cd4024d-f89d-47da-ac52-ae99a33dfb53", name:"review.png",mimeType:"image/png",size:2};

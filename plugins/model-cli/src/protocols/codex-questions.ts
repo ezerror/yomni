@@ -59,7 +59,7 @@ async function formReply(params: Record<string, any>, key: string, ask: AskNativ
 export class CodexQuestions {
   private readonly pending = new Map<RpcId, AbortController>();
   private readonly seen = new Set<RpcId>();
-  private readonly tasks = new Set<Promise<void>>();
+  private closed = false;
 
   constructor(
     private readonly rpc: AgentRpc,
@@ -67,14 +67,26 @@ export class CodexQuestions {
     private readonly ask: AskNative | undefined,
   ) {}
 
+  /** Withdraw immediately, even when the consumer is paused on another
+   * tool. Remember a queued question's typed ID so it cannot reopen. */
+  receive(message: RpcMessage, thread: string, turn: string) {
+    const { id, method, params = {} } = message;
+    if (id !== undefined) return;
+    if (method === "connection/closed") return this.close();
+    if (!turn || params._meta?.isReplay || (params.turnId != null && params.turnId !== turn)) return;
+    if (method === "turn/completed" && params.turn?.id === turn && (!params.threadId || params.threadId === thread))
+      return this.close();
+    if (method === "serverRequest/resolved" && params.threadId === thread) {
+      this.seen.add(params.requestId);
+      this.pending.get(params.requestId)?.abort();
+    }
+  }
+
   handle(message: RpcMessage, thread: string, turn: string): boolean {
     const { id, method, params = {} } = message;
-    if (method === "serverRequest/resolved" && id === undefined) {
-      if (params.threadId === thread) this.pending.get(params.requestId)?.abort();
-      return true;
-    }
+    if (method === "serverRequest/resolved" && id === undefined) return true;
     if (id === undefined || (method !== userInput && method !== elicitation)) return false;
-    if (this.seen.has(id)) return true;
+    if (this.closed || this.signal.aborted || this.seen.has(id)) return true;
     this.seen.add(id);
     const controller = new AbortController();
     this.pending.set(id, controller);
@@ -96,21 +108,14 @@ export class CodexQuestions {
       else if (method === elicitation) this.rpc.reply(id, decline);
       else this.rpc.reject(id, "No answer was submitted. Ask the user directly.");
     };
-    const task = answer().finally(() => {
-      this.pending.delete(id);
-      this.tasks.delete(task);
-    });
-    this.tasks.add(task);
-    void task.catch(() => { if (!signal.aborted) this.rpc.close(); });
+    void answer().finally(() => this.pending.delete(id))
+      .catch(() => { if (!signal.aborted) this.rpc.close(); });
     return true;
   }
 
   close() {
+    this.closed = true;
     for (const pending of this.pending.values()) pending.abort();
-  }
-
-  async finish() {
-    this.close();
-    await Promise.all(this.tasks);
+    this.pending.clear();
   }
 }

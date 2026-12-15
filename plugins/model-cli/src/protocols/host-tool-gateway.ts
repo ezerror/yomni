@@ -58,6 +58,8 @@ export class HostToolGateway {
   private readonly context: ToolContext;
   private readonly receipts = new Map<string, Promise<CallToolResult>>();
   private pending = Promise.resolve<unknown>(undefined);
+  private finished = false;
+  private activeQuestion: { call: Promise<unknown>; controller: AbortController } | undefined;
   private readonly server = createServer((req, res) => {
     const expected = Buffer.from(`Bearer ${this.token}`);
     const provided = Buffer.from(req.headers.authorization ?? "");
@@ -128,10 +130,22 @@ export class HostToolGateway {
   async *merge(
     next: () => Promise<IteratorResult<AgentEvent>>,
   ): AsyncIterable<AgentEvent> {
+    // Drain any prepared question before propagating completion or failure.
+    // Awaiting it inside the consumer would block its own tool-finished row.
+    const finish = (publish: () => void) => {
+      this.finished = true;
+      const current = this.activeQuestion;
+      if (!current) return publish();
+      current.controller.abort();
+      void current.call.then(publish, error => this.events.fail(error));
+    };
     const advance = () => {
       void next().then(
-        (native) => this.events.push({ native }),
-        (error: Error) => this.events.fail(error),
+        (native) => {
+          if (native.done || native.value.type === "completed") finish(() => this.events.push({ native }));
+          else this.events.push({ native });
+        },
+        (error: Error) => finish(() => this.events.fail(error)),
       );
     };
     advance();
@@ -221,7 +235,17 @@ export class HostToolGateway {
     const receipt = this.receipts.get(key);
     if (receipt) return receipt;
     // Commit one tool round at a time, even when the CLI sends parallel calls.
-    const result = this.pending.then(() => this.call(name, input, signal));
+    const result = this.pending.then(() => {
+      if (source !== "native") return this.call(name, input, signal);
+      if (this.finished) return errorResult("The question was withdrawn.");
+      const controller = new AbortController();
+      const active = signal ? AbortSignal.any([signal, controller.signal]) : controller.signal;
+      const call = this.call(name, input, active);
+      this.activeQuestion = {call,controller};
+      return call.finally(() => {
+        if (this.activeQuestion?.call === call) this.activeQuestion = undefined;
+      });
+    });
     this.pending = result.catch(() => undefined);
     this.receipts.set(key, result);
     return result;
@@ -278,12 +302,19 @@ export class HostToolGateway {
     await this.checkpoint({ type: "tool-started", call });
     let content: string;
     let failed = false;
+    const questionSignal = signal && AbortSignal.any([signal, this.context.signal]);
+    let withdrawn: (() => void) | undefined;
     try {
-      content = await this.executor.execute(
+      questionSignal?.throwIfAborted();
+      const cancellation = questionSignal && new Promise<never>((_, reject) => {
+        withdrawn = () => reject(questionSignal.reason);
+        questionSignal.addEventListener("abort", withdrawn, { once:true });
+      });
+      const result = this.executor.execute(
         call,
         {
           ...this.context,
-          ...(signal && { signal: AbortSignal.any([signal, this.context.signal]) }),
+          ...(questionSignal && { signal: questionSignal }),
           ...(this.request.reportToolProgress
             ? {
                 reportProgress: (value) =>
@@ -294,10 +325,14 @@ export class HostToolGateway {
         undefined,
         this.maxResultTokens,
       );
+      content = await (cancellation ? Promise.race([result,cancellation]) : result);
+      questionSignal?.throwIfAborted();
     } catch {
       this.context.signal.throwIfAborted();
       content = signal?.aborted ? "The question was withdrawn." : "The host tool could not complete.";
       failed = true;
+    } finally {
+      if (withdrawn) questionSignal?.removeEventListener("abort",withdrawn);
     }
     const result: ChatMessage = {
       ...message(),

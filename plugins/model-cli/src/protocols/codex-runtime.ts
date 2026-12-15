@@ -112,6 +112,7 @@ export class CodexRuntime implements AgentRuntime {
         (held,size) => route(held,size,true), () => wake?.())) return;
       const frame = turnId ? children.receive(message, threadId, turnId, recovering) : { message };
       if (!frame || (!frame.child && !approvals.receive(message, threadId, turnId))) return;
+      if (!frame.child) questions.receive(message,threadId,turnId);
       queue.push(frame, bytes);
       wake?.();
     };
@@ -448,7 +449,7 @@ export class CodexRuntime implements AgentRuntime {
           message.method === "turn/completed" &&
           params.turn?.id === turnId
         ) {
-          await questions.finish();
+          questions.close();
           request.signal.throwIfAborted();
           if (params.turn.status === "failed") checkQuota(params.turn);
           if (params.turn.status !== "completed")

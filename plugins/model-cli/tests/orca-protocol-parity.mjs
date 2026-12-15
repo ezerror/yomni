@@ -415,7 +415,7 @@ async function run(target, temp, suites = reference) {
         const entry = pkg.exports?.["." + (workspace[2] ?? "")]?.["orca-source"];
         if (entry) return canonical(resolve(dir,entry));
       }
-      if ((["smol-toml","zod","diff"].includes(id) || /^(?:@noble\/hashes|stream-json|stream-chain)\//.test(id)) &&
+      if ((["smol-toml","zod","diff","jsonc-parser"].includes(id) || /^(?:@noble\/hashes|stream-json|stream-chain)\//.test(id)) &&
           importer && canonical(importer).startsWith(root + "/"))
         return orcaRequire.resolve(id);
       // Orca assertion helpers stay on Zod 4 on both runs. Yomni's

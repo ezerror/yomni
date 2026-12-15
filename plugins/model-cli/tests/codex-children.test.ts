@@ -5,6 +5,7 @@ import type { AgentRpc, RpcMessage } from "../src/transport/stdio-rpc";
 import { CodexRuntime } from "../src/protocols/codex-runtime";
 import { CodexThreadOwners } from "../src/codex-thread-ownership";
 import { systemCodexHome } from "../src/native-session-home";
+import type { AskNative } from "../src/protocols/native-questions";
 
 const item = (type:string, fields:object, threadId="main", turnId="p") => ({
   method:"item/started",params:{threadId,turnId,item:{type,id:"announcement",...fields}},
@@ -22,7 +23,7 @@ const answer = (threadId="child",turnId="h",text="child result") => ({
 const parentEnd=turn("main","p","completed");
 
 function run(early:RpcMessage[]=[],options:{hold?:boolean;history?:number;decline?:boolean;locked?:boolean;
-  onResume?:RpcMessage[];read?:(params:unknown)=>Promise<unknown>}={}) {
+  onResume?:RpcMessage[];read?:(params:unknown)=>Promise<unknown>;ask?:AskNative}={}) {
   const controller = new AbortController();
   const saved: ThreadBinding[] = [];
   const events: AgentEvent[] = [];
@@ -53,7 +54,7 @@ function run(early:RpcMessage[]=[],options:{hold?:boolean;history?:number;declin
     },
   };
   const runtime=new CodexRuntime({
-    connect:async()=>rpc,approve:hostApproval,ask,codexThreads:owners,
+    connect:async()=>rpc,approve:hostApproval,ask:options.ask??ask,codexThreads:owners,
     load:async()=>options.history?{threadId:"main",lastMessageId:"first",requireSameThread:true}:undefined,
     save:async(_,b)=>{saved.push(b);if(b.pendingTurnId)ready();},
   },{profileId:"test",model:"m",reasoningEffort:"none"});
@@ -239,6 +240,116 @@ it.each(["unknown","another parent","wrong id","another owner","unavailable"])(
     expect(f.interrupts).toHaveLength(0);
   },
 );
+
+const question=(threadId="main",turnId="p",id:string|number=0)=>({
+  method:"item/tool/requestUserInput",id,params:{threadId,turnId,itemId:"ask",
+    questions:[{id:"region",question:"Where?",options:[{label:"Local"}]}]},
+});
+const resolved=(threadId="main",turnId="p",requestId:string|number=0)=>({
+  method:"serverRequest/resolved",params:{threadId,turnId,requestId},
+});
+
+it.each(["parent","child","restored"])("never opens an already withdrawn %s question",async kind=>{
+  const child=kind!=="parent";
+  const thread=child?"child":"main",id=child?"h":"p";
+  const f=run([...(kind==="child"?[spawn()]:[]),...(child?[turn()]:[]),
+    question(thread,id),resolved(thread,id),question(thread,id)],
+    kind==="restored"?{history:1,read:async()=>metadata()}:{});
+  await f.started;
+  await new Promise<void>(resolve=>setImmediate(resolve));
+  if(child)f.send(turn("child","h","completed"));
+  f.send(parentEnd);
+  expect(await f.result).toBe("ok");
+  expect(f.ask).not.toHaveBeenCalled();
+  expect(f.reply).not.toHaveBeenCalled();
+  expect(f.reject).not.toHaveBeenCalled();
+});
+
+it.each(["parent","child"])("ignores another turn or typed ID withdrawing a live %s question",async kind=>{
+  let release!:()=>void;
+  let signal:AbortSignal|undefined;
+  const child=kind==="child",thread=child?"child":"main",id=child?"h":"p";
+  const f=run([...(child?[spawn(),turn()]:[]),question(thread,id)],{
+    ask:async(_key,_questions,cancel)=>{
+      signal=cancel;
+      await new Promise<void>(done=>{release=done;});
+      return {kind:"answers",answers:[{questionId:"q1",optionIds:["o1"]}]};
+    },
+  });
+  await f.started;
+  await vi.waitFor(()=>expect(signal).toBeDefined());
+  f.send(resolved(thread,"previous"),resolved(thread,id,"0"),resolved("unknown",id));
+  await new Promise<void>(done=>setImmediate(done));
+  const cancelled=signal?.aborted;
+  release();
+  await new Promise<void>(done=>setImmediate(done));
+  if(child)f.send(turn("child","h","completed"));
+  f.send(parentEnd);
+  expect(await f.result).toBe("ok");
+  expect(cancelled).toBe(false);
+  expect(f.reply).toHaveBeenCalledOnce();
+});
+
+it("retires a pending question when completed even if the presentation ignores cancellation",async()=>{
+  let release!:()=>void;
+  let signal:AbortSignal|undefined;
+  const f=run([question()],{ask:async(_key,_questions,cancel)=>{
+    signal=cancel;
+    await new Promise<void>(done=>{release=done;});
+    return {kind:"answers",answers:[{questionId:"q1",optionIds:["o1"]}]};
+  }});
+  await f.started;
+  await vi.waitFor(()=>expect(signal).toBeDefined());
+  f.send(parentEnd);
+  await new Promise<void>(done=>setImmediate(done));
+  const saved=f.saved.at(-1)?.lastTurnId;
+  release();
+  expect(await f.result).toBe("ok");
+  expect(saved).toBe("p");
+  expect(signal?.aborted).toBe(true);
+  expect(f.reply).not.toHaveBeenCalled();
+});
+
+it.each(["resolved","parent ended","child ended","disconnect"])(
+  "discards a queued Codex MCP form on %s without replying",async scenario=>{
+    const child=scenario==="child ended";
+    const form={method:"mcpServer/elicitation/request",id:0,params:{
+      threadId:child?"child":"main",turnId:child?"h":"p",mode:"form",serverName:"Test",message:"Pick",
+      requestedSchema:{type:"object",properties:{region:{type:"string",title:null,description:null,enum:["us","eu"]}},required:null},
+    }};
+    const closed={method:"connection/closed",params:{message:"disconnected"}};
+    const f=run([...(child?[spawn(),turn()]:[]),form,
+      child?turn("child","h","completed"):scenario==="disconnect"?closed:scenario==="resolved"?resolved():parentEnd]);
+    await f.started;
+    if(child||scenario==="resolved")f.send(parentEnd);
+    if(scenario==="disconnect")expect(await f.result).toContain("disconnected");
+    else expect(await f.result).toBe("ok");
+    expect(f.ask).not.toHaveBeenCalled();
+    expect(f.reply).not.toHaveBeenCalled();
+    expect(f.reject).not.toHaveBeenCalled();
+  },
+);
+
+it("closes a child question independently while another parent tool completes",async()=>{
+  let signal:AbortSignal|undefined;
+  let finish!:()=>void;
+  const f=run([spawn(),turn(),question("child","h")],{ask:async(_key,_questions,cancel)=>{
+    signal=cancel;
+    await new Promise<void>(resolve=>{finish=resolve;});
+    return {kind:"answers",answers:[{questionId:"q1",optionIds:["o1"]}]};
+  }});
+  await f.started;
+  await vi.waitFor(()=>expect(signal).toBeDefined());
+  f.send({...item("commandExecution",{id:"parallel",status:"completed"}),method:"item/completed"},parentEnd);
+  await vi.waitFor(()=>expect(f.saved.at(-1)?.lastTurnId).toBe("p"));
+  expect(signal?.aborted).toBe(false);
+  f.send(turn("child","h","completed"));
+  expect(await f.result).toBe("ok");
+  expect(signal?.aborted).toBe(true);
+  finish();
+  await new Promise<void>(done=>setImmediate(done));
+  expect(f.reply).not.toHaveBeenCalled();
+});
 
 it("isolates child questions, usage, failure and tool identities from the parent",async()=>{
   const f=run([spawn(),turn()]);
