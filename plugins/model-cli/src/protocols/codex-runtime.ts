@@ -12,6 +12,7 @@ import type { AgentRpc, RpcMessage } from "../transport/stdio-rpc";
 
 import { CodexTurnUsage, codexUsage } from "./usage";
 import { CodexTurnActivity } from "./codex-turn-activity";
+import { CodexQuestions } from "./codex-questions";
 import { recoverCodexInterruption } from "./codex-interruption";
 import { codexEditBase, codexReplacement, rewindCodexEdit, verifyCodexRetained } from "./codex-rewind";
 import { harnessTurnInput } from "./session-input";
@@ -52,6 +53,7 @@ export class CodexRuntime implements AgentRuntime {
     request.signal.throwIfAborted();
     await this.ports.imageTask?.progress?.("connecting", "", "");
     const rpc = await this.ports.connect(request.workspacePath, request);
+    const questions = new CodexQuestions(rpc, request.signal, this.ports.imageTask ? undefined : this.ports.ask);
     let wake: (() => void) | undefined;
     const queue: RpcMessage[] = [];
     const processedImages = new Set<string>();
@@ -111,6 +113,9 @@ export class CodexRuntime implements AgentRuntime {
       let { binding } = input;
       const approval = codexApproval(this.ports.approvalMode?.() ?? "ask", request.workspaceGuard);
       const threadParams = {
+        ...(this.ports.ask && !this.ports.imageTask && {
+          config: { features: { default_mode_request_user_input: true } },
+        }),
         ...(this.ports.imageTask ? { ephemeral: false } : {}),
         model: this.selection.model,
         cwd: physicalPath(request.workspacePath),
@@ -269,6 +274,7 @@ export class CodexRuntime implements AgentRuntime {
           continue;
         }
         if (params.turnId && params.turnId !== turnId) continue;
+        if (questions.handle(message, threadId, turnId)) continue;
         if (message.method === "error") {
           const detail = String(
             params.error?.message ?? "Codex CLI request failed",
@@ -361,6 +367,8 @@ export class CodexRuntime implements AgentRuntime {
           message.method === "turn/completed" &&
           params.turn?.id === turnId
         ) {
+          await questions.finish();
+          request.signal.throwIfAborted();
           if (params.turn.status !== "completed")
             throw this.requestError(
               String(params.turn.error?.message ?? `Codex turn ${params.turn.status}`),
@@ -384,6 +392,7 @@ export class CodexRuntime implements AgentRuntime {
       if (writerConflict(error)) throw writerBusy(threadId || "未知");
       throw error;
     } finally {
+      questions.close();
       request.signal.removeEventListener("abort", abort);
       if (interruption) await interruption;
       if (watchdog) clearTimeout(watchdog);

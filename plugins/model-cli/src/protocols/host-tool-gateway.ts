@@ -209,19 +209,19 @@ export class HostToolGateway {
   questionHandler(): AskNative | undefined {
     const name = "ask_user_question";
     if (!this.availableTools().some(tool => tool.id === name)) return;
-    return async (key, questions) => {
-      const result = await this.enqueue(key, name, toolQuestions(questions), "native");
+    return async (key, questions, signal) => {
+      const result = await this.enqueue(key, name, toolQuestions(questions), "native", signal);
       const first = result.content[0];
       return !result.isError && first?.type === "text" ? readAnswers(first.text) : null;
     };
   }
 
-  private enqueue(id: string | number, name: string, input: Record<string, unknown>, source = "mcp") {
+  private enqueue(id: string | number, name: string, input: Record<string, unknown>, source = "mcp", signal?: AbortSignal) {
     const key = JSON.stringify([source, id, name, input]);
     const receipt = this.receipts.get(key);
     if (receipt) return receipt;
     // Commit one tool round at a time, even when the CLI sends parallel calls.
-    const result = this.pending.then(() => this.call(name, input));
+    const result = this.pending.then(() => this.call(name, input, signal));
     this.pending = result.catch(() => undefined);
     this.receipts.set(key, result);
     return result;
@@ -245,7 +245,9 @@ export class HostToolGateway {
   private async call(
     name: string,
     input: Record<string, unknown>,
+    signal?: AbortSignal,
   ): Promise<CallToolResult> {
+    signal?.throwIfAborted();
     const tool = this.availableTools().find(({ id }) => id === name);
     if (!tool)
       return errorResult(
@@ -281,6 +283,7 @@ export class HostToolGateway {
         call,
         {
           ...this.context,
+          ...(signal && { signal: AbortSignal.any([signal, this.context.signal]) }),
           ...(this.request.reportToolProgress
             ? {
                 reportProgress: (value) =>
@@ -293,7 +296,7 @@ export class HostToolGateway {
       );
     } catch {
       this.context.signal.throwIfAborted();
-      content = "The host tool could not complete.";
+      content = signal?.aborted ? "The question was withdrawn." : "The host tool could not complete.";
       failed = true;
     }
     const result: ChatMessage = {

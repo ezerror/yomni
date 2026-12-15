@@ -19,7 +19,7 @@ for (const adapter of ["claude", "codex"] as const) {
     "send", "stop-edit", "stop-continue", "complete-edit", "prior-stop-edit", "prior-complete-edit",
     ...(adapter === "codex" ? [
       "lost-stop-edit", "prior-lost-complete-edit", "prior-compressed-complete-edit", "prior-compressed-stop-edit",
-      "prior-fork-complete-edit", "prior-fork-stop-edit",
+      "prior-fork-complete-edit", "prior-fork-stop-edit", "native-question", "native-question-cancel", "native-question-stop-edit",
     ] as const
       : ["prior-missing-edit", "auth-error", "rate-limit", "prior-rate-limit"] as const),
   ] as const;
@@ -27,6 +27,13 @@ for (const adapter of ["claude", "codex"] as const) {
     `real ${adapter} with isolated credentials and local API (%s)`,
     async (scenario) => {
       const edit = scenario.endsWith("-edit");
+      const question = scenario.startsWith("native-question");
+      const ask = vi.fn(async () => {
+        if (scenario === "native-question-stop-edit") stop.abort();
+        if (scenario !== "native-question") return null;
+        return { kind: "answers" as const, answers: [{ questionId: "q1", optionIds: ["o2"] }] };
+      });
+      let offeredQuestion = false;
       const interruptedFirst = scenario.includes("stop-");
       const prior = scenario.startsWith("prior-");
       const rejected = scenario === "auth-error" || scenario.endsWith("rate-limit");
@@ -75,7 +82,7 @@ for (const adapter of ["claude", "codex"] as const) {
           } }));
           return;
         }
-        if (interruptedFirst && inputs.length === (prior ? 2 : 1)) {
+        if (!question && interruptedFirst && inputs.length === (prior ? 2 : 1)) {
           // Hold the response until the runtime interrupts the active turn.
           stop.abort();
           return;
@@ -104,6 +111,24 @@ for (const adapter of ["claude", "codex"] as const) {
           ],
         };
         res.writeHead(200, { "content-type": "text/event-stream" });
+        if (question && inputs.length === 1) {
+          const namespace = (body.tools ?? []).find((tool: {name?:string}) => tool.name === "message_user");
+          offeredQuestion = (namespace?.tools ?? body.tools ?? []).some((tool: {name?:string}) => tool.name === "request_user_input");
+          const call = {
+            type: "function_call", id: "fc_question", call_id: "call_question", name: "request_user_input",
+            ...(namespace && { namespace: "message_user" }),
+            arguments: JSON.stringify({ questions: [{ id: "destination", header: "Region", question: "Select region",
+              options: [{label:"Local",description:"Nearby"},{label:"Remote",description:"Far away"}] }] }),
+          };
+          for (const event of [
+            { type:"response.created", response:{ id:"question",status:"in_progress",output:[] } },
+            { type:"response.output_item.added", output_index:0, item:{...call, arguments:""} },
+            { type:"response.output_item.done", output_index:0, item:call },
+            { type:"response.completed",response:{ id:"question",status:"completed",output:[call] } },
+          ]) res.write(`event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`);
+          res.end();
+          return;
+        }
         const events =
           adapter === "codex"
             ? [
@@ -206,6 +231,7 @@ for (const adapter of ["claude", "codex"] as const) {
             selection: { profileId: "api", model, reasoningEffort: "default" },
           },
           "test-endpoint",
+          undefined, false, false, undefined, question ? ask : undefined,
         );
         const original = {
           id: "original", role: "user" as const,
@@ -352,6 +378,28 @@ for (const adapter of ["claude", "codex"] as const) {
           }
         } else events = await submit();
         expect(events.at(-1)?.type).toBe("completed");
+        if (question) {
+          expect(offeredQuestion).toBe(true);
+          expect(ask).toHaveBeenCalledOnce();
+          expect(inputs).toHaveLength(2);
+          if (interruptedFirst) {
+            expect(inputs[1]).not.toContain("call_question");
+          } else {
+            const result = JSON.parse(inputs[1]!).find((row: {call_id:string;type:string}) =>
+              row.call_id === "call_question" && row.type === "function_call_output");
+            expect(JSON.parse(result.output)).toEqual({
+              answers: scenario === "native-question" ? { destination: { answers: ["Remote"] } } : {},
+            });
+            const initial = saved.mock.calls.at(-1)![2].threadId;
+            for await (const _event of runtime.run({
+              ...next, runId:"follow" as RunId, messages:[...next.messages, {...original,id:"two",content:"continue"}],
+            })) { /* Verify a fresh app-server resumes without asking twice. */ }
+            expect(saved.mock.calls.at(-1)![2].threadId).toBe(initial);
+            expect(ask).toHaveBeenCalledOnce();
+            expect(inputs).toHaveLength(3);
+            expect(inputs[2]).toContain("continue");
+          }
+        }
         if (interruptedFirst || edit) {
           expect(inputs).toHaveLength(prior ? 3 : 2);
           expect(inputs.at(-1)).toContain("Test the native API route");

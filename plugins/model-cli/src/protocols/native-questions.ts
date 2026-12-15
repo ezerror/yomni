@@ -13,7 +13,7 @@ export interface NativeAnswers {
   kind: "answers";
   answers: { questionId: string; optionIds: string[]; other?: string }[];
 }
-export type AskNative = (key: string, questions: readonly Question[]) => Promise<NativeAnswers | null>;
+export type AskNative = (key: string, questions: readonly Question[], signal?: AbortSignal) => Promise<NativeAnswers | null>;
 
 const toolResponse = z.object({
   answered: z.literal(true), cancelled: z.literal(false),
@@ -109,13 +109,13 @@ export async function claudeQuestionReply(
 const choice = z.object({ const: z.string(), title: z.string().optional(), description: z.string().optional() });
 const values = z.array(z.string()).min(1);
 const property = z.object({
-  type: z.enum(["string", "boolean", "array"]), title: z.string().optional(), description: z.string().optional(),
-  enum: values.optional(), oneOf: z.array(choice).min(1).optional(), format: z.string().optional(),
+  type: z.enum(["string", "boolean", "array"]), title: z.string().nullish(), description: z.string().nullish(),
+  enum: values.optional(), oneOf: z.array(choice).min(1).optional(), format: z.string().nullish(),
   items: z.object({ enum: values.optional(), anyOf: z.array(choice).min(1).optional() }).optional(),
 });
 const acpForm = z.object({
   mode: z.literal("form"), message: z.string(),
-  requestedSchema: z.object({ properties: z.record(z.string(), property), required: z.array(z.string()).optional() }),
+  requestedSchema: z.object({ properties: z.record(z.string(), property), required: z.array(z.string()).nullish() }),
 });
 
 export function acpFormElicitationPresentation(params: unknown) {

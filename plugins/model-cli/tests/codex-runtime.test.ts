@@ -7,6 +7,7 @@ import {
 import type { AgentRpc, RpcMessage } from "../src/transport/stdio-rpc";
 import { codexTool } from "../src/protocols/tool-events";
 import { harnessTurnInput } from "../src/protocols/session-input";
+import type { AskNative } from "../src/protocols/native-questions";
 
 it("only reports measurements supplied with a finished command", () => {
   const command = { id: "shell", type: "commandExecution", command: "exit 7" };
@@ -260,6 +261,106 @@ async function collect(runtime: CodexRuntime, input = request) {
   for await (const event of runtime.run(input)) events.push(event);
   return events;
 }
+
+const choice = { id:"region", header:"Region", question:"Where?", options:[{label:"Local"},{label:"Remote"}] };
+function questionFixture(ask: AskNative | undefined, params: Record<string, unknown>, method = "item/tool/requestUserInput") {
+  const rpc = new FixtureRpc();
+  rpc.mode = "wait";
+  const approve = vi.fn(async () => true);
+  const rejected = vi.fn(() => rpc.complete());
+  rpc.reject = rejected;
+  const runtime = new CodexRuntime({
+    connect: async () => rpc, approve, save: async () => {}, load: async () => undefined,
+    ...(ask && { ask }),
+  }, selection);
+  const event = {
+    method, id: 0, params: { threadId:"thread-1", turnId:"turn-1", itemId:"tool-1", ...params },
+  };
+  const fire = async () => {
+    await vi.waitFor(() => expect(rpc.calls.at(-1)?.method).toBe("turn/start"));
+    rpc.emit(event);
+  };
+  return { runtime, rpc, approve, rejected, event, fire };
+}
+
+it("returns one grouped Codex reply with the original keys, including arbitrary text and custom choices", async () => {
+  const ask = vi.fn(async () => ({ kind:"answers" as const, answers:[
+    {questionId:"q2",optionIds:[],other:"typed"}, {questionId:"q1",optionIds:["o2"]},
+    {questionId:"q3",optionIds:[],other:"custom"},
+  ] }));
+  const f = questionFixture(ask, { questions:[choice, {id:"notes",header:"Notes",options:null},
+    {...choice,id:"alternate",isOther:true}] });
+  const done = collect(f.runtime);
+  await f.fire();
+  f.rpc.emit(f.event);
+  await done;
+  expect(f.approve).not.toHaveBeenCalled();
+  expect(ask).toHaveBeenCalledOnce();
+  expect(f.rpc.replies).toEqual([{id:0,result:{answers:{
+    region:{answers:["Remote"]},notes:{answers:["typed"]},alternate:{answers:["custom"]},
+  }}}]);
+});
+
+it.each(["secret","duplicate","unavailable","cancel","wrong-option","partial"])(
+  "does not submit an unusable Codex response (%s)", async scenario => {
+    const ask = vi.fn(async () => scenario === "cancel" ? null : {
+      kind:"answers" as const,answers:[{questionId:"q1",optionIds:["unknown"]}],
+    });
+    const questions = [{...choice,isSecret:scenario === "secret"}];
+    if (scenario === "duplicate" || scenario === "partial")
+      questions.push({...questions[0]!,id:scenario === "duplicate" ? "region" : "more"});
+    const f = questionFixture(scenario === "unavailable" ? undefined : ask, {questions});
+    const done = collect(f.runtime);
+    await f.fire();
+    await done;
+    expect(f.approve).not.toHaveBeenCalled();
+    expect(ask).toHaveBeenCalledTimes(["secret","duplicate","unavailable"].includes(scenario) ? 0 : 1);
+    expect(f.rpc.replies).toEqual([]);
+    expect(f.rejected).toHaveBeenCalledOnce();
+  });
+
+it.each(["resolved","completed"])("keeps streaming while a Codex question is pending and retires it on %s", async scenario => {
+  let signal: AbortSignal | undefined;
+  let finish!: () => void;
+  const f = questionFixture(async (_key, _questions, cancel) => {
+    signal = cancel;
+    await new Promise<void>(resolve => { finish = resolve; cancel?.addEventListener("abort", () => resolve()); });
+    return {kind:"answers",answers:[{questionId:"q1",optionIds:["o1"]}]};
+  }, {questions:[choice],isBlocking:false});
+  const events = f.runtime.run({...request,signal:AbortSignal.timeout(2500)})[Symbol.asyncIterator]();
+  const first = events.next();
+  await f.fire();
+  f.rpc.emit({method:"item/agentMessage/delta",params:{threadId:"thread-1",delta:"still working"}});
+  expect((await first).value).toMatchObject({type:"text-delta",text:"still working"});
+  expect(signal?.aborted).toBe(false);
+  const next = events.next();
+  if (scenario === "resolved") {
+    f.rpc.emit({method:"serverRequest/resolved",params:{threadId:"thread-1",requestId:0}});
+    await vi.waitFor(() => expect(signal?.aborted).toBe(true));
+  }
+  f.rpc.complete();
+  await next;
+  while (!(await events.next()).done) { /* drain */ }
+  expect(signal?.aborted).toBe(true);
+  finish();
+  expect(f.rpc.replies).toEqual([]);
+  expect(f.rejected).not.toHaveBeenCalled();
+});
+
+it.each(["form","approval","url"])("keeps Codex MCP forms separate from other requests (%s)", async scenario => {
+  const ask = vi.fn(async () => ({kind:"answers" as const, answers:[{questionId:"q1",optionIds:["o2"]}]}));
+  const f = questionFixture(ask, {
+    serverName:"Test server",message:"Pick",mode:scenario === "url" ? "url" : "form",
+    requestedSchema:{type:"object",properties:{region:{type:"string",title:null,description:null,enum:["us","eu"]}},required:null},
+    ...(scenario === "approval" && {_meta:{codex_approval_kind:"mcp_tool_call"}}),
+  }, "mcpServer/elicitation/request");
+  const done = collect(f.runtime);
+  await f.fire();
+  await done;
+  expect(ask).toHaveBeenCalledTimes(scenario === "form" ? 1 : 0);
+  expect(f.rpc.replies).toMatchObject([{id:0,result:scenario === "form"
+    ? {action:"accept",content:{region:"eu"}} : {action:"decline"}}]);
+});
 
 const priorTurn = {
   id: "stopped-turn",
