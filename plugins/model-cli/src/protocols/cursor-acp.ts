@@ -5,6 +5,7 @@ import { acpModels, acpReasoningOptions, type AcpSession } from "./acp-session";
 import type { AcpDialect } from "./acp-runtime";
 import type { AcpToolFormat } from "./acp-tool-format";
 import { checkedAnswers, type NativeAnswers } from "./native-questions";
+import { withCursorOpeningRule } from "./cursor-opening-rule";
 
 export function cursorConfigDir() {
   const dir = process.env.CURSOR_CONFIG_DIR?.trim();
@@ -86,6 +87,7 @@ export function cursorSelection(session:AcpSession, requested:string, effort?:st
 }
 
 export const cursorExtensions: NonNullable<AcpDialect["extensions"]> = {
+  aroundOpen:withCursorOpeningRule,
   nativeRoot:cursorConfigDir,
   clientMeta:{parameterizedModelPicker:true},
   selection:cursorSelection,

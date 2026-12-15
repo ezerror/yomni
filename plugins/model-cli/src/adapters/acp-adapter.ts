@@ -20,6 +20,7 @@ import {
   type AcpSession,
 } from "../protocols/acp-session";
 import { AcpRuntime, type AcpDialect } from "../protocols/acp-runtime";
+import { executionModeInstructions } from "../execution-instructions";
 
 export interface AcpDefinition extends AcpDialect {
   id: string;
@@ -45,7 +46,8 @@ export class AcpAdapter implements ConnectionAdapter {
       executable: string,
       args: readonly string[],
       env?: NodeJS.ProcessEnv,
-    ): AgentRpc => new AcpStdioRpc(executable, args, undefined, env),
+      cwd?: string,
+    ): AgentRpc => new AcpStdioRpc(executable, args, cwd, env),
   ) {
     const { toolFormat: _format, activity: _activity, sessionInOtherFolder: _folder,
       extensions: _extensions, env: _env, resolveLaunch: _resolve, inspectModels: _inspect, manualCatalog, ...descriptor } = definition;
@@ -76,6 +78,7 @@ export class AcpAdapter implements ConnectionAdapter {
         ? (connection.launchArgs ?? [])
         : args,
       this.definition.env,
+      cwd,
     );
   }
   async inspect(connection: AgentConnection, workspace?: string, purpose?: "model-options"): Promise<ConnectionInspection> {
@@ -133,6 +136,7 @@ export class AcpAdapter implements ConnectionAdapter {
     } finally {
       unsubscribe();
       rpc.close();
+      await rpc.waitForExit?.();
     }
   }
   runtime(
@@ -151,6 +155,7 @@ export class AcpAdapter implements ConnectionAdapter {
       ports,
       input.selection,
       this.definition,
+        executionModeInstructions(input.executionMode),
     );
   }
 }

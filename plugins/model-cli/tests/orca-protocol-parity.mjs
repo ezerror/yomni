@@ -38,6 +38,11 @@ const local = canonical(fileURLToPath(new URL("../src/transport/acp/", import.me
 const protocol = name => canonical(fileURLToPath(new URL("../src/protocols/" + name + ".ts", import.meta.url)));
 const reference = [
   {
+    test: "src/main/acp/session/start/acp-structured-handshake-session-open.test.ts",
+    imports: ["../../../cursor/cursor-acp-launch-spec","../../launch/acp-instructions","./acp-structured-handshake"],
+    target: canonical(fileURLToPath(new URL("./orca-cursor-opening.mjs", import.meta.url))),
+  },
+  {
     test: "src/main/acp/timeline/acp-child-sessions.test.ts",
     imports: ["../acp-dialects/opencode-dialect","./acp-timeline-translator"],
     target: canonical(fileURLToPath(new URL("./orca-opencode-children.mjs", import.meta.url))),
@@ -440,6 +445,8 @@ async function run(target, temp, suites = reference) {
     name: "compare-cli-protocols",
     enforce: "pre",
     async resolveId(id, importer) {
+      if (id === "proper-lockfile" && importer && canonical(importer).startsWith(root + "/"))
+        return fileURLToPath(import.meta.resolve(id));
       const workspace = /^@orca\/([a-z0-9-]+)(\/[a-z0-9/-]+)?$/.exec(id);
       if (workspace && importer && canonical(importer).startsWith(root + "/")) {
         const dir = root + "/src/packages/" + workspace[1];
@@ -513,7 +520,7 @@ async function run(target, temp, suites = reference) {
   assert.equal(result.testResults.length, suites.length);
   if (target === "yomni") {
     for (const module of ["transcript-range", "transcript-lines", "session-history", "session-history-service", "cursor-history",
-      "protocols/droid-activity","protocols/opencode-children"])
+      "protocols/droid-activity","protocols/opencode-children","protocols/acp-runtime","protocols/cursor-opening-rule"])
       assert(transformed.has(canonical(fileURLToPath(new URL("../src/" + module + ".ts", import.meta.url)))));
   }
   assert.equal(result.numTotalTests, names.length);

@@ -7,6 +7,7 @@ import { AcpJsonRpcPeer } from "./acp/acp-json-rpc-peer";
 /** Connect the ACP stream to the model CLI's event and approval interface. */
 export class AcpStdioRpc implements AgentRpc {
   private readonly peer: AcpJsonRpcPeer;
+  private readonly exited: Promise<void>;
   private readonly replies = new Map<
     RpcId,
     { resolve(result: unknown): void; reject(error: Error): void }
@@ -16,6 +17,7 @@ export class AcpStdioRpc implements AgentRpc {
 
   constructor(executable: string, args: readonly string[], cwd?: string, env?: NodeJS.ProcessEnv) {
     const child = spawnCli(executable, args, { ...(cwd !== undefined && { cwd }), ...(env && { env }) });
+    this.exited = new Promise(resolve => child.once("close", () => resolve()));
     this.peer = new AcpJsonRpcPeer(child.stdout, child.stdin, {
       onRequest: (method, params, { id, signal }) => {
         if (!this.listeners.size)
@@ -93,6 +95,20 @@ export class AcpStdioRpc implements AgentRpc {
 
   close() {
     this.peer.close();
+  }
+
+  // On Windows the CLI owns its working directory until the process exits.
+  // Register before the peer starts so an early exit cannot be missed.
+  async waitForExit() {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await Promise.race([
+        this.exited,
+        new Promise<void>(resolve => { timer = setTimeout(resolve, 3000); }),
+      ]);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
   }
 
   private publish(message: RpcMessage, params?: unknown) {

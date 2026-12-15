@@ -101,6 +101,12 @@ export interface AcpActivityProvider {
 export interface AcpDialect {
   name?: string;
   extensions?: {
+    aroundOpen?(scope: {
+      cwd: string;
+      instructions: string | undefined;
+      signal: AbortSignal;
+      cleanupFailed(): void;
+    }, open: () => Promise<AcpSession>): Promise<AcpSession>;
     clientMeta?: Record<string, boolean>;
     nativeRoot?(): string;
     permissionModes?: Record<import("@yomni/contracts").ApprovalMode, string>;
@@ -135,6 +141,7 @@ export class AcpRuntime implements AgentRuntime {
     private readonly ports: RuntimePorts,
     private readonly selection: StartRunInput["selection"],
     private readonly dialect: AcpDialect = {},
+    private readonly instructions?: string,
   ) {}
   async *run(request: ModelRequest): AsyncIterable<AgentEvent> {
     request.signal.throwIfAborted();
@@ -142,6 +149,7 @@ export class AcpRuntime implements AgentRuntime {
     const rpc = opening instanceof Promise ? await opening : opening;
     if (request.signal.aborted) {
       rpc.close();
+      await rpc.waitForExit?.();
       request.signal.throwIfAborted();
     }
     const queue = new EventQueue<RpcMessage>();
@@ -213,6 +221,19 @@ export class AcpRuntime implements AgentRuntime {
       const cwd = physicalPath(workspace)!;
       const servers = (await this.ports.mcpServers?.(request)) ?? [];
       const params = { cwd, mcpServers: acpMcpServers(handshake, servers, cwd) };
+      const open = (method: string, input: typeof params & {sessionId?: string}) => {
+        const start = () => {
+          request.signal.throwIfAborted();
+          return rpc.request<AcpSession>(method, input);
+        };
+        if (!extensions?.aroundOpen || !request.workspacePath || isRemotePath(workspace)) return start();
+        return extensions.aroundOpen({
+          cwd:input.cwd, instructions:this.instructions, signal:request.signal,
+          cleanupFailed: () => this.ports.diagnostic?.({
+            level:"warn", operation:"cli.acp.open-cleanup", code:"STORAGE_FAILED",
+          },request.sessionId),
+        },start);
+      };
       request.signal.throwIfAborted();
       let session: AcpSession;
       if (binding) {
@@ -221,7 +242,7 @@ export class AcpRuntime implements AgentRuntime {
         const method = capabilities?.resume ? "session/resume" : "session/load";
         let resumed: AcpSession;
         try {
-          resumed = await rpc.request<AcpSession>(method, { ...params, sessionId });
+          resumed = await open(method, { ...params, sessionId });
         } catch (error) {
           request.signal.throwIfAborted();
           if (!capabilities?.list || typeof capabilities.list !== "object" ||
@@ -233,7 +254,7 @@ export class AcpRuntime implements AgentRuntime {
           configurations = new AcpOptionUpdates();
           titles.clear();
           request.signal.throwIfAborted();
-          resumed = await rpc.request<AcpSession>(method, {
+          resumed = await open(method, {
             sessionId, cwd: movedTo, mcpServers: acpMcpServers(handshake, servers, movedTo),
           });
         }
@@ -242,7 +263,7 @@ export class AcpRuntime implements AgentRuntime {
         // A saved menu does not prove the current process restored its values.
         session = { ...resumed, sessionId };
       } else {
-        session = await rpc.request<AcpSession>("session/new", params);
+        session = await open("session/new", params);
         sessionId = session.sessionId;
       }
       if (!sessionId) throw new Error("ACP did not return a session ID");
@@ -551,6 +572,7 @@ export class AcpRuntime implements AgentRuntime {
       } finally {
         if (timer) clearTimeout(timer);
         rpc.close();
+        await rpc.waitForExit?.();
       }
     }
   }
