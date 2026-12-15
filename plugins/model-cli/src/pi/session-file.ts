@@ -1,7 +1,8 @@
 import { createHash, randomUUID } from "node:crypto";
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { readFile, rename, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
+import { writeAtomicText } from "../atomic-file";
 
 export interface PiChatBinding {
   file: string;
@@ -12,6 +13,7 @@ export interface PiChatBinding {
   /** Content identity of the confirmed native branch, independent of its file path. */
   branchHash?: string;
   inputKey?: string;
+  receiptId?: string;
   adopted?: true;
 }
 
@@ -28,10 +30,7 @@ export async function readPiChatBinding(directory: string): Promise<PiChatBindin
 }
 
 export async function savePiChatBinding(directory: string, binding: PiChatBinding) {
-  const target = join(directory, "yomni-state.json");
-  const temporary = target + ".tmp";
-  await writeFile(temporary, JSON.stringify(binding), { mode: 0o600 });
-  await rename(temporary, target);
+  await writeAtomicText(join(directory, "yomni-state.json"), JSON.stringify(binding), 0o600);
 }
 
 interface PiEntry {

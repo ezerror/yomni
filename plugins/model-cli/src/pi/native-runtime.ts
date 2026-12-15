@@ -3,9 +3,7 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import {
   mkdir,
   mkdtemp,
-  readFile,
   writeFile,
-  rename,
   rm,
 } from "node:fs/promises";
 import { join, resolve, dirname } from "node:path";
@@ -35,6 +33,7 @@ import {
 } from "./model-bridge";
 import type { PiPackageStore } from "./package-store";
 import { PiSessionFile, piConversationDirectory, readPiChatBinding, savePiChatBinding } from "./session-file";
+import { piTurnReceipt } from "./turn-receipt";
 
 import { toolResultImages } from "../protocols/tool-result-images";
 
@@ -100,7 +99,6 @@ export class NativePiRuntime implements AgentRuntime {
     const runRoot = join(options.storage, "run-tmp");
     await mkdir(runRoot, { recursive: true });
     const runHome = await mkdtemp(join(runRoot, "pi-"));
-    const pendingPath = join(sessionDir, "yomni-pending.json");
     const token = randomBytes(32).toString("hex");
     let proc: NativePiProcess | undefined;
     const history = [...request.messages];
@@ -413,17 +411,12 @@ export class NativePiRuntime implements AgentRuntime {
         latest?.createdAt,
         historyKey(request.messages),
       ]);
-      let uncertain = false;
-      try {
-        const pending = JSON.parse(await readFile(pendingPath, "utf8"));
-        if (pending.inputKey === inputKey)
-          throw new Error(
-            "The previous Pi turn has an unconfirmed result. Inspect the session before repeating this input.",
-          );
-        uncertain = true;
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-      }
+      const delivery = await piTurnReceipt(sessionDir, previous);
+      const uncertain = delivery.uncertainInput !== undefined;
+      if (delivery.uncertainInput === inputKey)
+        throw new Error(
+          "The previous Pi turn has an unconfirmed result. Inspect the session before repeating this input.",
+        );
       if (previous?.inputKey === inputKey)
         throw new Error(
           "This input has already been delivered to the Pi session.",
@@ -685,10 +678,12 @@ export class NativePiRuntime implements AgentRuntime {
       );
       await proc.call({ type: "get_state" });
       await proc.call({ type: "set_auto_compaction", enabled: true });
-      await writeFile(pendingPath + ".tmp", JSON.stringify({ inputKey }), {
-        mode: 0o600,
-      });
-      await rename(pendingPath + ".tmp", pendingPath);
+      signal.throwIfAborted();
+      const receipt = await delivery.begin(inputKey);
+      if (signal.aborted) {
+        await receipt.finish(true);
+        signal.throwIfAborted();
+      }
       let input = latest ?? {
         id: randomUUID(),
         role: "user" as const,
@@ -786,12 +781,18 @@ export class NativePiRuntime implements AgentRuntime {
           count: savedHistory.length,
           leaf: savedFile.leaf,
           branchHash: savedFile.branchHash(),
+          receiptId: receipt.receiptId,
           inputKey,
           cwd,
         };
         await savePiChatBinding(sessionDir, snapshot);
       }
-      await rm(pendingPath, { force: true });
+      try {
+        await receipt.finish();
+      } catch (error) {
+        if (!savedFile) throw error;
+        record({ operation: "cli.pi.receipt.cleanup", level: "warn", ...diagnosticError(error) });
+      }
       if (pendingFinal?.modelBlocks)
         await send({ type: "model-blocks", blocks: pendingFinal.modelBlocks });
       const stats = await proc.call({ type: "get_session_stats" });

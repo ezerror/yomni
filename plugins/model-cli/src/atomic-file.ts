@@ -16,11 +16,12 @@ export function isWindowsReplacementConflict(error: unknown) {
 export async function writeAtomicText(
   path: string,
   text: string,
+  mode?: number,
 ): Promise<void> {
   await mkdir(dirname(path), { recursive: true });
   const temporaryPath = `${path}.${randomUUID()}.tmp`;
   try {
-    await writeFile(temporaryPath, text, { encoding: "utf8", flag: "wx" });
+    await writeFile(temporaryPath, text, { encoding: "utf8", flag: "wx", mode });
     for (let attempt = 0; ; attempt++) {
       try {
         await rename(temporaryPath, path);

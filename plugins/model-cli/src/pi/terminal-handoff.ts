@@ -1,4 +1,4 @@
-import { access, mkdir, realpath } from "node:fs/promises";
+import { mkdir, realpath } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import type { PluginContext, ServiceCallContext } from "@yomni/contracts";
 import { terminalHandoffError } from "@yomni/contracts";
@@ -13,6 +13,7 @@ import { ConversationWorkspaceClient } from "@yomni/plugin-sdk/workspace-binding
 import { isRemotePath } from "@yomni/plugin-sdk/workspace-path";
 import { fromNative, historyKey } from "./native-messages";
 import type { PiPackageStore } from "./package-store";
+import { InvalidPiReceipt, piTurnReceipt } from "./turn-receipt";
 import {
   PiSessionFile,
   piConversationDirectory,
@@ -38,16 +39,14 @@ export async function preparePiHandoff(
     const directory = piConversationDirectory(storage, sessionId);
     if (!record || record.projectId !== projectId)
       throw terminalHandoffError("TERMINAL_SESSION", "The Pi conversation is unavailable. Reopen it and retry.");
-    const pending = await access(join(directory, "yomni-pending.json")).then(
-      () => true,
-      (error: NodeJS.ErrnoException) => {
-        if (error.code !== "ENOENT") throw error;
-        return false;
-      },
-    );
-    if (pending) throw terminalHandoffError("TERMINAL_PENDING", "Recover the interrupted Pi turn in Chat before switching.");
-    const history = historyKey(restoreRecordMessages(record.messages));
     let binding = await readPiChatBinding(directory);
+    const receipt = await piTurnReceipt(directory, binding).catch((error: unknown) => {
+      if (error instanceof InvalidPiReceipt) return undefined;
+      throw error;
+    });
+    if (!receipt || receipt.uncertainInput !== undefined)
+      throw terminalHandoffError("TERMINAL_PENDING", "Recover the interrupted Pi turn in Chat before switching.");
+    const history = historyKey(restoreRecordMessages(record.messages));
     if (!binding && !record.messages.length) {
       const service = host.services?.workspaceContext;
       if (!service) throw new Error("The Pi workspace is unavailable.");
