@@ -9,7 +9,7 @@ import {
   streamModelInference,
 } from "@yomni/model-transport";
 import { assertServiceCallPermissions, DiagnosticsClient } from "@yomni/plugin-sdk";
-import { AGENT_RUNTIME_CONTRACT, type AgentRunInvocation } from "@yomni/contracts";
+import { AGENT_RUNTIME_CONTRACT, diagnosticError, type AgentRunInvocation } from "@yomni/contracts";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash, randomUUID } from "node:crypto";
 import { readFile, realpath } from "node:fs/promises";
@@ -60,6 +60,8 @@ import { checkNativeHome, claudeHome, clineHome, grokHome, hermesHome, historyNa
 import { piHarnessId } from "./pi/identity";
 import { piStoragePath } from "./pi/storage";
 import { preparePiHistoryAdoption } from "./pi/history-adoption";
+import type { PiOwner } from "./pi/owner";
+import { catchUpPiHistory } from "./pi/terminal-handoff";
 import { piConversationDirectory, readPiChatBinding } from "./pi/session-file";
 import type { HistoryRecord } from "./session-history";
 import { readCursorHistory, type CursorOwner } from "./cursor-history";
@@ -107,7 +109,7 @@ export class ModelCliOwner {
   private discoveryTimer?: ReturnType<typeof setInterval>;
   private readonly discoveryListeners = new Set<(value: unknown) => void>();
   private readonly terminalProviders = new Map<string, ManagedTerminalProvider>();
-  constructor(private readonly host: PluginContext) {
+  constructor(private readonly host: PluginContext, private readonly pi?: PiOwner) {
     this.store = new ConnectionStore(
       host.storagePath,
       () => this.operation.getStore()?.context.caller ?? host.pluginId,
@@ -629,7 +631,20 @@ export class ModelCliOwner {
       if (binding?.threadId === record.id && matchesNativeHome(binding.nativeRoot, historyNativeHome(record))) return candidate.id;
     }
   }
-  private async restoreHistoryChatTools(record: HistoryRecord, id: string, projectId: string, signal: AbortSignal) {
+  private async restoreHistoryChat(record: HistoryRecord, id: string, projectId: string, signal: AbortSignal) {
+    if (record.entry.agent === "pi" && this.pi) {
+      // A stale or busy native file must not prevent opening the saved chat.
+      try {
+        await catchUpPiHistory(this.host, this.pi, { sessionId: id, projectId, signal }, record.path);
+      } catch (error) {
+        signal.throwIfAborted();
+        this.host.signal.throwIfAborted();
+        this.connections.diagnostic?.({
+          operation: "cli.pi.history.catchup", level: "warn", ...diagnosticError(error),
+        }, id);
+      }
+      return id;
+    }
     const { recordsQuery: query, recordsWrite: write } = this.host.services ?? {};
     if (record.entry.agent !== "codex" || !query || !write) return id;
     let release: () => void;
@@ -652,7 +667,7 @@ export class ModelCliOwner {
   }
   async resumeBoundHistoryChat(record: HistoryRecord, projectId: string, signal: AbortSignal) {
     const id = await this.findHistoryChat(record, projectId, signal);
-    if (id) return this.restoreHistoryChatTools(record, id, projectId, signal);
+    if (id) return this.restoreHistoryChat(record, id, projectId, signal);
   }
   async openHistoryChat(record: HistoryRecord, resume: boolean, context: HistoryContext, modelId?: string) {
     const { projectId, signal } = context;
@@ -719,7 +734,7 @@ export class ModelCliOwner {
         const binding = await this.store.loadConversationBinding(existingProfile, existing.id, projectId);
         checkNativeHome(binding?.nativeRoot, nativeRoot);
       }
-      return bind(await this.restoreHistoryChatTools(record, existing.id, projectId, signal));
+      return bind(await this.restoreHistoryChat(record, existing.id, projectId, signal));
     }
     const history = codex ? await readCodexHistory(record.path, record.id, signal) : undefined;
     const snapshot: ChatMessage[] = [];

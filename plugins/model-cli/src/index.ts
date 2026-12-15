@@ -36,18 +36,19 @@ import {
 
 export const activate: PluginModule["activate"] = async (host) => {
   workspaceServices(host);
-  const owner = new ModelCliOwner(host);
+  const piOwner: PiOwner = new PiOwner(
+    host,
+    (signal) => owner.findManagedTerminalExecutable("pi", signal),
+    await piStoragePath(host.storagePath),
+  );
+  const owner = new ModelCliOwner(host, piOwner);
   const pendingPresentations = new Map<string, { presentation: AgentSessionHistoryPresentation; projectId: string; expires: number }>();
   const projects = (signal: AbortSignal) =>
     host.services?.historyProjects?.call("list", {}, { signal }) as Promise<ProjectSnapshot> | undefined;
   const history = new SessionHistory(undefined, () => host.invalidateUi?.(), async (signal, agents) =>
     agents.has("cursor") ? owner.cursorHistory(signal, async () =>
       (await projects(signal))?.items.filter(project => project.source === "local").map(project => project.id) ?? []) : []);
-  const pi = piContributions(host, new PiOwner(
-    host,
-    (signal) => owner.findManagedTerminalExecutable("pi", signal),
-    await piStoragePath(host.storagePath),
-  ));
+  const pi = piContributions(host, piOwner);
   owner.registerTerminalProvider(piTerminalService, pi.services[piTerminalService].methods.prepare.call);
   host.lifetime.defer(() => owner.close());
   host.lifetime.defer(() => history.close());

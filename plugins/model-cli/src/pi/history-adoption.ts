@@ -4,16 +4,20 @@ import { recordMessages } from "@yomni/plugin-sdk/conversation-records";
 import { fromNative, historyKey } from "./native-messages";
 import { PiSessionFile, piConversationDirectory, readPiChatBinding, savePiChatBinding } from "./session-file";
 
+export function piHistoryMessages(entries: ReturnType<PiSessionFile["branch"]>) {
+  return entries.flatMap((entry) => {
+    const message = entry.message;
+    if (entry.type !== "message" || !["user", "assistant", "toolResult"].includes(message?.role)) return [];
+    return [{ ...fromNative(message), id: `pi-${entry.id}` }];
+  });
+}
+
 export async function preparePiHistoryAdoption(storage: string, sessionId: string, file: string, cwd: string) {
   const path = await realpath(file);
   const native = PiSessionFile.open(path);
   if (relative(await realpath(cwd), await realpath(native.cwd)))
     throw new Error("Open the Pi session in its original workspace.");
-  const messages = native.branch().flatMap((entry) => {
-    const message = entry.message;
-    if (entry.type !== "message" || !["user", "assistant", "toolResult"].includes(message?.role)) return [];
-    return [{ ...fromNative(message), id: `pi-${entry.id}` }];
-  });
+  const messages = piHistoryMessages(native.branch());
   if (!messages.length) throw new Error("The Pi session has no messages to resume.");
   const directory = piConversationDirectory(storage, sessionId);
   await mkdir(directory, { recursive: true, mode: 0o700 });
