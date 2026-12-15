@@ -3,6 +3,7 @@ import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import type {
   AgentConnection,
+  AgentRuntime,
   ConnectionAdapterDescriptor,
   ConnectionInspection,
   StartRunInput,
@@ -21,8 +22,10 @@ import {
 } from "../protocols/acp-session";
 import { AcpRuntime, type AcpDialect } from "../protocols/acp-runtime";
 import { executionModeInstructions } from "../execution-instructions";
+import type { InstructionLaunch } from "../protocols/acp-instructions";
 
 export interface AcpDefinition extends AcpDialect {
+  instructionLaunch?(root:string,text:string):Promise<InstructionLaunch>;
   id: string;
   name: string;
   executable: string;
@@ -49,7 +52,7 @@ export class AcpAdapter implements ConnectionAdapter {
       cwd?: string,
     ): AgentRpc => new AcpStdioRpc(executable, args, cwd, env),
   ) {
-    const { toolFormat: _format, activity: _activity, sessionInOtherFolder: _folder,
+    const { toolFormat: _format, activity: _activity, sessionInOtherFolder: _folder, instructionLaunch: _instructions,
       extensions: _extensions, env: _env, resolveLaunch: _resolve, inspectModels: _inspect, manualCatalog, ...descriptor } = definition;
     this.descriptor = {
       ...descriptor,
@@ -63,7 +66,7 @@ export class AcpAdapter implements ConnectionAdapter {
       },
     };
   }
-  private connect(connection: AgentConnection, cwd?: string, args = this.definition.args) {
+  private connect(connection: AgentConnection, cwd?: string, args = this.definition.args, launch?:InstructionLaunch) {
     if (isRemotePath(cwd))
       return new AcpStdioRpc(
         connection.executable,
@@ -76,8 +79,8 @@ export class AcpAdapter implements ConnectionAdapter {
       connection.executable,
       this.definition.id === "custom-acp"
         ? (connection.launchArgs ?? [])
-        : args,
-      this.definition.env,
+        : launch?.args ? [...args, ...launch.args] : args,
+      launch?.env ? { ...this.definition.env, ...launch.env } : this.definition.env,
       cwd,
     );
   }
@@ -143,19 +146,38 @@ export class AcpAdapter implements ConnectionAdapter {
     connection: AgentConnection,
     input: StartRunInput,
     ports: RuntimePorts,
-  ) {
-    return new AcpRuntime(
+  ): AgentRuntime {
+    const text = executionModeInstructions(input.executionMode);
+    const create = (instructions?:InstructionLaunch) => new AcpRuntime(
       (cwd, signal) => {
-        if (isRemotePath(cwd) || !this.definition.resolveLaunch) return this.connect(connection, cwd);
+        if (isRemotePath(cwd) || !this.definition.resolveLaunch) return this.connect(connection, cwd, undefined, instructions);
         return this.definition.resolveLaunch(connection.executable, signal).then(launch => {
           signal.throwIfAborted();
-          return this.connect(connection, cwd, launch?.args);
+          return this.connect(connection, cwd, launch?.args, instructions);
         });
       },
       ports,
       input.selection,
       this.definition,
-        executionModeInstructions(input.executionMode),
+      text,
     );
+    const prepare = this.definition.instructionLaunch;
+    if (!prepare || !text) return create();
+    const root = this.root;
+    return {
+      async *run(request) {
+        request.signal.throwIfAborted();
+        if (isRemotePath(request.workspacePath))
+          throw new Error("Use a local project for this CLI's file-based goal mode.");
+        const files = await prepare(root, text);
+        try {
+          yield* create(files).run(request);
+        } finally {
+          await files.release().catch(() => ports.diagnostic?.({
+            level:"warn",operation:"cli.acp.instructions-cleanup",code:"STORAGE_FAILED",
+          },request.sessionId));
+        }
+      },
+    };
   }
 }

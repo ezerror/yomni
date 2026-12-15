@@ -9,6 +9,7 @@ import { kiroLaunch } from "./kiro-launch";
 import { inspectOpenCodeModels, openCodeEnv } from "./opencode-launch";
 import { grokExtensions } from "../protocols/grok-acp";
 import { grokActivity } from "../protocols/grok-activity";
+import { antigravityPrompt, grokRules, instructionFile, kiroSteering } from "../protocols/acp-instructions";
 import { copilotHome, copilotToolFormat, droidToolFormat, factoryHome, qwenExtensions, qwenHome, qwenToolFormat } from "../protocols/vendor-acp";
 import { cursorConfigDir, cursorExtensions, cursorToolFormat } from "../protocols/cursor-acp";
 import { antigravityExtensions, antigravityToolFormat } from "../protocols/antigravity-acp";
@@ -18,6 +19,7 @@ import { kimiToolFormat, kiroToolFormat, openCodeToolFormat } from "../protocols
 const acpDefinitions: readonly AcpDefinition[] = [
   {
     id: "copilot", name: "GitHub Copilot", executable: "copilot", args: ["--acp"], providerId: "custom",
+    instructionLaunch: instructionFile("copilot"),
     get env() { return { COPILOT_HOME: copilotHome(), COPILOT_ALLOW_ALL: undefined }; },
     manualCatalog: true, extensions: { nativeRoot: copilotHome }, toolFormat: copilotToolFormat,
   },
@@ -28,6 +30,7 @@ const acpDefinitions: readonly AcpDefinition[] = [
   },
   {
     id: "droid", name: "Droid", executable: "droid", args: ["exec", "--output-format", "acp"], providerId: "custom",
+    instructionLaunch: instructionFile("droid"),
     get env() { return { FACTORY_HOME_OVERRIDE: factoryHome(), DROID_DISABLE_AUTO_UPDATE: "true", FACTORY_DROID_AUTO_UPDATE_ENABLED: "false" }; },
     manualCatalog: true, toolFormat: droidToolFormat, activity: droidActivity,
     extensions: {
@@ -58,7 +61,7 @@ const acpDefinitions: readonly AcpDefinition[] = [
     executable: "agy",
     args: ["acp"],
     env: { AGY_CLI_DISABLE_AUTO_UPDATE: "true" },
-    extensions: antigravityExtensions,
+    extensions: { ...antigravityExtensions, instructionMeta: antigravityPrompt },
     toolFormat: antigravityToolFormat,
     providerId: "custom",
   },
@@ -67,7 +70,7 @@ const acpDefinitions: readonly AcpDefinition[] = [
     name: "Grok",
     executable: "grok",
     args: ["agent", "stdio"],
-    extensions: grokExtensions,
+    extensions: { ...grokExtensions, instructionMeta: grokRules },
     activity: grokActivity,
     providerId: "custom",
   },
@@ -108,6 +111,7 @@ const acpDefinitions: readonly AcpDefinition[] = [
   },
   {
     id: "kiro",
+    extensions: {instructionMeta: kiroSteering},
     resolveLaunch: kiroLaunch,
     toolFormat: kiroToolFormat,
     name: "Kiro CLI",
@@ -117,6 +121,7 @@ const acpDefinitions: readonly AcpDefinition[] = [
   },
   {
     id: "kilo",
+    instructionLaunch: instructionFile("kilo"),
     env: { KILO_ENABLE_QUESTION_TOOL: "false" },
     toolFormat: openCodeToolFormat,
     name: "Kilo Code",

@@ -4,6 +4,7 @@ export interface AcpHandshake {
   authMethods?: Array<{ id: string }>;
   _meta?: Record<string, unknown>;
   agentCapabilities?: {
+    _meta?: Record<string, unknown>;
     loadSession?: boolean;
     promptCapabilities?: { image?: boolean };
     mcpCapabilities?: { http?: boolean; sse?: boolean };

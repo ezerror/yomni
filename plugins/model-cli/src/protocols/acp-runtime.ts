@@ -101,6 +101,7 @@ export interface AcpActivityProvider {
 export interface AcpDialect {
   name?: string;
   extensions?: {
+    instructionMeta?(text: string, restoring: boolean, handshake: AcpHandshake): object | undefined;
     aroundOpen?(scope: {
       cwd: string;
       instructions: string | undefined;
@@ -224,7 +225,9 @@ export class AcpRuntime implements AgentRuntime {
       const open = (method: string, input: typeof params & {sessionId?: string}) => {
         const start = () => {
           request.signal.throwIfAborted();
-          return rpc.request<AcpSession>(method, input);
+          const meta = this.instructions &&
+            extensions?.instructionMeta?.(this.instructions, method !== "session/new", handshake);
+          return rpc.request<AcpSession>(method, meta ? { ...input, _meta:meta } : input);
         };
         if (!extensions?.aroundOpen || !request.workspacePath || isRemotePath(workspace)) return start();
         return extensions.aroundOpen({
