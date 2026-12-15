@@ -818,6 +818,7 @@ function turnBehindWave({ point, keep, under, span, above, work, change, S, from
     if (event instanceof PointerEvent && event.isPrimary && event.button === 0) handOn(event)
   }
   const settle = () => {
+    if (!transition) return
     transition = null
     keptFade?.cancel()
     keptFade = null
@@ -833,6 +834,7 @@ function turnBehindWave({ point, keep, under, span, above, work, change, S, from
     runAt = performance.now()
     breakFrom = now.gather
     phase = 'run'
+    finishPlayback = finish
   }
   /** The wave over the page that is there, with no old page to carry: the new one took too long, or the browser gave no transition. */
   const alone = (changed: Promise<unknown>) =>
@@ -888,10 +890,13 @@ function turnBehindWave({ point, keep, under, span, above, work, change, S, from
   }
 
   const finish = () => {
+    finishPlayback = null
+    stopDriving()
     lean?.end()
     lean = null
     sunk.end()
     transition?.skipTransition()
+    settle()
     uncut()
     if (!renderer.lost) renderer.clear()
     canvas.remove()
@@ -912,7 +917,7 @@ function turnBehindWave({ point, keep, under, span, above, work, change, S, from
   /** The farthest corner of what the ring came out from under, from the ring's middle (CSS px). */
   const farthest = over ? Math.max(...[over.left, over.right].flatMap((x) => [over.top, over.bottom].map((y) => Math.hypot(x - (over.left + over.width / 2), y - (over.top + over.height / 2))))) : 0
 
-  engine.drive(() => {
+  const stopDriving = engine.drive(() => {
     if (!playing) return false
     const time = performance.now()
     let { gather, haze } = now
@@ -1064,6 +1069,9 @@ function veilOf({ zone, along, lag, center, sideways, far }: { zone: number; alo
 }
 
 let playing = false
+// Only interrupt playback once the page has changed. Its particles can outlive
+// the view transition by several seconds and share a canvas with the next turn.
+let finishPlayback: (() => void) | null = null
 
 /** Whether a sweep can play here and now: not on a hidden page, not under reduced motion, and with view transitions. */
 const canSweep = () => typeof document !== 'undefined' && !document.hidden && typeof document.startViewTransition === 'function' && !matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -1156,7 +1164,7 @@ export type SweepOptions = {
 
 /**
  * Turns the page behind a band. `false` when nothing plays (reduced motion, no WebGL, no view
- * transitions, a hidden page, or a sweep already on the screen): `change` is not called then.
+ * transitions, a hidden page, or a pending page change): `change` is not called then.
  */
 export function sweepPage({ at: point, keep, under = keep, span, above, tune, work, change, ...own }: SweepOptions): boolean {
   /** The numbers of this turn: `SWEEP`'s, with what this call brings of its own. */
@@ -1166,6 +1174,7 @@ export function sweepPage({ at: point, keep, under = keep, span, above, tune, wo
   // A slide may have the page leaning already: that lean is this sweep's from here on.
   const taken = pulled
   pulled = null
+  finishPlayback?.()
   const engine = canSweep() && !playing ? getGlassEngine() : null
   // The wave, where it can be drawn (WebGL2); the band where it cannot.
   const w = engine && S.look === 'wave' ? waveOf() : null
@@ -1339,6 +1348,7 @@ export function sweepPage({ at: point, keep, under = keep, span, above, tune, wo
   }
   /** The transition is over: its pictures have gone, and the page is the page again. */
   const settle = () => {
+    if (!transition) return
     transition = null
     for (const clip of clips) clip.cancel()
     clips = []
@@ -1354,6 +1364,7 @@ export function sweepPage({ at: point, keep, under = keep, span, above, tune, wo
     rampFrom = now.strength
     breakFrom = now.gather
     phase = 'run'
+    finishPlayback = finish
   }
   /** The pages are swapped inside a view transition, and the band runs once its pictures are up. */
   const turn = () => {
@@ -1442,10 +1453,13 @@ export function sweepPage({ at: point, keep, under = keep, span, above, tune, wo
   }
 
   const finish = () => {
+    finishPlayback = null
+    stopDriving()
     lean?.end()
     lean = null
     sunk.end()
     transition?.skipTransition()
+    settle()
     canvas.remove()
     playing = false
     if (pressed) {
@@ -1464,7 +1478,7 @@ export function sweepPage({ at: point, keep, under = keep, span, above, tune, wo
     finish,
   )
 
-  engine.drive(() => {
+  const stopDriving = engine.drive(() => {
     if (!playing) return false
     const time = performance.now()
     let { gather, haze, progress, strength } = now
