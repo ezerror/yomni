@@ -9,9 +9,13 @@ import type { ConversationService } from "./conversation-service";
 import type { RunEventPublisher } from "./run-event-publisher";
 import { estimateTokens, RunMetricsTracker } from "./run-metrics";
 import { isWindowsReplacementConflict } from "./atomic-file";
+import { RunPersistence } from "./run-persistence";
+import { isDeepStrictEqual } from "node:util";
+import { HostError } from "./host-error";
 
 type ProjectionStore = Pick<
   ConversationService,
+  | "get"
   | "updateRunDraft"
   | "saveToolExecution"
   | "saveContextCheckpoint"
@@ -74,6 +78,7 @@ export class RunStreamProjector {
       >,
     ) => Promise<void>,
     private readonly persistContextCheckpoint = true,
+    private readonly persistence = new RunPersistence(),
   ) {
     this.metrics = new RunMetricsTracker(
       model,
@@ -122,7 +127,10 @@ export class RunStreamProjector {
     } catch (error) {
       // The draft is a recoverable streaming cache. Authoritative tool turns and
       // terminal commits still fail normally if they cannot be persisted.
-      if (!isWindowsReplacementConflict(error)) throw error;
+      if (!isWindowsReplacementConflict(error)) {
+        this.persistence.failure("run.save.draft", error);
+        throw error;
+      }
       if (!this.warnedDraftConflict) {
         this.warnedDraftConflict = true;
         console.warn(
@@ -135,7 +143,9 @@ export class RunStreamProjector {
   }
 
   private async saveActivity(message: ChatMessage): Promise<void> {
-    await this.store.appendToolTurn(this.sessionId, [message]);
+    await this.persistence.save("run.save.activity", () =>
+      this.store.appendToolTurn(this.sessionId, [message]),
+    );
     if (message.content.trim()) this.visibleStep = true;
     this.activity.delete(message.id);
     await this.events.publish({
@@ -150,6 +160,54 @@ export class RunStreamProjector {
   async finishActivity(): Promise<void> {
     for (const message of this.activity.values())
       await this.saveActivity(message);
+  }
+
+  private saveResult(message: ChatMessage) {
+    return this.persistence.save(
+      message.images?.length ? "run.save.result.image" : "run.save.result",
+      async (attempt) => {
+        if (attempt > 1) {
+          // A lost response can mean the result was already recorded. The
+          // workflow rejects duplicate results, so verify before writing.
+          const current = await this.store.get(this.sessionId);
+          const checkpoint = current?.toolExecution;
+          const callId = message.toolCallId;
+          if (
+            !callId ||
+            checkpoint?.runId !== this.runId ||
+            !checkpoint.dispatched.includes(callId)
+          )
+            throw new HostError(
+              "CONFLICT",
+              "run",
+              "Tool checkpoint changed",
+              false,
+            );
+          const saved = checkpoint.results.find(
+            (item) => item.toolCallId === callId,
+          );
+          if (saved) {
+            if (
+              isDeepStrictEqual(
+                JSON.parse(JSON.stringify(saved)),
+                JSON.parse(JSON.stringify(message)),
+              )
+            )
+              return;
+            throw new HostError(
+              "CONFLICT",
+              "run",
+              "Tool result changed",
+              false,
+            );
+          }
+        }
+        await this.store.saveToolExecution(this.sessionId, this.runId, {
+          type: "result",
+          message,
+        });
+      },
+    );
   }
 
   /** Returns true only when the model completed its stream. */
@@ -269,7 +327,12 @@ export class RunStreamProjector {
         throughMessageId: event.checkpoint.throughMessageId,
       });
     } else if (event.type === "messages") {
-      await this.store.appendToolTurn(this.sessionId, event.messages);
+      await this.persistence.save(
+        event.messages.some((message) => message.images?.length)
+          ? "run.save.turn.image"
+          : "run.save.turn",
+        () => this.store.appendToolTurn(this.sessionId, event.messages),
+      );
       if (
         event.messages.some((message) =>
           message.role === "assistant"
@@ -287,10 +350,7 @@ export class RunStreamProjector {
         runId: this.runId,
       });
     } else if (event.type === "tool-finished") {
-      await this.store.saveToolExecution(this.sessionId, this.runId, {
-        type: "result",
-        message: event.message,
-      });
+      await this.saveResult(event.message);
       if (completedToolResult(event.message)) this.visibleStep = true;
       await this.events.publish({
         type: "tool.finished",

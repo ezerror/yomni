@@ -1,6 +1,8 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
+import { ToolExecutor, ToolRegistry } from "@yomni/tool-runtime";
 import type {
   ChatMessage,
+  DiagnosticEvent,
   RunEvent,
   SessionEvent,
   SessionId,
@@ -40,6 +42,155 @@ async function waitFor(
   }
   throw new Error("Timed out waiting for run event");
 }
+
+it("recovers a long conversation with an image without repeating the tool or reply", async () => {
+  const createdAt = new Date().toISOString();
+  const diagnostics: DiagnosticEvent[] = [];
+  const events: RunEvent[] = [];
+  const messages = Array.from(
+    { length: 120 },
+    (_, i): ChatMessage => ({
+      id: `history-${i}`,
+      role: i % 2 ? "assistant" : "user",
+      content: "sample ".repeat(256),
+      createdAt,
+    }),
+  );
+  const image = {
+    mimeType: "image/png",
+    data: Buffer.alloc(480_000, 42).toString("base64"),
+  };
+  let imageFault = true;
+  let resultFault = true;
+  let terminalFault = true;
+  const owner = await conversationOwner({
+    seed: [
+      {
+        id: firstId,
+        projectId: "project",
+        title: "fixture",
+        createdAt,
+        updatedAt: createdAt,
+        messages,
+      },
+    ],
+    faults: {
+      runCommit: async (input, perform) => {
+        const value = await perform();
+        if (
+          resultFault &&
+          (input as RunSessionCommit).data.toolExecution?.results[0]?.images
+            ?.length
+        ) {
+          resultFault = false;
+          throw Object.assign(new Error("private tool receipt"), {
+            code: "ETIMEDOUT",
+          });
+        }
+        return value;
+      },
+      runPrepare: async (input, perform) => {
+        const value = input as PrepareRunCommit;
+        if (
+          imageFault &&
+          value.recordCommit.appendMessages?.some((m) => m.role === "tool")
+        ) {
+          imageFault = false;
+          throw Object.assign(new Error("private studio.png"), {
+            code: "EBUSY",
+          });
+        }
+        if (terminalFault && value.next.run?.status === "completed") {
+          terminalFault = false;
+          await perform();
+          throw Object.assign(new Error("private path"), { code: "ETIMEDOUT" });
+        }
+        return perform();
+      },
+    },
+  });
+  const registry = new ToolRegistry();
+  const execute = vi.fn(async () => ({ result: "preview", images: [image] }));
+  registry.register("test.owner", {
+    definition: {
+      id: "preview_image",
+      title: "Preview",
+      description: "Preview",
+      inputSchema: { type: "object" },
+      requiredPermissions: [],
+    },
+    execute,
+  });
+  let calls = 0;
+  const args: Parameters<typeof createRunComponent> = [
+    owner.conversations,
+    modelProfiles(),
+    new SessionEventJournal(owner.runs.journal),
+    (event) => events.push(event),
+    () => ({
+      async *stream() {
+        if (calls++ === 0)
+          yield {
+            type: "tool-call",
+            id: "preview",
+            name: "preview_image",
+            input: {},
+          };
+        else yield { type: "text-delta", text: "saved answer" };
+        yield { type: "completed" };
+      },
+    }),
+    new ToolExecutor(registry, async () => true, new Set()),
+  ];
+  args[20] = (event) => diagnostics.push(event);
+  const service = createRunComponent(...args);
+  await service.start({
+    sessionId: firstId,
+    projectId: "project",
+    content: "preview",
+    selection: {
+      profileId: "profile",
+      model: "fixture",
+      reasoningEffort: "none",
+    },
+  });
+  await vi.waitFor(
+    () =>
+      expect(
+        events.some(
+          (e) => e.type === "run.completed" || e.type === "run.failed",
+        ),
+      ).toBe(true),
+    { timeout: 12_000 },
+  );
+  expect(
+    events.filter((e) => e.type === "run.failed").map((e) => e.message),
+  ).toEqual([]);
+  expect(execute).toHaveBeenCalledOnce();
+  expect(calls).toBe(2);
+  expect(diagnostics.map((e) => [e.operation, e.code, e.attempt])).toEqual([
+    ["run.save.result.image", "ETIMEDOUT", 1],
+    ["run.save.result.image.recovered", undefined, 2],
+    ["run.save.turn.image", "EBUSY", 1],
+    ["run.save.turn.image.recovered", undefined, 2],
+    ["run.save.terminal", "ETIMEDOUT", 1],
+    ["run.save.terminal.recovered", undefined, 2],
+  ]);
+  expect(JSON.stringify(diagnostics)).not.toMatch(
+    /private|studio|Kioq|history-/,
+  );
+  await service.close();
+  const reopened = await owner.reopen();
+  const saved = await reopened.conversations.get(firstId);
+  expect(saved?.run?.status).toBe("completed");
+  expect(
+    saved?.messages.filter((m) => m.role === "tool").map((m) => m.images),
+  ).toEqual([[image]]);
+  expect(
+    saved?.messages.filter((m) => m.content === "saved answer"),
+  ).toHaveLength(1);
+  expect(saved?.messages.slice(0, messages.length)).toEqual(messages);
+}, 20_000);
 
 it("reconciles a stopped run after storage recovers without disturbing another live run", async () => {
   let rejectFirstTerminal = true;

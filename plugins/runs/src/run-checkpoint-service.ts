@@ -5,6 +5,7 @@ import type {
   SessionId,
 } from "./domain";
 import type { ConversationService } from "./conversation-service";
+import { RunPersistence } from "./run-persistence";
 
 export interface PendingTerminal {
   readonly observation?: PendingRunObservation;
@@ -33,7 +34,10 @@ export class RunCheckpointService {
   private readonly terminals = new Map<SessionId, PendingTerminal>();
   private readonly starts = new Map<SessionId, PendingStart>();
 
-  constructor(private readonly conversations: ConversationService) {}
+  constructor(
+    private readonly conversations: ConversationService,
+    private readonly persistence = new RunPersistence(),
+  ) {}
 
   async flush(): Promise<void> {
     const results = await Promise.allSettled([
@@ -98,17 +102,25 @@ export class RunCheckpointService {
     terminal: PendingTerminal,
   ): Promise<void> {
     this.terminals.set(sessionId, terminal);
+    let reports: readonly ChatMessage[] | undefined;
     try {
-      const reports = await terminal.loadDelegationReports?.();
-      await this.conversations.finishRun(
-        sessionId,
-        terminal.projectId,
-        terminal.runId,
-        terminal.status,
-        terminal.message,
-        terminal.error,
-        terminal.observation,
-        reports,
+      reports = await terminal.loadDelegationReports?.();
+    } catch (error) {
+      this.persistence.failure("run.save.reports", error);
+      throw new TerminalPersistenceError(error);
+    }
+    try {
+      await this.persistence.save("run.save.terminal", () =>
+        this.conversations.finishRun(
+          sessionId,
+          terminal.projectId,
+          terminal.runId,
+          terminal.status,
+          terminal.message,
+          terminal.error,
+          terminal.observation,
+          reports,
+        ),
       );
     } catch (error) {
       throw new TerminalPersistenceError(error);

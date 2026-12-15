@@ -14,6 +14,7 @@ const user = {
 function harness(external = false, persistCheckpoint = true) {
   const order: string[] = [];
   const store = {
+    get: vi.fn(),
     updateRunDraft: vi.fn(async () => {
       order.push("draft");
     }),
@@ -286,6 +287,53 @@ describe("RunStreamProjector", () => {
     );
     expect(await projector.accept({ type: "completed" })).toBe(true);
   });
+
+  it.each(["missing", "different", "unwritten"])(
+    "checks the %s tool result after a timeout before retrying",
+    async (state) => {
+      const { projector, store, publish } = harness();
+      const message = {
+        ...user,
+        id: "result",
+        role: "tool" as const,
+        toolCallId: "call",
+      };
+      store.saveToolExecution.mockRejectedValueOnce(
+        Object.assign(new Error("private path"), { code: "TIMEOUT" }),
+      );
+      store.get.mockResolvedValue(
+        state === "missing"
+          ? null
+          : {
+              toolExecution: {
+                runId,
+                dispatched: ["call"],
+                results:
+                  state === "different"
+                    ? [{ ...message, content: "other" }]
+                    : [],
+              },
+            },
+      );
+      const saved = projector.accept({ type: "tool-finished", message });
+      if (state === "unwritten") {
+        await saved;
+        expect(store.saveToolExecution).toHaveBeenCalledTimes(2);
+        expect(store.saveToolExecution.mock.calls[1]).toEqual(
+          store.saveToolExecution.mock.calls[0],
+        );
+        expect(publish).toHaveBeenCalledWith(
+          expect.objectContaining({ type: "tool.finished" }),
+        );
+      } else {
+        await expect(saved).rejects.toMatchObject({
+          cause: { code: "CONFLICT" },
+        });
+        expect(store.saveToolExecution).toHaveBeenCalledOnce();
+        expect(publish).not.toHaveBeenCalled();
+      }
+    },
+  );
 
   it("checkpoints tool dispatch and result before publishing each event", async () => {
     const { projector, order } = harness();

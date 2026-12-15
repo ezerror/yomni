@@ -566,6 +566,7 @@ export const activate: PluginModule["activate"] = async (host) => {
       apply: (...args) => workflow.applyRunTitle(...args),
       track: (task) => track(calls, task),
     }),
+    (event) => void diagnostics?.record(event),
   );
   run.delegation.backgroundTasks = async (child) => {
     if (!host.services?.taskCatalog || !child.run) return undefined;

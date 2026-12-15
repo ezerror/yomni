@@ -19,6 +19,7 @@ import { CommittedRunJournalError } from "./run-event-publisher";
 import type { RunObservationService } from "./run-observation-service";
 import type { RunRegistry } from "./run-registry";
 import { RunStreamProjector } from "./run-stream-projector";
+import { RunPersistence, RunStepPersistenceError } from "./run-persistence";
 import { cancellationReceiptId, selectRunContext } from "./run-context";
 import { goalCompletionSignal } from "./execution-mode";
 import type { ConversationNaming } from "./conversation-naming";
@@ -101,6 +102,7 @@ export class RunExecutionService {
     private readonly beginChanges?: import("./domain").BeginRunChanges,
     private readonly delegation?: import("./delegation-service").DelegationService,
     private readonly naming?: ConversationNaming,
+    private readonly persistence = new RunPersistence(),
   ) {}
 
   async execute(
@@ -123,9 +125,13 @@ export class RunExecutionService {
     const cliTools = new CliToolProjection(
       input.sessionId,
       runId,
-      async (messages) => {
-        await this.conversations.appendToolTurn(input.sessionId, messages);
-      },
+      (messages) =>
+        this.persistence.save(
+          messages.some((message) => message.images?.length)
+            ? "run.save.turn.image"
+            : "run.save.turn",
+          () => this.conversations.appendToolTurn(input.sessionId, messages),
+        ),
       (event) => this.events.publish(event),
     );
     const projection = new RunStreamProjector(
@@ -139,6 +145,7 @@ export class RunExecutionService {
       this.events,
       (event) => cliTools.accept(event),
       !context.compiled,
+      this.persistence,
     );
     const toolProgressAt = new Map<string, number>();
     const toolContext = {
@@ -152,8 +159,17 @@ export class RunExecutionService {
       | Awaited<ReturnType<import("./domain").BeginRunChanges>>
       | undefined;
     const captureController = new AbortController();
-    const finishChanges = () =>
-      isWorkspaceDisconnected(workspacePath) ? [] : (changes?.finish() ?? []);
+    // Change summaries are supplemental. A failed capture must not discard
+    // a completed reply or prevent the original failure from being saved.
+    const finishChanges = async () => {
+      try {
+        if (isWorkspaceDisconnected(workspacePath)) return [];
+        return (await changes?.finish()) ?? [];
+      } catch (error) {
+        this.persistence.failure("run.changes.finish", error);
+        return [];
+      }
+    };
     let completedChanges: Awaited<ReturnType<typeof finishChanges>> | undefined;
     try {
       controller.signal.throwIfAborted();
@@ -510,6 +526,9 @@ export class RunExecutionService {
         !timedOut &&
         (controller.signal.aborted ||
           (error instanceof Error && error.name === "AbortError"));
+      const stepFailed = error instanceof RunStepPersistenceError;
+      if (!cancelled && !stepFailed)
+        this.persistence.failure("run.execution", error);
       const loadDelegationReports = cancelled
         ? this.delegation?.completedReportsOnStop(runId)
         : undefined;
@@ -524,8 +543,12 @@ export class RunExecutionService {
       if (failureUsage) projection.metrics.setUsage(failureUsage);
       const metrics = projection.metrics.snapshot();
       const createdAt = new Date().toISOString();
-      await projection.finishActivity();
-      await cliTools.finish(cancelled ? "cancelled" : "failed");
+      // Do not replace an unconfirmed CLI result with a synthetic failed
+      // result, or start a second retry loop for the same activity.
+      if (!stepFailed) {
+        await projection.finishActivity();
+        await cliTools.finish(cancelled ? "cancelled" : "failed");
+      }
       const changeSummaries =
         completedChanges ?? (changes ? await finishChanges() : undefined);
       const hasPartial = !!(

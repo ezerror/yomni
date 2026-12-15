@@ -87,6 +87,37 @@ function fixture(run: () => AsyncIterable<AgentEvent>, baseline: Promise<any>) {
 function capture() {
   return { finish: vi.fn(async () => []), dispose: vi.fn() };
 }
+it("preserves a reply when the change summary provider fails", async () => {
+  const changes = capture();
+  changes.finish.mockRejectedValue(new Error("capture unavailable"));
+  const f = fixture(async function* () {
+    yield { type: "text-delta", text: "reply to keep" };
+    yield { type: "completed" };
+  }, Promise.resolve(changes));
+  await f.execute("ssh://test/project");
+  expect(changes.finish).toHaveBeenCalledOnce();
+  expect(changes.dispose).toHaveBeenCalledOnce();
+  expect(f.terminal.complete).toHaveBeenCalledWith(
+    expect.objectContaining({
+      message: expect.objectContaining({ content: "reply to keep" }),
+    }),
+    expect.any(Function),
+  );
+  expect(f.terminal.stop).not.toHaveBeenCalled();
+});
+
+it("keeps the original failure when collecting changes also fails", async () => {
+  const changes = capture();
+  changes.finish.mockRejectedValue(new Error("capture unavailable"));
+  const f = fixture(async function* () {
+    yield { type: "text-delta", text: "partial" };
+    throw new Error("original failure");
+  }, Promise.resolve(changes));
+  await f.execute("ssh://test/project");
+  expect(f.terminal.stop).toHaveBeenCalledWith(
+    expect.objectContaining({ status: "failed", error: "original failure" }),
+  );
+});
 it("registers the change subscription before streaming a connected remote reply", async () => {
   const changes = capture();
   const streamed = vi.fn();

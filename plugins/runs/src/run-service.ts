@@ -29,7 +29,16 @@ import type { ModelProfileService } from "./model-profile-service";
 import { RunLiveState } from "./run-live-state";
 import { RunInputService } from "./run-input-service";
 import { RunObservationService } from "./run-observation-service";
-import { RunCheckpointService } from "./run-checkpoint-service";
+import {
+  RunCheckpointService,
+  TerminalPersistenceError,
+} from "./run-checkpoint-service";
+import {
+  RunPersistence,
+  RunStepPersistenceError,
+  RUN_SAVE_FAILED,
+  type RunDiagnostics,
+} from "./run-persistence";
 import { RunTerminalCommitter } from "./run-terminal-committer";
 import {
   CommittedRunJournalError,
@@ -98,6 +107,7 @@ export class RunService {
   private readonly runInputs: RunInputService;
   private readonly observations: RunObservationService;
   private readonly checkpoints: RunCheckpointService;
+  private readonly persistence: RunPersistence;
   private readonly terminal: RunTerminalCommitter;
   private readonly events: RunEventPublisher;
   private readonly queue: SessionInputQueue;
@@ -275,7 +285,9 @@ export class RunService {
           { state: latest, lookup, tools: this.executor },
         ),
       )
-        .catch((error: unknown) => console.warn("Pending tool recovery stopped", error))
+        .catch((error: unknown) =>
+          this.executionFailed(sessionId, run.runId, error),
+        )
         .finally(close);
       this.registry.trackExecution(run.runId, execution);
       releaseWorkspace = undefined;
@@ -889,6 +901,7 @@ export class RunService {
     approvalPending?: (target: import("./domain").ScheduledRunTarget, runId: string) => Promise<boolean>,
     onQueueJournalFailure?: (cause: unknown) => void,
     naming?: import("./conversation-naming").ConversationNaming,
+    recordDiagnostic?: RunDiagnostics,
   ) {
     this.delegation = new DelegationService(
       conversations,
@@ -936,7 +949,11 @@ export class RunService {
       this.registry,
       (input, queued, token) => this.startReserved(input, queued, token),
     );
-    this.checkpoints = new RunCheckpointService(conversations);
+    this.persistence = new RunPersistence(recordDiagnostic);
+    this.checkpoints = new RunCheckpointService(
+      conversations,
+      this.persistence,
+    );
     this.starter = new RunStartService(
       conversations,
       this.runInputs,
@@ -986,6 +1003,7 @@ export class RunService {
       beginChanges,
       this.delegation,
       naming,
+      this.persistence,
     );
   }
 
@@ -1461,30 +1479,9 @@ export class RunService {
         this.runLaunchContexts.set(runId, AsyncLocalStorage.snapshot());
         return this.execution
           .execute(input, runId, messages, profile, controller, workspacePath)
-          .catch((error: unknown) => {
-            if (error instanceof CommittedRunJournalError) {
-              // The conversation already committed its terminal identity. Keep
-              // that result; flush/close retains and reports the journal fault.
-              console.error(
-                "[Runs] committed result journal unavailable",
-                error,
-              );
-              return;
-            }
-            // Storage can also fail while recording the failure. Preserve the checkpoint
-            // and notify every projection without relying on the unavailable journal.
-            try {
-              this.events.notify({
-                type: "run.failed",
-                sessionId: input.sessionId,
-                runId,
-                message:
-                  "任务状态保存失败；已停止执行。请检查存储，重新打开对话后确认恢复状态。",
-              });
-            } catch {
-              /* The window may already be closed. */
-            }
-          })
+          .catch((error: unknown) =>
+            this.executionFailed(input.sessionId, runId, error),
+          )
           .finally(() => {
             this.runLaunchContexts.delete(runId);
             releaseWorkspace();
@@ -1501,6 +1498,24 @@ export class RunService {
       this.registry.deactivate(runId);
       throw error;
     }
+  }
+
+  private executionFailed(sessionId: SessionId, runId: RunId, error: unknown) {
+    // The result is already durable. A journal fault must not replace it.
+    if (error instanceof CommittedRunJournalError) {
+      this.persistence.failure("run.journal.committed", error.cause);
+      return;
+    }
+    const pending =
+      error instanceof TerminalPersistenceError ||
+      error instanceof RunStepPersistenceError;
+    if (!pending) this.persistence.failure("run.finalize", error);
+    this.events.notify({
+      type: "run.failed",
+      sessionId,
+      runId,
+      message: pending ? RUN_SAVE_FAILED : "Run failed",
+    });
   }
 
   cancel(runId: RunId): boolean {
