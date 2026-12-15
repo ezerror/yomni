@@ -229,6 +229,10 @@ export function harnessTurnInput(
     binding = undefined;
     start = 0;
   }
+  if (stored?.requireSameThread && !binding)
+    throw new Error(
+      "The original CLI session history is unconfirmed. Reopen the original thread or start a new conversation.",
+    );
   const checkpoint = {
     lastMessageId: latest.id,
     historyHash: digest.digest("hex"),

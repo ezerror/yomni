@@ -68,7 +68,7 @@ async function callHostTool() {
 }
 readline.createInterface({ input: process.stdin }).on("line", (line) => {
   const input = JSON.parse(line);
-  record({ kind: "rpc", ...input });
+  record({ kind: "rpc", pid: process.pid, ...input });
   if (input.id === 700) {
     if (input.result?.decision === "accept") complete();
     else

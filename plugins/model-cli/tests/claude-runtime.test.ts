@@ -17,6 +17,7 @@ function fixture(
     },
     { type: "assistant", message: { content: [{ type: "text", text: "answer" }] } },
   ],
+  stopScenario?: string,
 ) {
   const invocations: Array<{ args: readonly string[]; message: any }> = [];
   const decisions: any[] = [];
@@ -27,6 +28,7 @@ function fixture(
     child.stderr = new PassThrough();
     const emit = (event: unknown) =>
       (child.stdout as PassThrough).write(JSON.stringify(event) + "\n");
+    let activeSession: string | undefined;
     const finish = () => {
       if (process) {
         emit({
@@ -81,6 +83,26 @@ function fixture(
         for (const line of String(chunk).trim().split("\n")) {
           const message = JSON.parse(line);
           invocations.push({ args, message });
+          if (stopScenario && message.request?.subtype === "interrupt") {
+            const result = {
+              type: "result",
+              subtype: "success",
+              session_id: stopScenario === "foreign" ? "other" : activeSession,
+              terminal_reason: stopScenario === "completed" ? "end_turn" : "aborted_tools",
+            };
+            if (stopScenario === "result-first") emit(result);
+            emit({
+              type: "control_response",
+              response: {
+                subtype: stopScenario === "refused" ? "error" : "success",
+                request_id: message.request_id,
+                response: { still_queued: stopScenario === "queued" ? ["other"] : [] },
+              },
+            });
+            if (stopScenario !== "result-first" && stopScenario !== "missing")
+              emit(result);
+            continue;
+          }
           if (message.type === "control_request")
             emit({
               type: "control_response",
@@ -100,6 +122,11 @@ function fixture(
               },
             });
           if (message.type === "user") {
+            if (stopScenario) {
+              activeSession = message.session_id;
+              emit({ type: "stream_event", event: { delta: { type: "text_delta", text: "partial" } } });
+              continue;
+            }
             if (permission)
               emit({
                 type: "control_request",
@@ -396,6 +423,46 @@ it.each([false, true])("edits a Claude turn without replay or uncertain resume (
   expect(submitted.some(({ args }) => args.some((arg) => arg.startsWith("--resume=")))).toBe(false);
 });
 
+it.each(["cancelled", "result-first", "refused", "queued", "completed", "foreign", "missing"])(
+  "settles a Claude stop only with both matching receipts (%s)", async (scenario) => {
+    const f = fixture(false, false, [], scenario);
+    const saves: ThreadBinding[] = [];
+    const runtime = new ClaudeRuntime("fixture", {
+      load: async () => saves.at(-1),
+      save: async (_, next) => { saves.push(next); },
+      approve: async () => false,
+    }, { profileId: "p", model: "sonnet", reasoningEffort: "none" }, f.spawn);
+    const controller = new AbortController();
+    const run = async () => {
+      for await (const event of runtime.run({ ...input, signal: controller.signal })) {
+        if (event.type === "text-delta") controller.abort();
+      }
+    };
+    await expect(run()).rejects.toThrow();
+    expect(f.invocations.filter(({ message }) => message.request?.subtype === "interrupt")).toHaveLength(1);
+    const confirmed = scenario === "cancelled" || scenario === "result-first";
+    expect(saves.map((saved) => !!saved.pending)).toEqual(confirmed ? [true, false] : [true]);
+    expect(saves.at(-1)?.threadId).toBe(saves[0]?.threadId);
+    expect(f.kills()).toBe(1);
+  },
+);
+
+it("does not replace a resumed Claude session with an unrelated result", async () => {
+  const f = fixture();
+  const saves: ThreadBinding[] = [];
+  const runtime = new ClaudeRuntime("fixture", {
+    load: async () => ({ threadId: "expected", lastMessageId: "prior" }),
+    save: async (_, next) => { saves.push(next); },
+    approve: async () => false,
+  }, { profileId: "p", model: "sonnet", reasoningEffort: "none" }, f.spawn);
+  const read = async () => {
+    for await (const _event of runtime.run({
+      ...input, messages: [{ ...input.messages[0]!, id: "prior" }, ...input.messages],
+    })) { /* Drain to the provider result. */ }
+  };
+  await expect(read()).rejects.toThrow(/different/);
+  expect(saves).toEqual([expect.objectContaining({ threadId: "expected", pending: true })]);
+});
 it("preserves an unconfirmed Claude binding before sending a budgeted handoff", async () => {
   const f = fixture();
   const save = vi.fn(async () => {});

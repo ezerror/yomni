@@ -2,6 +2,7 @@ import type { ConnectionAdapter } from "../adapter";
 import { CodexAdapter } from "./codex-adapter";
 import { ClaudeAdapter } from "./claude-adapter";
 import { AcpAdapter, type AcpDefinition } from "./acp-adapter";
+import { kimiToolFormat, kiroToolFormat, openCodeToolFormat } from "../protocols/acp-tool-format";
 
 /** Vendor differences are data; ACP lifecycle and event parsing are shared. */
 const acpDefinitions: readonly AcpDefinition[] = [
@@ -14,6 +15,7 @@ const acpDefinitions: readonly AcpDefinition[] = [
   },
   {
     id: "opencode",
+    toolFormat: openCodeToolFormat,
     name: "OpenCode",
     executable: "opencode",
     args: ["acp"],
@@ -35,6 +37,7 @@ const acpDefinitions: readonly AcpDefinition[] = [
   },
   {
     id: "kimi",
+    toolFormat: kimiToolFormat,
     name: "Kimi CLI",
     executable: "kimi",
     args: ["acp"],
@@ -42,6 +45,7 @@ const acpDefinitions: readonly AcpDefinition[] = [
   },
   {
     id: "kiro",
+    toolFormat: kiroToolFormat,
     name: "Kiro CLI",
     executable: "kiro-cli",
     args: ["acp"],
@@ -49,6 +53,7 @@ const acpDefinitions: readonly AcpDefinition[] = [
   },
   {
     id: "kilo",
+    toolFormat: openCodeToolFormat,
     name: "Kilo Code",
     executable: "kilo",
     args: ["acp"],

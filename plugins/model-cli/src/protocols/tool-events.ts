@@ -1,4 +1,5 @@
 import type { AgentEvent, CliToolActivity } from "@yomni/contracts";
+import type { AcpToolFormat } from "./acp-tool-format";
 type ToolEvent = Extract<AgentEvent, { type: "external-tool" }>;
 
 export function viewedImage(path: unknown): CliToolActivity | undefined {
@@ -160,33 +161,33 @@ function codexCommandOutcome(item: Record<string, unknown>): ToolEvent["commandO
     };
 }
 
-export function acpTool(update: Record<string, any>): ToolEvent | undefined {
+export function acpTool(update: Record<string, any>, format?: AcpToolFormat): ToolEvent | undefined {
   if (
     !["tool_call", "tool_call_update"].includes(update.sessionUpdate) ||
     !update.toolCallId
   )
     return;
-  const output = (update.content ?? [])
-    .map(
-      (item: any) =>
-        item.content?.text ??
-        (item.type === "diff" ? `${item.path}\n${item.newText}` : ""),
-    )
+  const blocks = Array.isArray(update.content) ? update.content.filter(Boolean) : [];
+  const result = format?.result?.(update.status, update.rawOutput, blocks);
+  const output = (result?.blocks ?? blocks)
+    .map((item) => {
+      if (item.type !== "diff" || typeof item.path !== "string") return item.content?.text;
+      const path = format?.diffPath?.(item.path) ?? item.path;
+      return `${path}\n${item.newText ?? ""}`;
+    })
     .filter(Boolean)
     .join("\n");
   const cliActivity = update.kind === "read" ? viewedImage(update.rawInput?.file_path ?? update.rawInput?.path) : undefined;
   return {
     type: "external-tool",
     id: update.toolCallId,
+    ...(result?.exitCode !== undefined ? { commandOutcome: { exitCode: result.exitCode } } : {}),
     name: update.title ?? update.kind ?? "tool",
     input: update.rawInput,
     ...(cliActivity ? { cliActivity } : {}),
-    status:
-      update.status === "completed"
-        ? "completed"
-        : update.status === "failed"
-          ? "failed"
-          : "running",
+    status: update.status === "failed" || (result?.exitCode !== undefined && result.exitCode !== 0)
+      ? "failed"
+      : update.status === "completed" ? "completed" : "running",
     output,
   };
 }

@@ -51,6 +51,23 @@ function apiEnvironment(
 const missingSession =
   /no conversation found with session id|session (?:not found|does not exist)|could not find (?:the )?(?:conversation|session)/i;
 
+function interruptedResult(message: Record<string, unknown>) {
+  return message.terminal_reason === "aborted_streaming" ||
+    message.terminal_reason === "aborted_tools";
+}
+
+async function confirmedStop(channel: ClaudeChannel, threadId: string) {
+  // Once the aborted reader has left the queue, drain only the terminal
+  // evidence. Never process approvals, tool requests or new output here.
+  const deadline = AbortSignal.timeout(1500);
+  while (!deadline.aborted) {
+    const message = await channel.events.take(deadline);
+    if (message.type === "result")
+      return message.session_id === threadId && interruptedResult(message);
+  }
+  return false;
+}
+
 /** Claude owns execution; interactive tool permission requests are handled by Yomni. */
 export class ClaudeRuntime implements AgentRuntime {
   constructor(
@@ -137,7 +154,19 @@ export class ClaudeRuntime implements AgentRuntime {
       !!hostTools && !!name?.startsWith(claudeHostToolPrefix);
     const streamed = { text: "", thinking: "" };
     let beganWork = false;
-    const abort = () => channel.close();
+    const checkpoint = {
+      threadId,
+      ...input.checkpoint,
+      ...(binding?.requireSameThread ? { requireSameThread: true as const } : {}),
+    };
+    let sent = false;
+    let stop: Promise<boolean> | undefined;
+    let watchdog: ReturnType<typeof setTimeout> | undefined;
+    const abort = () => {
+      if (!sent) return channel.close();
+      watchdog = setTimeout(() => channel.close(), 1500);
+      stop = channel.interrupt().catch(() => false);
+    };
     request.signal.addEventListener("abort", abort, { once: true });
     const timer = setTimeout(
       () => channel.close(new Error("Claude CLI run timed out")),
@@ -156,12 +185,10 @@ export class ClaudeRuntime implements AgentRuntime {
           throw new MissingClaudeSession(error.message);
         throw error;
       }
-      await this.ports.save(request.sessionId, {
-        threadId,
-        ...input.checkpoint,
-        ...(binding?.requireSameThread ? { requireSameThread: true } : {}),
-        pending: true,
-      });
+      request.signal.throwIfAborted();
+      await this.ports.save(request.sessionId, { ...checkpoint, pending: true });
+      request.signal.throwIfAborted();
+      sent = true;
       channel.send({
         type: "user",
         session_id: threadId,
@@ -271,6 +298,9 @@ export class ClaudeRuntime implements AgentRuntime {
           }
         }
         if (message.type === "result") {
+          sent = false;
+          if (interruptedResult(message))
+            throw new Error("Claude interrupted this turn before completion.");
           if (message.is_error || message.subtype !== "success") {
             const reason = JSON.stringify([message.result, message.errors]);
             if (binding && !beganWork && missingSession.test(reason))
@@ -281,7 +311,7 @@ export class ClaudeRuntime implements AgentRuntime {
               "Claude CLI did not complete the turn successfully",
             );
           }
-          if (binding?.requireSameThread && message.session_id && message.session_id !== threadId)
+          if (binding && message.session_id !== undefined && message.session_id !== threadId)
             throw new Error("Claude returned a different session while resuming.");
           await this.ports.save(request.sessionId, {
             threadId: message.session_id ?? threadId,
@@ -303,7 +333,13 @@ export class ClaudeRuntime implements AgentRuntime {
     } finally {
       clearTimeout(timer);
       request.signal.removeEventListener("abort", abort);
-      channel.close();
+      try {
+        if (stop && await stop && await confirmedStop(channel, threadId).catch(() => false))
+          await this.ports.save(request.sessionId, checkpoint);
+      } finally {
+        if (watchdog) clearTimeout(watchdog);
+        channel.close();
+      }
     }
   }
 }

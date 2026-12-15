@@ -91,6 +91,12 @@ describe("native harness handoff", () => {
     expect(compiled.binding).toBeUndefined();
     expect(compiled.text).toBe("scope");
   });
+  it("requires a matching history for a pinned terminal thread even after an edit", () => {
+    const pinned = { ...stored, requireSameThread: true as const };
+    expect(harnessTurnInput(request(later), pinned).binding).toBe(pinned);
+    expect(() => harnessTurnInput(request([user("edited")]), pinned)).toThrow(/original/);
+    expect(() => harnessTurnInput(request([{ ...user("new"), contextMode: "compiled" }]), pinned)).toThrow(/original/);
+  });
   it("bounds encoded evidence without changing the persisted prefix or transcript", () => {
     const oversized: ChatMessage = {
       ...user("oversized"),

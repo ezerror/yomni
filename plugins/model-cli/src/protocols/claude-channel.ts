@@ -65,7 +65,7 @@ export class ClaudeChannel {
         if (!pending) return;
         this.pending.delete(response.request_id);
         clearTimeout(pending.timer);
-        if (response.subtype === "error")
+        if (response.subtype !== "success")
           pending.reject(new Error(String(response.error)));
         else pending.resolve(response.response ?? {});
       } catch (error) {
@@ -101,6 +101,12 @@ export class ClaudeChannel {
     return this.request<{ models?: ClaudeModelInfo[] }>("initialize", {
       hooks: null,
     });
+  }
+  async interrupt(): Promise<boolean> {
+    // A successful control response only acknowledges the stop request.
+    // Unsent messages must never be treated as a cancelled execution.
+    const receipt = await this.request<{ still_queued?: unknown }>("interrupt");
+    return Array.isArray(receipt.still_queued) && receipt.still_queued.length === 0;
   }
   send(message: object) {
     if (!this.closed) this.child.stdin.write(JSON.stringify(message) + "\n");

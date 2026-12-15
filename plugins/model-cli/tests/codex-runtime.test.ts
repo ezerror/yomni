@@ -483,6 +483,53 @@ it.each([
 });
 
 describe("Codex external runtime", () => {
+  it("stops only the acknowledged turn when Stop races turn/start, then accepts an edit", async () => {
+    const rpc = new FixtureRpc();
+    const controller = new AbortController();
+    const call = rpc.request.bind(rpc);
+    rpc.mode = "wait";
+    rpc.request = async (method, params) => {
+      const result = await call(method, params);
+      if (method === "turn/start") {
+        controller.abort();
+        await Promise.resolve();
+        if (rpc.closed) throw new Error("lost start receipt");
+      }
+      return result;
+    };
+    let saved: ThreadBinding | undefined;
+    let current = rpc;
+    const runtime = new CodexRuntime({
+      connect: async () => current,
+      load: async () => saved,
+      save: async (_, value) => { saved = value; },
+      approve: async () => false,
+    }, selection);
+    await expect(collect(runtime, { ...request, signal: controller.signal })).rejects.toThrow();
+    expect(rpc.calls.filter(({ method }) => method === "turn/interrupt")).toEqual([
+      { method: "turn/interrupt", params: { threadId: "thread-1", turnId: "turn-1" } },
+    ]);
+    expect(saved).toMatchObject({ pending: true, pendingTurnId: "turn-1" });
+    current = new FixtureRpc();
+    current.turnPage = { data: [{ id: "turn-1", status: "interrupted" }] };
+    await collect(runtime, { ...edited, messages: [edited.messages.at(-1)!] });
+    expect(current.calls.map(({ method }) => method)).toEqual(["thread/turns/list", "thread/start", "turn/start"]);
+    expect(current.calls.at(-1)?.params.input[0].text).toBe("new request");
+  });
+
+  it("rejects a resume reply naming a different Codex thread before sending", async () => {
+    const rpc = new FixtureRpc();
+    const save = vi.fn(async () => {});
+    const runtime = new CodexRuntime({
+      connect: async () => rpc,
+      load: async () => ({ ...harnessTurnInput(request).checkpoint, threadId: "expected" }),
+      save,
+      approve: async () => false,
+    }, selection);
+    await expect(collect(runtime, followUp)).rejects.toThrow(/different/);
+    expect(rpc.calls.map(({ method }) => method)).toEqual(["thread/resume"]);
+    expect(save).not.toHaveBeenCalled();
+  });
   it("only publishes title notifications for the current Codex thread", async () => {
     const rpc = new FixtureRpc();
     const complete = rpc.complete.bind(rpc);

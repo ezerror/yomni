@@ -113,6 +113,21 @@ async function collect(runtime: AcpRuntime, input = request()) {
   return events;
 }
 describe("ACP adapter lifecycle", () => {
+  it.each(["session/load", "session/resume"])("does not send when %s returns a foreign session", async (resume) => {
+    const rpc = new AcpFixture();
+    const original = rpc.request.bind(rpc);
+    rpc.request = async (method, params) => {
+      const value = await original(method, params);
+      if (method === "initialize" && resume === "session/resume")
+        value.agentCapabilities.sessionCapabilities = { resume: {} };
+      if (method === resume) value.sessionId = "other";
+      return value;
+    };
+    const { runtime, saved } = setup(rpc, { threadId: "remote-session", lastMessageId: "old" });
+    await expect(collect(runtime)).rejects.toThrow(/different/);
+    expect(rpc.calls.map(({ method }) => method)).toEqual(["initialize", resume]);
+    expect(saved).toEqual([]);
+  });
   it("keeps the matching session title announced during setup out of the answer", async () => {
     const rpc = new AcpFixture();
     const requestRpc = rpc.request.bind(rpc);

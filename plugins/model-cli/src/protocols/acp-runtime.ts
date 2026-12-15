@@ -19,6 +19,7 @@ import {
   type AcpSession,
 } from "./acp-session";
 import { acpTool } from "./tool-events";
+import type { AcpToolFormat } from "./acp-tool-format";
 import { imageInput } from "./image-input";
 import { fileInput } from "./file-input";
 import { pathToFileURL } from "@yomni/plugin-sdk/workspace-path";
@@ -31,6 +32,7 @@ export class AcpRuntime implements AgentRuntime {
     private readonly connect: (cwd?: string) => AgentRpc,
     private readonly ports: RuntimePorts,
     private readonly selection: StartRunInput["selection"],
+    private readonly toolFormat?: AcpToolFormat,
   ) {}
   async *run(request: ModelRequest): AsyncIterable<AgentEvent> {
     request.signal.throwIfAborted();
@@ -106,7 +108,7 @@ export class AcpRuntime implements AgentRuntime {
           handshake.agentCapabilities?.sessionCapabilities?.resume ? "session/resume" : "session/load",
           { ...params, sessionId },
         );
-        if (binding.requireSameThread && resumed?.sessionId && resumed.sessionId !== sessionId)
+        if (resumed?.sessionId !== undefined && resumed.sessionId !== sessionId)
           throw new Error("The agent returned a different session while resuming.");
         session = {
           ...((binding.adapterState as Partial<AcpSession>) ?? {}),
@@ -200,7 +202,7 @@ export class AcpRuntime implements AgentRuntime {
             yield { type: "session-title", title: update.title };
             continue;
           }
-          const tool = update ? acpTool(update) : undefined;
+          const tool = update ? acpTool(update, this.toolFormat) : undefined;
           if (tool) yield tool;
           if (update?.content?.type === "text") {
             if (update.sessionUpdate === "agent_message_chunk")

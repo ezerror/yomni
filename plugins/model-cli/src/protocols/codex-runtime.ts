@@ -59,6 +59,7 @@ export class CodexRuntime implements AgentRuntime {
     const activity = new CodexTurnActivity();
     let threadId = "";
     let turnId = "";
+    let starting = false;
     let watchdog: ReturnType<typeof setTimeout> | undefined;
     let interruption: Promise<unknown> | undefined;
     const unsubscribe = rpc.subscribe((message) => {
@@ -67,6 +68,7 @@ export class CodexRuntime implements AgentRuntime {
     });
     const abort = () => {
       if (threadId && turnId) {
+        if (watchdog) clearTimeout(watchdog);
         const deadline = new Promise<void>((resolve) => {
           watchdog = setTimeout(resolve, 1500);
         });
@@ -76,6 +78,10 @@ export class CodexRuntime implements AgentRuntime {
             .catch(() => undefined),
           deadline,
         ]);
+      } else if (starting) {
+        // The server may already be executing this turn. Give its receipt
+        // a bounded chance to arrive so Stop targets the exact turn.
+        watchdog = setTimeout(() => rpc.close(), 1500);
       } else rpc.close();
       wake?.();
     };
@@ -174,6 +180,7 @@ export class CodexRuntime implements AgentRuntime {
         ...(binding?.requireSameThread ? { requireSameThread: true as const } : {}),
       };
       await this.ports.save(request.sessionId, pending);
+      starting = true;
       const started = await codexWriterRequest<any>(
         rpc,
         "turn/start",
@@ -202,7 +209,9 @@ export class CodexRuntime implements AgentRuntime {
         },
         request.signal,
       );
+      starting = false;
       turnId = started.turn.id;
+      if (request.signal.aborted) abort();
       await this.ports.save(request.sessionId, {
         ...pending,
         pendingTurnId: turnId,

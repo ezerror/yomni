@@ -2,21 +2,24 @@ import { createServer } from "node:http";
 import { mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import type { SessionId, RunId } from "@yomni/contracts";
 import { ConnectionService } from "../src/connection-service";
 import { ConnectionStore } from "../src/connection-store";
 
 // Real CLI processes against private mock API endpoints, without using a personal account.
-for (const [adapter, edit] of [["claude", false], ["codex", false], ["codex", true]] as const) {
+for (const adapter of ["claude", "codex"] as const) {
   const executable = process.env[`YOMNI_TEST_${adapter.toUpperCase()}_BINARY`];
-  it.runIf(executable)(
-    edit ? "stops a real Codex turn and sends only its replacement to a local API" :
-      `sends a real ${adapter} turn to the selected API using its run-scoped credential`,
-    async () => {
+  it.runIf(executable).each(["send", "stop-edit", "stop-continue"] as const)(
+    `real ${adapter} with isolated credentials and local API (%s)`,
+    async (scenario) => {
+      const edit = scenario === "stop-edit";
+      const interruptedFirst = scenario !== "send";
       const storage = await mkdtemp(join(tmpdir(), "yomni-api-harness-"));
+      const store = new ConnectionStore(storage);
+      const saved = vi.spyOn(store, "saveBinding");
       const service = new ConnectionService(
-        new ConnectionStore(storage),
+        store,
         async () => {},
       );
       const received: {
@@ -31,8 +34,8 @@ for (const [adapter, edit] of [["claude", false], ["codex", false], ["codex", tr
         const chunks: Buffer[] = [];
         for await (const data of req) chunks.push(Buffer.from(data));
         const body = JSON.parse(Buffer.concat(chunks).toString());
-        inputs.push(JSON.stringify(body.input ?? []));
-        if (edit && inputs.length === 1) {
+        inputs.push(JSON.stringify(body.input ?? body.messages ?? []));
+        if (interruptedFirst && inputs.length === 1) {
           // Hold the response until the runtime interrupts the active turn.
           stop.abort();
           return;
@@ -164,7 +167,11 @@ for (const [adapter, edit] of [["claude", false], ["codex", false], ["codex", tr
           },
           "test-endpoint",
         );
-        if (edit) {
+        const original = {
+          id: "original", role: "user" as const,
+          createdAt: new Date().toISOString(), content: "OBSOLETE_TURN",
+        };
+        if (interruptedFirst) {
           const interrupted = async () => {
             for await (const _event of runtime.run({
               sessionId,
@@ -173,10 +180,7 @@ for (const [adapter, edit] of [["claude", false], ["codex", false], ["codex", tr
               workspacePath: storage,
               tools: [],
               signal: AbortSignal.any([signal, stop.signal]),
-              messages: [{
-                id: "original", role: "user",
-                createdAt: new Date().toISOString(), content: "OBSOLETE_TURN",
-              }],
+              messages: [original],
             })) { /* Drain until cancellation. */ }
           };
           await expect(interrupted()).rejects.toThrow();
@@ -192,6 +196,7 @@ for (const [adapter, edit] of [["claude", false], ["codex", false], ["codex", tr
           tools: [],
           signal,
           messages: [
+            ...(scenario === "stop-continue" ? [original] : []),
             {
               id: "one",
               ...(edit ? { previousLinkIds: ["original"] } : {}),
@@ -203,10 +208,16 @@ for (const [adapter, edit] of [["claude", false], ["codex", false], ["codex", tr
         }))
           events.push(event);
         expect(events.at(-1)?.type).toBe("completed");
-        if (edit) {
+        if (interruptedFirst) {
           expect(inputs).toHaveLength(2);
           expect(inputs[1]).toContain("Test the native API route");
-          expect(inputs[1]).not.toContain("OBSOLETE_TURN");
+          if (edit) expect(inputs[1]).not.toContain("OBSOLETE_TURN");
+          const initial = saved.mock.calls[0]?.[2].threadId;
+          const final = saved.mock.calls.at(-1)?.[2];
+          expect(initial).toBeTruthy();
+          expect(final?.threadId).toBeTruthy();
+          expect(final?.threadId === initial).toBe(!edit);
+          expect(final?.pending).toBeUndefined();
         }
         expect(
           events

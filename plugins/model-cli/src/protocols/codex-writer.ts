@@ -18,7 +18,12 @@ export async function resumeCodexThread(
   signal: AbortSignal,
 ): Promise<{ thread: { id: string; turns?: any[] } }> {
   try {
-    return await codexWriterRequest(rpc, "thread/resume", params, signal);
+    const resumed = await codexWriterRequest<{ thread: { id: string; turns?: any[] } }>(
+      rpc, "thread/resume", params, signal,
+    );
+    if (resumed?.thread?.id !== binding.threadId)
+      throw new Error("Codex returned a different thread. Reopen the original conversation before sending.");
+    return resumed;
   } catch (error) {
     if (binding.requireSameThread || !writerConflict(error)) throw error;
     signal.throwIfAborted();

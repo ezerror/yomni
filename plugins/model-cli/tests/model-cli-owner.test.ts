@@ -764,16 +764,20 @@ describe("native CLI owner", () => {
       { url: "https://auth.openai.com/fixture" },
       expect.anything(),
     );
-    const firstPid = (await f.logs("login"))
-      .filter((row) => row.kind === "spawn")
-      .at(-1).pid;
+    // Discovery can spawn the same executable alongside the login process.
+    const loginPids = async () => (await f.logs("login"))
+      .filter((row) => row.method === "account/login/start")
+      .map((row) => row.pid);
+    const [firstPid] = await loginPids();
     expect(() => process.kill(firstPid, 0)).not.toThrow();
     await f.client.cancelLogin(connection.id);
     expect(() => process.kill(firstPid, 0)).toThrow();
+    expect((await f.logs("login"))
+      .filter((row) => row.method === "account/login/cancel")
+      .map((row) => row.pid)).toEqual([firstPid]);
     await f.client.login(connection.id);
-    const secondPid = (await f.logs("login"))
-      .filter((row) => row.kind === "spawn")
-      .at(-1).pid;
+    const [, secondPid] = await loginPids();
+    expect(() => process.kill(secondPid, 0)).not.toThrow();
     f.enabled.delete("example.cli-consumer");
     await f.runtime.reconcile(f.enabled);
     await vi.waitFor(() => expect(() => process.kill(secondPid, 0)).toThrow());
