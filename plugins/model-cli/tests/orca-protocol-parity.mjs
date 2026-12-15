@@ -6,6 +6,9 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { startVitest } from "vitest/node";
+import { openCodeActivity } from "../src/protocols/opencode-activity.ts";
+import { openCodeToolFormat } from "../src/protocols/acp-tool-format.ts";
+import { acpTool } from "../src/protocols/tool-events.ts";
 import {
   acpReasoningOptions,
   currentAcpModel,
@@ -78,6 +81,49 @@ async function replayMenus() {
   assert.equal(await selectAcpModel(rpc, fixed, "default"), fixed);
   assert.equal(calls.length, count);
   return { modelMenus: menus.length, writes: count, noModelSetter: true };
+}
+
+// Limit replay to the prompt lifetime, the same as AcpRuntime. A child may
+// actually finish later. A background launch is not proof of its result.
+async function replayOpenCode() {
+  const samples = [];
+  for (const [name, expected] of Object.entries({
+    foreground: ["DONE"], rerun: ["FIRST", "SECOND"], background: [], close: [], stop: [],
+  })) {
+    const file = "opencode-v2-subagent-" + name + ".jsonl";
+    const raw = await readFile(join(root, "src/main/acp/fixtures", file), "utf8");
+    const messages = raw.trim().split(/\r?\n/).map(line => JSON.parse(line).message);
+    const prompt = messages.find(message => message.method === "session/prompt");
+    assert(prompt?.params.sessionId);
+    const sessionId = prompt.params.sessionId;
+    const activity = openCodeActivity.open(sessionId);
+    const replies = [];
+    let stopReason, parentCount = 0, childCount = 0;
+    for (const { method, params, result, id } of messages.slice(messages.indexOf(prompt) + 1)) {
+      if (id === prompt.id && result?.stopReason) {
+        stopReason = result.stopReason;
+        break;
+      }
+      if (!method || !params || id !== undefined) continue;
+      if (method.endsWith("opencode/session/child_update")) childCount++;
+      activity.observe(method, params);
+      if (method !== "session/update" || params.sessionId !== sessionId) continue;
+      const update = params.update;
+      if (!update.rawOutput?.metadata?.sessionID) continue;
+      const tool = acpTool(update, openCodeToolFormat);
+      assert(tool);
+      const projected = activity.tool(tool, update);
+      parentCount++;
+      if (update.rawOutput.metadata.status === "completed") replies.push(projected.output);
+      else assert.deepEqual(projected, tool, "Overwrote an unconfirmed child in " + file);
+    }
+    assert(childCount > 0);
+    assert.equal(parentCount, Math.max(1, expected.length));
+    assert.equal(stopReason, name === "stop" ? "cancelled" : "end_turn");
+    assert.deepEqual(replies, expected, file);
+    samples.push({ file, childCount, parentCount, replies: replies.length, stopReason });
+  }
+  return samples;
 }
 
 async function run(target, temp) {
@@ -156,7 +202,7 @@ try {
   const actual = await run("yomni", temp);
   assert.deepEqual(actual, baseline, "Different reference and plugin test cases");
   assert.deepEqual(await fingerprints(), inputs, "Test source changed between runs");
-  const fixtures = await replayMenus();
+  const fixtures = { ...await replayMenus(), childSessions: await replayOpenCode() };
   console.log(JSON.stringify({ matched: actual.length, inputs, targets: [...redirect.values()], fixtures }));
 } finally {
   await rm(temp, { recursive: true, force: true });

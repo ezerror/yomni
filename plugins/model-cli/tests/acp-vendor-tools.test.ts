@@ -25,18 +25,26 @@ const updates = [
   } },
   { toolCallId: "null", status: "completed", rawOutput: { output: "top", metadata: { output: "fallback", exit: null } } },
 ];
-async function run(adapterId: string) {
+async function runVendor(adapterId: string, frames: unknown[] = []) {
   const root = await mkdtemp(join(tmpdir(), "yomni-acp-vendor-"));
   const executable = join(root, "peer.cjs");
   try {
     await writeFile(executable, `
       const send = frame => process.stdout.write(JSON.stringify({jsonrpc:"2.0", ...frame})+"\\n");
       require("node:readline").createInterface({input:process.stdin}).on("line", line => {
-        const {id, method} = JSON.parse(line);
-        if (method === "initialize") return send({id,result:{protocolVersion:1}});
+        const {id, method, params} = JSON.parse(line);
+        if (method === "initialize") {
+          const enabled = params.clientCapabilities._meta?.["opencode/child-session-updates"] === true;
+          if (${frames.length > 0}) send({method:"session/update",params:{
+            sessionId:"current",update:{sessionUpdate:"session_info_update",title:String(enabled),
+              _meta:{"opencode/retry":{attempt:15}}}
+          }});
+          return send({id,result:{protocolVersion:1}});
+        }
         if (method === "session/new") return send({id,result:{sessionId:"current"}});
         if (method === "session/prompt") {
-          for (const update of ${JSON.stringify(updates)}) {
+          for (const frame of ${JSON.stringify(frames)}) send(frame);
+          for (const update of ${JSON.stringify(frames.length ? [] : updates)}) {
             send({method:"session/update",params:{sessionId:"current",update:{sessionUpdate:"tool_call_update",...update}}});
           }
           return send({id,result:{stopReason:"end_turn"}});
@@ -65,12 +73,113 @@ async function run(adapterId: string) {
       if (event.type === "external-tool") tools.push(event);
     }
     expect(events.at(-1)?.type).toBe("completed");
-    expect(tools.map(({ id }) => id)).toEqual(updates.map(({ toolCallId }) => toolCallId));
-    return tools;
+    return { tools, events };
   } finally {
     await rm(root, { recursive: true, force: true, maxRetries: 3 });
   }
 }
+async function run(adapterId: string) {
+  const { tools } = await runVendor(adapterId);
+  expect(tools.map(({ id }) => id)).toEqual(updates.map(({ toolCallId }) => toolCallId));
+  return tools;
+}
+
+const sessionUpdate = (update: unknown, sessionId = "current") => ({
+  method: "session/update", params: { sessionId, update },
+});
+const retry = (attempt: number | null, sessionId?: string) => sessionUpdate({
+  sessionUpdate: "session_info_update",
+  _meta: { "opencode/retry": attempt === null ? null : {
+    attempt, error: { status: 429, message: "Rate limit reached; retrying shortly." },
+  } },
+}, sessionId);
+const child = (frame: object) => ({
+  method: "opencode/session/child_update",
+  params: { rootSessionId: "current", parentSessionId: "current", childSessionId: "child", ...frame },
+});
+const status = (status: string) => child({ type: "status", status });
+const says = (messageId: string, text: string) => child({ type: "update", update: {
+  sessionUpdate: "agent_message_chunk", messageId, content: { type: "text", text },
+} });
+const childTool = child({ type: "update", update: { sessionUpdate: "tool_call", toolCallId: "internal" } });
+const parent = (toolCallId: string, result = "completed") => sessionUpdate({
+  sessionUpdate: "tool_call_update", toolCallId, status: result,
+  rawOutput: { metadata: { sessionID: "child", status: result } },
+});
+
+it("updates one OpenCode retry per burst without echoing it into the final answer", async () => {
+  const { events } = await runVendor("opencode", [
+    retry(3), retry(null, "other"), retry(4), retry(null), retry(1),
+    sessionUpdate({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: "reply" } }),
+  ]);
+  const rows = events.filter(event => event.type === "activity-message");
+  expect(rows).toHaveLength(3);
+  expect(rows[0]!.text).toContain("Rate limit reached; retrying shortly.");
+  expect(rows[0]!.text).toContain("3");
+  expect(rows[1]!.text).toContain("4");
+  expect(rows[1]!.id).toBe(rows[0]!.id);
+  expect(rows[2]!.id).not.toBe(rows[0]!.id);
+  expect(events.filter(event => event.type === "text-delta")).toEqual([{ type: "text-delta", text: "reply" }]);
+});
+
+it("uses each OpenCode child run's own last reply across tools and reruns", async () => {
+  const { tools, events } = await runVendor("opencode", [
+    status("created"), status("running"), says("a", "Checking."), childTool,
+    says("b", "FIR"), says("b", "ST"), status("completed"), parent("one"),
+    status("running"), says("c", "Checking."), childTool, status("completed"), parent("two"),
+    status("running"), says("d", "Checking. "), childTool, says("d", "THIRD"), status("completed"), parent("three"),
+    parent("four"),
+  ]);
+  expect(tools.map(({ id, output }) => [id, output]))
+    .toEqual([["one", "FIRST"], ["two", ""], ["three", "Checking. THIRD"], ["four", ""]]);
+  expect(events.some(event => event.type === "text-delta")).toBe(false);
+  expect(events).toContainEqual({ type: "session-title", title: "true" });
+});
+
+it("uses a child's own failure and ignores late, foreign, and replayed reports", async () => {
+  const { tools } = await runVendor("opencode", [
+    status("running"), says("a", "partial"),
+    child({ type: "status", status: "failed", error: { message: "Rate limit reached;\ntry again." } }),
+    parent("failed", "failed"),
+    says("b", "late"), status("completed"), parent("late"),
+    child({ type: "status", status: "running", rootSessionId: "other" }),
+    says("c", "foreign"), status("completed"), parent("other"),
+    child({ type: "status", status: "running", _meta: { isReplay: true } }),
+    says("d", "replay"), status("completed"), parent("replay"),
+  ]);
+  expect(tools.map(tool => tool.output)).toEqual(["Rate limit reached; try again.", "", "", ""]);
+});
+
+it("preserves parent details and refuses ambiguous, truncated or interrupted child results", async () => {
+  const ended = [status("running"), says("msg", "child text"), status("completed")];
+  const result = (toolCallId: string, text: string, truncated = false) => sessionUpdate({
+    sessionUpdate: "tool_call_update", toolCallId, status: "completed", content: [block(text)],
+    rawOutput: { metadata: { sessionID: "child", status: "completed", truncated } },
+  });
+  const { tools } = await runVendor("opencode", [
+    ...ended, result("details", "authoritative details"),
+    ...ended, result("partial", "", true),
+    status("running"), says("a", "partial"), status("interrupted"), parent("interrupted"),
+    ...ended, ...ended, parent("ambiguous"),
+  ]);
+  expect(tools.map(tool => tool.output)).toEqual(["authoritative details", "", "", ""]);
+});
+
+it("does not treat malformed retries, setup history or raw exception traces as live messages", async () => {
+  const { events } = await runVendor("opencode", [[], { attempt: -1 }, {
+    error: { message: "Internal failure\n  at process (path:2)" },
+  }].map(value => sessionUpdate({ sessionUpdate: "session_info_update", _meta: { "opencode/retry": value } })));
+  expect(events.some(event => event.type === "activity-message")).toBe(false);
+});
+
+it.each(["kilo", "custom-acp"])("keeps OpenCode notifications out of %s", async adapter => {
+  const { tools, events } = await runVendor(adapter, [
+    retry(1), status("running"), says("a", "private"), status("completed"), parent("parent"),
+  ]);
+  expect(tools[0]?.output).toBe("");
+  expect(events.some(event => event.type === "activity-message")).toBe(false);
+  expect(events).toContainEqual({ type: "session-title", title: "false" });
+});
 
 it("separates Kimi arguments, output and exit codes without duplicating a result", async () => {
   const tools = await run("kimi");

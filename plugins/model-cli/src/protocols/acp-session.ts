@@ -151,11 +151,13 @@ export async function selectAcpReasoning(
 export async function initializeAcp(
   rpc: AgentRpc,
   clientActions = false,
+  clientMeta?: Record<string, boolean>,
 ): Promise<AcpHandshake> {
   const result = await rpc.request<AcpHandshake>("initialize", {
     protocolVersion: 1,
     clientInfo: { name: "yomni", version: "0.1.0" },
     clientCapabilities: {
+      ...(clientMeta ? { _meta: clientMeta } : {}),
       fs: { readTextFile: clientActions, writeTextFile: clientActions },
       terminal: clientActions,
     },

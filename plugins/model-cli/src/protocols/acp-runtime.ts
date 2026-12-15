@@ -30,12 +30,22 @@ import { cancelUnsent, harnessTurnInput, replacesLastInput, sessionInput } from 
 import { acpMcpServers } from "./acp-mcp";
 import { AcpClient } from "./acp-client";
 
+type Tool = Extract<AgentEvent, { type: "external-tool" }>;
+export interface AcpActivityProvider {
+  readonly clientMeta?: Record<string, boolean>;
+  open(sessionId: string): {
+    observe(method: string, params: Record<string, any>): Extract<AgentEvent, { type: "activity-message" }> | undefined;
+    tool(event: Tool, update: Record<string, any>): Tool;
+  };
+}
+
 export class AcpRuntime implements AgentRuntime {
   constructor(
     private readonly connect: (cwd?: string) => AgentRpc,
     private readonly ports: RuntimePorts,
     private readonly selection: StartRunInput["selection"],
     private readonly toolFormat?: AcpToolFormat,
+    private readonly activity?: AcpActivityProvider,
   ) {}
   async *run(request: ModelRequest): AsyncIterable<AgentEvent> {
     request.signal.throwIfAborted();
@@ -58,10 +68,15 @@ export class AcpRuntime implements AgentRuntime {
         queue.fail(new Error(String(message.params?.message)));
       else if (message.id !== undefined && message.method && !streaming)
         rpc.reject(message.id, "Session setup cannot request client actions");
-      else if (streaming || (
-        message.method === "session/update" &&
-        message.params?.update?.sessionUpdate === "session_info_update"
-      )) queue.push(message);
+      else if (streaming) queue.push(message);
+      else if (message.method === "session/update" &&
+          message.params?.update?.sessionUpdate === "session_info_update") {
+        // A restored title is useful. Historical provider retries are not live.
+        const { sessionId, update } = message.params;
+        queue.push({ method: message.method, params: {
+          sessionId, update: { sessionUpdate: update.sessionUpdate, title: update.title },
+        } });
+      }
     });
     const abort = () => {
       if (streaming) rpc.notify("session/cancel", { sessionId });
@@ -69,7 +84,7 @@ export class AcpRuntime implements AgentRuntime {
     };
     request.signal.addEventListener("abort", abort, { once: true });
     try {
-      const handshake = await initializeAcp(rpc, true);
+      const handshake = await initializeAcp(rpc, true, this.activity?.clientMeta);
       const stored = await this.ports.load(request.sessionId);
       // Never replay a turn whose result may already have produced side effects.
       if (stored?.pending) sessionInput(request, stored);
@@ -137,6 +152,7 @@ export class AcpRuntime implements AgentRuntime {
       await this.ports.save(request.sessionId, pending);
       if (request.signal.aborted)
         await cancelUnsent(this.ports, request, pending, stored);
+      const activity = this.activity?.open(sessionId);
       streaming = true;
       prompt = rpc
         .request<{ stopReason: string; sessionId?: string }>(
@@ -207,6 +223,8 @@ export class AcpRuntime implements AgentRuntime {
           } else rpc.reject(message.id, "Client capability is not supported");
           continue;
         }
+        const notice = activity?.observe(message.method ?? "", params);
+        if (notice) yield notice;
         if (message.method === "session/update") {
           const update = params.update;
           if (update?.sessionUpdate === "config_option_update" && Array.isArray(update.configOptions)) {
@@ -219,7 +237,7 @@ export class AcpRuntime implements AgentRuntime {
             continue;
           }
           const tool = update ? acpTool(update, this.toolFormat) : undefined;
-          if (tool) yield await toolImages.apply(tool, update, request.signal);
+          if (tool) yield await toolImages.apply(activity?.tool(tool, update) ?? tool, update, request.signal);
           if (update?.content?.type === "text") {
             if (update.sessionUpdate === "agent_message_chunk")
               yield { type: "text-delta", text: update.content.text };

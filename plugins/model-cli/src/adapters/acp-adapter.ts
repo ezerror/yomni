@@ -18,11 +18,12 @@ import {
   selectAcpModel,
   type AcpSession,
 } from "../protocols/acp-session";
-import { AcpRuntime } from "../protocols/acp-runtime";
+import { AcpRuntime, type AcpActivityProvider } from "../protocols/acp-runtime";
 import type { AcpToolFormat } from "../protocols/acp-tool-format";
 
 export interface AcpDefinition {
   toolFormat?: AcpToolFormat;
+  activity?: AcpActivityProvider;
   id: string;
   name: string;
   executable: string;
@@ -39,7 +40,7 @@ export class AcpAdapter implements ConnectionAdapter {
       args: readonly string[],
     ): AgentRpc => new AcpStdioRpc(executable, args),
   ) {
-    const { toolFormat: _format, ...descriptor } = definition;
+    const { toolFormat: _format, activity: _activity, ...descriptor } = definition;
     this.descriptor = {
       ...descriptor,
       protocol: "acp",
@@ -121,6 +122,7 @@ export class AcpAdapter implements ConnectionAdapter {
       ports,
       input.selection,
       this.definition.toolFormat,
+      this.definition.activity,
     );
   }
 }

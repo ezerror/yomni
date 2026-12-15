@@ -2,6 +2,7 @@ import type { ConnectionAdapter } from "../adapter";
 import { CodexAdapter } from "./codex-adapter";
 import { ClaudeAdapter } from "./claude-adapter";
 import { AcpAdapter, type AcpDefinition } from "./acp-adapter";
+import { openCodeActivity } from "../protocols/opencode-activity";
 import { kimiToolFormat, kiroToolFormat, openCodeToolFormat } from "../protocols/acp-tool-format";
 
 /** Vendor differences are data; ACP lifecycle and event parsing are shared. */
@@ -15,6 +16,7 @@ const acpDefinitions: readonly AcpDefinition[] = [
   },
   {
     id: "opencode",
+    activity: openCodeActivity,
     toolFormat: openCodeToolFormat,
     name: "OpenCode",
     executable: "opencode",
