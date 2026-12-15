@@ -11,6 +11,7 @@ export interface RpcMessage {
   result?: any;
   error?: { message: string };
 }
+type RpcListener = (message: RpcMessage, bytes?: number) => void;
 export interface AgentRpc {
   request<T = any>(
     method: string,
@@ -20,7 +21,9 @@ export interface AgentRpc {
   notify(method: string, params?: unknown): void;
   reply(id: RpcId, result: unknown): void;
   reject(id: RpcId, message: string): void;
-  subscribe(listener: (message: RpcMessage) => void): () => void;
+  subscribe(listener: RpcListener): () => void;
+  pauseReading?(): void;
+  resumeReading?(): void;
   close(): void;
   waitForExit?(): Promise<void>;
 }
@@ -29,7 +32,7 @@ export class StdioRpc implements AgentRpc {
   private readonly process: ChildProcessWithoutNullStreams;
   private sequence = 0;
   private closed = false;
-  private readonly listeners = new Set<(message: RpcMessage) => void>();
+  private readonly listeners = new Set<RpcListener>();
   private readonly pending = new Map<
     number,
     {
@@ -71,7 +74,10 @@ export class StdioRpc implements AgentRpc {
         clearTimeout(pending.timer);
         if (message.error) pending.reject(new Error(message.error.message));
         else pending.resolve(message.result);
-      } else for (const listener of this.listeners) listener(message);
+      } else {
+        const bytes = Buffer.byteLength(line);
+        for (const listener of this.listeners) listener(message, bytes);
+      }
     });
     this.process.on("error", (error) =>
       this.fail(new Error(`Cannot start CLI: ${error.message}`)),
@@ -106,7 +112,13 @@ export class StdioRpc implements AgentRpc {
   reject(id: RpcId, message: string) {
     this.send({ id, error: { code: -32601, message } });
   }
-  subscribe(listener: (message: RpcMessage) => void) {
+  pauseReading() {
+    if (!this.closed) this.process.stdout.pause();
+  }
+  resumeReading() {
+    if (!this.closed) this.process.stdout.resume();
+  }
+  subscribe(listener: RpcListener) {
     this.listeners.add(listener);
     return () => {
       this.listeners.delete(listener);
