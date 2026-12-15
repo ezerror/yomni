@@ -359,6 +359,7 @@ const manifestSchema = z.object({
         requiredPermissions: z.array(permissionSchema),
         approvalGroup: z.string().min(1).optional(),
         publicWebRead: z.enum(["search", "page"]).optional(),
+        officeApproval: z.union([z.literal("run-file"), z.object({ sessionActions: z.array(z.string().min(1)).min(1) }).strict()]).optional(),
         approvalReadOnly: z.union([z.literal(true), z.array(z.string().min(1)).min(1)]).optional(),
         executionKind: z.enum(["operation", "interaction"]).optional(),
         contextCategory: z

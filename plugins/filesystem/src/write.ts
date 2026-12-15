@@ -67,6 +67,8 @@ export class WorkspaceWriter {
       changes: readonly FileChange[],
     ) => void,
   ) {}
+  // Only successful writes advance ownership. An intervening external change breaks the chain.
+  private readonly created = new Map<string, string>();
   private plans = new Map<string, Plan>();
   private readonly readVersions = new Map<
     string,
@@ -96,6 +98,7 @@ export class WorkspaceWriter {
   clear(): void {
     this.plans.clear();
     this.readVersions.clear();
+    this.created.clear();
   }
   async prepare(kind: Kind, raw: unknown, context: ToolContext) {
     const input = raw as Input;
@@ -182,6 +185,13 @@ export class WorkspaceWriter {
       // Advance a matching read only to bytes from this commit, even if the file changes again.
       for (const change of plan.changes) {
         const key = readVersionKey(context, change.target);
+        if (context.runId && kind !== "copy" &&
+            (!change.before || this.created.get(key) === change.before.hash)) {
+          this.created.delete(key);
+          this.created.set(key, hash(encodeText(change.after, change.encoding)));
+          while (this.created.size > MAX_READ_VERSIONS)
+            this.created.delete(this.created.keys().next().value!);
+        } else this.created.delete(key);
         const observed = this.readVersions.get(key);
         if (observed && observed.hash === change.before?.hash)
           this.readVersions.set(key, {
@@ -344,6 +354,9 @@ export class WorkspaceWriter {
     });
     return {
       status: "preview",
+      ...(kind !== "copy" && context.runId && changes.length === 1 &&
+        (!before || this.created.get(readVersionKey(context, target)) === before.hash)
+        ? { runFile: before ? "update" : "create" } : {}),
       approvalTargets: observed.map((file) => file.target),
       previewId,
       ...result,

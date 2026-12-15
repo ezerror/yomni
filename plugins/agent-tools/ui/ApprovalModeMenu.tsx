@@ -57,8 +57,8 @@ function useDefaultOptions() {
       title: zh ? "帮我批准" : "Approve low-risk",
       icon: ShieldCheck,
       detail: zh
-        ? "自动批准只读操作与已记住的规则"
-        : "Allow read-only tools and saved rules",
+        ? "允许只读操作和已记住的规则，办公时也允许更新待办和处理本轮新文件"
+        : "Allow reads and saved rules, plus task updates and new files in office runs",
     },
     {
       id: "full",
@@ -228,7 +228,9 @@ function ProjectMenu({
   const { tools } = useApplicationServices();
   const zh = useTranslation().i18n.language.startsWith("zh");
   const defaults = useDefaultOptions();
-  const options = useProjectAccessOptions();
+  const base = useProjectAccessOptions();
+  const smart = defaults.find(o => o.id === "smart")!;
+  const options = [base[0], { ...smart, id: "smart" as const, summary: smart.detail }, ...base.slice(1)];
   const [access, setAccess] = useState<ProjectAccess>();
   const [fallback, setFallback] = useState<ApprovalMode>("ask");
   const [busy, setBusy] = useState(false);

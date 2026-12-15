@@ -105,7 +105,7 @@ export interface AgentToolsPresentation {
   readonly preview?: ToolCall;
   readonly completed?: { readonly call: ToolCall; readonly content: string };
 }
-export type ProjectAccess = "review" | "edit" | "full";
+export type ProjectAccess = "smart" | "review" | "edit" | "full";
 export interface AgentToolsApprovalSnapshot {
   /** Omitted until the user chooses a policy for this project. */
   readonly projectAccess?: ProjectAccess;

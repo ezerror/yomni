@@ -526,3 +526,42 @@ it("matches only verified read operations, including action-specific browser too
     expect(f.approvals.snapshot().remembered).toHaveLength(0);
   }
 });
+
+it("limits smart office approvals to shipped, prepared run files and scoped task updates", async () => {
+  for (const shipped of [true, false]) {
+    const f = await fixture(shipped);
+    for (const file of [true, false]) {
+      f.registry.register("fixture.reader", {
+        definition: {
+          id: file ? "file" : "tasks", title: "Test", description: "Test",
+          inputSchema: { type: "object" },
+          requiredPermissions: [file ? "yomni.fs.write" : "yomni.storage.write"],
+          officeApproval: file ? "run-file" : { sessionActions: ["add", "update"] },
+        },
+        execute: async () => ({}),
+      });
+    }
+    const context = {...f.context, workspacePath: f.root};
+    const preview = {status:"preview", previewId:"ready", beforeHash:null, runFile:"create", approvalTargets:[join(f.root,"_build","report.py")]};
+    const file = {...f.call, name: "file", approvalPreview:preview};
+    const check = async (call: import("@yomni/contracts").ToolCall, allowed: boolean, officeRun = true) => {
+      const decision = f.approvals.request(call,context,{officeRun});
+      if (f.approvals.snapshot().pending.length) await f.decide(false);
+      expect(await decision).toBe(allowed);
+    };
+    await check(file,false);
+    await f.preferences.setAccess("project","smart");
+    await check(file,shipped);
+    await check(file,false,false);
+    await check({...file,approvalPreview:{...preview,beforeHash:"a".repeat(64),runFile:"update"}},shipped);
+    for(const path of ["../other.txt",".git/hooks/data.txt","setup.py","start.bat",".env","package.json"]) {
+      const unsafe = {...file,approvalPreview:{...preview,approvalTargets:[join(f.root,path)]}};
+      await check(unsafe,false);
+    }
+    const overwrite = {...file,approvalPreview:{...preview,beforeHash:"b".repeat(64)}};
+    await check(overwrite,false);
+    for (const action of ["add","update","delete"]) await check({...f.call,name:"tasks",input:{action}},shipped && action !== "delete");
+    await f.preferences.setAccess("project","review");
+    await check(file,false);
+  }
+});

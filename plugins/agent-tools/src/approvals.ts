@@ -9,7 +9,7 @@ import type {
 } from "@yomni/contracts";
 import type { ToolRegistry } from "@yomni/tool-runtime";
 import type { AgentToolsApprovalSnapshot } from "@yomni/contracts/agent-tools";
-import { approvalBoundary, isDeclaredRead, isPublicWebRead } from "./approval-boundary";
+import { approvalBoundary, isOfficeOperation, isDeclaredRead, isPublicWebRead } from "./approval-boundary";
 import { ToolPreferences } from "./preferences";
 interface Pending {
   external: boolean;
@@ -179,6 +179,7 @@ export class ToolApprovals {
       consumer?: string;
       approvalVersion?: string;
       fixedMode?: ApprovalMode;
+      officeRun?: boolean;
       reopening?: boolean;
       park?: () => Promise<
         | {
@@ -212,6 +213,11 @@ export class ToolApprovals {
       call.approvalPreview == null &&
       (this.lowRisk(call) || isPublicWebRead(call, definition) || isDeclaredRead(call, definition)) &&
       this.shippedTool(registered.ownerPluginId, definition);
+    const office = options.officeRun && mode === "smart" &&
+      this.preferences.access(context.projectId) !== "review" &&
+      !options.external && !options.reopening && !options.fixedMode &&
+      registered && definition && isOfficeOperation(call, definition, context) &&
+      this.shippedTool(registered.ownerPluginId, definition);
     const editable =
       !options.fixedMode &&
       !options.external &&
@@ -222,6 +228,7 @@ export class ToolApprovals {
         ? remembered
         : mode === "full" ||
           automaticRead ||
+          office ||
           editable ||
           (remembered && (!options.fixedMode || mode === "smart")) ||
           (mode === "smart" && !options.external && this.lowRisk(call));

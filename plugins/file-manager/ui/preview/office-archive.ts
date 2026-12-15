@@ -4,6 +4,9 @@ import { inspectArchive } from "./load-document";
 
 export interface OfficeField {
   table?: number;
+  display?: string;
+  number?: number;
+  styleIndex?: number;
   address: string;
   text: string;
   replace?: (value: string) => string;
@@ -11,9 +14,10 @@ export interface OfficeField {
 export interface OfficePage {
   title: string;
   rows: OfficeField[][];
+  source: { doc: Document; part: string; files: Record<string, Uint8Array> };
 }
 
-function xml(bytes: Uint8Array) {
+export function xml(bytes: Uint8Array) {
   const doc = new DOMParser().parseFromString(
     strFromU8(bytes),
     "application/xml",
@@ -22,7 +26,7 @@ function xml(bytes: Uint8Array) {
     throw new Error("Invalid Office XML");
   return doc;
 }
-const elements = (node: Document | Element, name: string) =>
+export const elements = (node: Document | Element, name: string) =>
   Array.from(node.getElementsByTagNameNS("*", name));
 const encode = (bytes: Uint8Array) => {
   const chunks: string[] = [];
@@ -201,7 +205,7 @@ export function officePages(content: string, path: string): OfficePage[] {
             : {}),
         });
       });
-      return { title: String(i + 1), rows: groupParagraphs(doc, fields) };
+      return { title: String(i + 1), source: { doc, part, files }, rows: groupParagraphs(doc, fields) };
     });
   }
 
@@ -260,6 +264,9 @@ export function officePages(content: string, path: string): OfficePage[] {
       fields.set(address, {
         address,
         text,
+        styleIndex: Number(cell.getAttribute("s")),
+        ...(typeof data?.v === "number" ? {number: data.v} : {}),
+        ...(data?.v != null ? {display: data.w ?? String(data.v)} : {}),
         ...(editable
           ? {
               replace: (value: string) =>
@@ -303,7 +310,7 @@ export function officePages(content: string, path: string): OfficePage[] {
         return fields.get(address) ?? { address, text: "" };
       }),
     );
-    return [{ title, rows }];
+    return [{ title, rows, source: { doc, part, files } }];
   });
   if (!pages.length) throw new Error("No sheets");
   return pages;

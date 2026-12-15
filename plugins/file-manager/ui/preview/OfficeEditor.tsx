@@ -11,6 +11,7 @@ import type { PluginFrontendApi } from "@yomni/contracts";
 import type { OfficeDocument } from "../../src/document-versions";
 import { officePages, type OfficeField } from "./office-archive";
 import type { FileData } from "../state/file-tabs";
+import { canPreview, LayoutFallback, OfficeLayout } from "./OfficeLayout";
 import css from "./office.css?raw";
 
 export type OfficeApi = Pick<PluginFrontendApi, "command" | "toast"> & {
@@ -38,6 +39,9 @@ export function OfficeEditor({
   const [fallback, setFallback] = useState(false);
   const [revision, setRevision] = useState("");
   const [page, setPage] = useState(0);
+  const [fieldsOnly, setFieldsOnly] = useState(false);
+  const [zoom, setZoom] = useState(0);
+  const [selection, setSelection] = useState<OfficeField>();
   const [offset, setOffset] = useState(0);
   const [edit, setEdit] = useState<{
     field: OfficeField;
@@ -108,6 +112,21 @@ export function OfficeEditor({
   if (fallback || (data && !current)) return <>{children}</>;
   if (!current || !pages || !data || selected.current !== revision)
     return <p role="status">{tr("Opening document…", "正在打开文档…")}</p>;
+  const rich = !fieldsOnly && canPreview(current);
+  const active =
+    selection && current.rows.some((r) => r.includes(selection))
+      ? selection
+      : undefined;
+  const openEdit = (field: OfficeField) => {
+    if (!revision && !saving && field.replace)
+      setEdit({ field, draft: field.text, version: data.version });
+  };
+  const choose = (i: number) => {
+    setPage(i);
+    setOffset(0);
+    setSelection(undefined);
+    setQuote("");
+  };
   const pageName = sheet
     ? current.title
     : slide
@@ -145,7 +164,7 @@ export function OfficeEditor({
     }
   };
   const ask = async () => {
-    if (!quote || !api.services) return;
+    if ((!quote && !active?.text) || !api.services) return;
     try {
       const result = await api.services.call<{ status: string }>(
         "composerDraftEdits",
@@ -156,7 +175,12 @@ export function OfficeEditor({
             " · " +
             pageName +
             "\n\n" +
-            quote
+            (
+              quote ||
+              (active
+                ? (sheet ? active.address + " · " : "") + active.text
+                : "")
+            )
               .split("\n")
               .map((s) => "> " + s)
               .join("\n") +
@@ -165,6 +189,7 @@ export function OfficeEditor({
       );
       if (result.status !== "staged") throw new Error("Draft unavailable");
       setQuote("");
+      setSelection(undefined);
       toast(
         tr("Selection added to the message draft.", "已将选区加入输入框。"),
         false,
@@ -236,26 +261,26 @@ export function OfficeEditor({
   return (
     <section className="office-editor">
       <style>{css}</style>
-      <div className="office-actions">
-        {pages.length > 1 ? (
-          <Menu
-            label={pageName}
-            triggerContent={pageName}
-            size="compact"
-            items={pages.map((p, i) => ({
-              label: sheet ? p.title : tr("Slide ", "幻灯片 ") + p.title,
-              checked: current === p,
-              onSelect: () => {
-                setPage(i);
-                setOffset(0);
-                setQuote("");
-              },
-            }))}
-          />
-        ) : (
-          <span>{pageName}</span>
-        )}
-        {sheet && current.rows.length > 50 && (
+      <div className="office-actions" data-preview={rich}>
+        <div className="office-page-name">
+          {pages.length > 1 ? (
+            <Menu
+              label={pageName}
+              triggerContent={pageName}
+              size="compact"
+              items={pages.map((p, i) => ({
+                label: sheet ? p.title : tr("Slide ", "幻灯片 ") + p.title,
+                checked: current === p,
+                onSelect: () => {
+                  choose(i);
+                },
+              }))}
+            />
+          ) : (
+            <span>{pageName}</span>
+          )}
+        </div>
+        {!rich && sheet && current.rows.length > 50 && (
           <>
             <Tooltip content={tr("Previous", "上一页")}>
               <Button
@@ -284,12 +309,64 @@ export function OfficeEditor({
             </Tooltip>
           </>
         )}
+        {canPreview(current) && (
+          <>
+            <Button
+              size="small"
+              variant="quiet"
+              onClick={() => {
+                setFieldsOnly(!fieldsOnly);
+                setQuote("");
+                setSelection(undefined);
+              }}
+            >
+              {fieldsOnly
+                ? tr("Preview", "预览")
+                : tr("Edit fields", "编辑内容")}
+            </Button>
+            {rich && (
+              <Menu
+                size="compact"
+                label={tr("Zoom", "缩放")}
+                triggerContent={
+                  zoom ? Math.round(zoom * 100) + "%" : tr("Fit", "适应宽度")
+                }
+                items={[0, 0.5, 0.75, 1, 1.25, 1.5].map((v) => ({
+                  label: v ? v * 100 + "%" : tr("Fit", "适应宽度"),
+                  checked: v === zoom,
+                  onSelect: () => setZoom(v),
+                }))}
+              />
+            )}
+            {rich && active?.replace && !revision && (
+              <Tooltip content={tr("Edit selection", "编辑选中内容")}>
+                <Button
+                  size="icon"
+                  variant="quiet"
+                  aria-label={tr("Edit selection", "编辑选中内容")}
+                  onClick={() => openEdit(active)}
+                >
+                  <Pencil />
+                </Button>
+              </Tooltip>
+            )}
+          </>
+        )}
         <i />
-        {quote && !revision && api.services && (
-          <Button size="small" variant="quiet" onClick={() => void ask()}>
-            <MessageSquare />
-            {tr("Ask AI", "询问 AI")}
-          </Button>
+        {(quote || active?.text) && !revision && api.services && (
+          <Tooltip content={tr("Ask AI", "询问 AI")}>
+            <Button
+              aria-label={tr("Ask AI", "询问 AI")}
+              size="small"
+              variant="quiet"
+              onClick={() => void ask()}
+            >
+              <MessageSquare />
+              <span className="office-ask-label">
+                {tr("Ask AI", "询问 AI")}
+              </span>
+            </Button>
+          </Tooltip>
         )}
         {revision ? (
           <>
@@ -335,14 +412,40 @@ export function OfficeEditor({
           />
         )}
       </div>
+      {sheet && rich && (
+        <div className="office-formula">
+          <span>{active?.address ?? "A1"}</span>
+          <i>ƒx</i>
+          <span>{active?.text ?? current.rows[0]?.[0]?.text}</span>
+        </div>
+      )}
       <div
-        className="office-scroll"
+        className={
+          "office-scroll" +
+          (rich ? " office-preview" : "") +
+          (rich && sheet ? " office-workbook" : "")
+        }
         onMouseUp={(e) => {
           const selection = e.currentTarget.ownerDocument.getSelection();
           setQuote(selection?.toString().trim().slice(0, 96000) ?? "");
         }}
       >
-        {sheet ? (
+        {rich ? (
+          <LayoutFallback
+            key={current.title}
+            fallback={null}
+            onError={() => setFieldsOnly(true)}
+          >
+            <OfficeLayout
+              page={current}
+              tr={tr}
+              zoom={zoom}
+              active={active}
+              select={setSelection}
+              edit={openEdit}
+            />
+          </LayoutFallback>
+        ) : sheet ? (
           tableView(current.rows.slice(start, start + 50), 0)
         ) : (
           <article className={slide ? "office-slide" : ""}>
@@ -354,6 +457,27 @@ export function OfficeEditor({
           </article>
         )}
       </div>
+      {pages.length > 1 && (
+        <div
+          role="group"
+          className="office-pages"
+          aria-label={
+            sheet ? tr("Worksheets", "工作表") : tr("Slides", "幻灯片")
+          }
+        >
+          {pages.map((v, i) => (
+            <Button
+              key={i}
+              size="small"
+              variant="quiet"
+              aria-pressed={current === v}
+              onClick={() => choose(i)}
+            >
+              {v.title}
+            </Button>
+          ))}
+        </div>
+      )}
       {edit && (
         <Dialog
           open

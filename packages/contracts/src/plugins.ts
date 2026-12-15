@@ -234,6 +234,8 @@ export interface ToolDefinition {
   readonly approvalGroup?: string;
   /** Public information retrieval only. Advisory unless the host verifies the shipped provider. */
   readonly publicWebRead?: "search" | "page";
+  /** Advisory only. Requires a verified bundled provider and a matching active office run. */
+  readonly officeApproval?: "run-file" | { readonly sessionActions: readonly string[] };
   /** Read-only operation, or the exact input.action values that only inspect state.
    * Only effective for verified bundled declarations. Does not grant capabilities. */
   readonly approvalReadOnly?: true | readonly string[];

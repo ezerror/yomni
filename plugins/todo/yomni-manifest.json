@@ -26,6 +26,8 @@
   "tools": [
     {
       "id": "todo_manage",
+      "officeApproval": { "sessionActions": ["add", "update"] },
+      "approvalReadOnly": ["get"],
       "description": "Manage conversation TODOs: get/add/update/delete. For multiple new tasks, call add ONCE with content as a JSON string array (one task per element). Update/delete accepts todoId string or array; batch updates share content/status. Every action returns the full list. Use real returned IDs; never invent IDs. A batch is validated and saved atomically.",
       "locales": {
         "en": {

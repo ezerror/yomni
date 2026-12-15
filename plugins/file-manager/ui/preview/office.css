@@ -143,3 +143,183 @@
   align-items: center;
   padding-left: 5px;
 }
+
+.office-formula,
+.office-pages {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  background: var(--bg);
+  font-size: 13px;
+  min-height: 33px;
+  padding: 2px 8px;
+}
+.office-formula {
+  border-bottom: 1px solid var(--border);
+}
+.office-formula span:first-child {
+  width: 56px;
+  text-align: center;
+  color: var(--muted);
+  flex: none;
+}
+.office-formula i {
+  padding-inline: 9px;
+  border-left: 1px solid var(--border);
+  color: var(--muted);
+}
+.office-formula span:last-child {
+  overflow: auto;
+  white-space: pre;
+  user-select: text;
+}
+.office-pages {
+  overflow-x: auto;
+  border-top: 1px solid var(--border);
+  gap: 2px;
+}
+.office-pages button {
+  flex: none;
+  width: auto;
+  white-space: nowrap;
+}
+.office-editor .office-pages button.yomni-button[aria-pressed="true"] {
+  background: var(--surface2);
+  font-weight: 600;
+}
+.office-preview {
+  padding: 12px;
+}
+.office-workbook {
+  padding: 0;
+}
+.office-layout {
+  width: max-content;
+  margin-inline: auto;
+  outline: none;
+  font-family: Arial, "Microsoft YaHei", sans-serif;
+  font-size: 14px;
+  color: #182732;
+  background: white;
+  box-shadow: 0 1px 4px #0002;
+}
+.office-layout * {
+  box-sizing: border-box;
+  user-select: text;
+}
+.office-layout [data-address] {
+  cursor: text;
+}
+.office-layout [data-selected="true"] {
+  box-shadow: inset 0 0 0 2px #414c82;
+}
+.office-layout [data-address]:hover:not([data-selected="true"]) {
+  box-shadow: inset 0 0 0 1px #8996b073;
+}
+.office-grid,
+.office-canvas {
+  position: relative;
+  overflow: hidden;
+}
+.office-grid {
+  font-variant-numeric: tabular-nums;
+}
+.office-heading,
+.office-cell {
+  display: flex;
+  position: absolute;
+  align-items: center;
+  overflow: hidden;
+  padding: 0 2px;
+  line-height: 1.18;
+  overflow-wrap: anywhere;
+}
+.office-heading {
+  background: #f2f3f5;
+  color: #53575c;
+  justify-content: center;
+  font-size: 13px;
+}
+.office-heading,
+.office-grid[data-lines="true"] .office-cell {
+  box-shadow: inset -1px -1px 0 #dadce0;
+}
+.office-grid .office-cell[data-selected="true"] {
+  box-shadow: inset 0 0 0 2px #414c82;
+}
+.office-chart-missing {
+  padding: 12px;
+  font-size: 13px;
+  color: #67717b;
+}
+.office-layout svg.office-chart {
+  display: block;
+  flex: none;
+  width: 100%;
+  height: 100%;
+}
+.office-paper,
+.office-canvas {
+  white-space: pre-wrap;
+}
+.office-layout .office-paper table,
+.office-layout .office-canvas table {
+  width: 100%;
+  background: transparent;
+  font-size: inherit;
+  table-layout: fixed;
+  color: inherit;
+  border-collapse: collapse;
+}
+.office-layout :is(.office-paper, .office-canvas) tr:first-child {
+  background: transparent;
+  font-weight: inherit;
+}
+.office-layout :is(.office-paper, .office-canvas) td {
+  min-width: 0;
+  max-width: none;
+  border: 0;
+  padding: 0;
+}
+.office-paper {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.office-canvas .office-shape {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+  font-size: 0;
+}
+.office-canvas .office-shape table {
+  flex: none;
+}
+.office-canvas .office-shape td {
+  vertical-align: middle;
+}
+
+/* Keep the preview stationary when a click reveals selection actions. */
+.office-editor {
+  container: document-pane / inline-size;
+}
+.office-page-name {
+  max-width: 126px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@container document-pane (max-width: 520px) {
+  .office-actions[data-preview="true"] .office-page-name {
+    display: none;
+  }
+  .office-actions {
+    gap: 2px;
+    padding-inline: 4px;
+  }
+}
+@container document-pane (max-width: 335px) {
+  .office-actions .office-ask-label {
+    display: none;
+  }
+}

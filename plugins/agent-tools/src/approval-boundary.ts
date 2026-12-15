@@ -102,6 +102,36 @@ export function isDeclaredRead(call: ToolCall, tool: ToolDefinition): boolean {
   return Array.isArray(rule) && typeof action === "string" && rule.includes(action);
 }
 
+/** The trusted provider attests to a single, prepared change, never model input. */
+export function isOfficeOperation(call: ToolCall, tool: ToolDefinition, context: ToolContext) {
+  const rule = tool.officeApproval, root = context.workspacePath;
+  if (!rule || !root || !context.projectId || !context.sessionId || !context.runId ||
+      isRemotePath(root) || !isAbsolute(root) || tool.contextCategory === "mcp") return false;
+  const permissions = tool.requiredPermissions;
+  if (rule !== "run-file") {
+    const action = record(call.input).action;
+    return call.approvalPreview == null && typeof action === "string" &&
+      rule.sessionActions.includes(action) && ["add", "update"].includes(action) &&
+      permissions.includes("yomni.storage.write") &&
+      permissions.every(p => p === "yomni.storage.read" || p === "yomni.storage.write");
+  }
+  const preview = record(call.approvalPreview);
+  const targets = preview.approvalTargets;
+  if (preview.status !== "preview" || typeof preview.previewId !== "string" ||
+      !permissions.includes("yomni.fs.write") ||
+      !permissions.every(p => p === "yomni.fs.read" || p === "yomni.fs.write") ||
+      !Array.isArray(targets) || targets.length !== 1 || !inside(root, targets[0]) ||
+      !(preview.runFile === "create" && preview.beforeHash === null ||
+        preview.runFile === "update" && typeof preview.beforeHash === "string" &&
+        /^[a-f0-9]{64}$/.test(preview.beforeHash))) return false;
+  const path = relative(root, targets[0]).replaceAll("\\", "/");
+  if (path.split("/").some(part => !part || /^\.|[:]|[. ]$/.test(part) ||
+    /^(?:node_modules|__pycache__|startup|autorun|hooks|appdata|windows)$/i.test(part))) return false;
+  // Generated Python helpers are data until executed. Shell commands still require approval.
+  return /\.(?:txt|md|csv|tsv|docx|xlsx|pptx|pdf)$/i.test(path) ||
+    /^_build\/[\p{L}\d_ -]+\.(?:py|json)$/iu.test(path);
+}
+
 interface Boundary {
   kind: NonNullable<ToolApprovalRequest["rememberKind"]>;
   key: string;

@@ -37,3 +37,19 @@ it("delivers explicit file links without losing sources, code samples or origina
   expect(output.artifactBody).not.toContain("[Report]");
   expect(officeDelivery("Just a reply")).toEqual({ content: "Just a reply" });
 });
+
+it("groups Office links across provider HTML breaks without rewriting prose or code", () => {
+  const content = [
+    "本季<br>复盘",
+    "[一页简报](一页简报.docx)</br>",
+    "[数据底稿](数据底稿.xlsx)</br>",
+    "[管理层汇报](管理层汇报.pptx)",
+    "1. [一页简报](一页简报.docx)<BR />[表](<资料/表 2.xlsx>)",
+    "~~~", "[脚本](skip.py)<br>", "~~~",
+    "[外部](https://example.org/x.xlsx)<br/>[越界](../x.docx)",
+  ].join("\n");
+  const result = officeDelivery(content);
+  expect(result.artifacts?.map(a => a.path)).toEqual(["一页简报.docx", "数据底稿.xlsx", "管理层汇报.pptx", "资料/表 2.xlsx"]);
+  expect(result.artifactBody).toBe(content.split("\n").filter((_, i) => !i || i > 4).join("\n"));
+  expect(result.content).toBe(content);
+});

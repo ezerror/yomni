@@ -103,7 +103,7 @@ export class ToolPreferences {
     if (
       typeof projectId !== "string" ||
       !projectId.trim() ||
-      (access !== null && !["review", "edit", "full"].includes(access))
+      (access !== null && !["review", "smart", "edit", "full"].includes(access))
     )
       throw new Error("Choose a project and permission level");
     return this.write((data) => {

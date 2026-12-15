@@ -457,26 +457,22 @@ pre.yomni-result-json {
   font-size: 13px;
   flex: none;
 }
-.yomni-artifact-list { display: grid; gap: 8px; margin-block: 12px; min-width: 0; }
+.yomni-artifact-list { display: grid; margin-block: 12px; min-width: 0; background: var(--yomni-card); border-radius: 12px; border: 1px solid var(--yomni-line); }
+.yomni-artifact-row { min-width: 0; display: flex; align-items: center; gap: 6px; padding: 8px 11px; }
+.yomni-artifact-row + .yomni-artifact-row { border-top: 1px solid var(--yomni-line); }
 .yomni-scope .yomni-artifact-list button.yomni-artifact-card.yomni-button.yomni-control-button[type] {
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  width: 100%;
-  min-width: 0;
-  height: auto;
-  gap: 13px;
-  border: 1px solid var(--yomni-line);
-  background: var(--yomni-card);
-  border-radius: 11px;
-  padding: 10px 14px;
-  text-align: start;
-  color: var(--yomni-muted);
+  display: flex; align-items: center; justify-content: flex-start; flex: 1; min-width: 0; height: auto; gap: 11px;
+  border: 0; background: transparent; padding: 2px; text-align: start; color: var(--yomni-muted);
 }
-.yomni-scope .yomni-artifact-list button.yomni-artifact-card.yomni-button.yomni-control-button[type]:hover { background: var(--yomni-soft); }
-.yomni-artifact-page { display: grid; place-items: center; width: 56px; height: 42px; border-radius: 5px; border: 1px solid var(--yomni-line); background: var(--yomni-page); }
-.yomni-artifact-page .yomni-file-type-icon { width: 25px; height: 25px; }
-.yomni-artifact-label { flex: 1; min-width: 0; display: grid; gap: 3px; line-height: 1.45; }
+.yomni-artifact-page { flex: none; display: grid; place-items: center; width: 39px; height: 39px; border-radius: 10px; background: var(--yomni-soft); }
+.yomni-artifact-page[data-format="DOCX"] { color: #3387ea; }
+.yomni-artifact-page[data-format="XLSX"] { color: #14a46a; }
+.yomni-artifact-page[data-format="PPTX"] { color: #ed5844; }
+.yomni-artifact-page .yomni-file-type-icon { width: 23px; height: 23px; }
+.yomni-artifact-open { display: flex; align-items: center; border: 1px solid var(--yomni-line); border-radius: 10px; padding-inline: 2px; }
+.yomni-scope .yomni-artifact-open button.yomni-button[type] { height: 25px; min-width: 21px; padding: 0 4px; border-radius: 7px; }
+.yomni-artifact-label { flex: 1; min-width: 0; display: grid; gap: 2px; line-height: 1.4; }
 .yomni-artifact-label strong { font-size: var(--yomni-ui-size,14px); color: var(--yomni-ink); font-weight: 550; }
 .yomni-artifact-label small { font-size: 12px; font-weight: 400; }
 .yomni-artifact-label > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.yomni-artifact-card:hover .yomni-artifact-label strong { text-decoration: underline; text-underline-offset: 2px; }

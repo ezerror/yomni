@@ -1,5 +1,5 @@
 import { useInputPreferences } from "@yomni/ui-runtime/preference-storage";
-import { displayMessageContent } from "@yomni/plugin-sdk/conversation-content";
+import { displayMessageContent, officeDelivery } from "@yomni/plugin-sdk/conversation-content";
 import { applicationServices } from "@yomni/plugin-sdk/application-clients";
 import type { ConversationWorkflowSnapshot as Conversation } from "@yomni/contracts/conversation-workflow";
 import { committedDraft } from "./process-render-identity";
@@ -443,9 +443,20 @@ const ProcessTurn = memo(function ProcessTurn({
     () => projectConversationProcess(steps, running, live, pendingActivity),
     [steps, live, pendingActivity, running],
   );
+  // Older turns may have delivered only the last link. Re-project the saved
+  // response without modifying history or discarding explicit attachments.
+  const delivery = useMemo(() => {
+    if (!final || final.role !== "assistant" || running ||
+        (!final.artifacts?.length && workMode !== "office") ||
+        !/<\s*\/?\s*br\s*\/?\s*>/i.test(final.content)) return;
+    const parsed = officeDelivery(final.content);
+    if (!parsed.artifacts?.length) return;
+    if (final.artifacts?.some(file => !parsed.artifacts?.some(f => f.path === file.path))) return;
+    return parsed;
+  }, [final, running, workMode]);
   const finalView = useMemo(
-    () => (final ? { ...final, content: final.artifactBody ?? final.content, thinking: "" } : undefined),
-    [final],
+    () => (final ? { ...final, content: delivery?.artifactBody ?? final.artifactBody ?? final.content, thinking: "" } : undefined),
+    [final, delivery],
   );
   const sourceIsFinal =
     !!source &&
@@ -483,7 +494,7 @@ const ProcessTurn = memo(function ProcessTurn({
     () => steps.flatMap(step => messagePluginAttachments(step, office)),
     [steps, office],
   );
-  const artifacts = useMemo(() => steps.flatMap(step => step.artifacts ?? []), [steps]);
+  const artifacts = useMemo(() => steps.flatMap(step => step.id === final?.id && delivery?.artifacts ? delivery.artifacts : step.artifacts ?? []), [steps, final, delivery]);
   const turnAttachments = attachments.length || artifacts.length ? (
     <>
       {artifacts.length > 0 && <DeliveredFiles files={artifacts} />}

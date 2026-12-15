@@ -64,6 +64,7 @@ interface Execution {
   readonly allowed: ReadonlySet<string> | undefined;
   readonly controller: AbortController;
   readonly detach: () => void;
+  readonly officeRun?: boolean;
   readonly fixedApprovalMode?: ApprovalMode;
   readonly resumeToolWait?: PersistedToolWait;
   snapshot?: AgentToolsExecutionSnapshot;
@@ -367,6 +368,7 @@ export class AgentToolsOwner {
           bound,
           {
             ...(approvalVersion === undefined ? {} : { approvalVersion }),
+            ...(this.current.getStore()?.officeRun ? { officeRun: true } : {}),
             ...(fixedMode ? { fixedMode } : {}),
             ...(reopening ? { reopening } : {}),
             ...(park ? { park } : {}),
@@ -781,7 +783,12 @@ export class AgentToolsOwner {
           : scopeKey(value.scopeKey),
       scope = await this.scope(caller, data, namespace, context.ownerSignal!);
     await scope.directory.discover(context.signal);
-    const fixedApprovalMode = await this.runApprovalMode(context, data.runId);
+    const active = await this.activeConversation(context, data.runId);
+    const fixedApprovalMode = active?.run?.launchApproval?.mode;
+    const root = active?.workspaceBinding?.path ?? active?.run?.recoverableInvocation?.workspacePath;
+    const officeRun = active?.workMode === "office" &&
+      !!root && root === data.workspacePath && !active.scheduledSource &&
+      !active.delegationSource && !restricted.readOnly && !restrictions?.permissionBudget && !resume;
     authority(context);
     const controller = new AbortController(),
       signal = AbortSignal.any([
@@ -807,6 +814,7 @@ export class AgentToolsOwner {
       allowed: value.allowedToolIds ? new Set(value.allowedToolIds) : undefined,
       controller,
       detach: () => signal.removeEventListener("abort", cancel),
+      ...(officeRun ? { officeRun } : {}),
       ...(fixedApprovalMode ? { fixedApprovalMode } : {}),
       ...(resume ? { resumeToolWait: structuredClone(resume) } : {}),
     };
@@ -884,7 +892,12 @@ export class AgentToolsOwner {
     runId: string,
     profileId?: string,
   ): Promise<ApprovalMode | undefined> {
-    if (!context.sessionId) return;
+    const approval = (await this.activeConversation(context, runId))?.run?.launchApproval;
+    if (approval && (!profileId || approval.profileId === profileId)) return approval.mode;
+  }
+
+  private async activeConversation(context: ServiceCallContext, runId: string) {
+    if (!context.sessionId || !runId) return;
     const projectId = context.projectId || undefined;
     const workflow = await toolConversationWorkflow(this.host, {
       ...(projectId ? { projectId } : {}),
@@ -896,11 +909,8 @@ export class AgentToolsOwner {
     if (
       conversation?.projectId === projectId &&
       run?.runId === runId &&
-      (run.status === "starting" || run.status === "running" || run.status === "pause-requested") &&
-      run.launchApproval &&
-      (!profileId || run.launchApproval.profileId === profileId)
-    )
-      return run.launchApproval.mode;
+      (run.status === "starting" || run.status === "running" || run.status === "pause-requested")
+    ) return conversation;
   }
 
   async requestApproval(input: unknown, context: ServiceCallContext) {

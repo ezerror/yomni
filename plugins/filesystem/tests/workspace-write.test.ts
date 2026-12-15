@@ -197,3 +197,19 @@ it("real kernel approval denial cannot apply a write", () =>
     });
     await expect(readFile(join(root, "denied.txt"))).rejects.toThrow();
   }));
+
+it("attests to edits only after a successful create in this run with unchanged bytes", () =>
+  fixture(async (root, writer, context) => {
+    const input = {path:"report.txt", content:"one"};
+    const result = await writer.execute("create", input, context);
+    expect(result).toMatchObject({runFile:"create"});
+    await writer.execute("create", {...input,mode:"apply",previewId:previewId(result)},context);
+    const edit = {path:input.path,searchContent:"one",replaceContent:"two"};
+    expect(await writer.execute("edit",edit,{...context,runId:"other"})).not.toHaveProperty("runFile");
+    const plan = await writer.execute("edit",edit,context);
+    expect(plan).toMatchObject({runFile:"update"});
+    await writer.execute("edit",{...edit,mode:"apply",previewId:previewId(plan)},context);
+    expect(await writer.execute("edit",{...edit,searchContent:"two",replaceContent:"three"},context)).toMatchObject({runFile:"update"});
+    await writeFile(join(root,input.path),"one (manual)");
+    expect(await writer.execute("edit",edit,context)).not.toHaveProperty("runFile");
+  }));

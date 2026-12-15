@@ -130,6 +130,7 @@
     },
     {
       "id": "filesystem_create",
+      "officeApproval": "run-file",
       "description": "Create a local text file, creating parent directories only when applied. Existing files require overwrite=true and retain encoding/BOM. Optional autoFormat runs before the actual output is previewed. The host obtains approval in this call; changed files are rejected. Maximum 2 MiB. Paths support ~ and absolute/project-relative paths.",
       "locales": {
         "en": {
@@ -192,6 +193,7 @@
     },
     {
       "id": "filesystem_replace_edit",
+      "officeApproval": "run-file",
       "description": "Replace local text preserving encoding/BOM and untouched newlines. LF/CRLF matching and copied line-number prefixes are supported. Multiple matches require occurrence (1-based). Optional fuzzyMatching enables whitespace recovery, uniform space-indentation repair for Python/YAML/Makefile, and bounded fuzzy matching (similarity >0.85 without discarding indentation). Ambiguity is rejected. Optional formatting runs before approval. The host previews the actual output and approves within this call; stale files and no-op edits are rejected.",
       "locales": {
         "en": {
