@@ -131,6 +131,15 @@ export class ConnectionStore {
   saveMetadata(id: string, value: ConnectionInspection) {
     return writeJson(join(this.root, "metadata", `${id}.json`), value);
   }
+  saveInspection(expected: AgentConnection, value: ConnectionInspection) {
+    return this.mutate(async () => {
+      const { inspection: _before, ...before } = expected;
+      const { inspection: _now, ...now } = await this.get(expected.id);
+      if (!isDeepStrictEqual(before, now))
+        throw new Error("CLI connection changed. Refresh the model list.");
+      await this.saveMetadata(expected.id, value);
+    });
+  }
   agentLaunchPreferences(fallback: AgentLaunchPreferences) {
     return readJson(join(this.root, "agent-launch.json"), fallback);
   }

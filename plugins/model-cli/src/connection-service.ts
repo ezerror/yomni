@@ -179,7 +179,7 @@ export class ConnectionService {
     const connection = await this.store.get(id);
     const result = await this.adapter(connection.adapterId).inspect(connection);
     const { resetOffer: _resetOffer, ...metadata } = result;
-    await this.store.saveMetadata(id, metadata);
+    await this.store.saveInspection(connection, metadata);
     return result;
   }
   private async maintenanceTarget(id: string) {
@@ -250,7 +250,7 @@ export class ConnectionService {
       models: [model],
     }, workspace, "model-options");
     const { resetOffer: _resetOffer, ...metadata } = info;
-    await this.store.saveMetadata(id, metadata);
+    await this.store.saveInspection(connection, metadata);
     return (
       info.models.find((item) => item.id === model) ?? {
         id: model,

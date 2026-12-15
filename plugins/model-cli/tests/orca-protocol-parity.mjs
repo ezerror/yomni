@@ -49,6 +49,11 @@ const win32FolderSkips = process.platform === "win32" ? [
 ] : [];
 const reference = [
   {
+    test: "src/main/acp/discovery/acp-listing-account.test.ts",
+    imports: ["./acp-listing-account"],
+    target: protocol("acp-listing-account"),
+  },
+  {
     test: folderTest,
     imports: ["./acp-folder-context-file"],
     target: canonical(fileURLToPath(new URL("./orca-folder-context.mjs", import.meta.url))),

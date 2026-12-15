@@ -24,8 +24,11 @@ import { AcpRuntime, type AcpDialect } from "../protocols/acp-runtime";
 import { executionModeInstructions } from "../execution-instructions";
 import type { InstructionLaunch } from "../protocols/acp-instructions";
 import { workspaceInstructions } from "../protocols/acp-folder-context";
+import { checkNativeHome } from "../native-session-home";
+import { AcpListingRefused, prepareAcpListingAccount, type ListingAccount } from "../protocols/acp-listing-account";
 
 export interface AcpDefinition extends AcpDialect {
+  account?: ListingAccount;
   workspaceRule?: string;
   instructionLaunch?(root:string,text:string):Promise<InstructionLaunch>;
   id: string;
@@ -54,7 +57,7 @@ export class AcpAdapter implements ConnectionAdapter {
       cwd?: string,
     ): AgentRpc => new AcpStdioRpc(executable, args, cwd, env),
   ) {
-    const { toolFormat: _format, activity: _activity, sessionInOtherFolder: _folder, instructionLaunch: _instructions, workspaceRule: _rule,
+    const { account: _account, toolFormat: _format, activity: _activity, sessionInOtherFolder: _folder, instructionLaunch: _instructions, workspaceRule: _rule,
       extensions: _extensions, env: _env, resolveLaunch: _resolve, inspectModels: _inspect, manualCatalog, ...descriptor } = definition;
     this.descriptor = {
       ...descriptor,
@@ -87,8 +90,21 @@ export class AcpAdapter implements ConnectionAdapter {
     );
   }
   async inspect(connection: AgentConnection, workspace?: string, purpose?: "model-options"): Promise<ConnectionInspection> {
+    if (connection.authentication === "isolated-cli")
+      throw new AcpListingRefused("Reconnect using the account managed by this CLI.");
+    const root = isRemotePath(workspace) ? undefined : this.definition.extensions?.nativeRoot;
+    const initial = root?.();
+    const assertCurrent = () => checkNativeHome(initial, root?.());
+    if (!isRemotePath(workspace))
+      await prepareAcpListingAccount(this.definition, this.definition.env ?? {}, connection.authentication, assertCurrent);
+    const result = await this.listModels(connection, workspace, purpose, assertCurrent);
+    assertCurrent();
+    return result;
+  }
+  private async listModels(connection: AgentConnection, workspace: string | undefined, purpose: "model-options" | undefined, assertCurrent: () => void): Promise<ConnectionInspection> {
     const remote = isRemotePath(workspace);
     const launch = remote ? undefined : await this.definition.resolveLaunch?.(connection.executable);
+    assertCurrent();
     const account = { state: "connected", label: this.descriptor.name, managed: false } as const;
     if (!remote && !purpose) {
       const models = await (launch?.listModels?.() ?? this.definition.inspectModels?.(connection.executable));
@@ -96,6 +112,7 @@ export class AcpAdapter implements ConnectionAdapter {
     }
     const cwd = remote && workspace ? workspace : join(this.root, "probes", connection.id);
     if (!remote) await mkdir(cwd, { recursive: true });
+    assertCurrent();
     const rpc = this.connect(connection, cwd, launch?.args);
     const configurations = new AcpOptionUpdates();
     const unsubscribe = rpc.subscribe((message) => {
