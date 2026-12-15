@@ -12,7 +12,7 @@ afterEach(async () => {
   for (const root of roots.splice(0))
     await rm(root, { recursive: true, force: true });
 });
-async function fixture() {
+async function fixture(shipped = false) {
   const root = await mkdtemp(join(tmpdir(), "tool-owner-approvals-"));
   roots.push(root);
   const path = join(root, "tools.json");
@@ -46,6 +46,7 @@ async function fixture() {
       () => "fixture.runner",
       () => {},
       (permission) => permission === "yomni.fs.read",
+      (owner) => shipped && owner === "fixture.web",
     );
   const approvals = create();
   const controller = new AbortController();
@@ -423,5 +424,60 @@ it("remembers a web origin without extending it to other hosts, schemes or ports
     const next = fetch(url);
     await f.decide(false);
     expect(await next).toBe(false);
+  }
+});
+
+function registerReader(f: Awaited<ReturnType<typeof fixture>>, extra: string[] = []) {
+  for (const kind of ["search", "page"] as const)
+    f.registry.register("fixture.web", {
+      definition: {
+        id: kind,
+        title: kind,
+        description: "Read public web content",
+        inputSchema: { type: "object" },
+        publicWebRead: kind,
+        concurrency: "independent-read",
+        requiredPermissions: ["yomni.network.fetch", "yomni.process.spawn", "yomni.network-proxy.read", ...extra],
+      },
+      execute: async () => ({}),
+    });
+}
+
+it("lets the bundled public reader search and read different sites without a stored grant", async () => {
+  const f = await fixture(true);
+  registerReader(f);
+  for (const mode of [undefined, "review", "edit"] as const) {
+    if (mode) await f.approvals.project("project", mode);
+    for (const call of [
+      { name: "search", input: { query: "latest news", maxResults: 10 } },
+      { name: "page", input: { url: "https://example.org/news", maxChars: 6000 } },
+      { name: "page", input: { url: "https://example.com/" } },
+    ]) {
+      const pending = f.approvals.request({ ...f.call, ...call }, f.context);
+      expect(f.approvals.snapshot().pending).toHaveLength(0);
+      expect(await pending).toBe(true);
+    }
+  }
+  expect(f.approvals.snapshot().remembered).toHaveLength(0);
+});
+
+it("keeps explicit approvals and rejects lookalike tools or non-public read inputs from the automatic path", async () => {
+  const url = "https://example.org/";
+  for (const [shipped, extra, input, options] of [
+    [false, [], { url }, {}],
+    [true, ["yomni.fs.write"], { url }, {}],
+    [true, [], { url, method: "POST" }, {}],
+    [true, [], { url: "http://127.0.0.1/" }, {}],
+    [true, [], { url: "https://user@example.org" }, {}],
+    [true, [], { url }, { external: true }],
+    [true, [], { url }, { fixedMode: "ask" }],
+    [true, [], { url }, { approvalVersion: "0".repeat(64) }],
+  ] as const) {
+    const f = await fixture(shipped);
+    registerReader(f, [...extra]);
+    const pending = f.approvals.request({ ...f.call, name: "page", input }, f.context, options);
+    expect(f.approvals.snapshot().pending).toHaveLength(1);
+    await f.decide(false);
+    expect(await pending).toBe(false);
   }
 });

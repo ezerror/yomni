@@ -31,8 +31,8 @@ export function useProjectAccessOptions() {
       icon: FolderOpen,
       title: t("项目内编辑", "Edit project files"),
       detail: t(
-        "自动编辑项目内的普通文件。其他写入、命令和联网按规则确认。",
-        "Edit ordinary project files. Review other writes, commands and network requests.",
+        "自动编辑项目内的普通文件、搜索和读取公开网页。其他操作按规则确认。",
+        "Edit project files and read the public web. Other actions follow approval rules.",
       ),
     },
     {

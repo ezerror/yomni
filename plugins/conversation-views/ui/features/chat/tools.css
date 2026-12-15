@@ -1,15 +1,6 @@
 .tool-interaction-standalone {
   margin: 12px 0 20px;
 }
-.yomni-agent-tool-list .tool-timeline-earlier {
-  display: flex;
-  width: fit-content;
-  min-height: 24px;
-  margin: 0 0 2px -5px;
-  padding: 1px 5px;
-  font-size: inherit;
-  color: var(--text-secondary);
-}
 .tool-message pre {
   margin: 4px 0 14px;
   max-height: 240px;

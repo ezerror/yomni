@@ -262,6 +262,10 @@ try {
       name: /git status --short/,
     });
     await expect(command).toBeVisible();
+    if (openScreenshot) {
+      await command.hover();
+      await capture("hover-" + openScreenshot);
+    }
     await command.press("Enter");
     await expect(command).toHaveAttribute("aria-expanded", "true");
     await expect(
@@ -441,6 +445,8 @@ try {
     "review.txt",
   );
   await expect(approval.locator(".yomni-review-counts")).toContainText("+1");
+  await expect(current.locator(".yomni-agent-activity-toggle")).toContainText(/等待审批|Waiting for approval/);
+  await expect(current.locator('.yomni-tool-execution[data-state="pending"] .yomni-tool-execution-metric:visible')).toHaveCount(0);
   await capture("yomni-approval.png");
   const remember = approval.getByRole("button", {
     name: /Always allow|确认始终允许/i,
@@ -486,9 +492,7 @@ try {
   await expect(diff).toContainText("Plugin rendering evidence");
   await diff.evaluate((element) => element.scrollIntoView({ block: "center" }));
   await expect(diff).toBeInViewport();
-  await expect(
-    current.locator(".yomni-decision-receipt").first(),
-  ).toContainText(/Allowed once|已允许本次/);
+  await expect(current.locator(".yomni-decision-receipt")).toHaveCount(0);
   await capture("yomni-plugin-diff.png");
   console.log("Yomni local tool, approval, file and plugin diff passed");
   await resizeNativeWorkbench(app, page, 1376, 888);
@@ -621,6 +625,17 @@ try {
   console.log(
     "Project edit mode applied the verified file change without a prompt",
   );
+  if (process.env.YOMNI_TEST_PUBLIC_WEB === "1") {
+    for (const name of ["web_fetch", "web_search"]) {
+      await input.fill("Public reader check " + name);
+      await input.press("Enter");
+      const finished = current.getByText("Reader returned " + name + ".", { exact: true });
+      await expect(finished.or(approval).first()).toBeVisible({ timeout: 60000 });
+      await expect(approval).toBeHidden();
+      await expect(finished).toBeVisible();
+      console.log(name + " completed without an approval");
+    }
+  }
   const parentToolCallId = randomUUID();
   const child = await write(
     "createDelegate",
@@ -716,6 +731,7 @@ try {
     url: "https://" + name + ".example.org/",
     snippet: "Saved excerpt from " + name + ".",
   }));
+  const reads = sources.map(({ url }) => ({ id: randomUUID(), name: "web_fetch", input: { url } }));
   await append(session, {
     role: "user",
     content: "Review the workspace documentation.",
@@ -729,6 +745,7 @@ try {
         name: "web_search",
         input: { query: "Workspace permissions" },
       },
+      ...reads,
       {
         id: browserId,
         name: "browser_navigate",
@@ -746,6 +763,7 @@ try {
         results: sources,
       },
     ],
+    ...reads.map(({ id }, i) => [id, sources[i]]),
     [browserId, { title: sources[0].title, url: sources[0].url }],
   ])
     await append(session, {
@@ -772,7 +790,19 @@ try {
   ]) {
     const buttons = current.locator(selector);
     await expect(buttons.first()).toBeVisible();
-    for (const button of (await buttons.all()).reverse()) {
+    const summaries = selector === ".yomni-tool-execution-summary";
+    if (summaries) {
+      await expect(buttons).toHaveCount(6);
+      await buttons.nth(2).evaluate((node) => node.scrollIntoView({ block: "center" }));
+      await page.waitForTimeout(350);
+      await buttons.nth(1).hover();
+      await expect(current.locator(".tool-timeline-earlier, .yomni-tool-source:visible, .yomni-decision-receipt")).toHaveCount(0);
+      await capture("trace-hover.png");
+      await appearance("dark");
+      await buttons.nth(1).hover();
+      await capture("trace-hover-dark.png");
+    }
+    for (const button of summaries ? [buttons.last(), buttons.first()] : (await buttons.all()).reverse()) {
       if ((await button.getAttribute("aria-expanded")) !== "true")
         await button.click();
     }
@@ -838,7 +868,28 @@ async function respond(request, response) {
         ? "Answer recorded."
         : "Local file ready.",
   };
-  if (
+  const web = JSON.stringify(body.messages?.findLast((m) => m.role === "user") ?? "")
+    .match(/Public reader check (web_fetch|web_search)/)?.[1];
+  if (web && process.env.YOMNI_TEST_PUBLIC_WEB === "1") {
+    if (last.role === "user" && body.tools?.some((tool) => tool.function?.name === web)) {
+      delete delta.content;
+      delta.tool_calls = [{
+        index: 0,
+        id: "call_" + randomUUID(),
+        type: "function",
+        function: {
+          name: web,
+          arguments: JSON.stringify(web === "web_search"
+            ? { query: "site:example.com Example Domain", maxResults: 1 }
+            : { url: "https://example.com/", maxChars: 6000 }),
+        },
+      }];
+    } else {
+      const result = last.role === "tool" && JSON.stringify(last.content);
+      const received = result && result.includes(web === "web_search" ? "engines" : "Example Domain");
+      delta.content = received ? "Reader returned " + web + "." : "Reader unavailable";
+    }
+  } else if (
     last?.role === "user" &&
     ask &&
     JSON.stringify(last).includes("Transcript question check")

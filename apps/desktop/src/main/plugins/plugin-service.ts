@@ -1680,8 +1680,14 @@ export class PluginService {
         );
         continue;
       }
-      this.register(source, "bundled");
-      this.bundledSources.set(source.manifest.id, source);
+      const directory = this.options.trustedBundled?.[source.manifest.id];
+      const expected = directory && await realpath(directory).catch(() => undefined);
+      const bundled = expected && source.resourcePath === expected
+        ? { ...source, trustedBundled: true as const }
+        : source;
+      if (bundled.trustedBundled) this.trustedBundled.add(source.manifest.id);
+      this.register(bundled, "bundled");
+      this.bundledSources.set(source.manifest.id, bundled);
     }
     // Explicit installed selections stay pinned until a reviewed switch or removal.
     for (const record of this.prefs.installed) {
@@ -1710,14 +1716,6 @@ export class PluginService {
           this.register(fallback, "bundled");
         this.discoveryErrors.set(record.id, String(cause));
       }
-    }
-    for (const [id, directory] of Object.entries(
-      this.options.trustedBundled ?? {},
-    )) {
-      const source = this.bundledSources.get(id) ?? this.sources.get(id);
-      const expected = await realpath(directory).catch(() => undefined);
-      if (source && source.resourcePath === expected)
-        this.trustedBundled.add(id);
     }
     await profileStartup("plugins.composition", () => this.refresh());
     await this.adoptBundleSelections();

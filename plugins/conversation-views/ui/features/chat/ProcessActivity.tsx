@@ -5,6 +5,7 @@ import {
 } from "@yomni/ui/agent-activity";
 import { localizeMetadata, type ChatMessage, type ToolDefinition } from "@yomni/contracts";
 import type { ProcessItem } from "./processProjection";
+import { useLabel } from "@yomni/ui/provider";
 import { usePluginUi } from "@yomni/ui-runtime";
 import { Button } from "@yomni/ui/primitives";
 import { useContext, useEffect, useMemo, useState } from "react";
@@ -41,13 +42,12 @@ export function ProcessActivity({
 }) {
   const { tools } = usePluginUi();
   const { t, i18n } = useTranslation("core");
+  const label = useLabel();
   const pendingApproval = usePendingToolCalls();
   const choices = useContext(ConversationDisclosureContext);
   const savedOpen = turnId ? choices?.get("turn", turnId) : undefined;
   const [revealed, setRevealed] = useState<boolean>();
   const [filterFailures, setFilterFailures] = useState(false);
-  const [showEarlier, setShowEarlier] = useState(false);
-  const [retainedStart, setRetainedStart] = useState<number>();
   useEffect(() => {
     if (findMatch) {
       setRevealed(true);
@@ -73,9 +73,12 @@ export function ProcessActivity({
   const commandExits = failedCalls.every(call =>
     isNativeCommandTool(call.name) && !!results.get(call.id)?.commandOutcome?.exitCode,
   );
-  const awaitingInput =
+  const waitingApproval = running && entries.some(({ call }) =>
+    !results.has(call.id) && pendingApproval?.has(call.id),
+  );
+  const awaitingInput = waitingApproval ||
     running && entries.some(({ call, definition }) =>
-      !results.has(call.id) && (pendingApproval?.has(call.id) || definition?.executionKind === "interaction"),
+      !results.has(call.id) && definition?.executionKind === "interaction",
     );
   const current = running ? entries.findLast(({ call }) => !results.has(call.id)) : undefined;
   const progress = current?.call.cliActivity;
@@ -86,25 +89,17 @@ export function ProcessActivity({
     cliMcpLabel(current.call) ||
     current.cli?.label || current.call.title
   );
-  const activityLabel = awaitingInput ? t("conversations.activity.waiting")
+  const activityLabel = waitingApproval ? label("等待审批", "Waiting for approval")
+    : awaitingInput ? t("conversations.activity.waiting")
     : running || props.status === "complete" || finalStarted ? (elapsed ?? props.label)
     : props.status === "denied" ? t("tools.activity.stopped")
     : props.label;
   const open = awaitingInput ? true : revealed ?? savedOpen ??
     (finalStarted && props.collapseOnComplete !== false ? false : undefined);
-  const recentStart = running ? Math.max(0, items.length - 12) : 0;
-  const start = showEarlier ? 0 : Math.min(retainedStart ?? recentStart, recentStart);
   const showFailures = !running && filterFailures && failedCalls.length > 0;
   const visibleItems: readonly ProcessItem[] = showFailures
     ? [{ kind: "tools", id: `${turnId ?? failedCalls[0]!.id}-failed`, calls: failedCalls, thoughts: [] }]
-    : start === 0 ? items : items.filter((item, index) => {
-        if (index >= start) return true;
-        if (item.kind === "message") return item.message.id === findMatch?.messageId;
-        return item.calls.some(call =>
-          !results.has(call.id) || call.id === findMatch?.toolCallId || choices?.get("tool", call.id),
-        );
-      });
-  const earlier = items.length - visibleItems.length;
+    : items;
   const activityClass = elapsed && activityLabel === elapsed ? "process-elapsed-activity" : undefined;
   return (
     <AgentActivity
@@ -113,14 +108,7 @@ export function ProcessActivity({
       label={activityLabel}
       status={awaitingInput ? "waiting" : props.status}
       summary={currentAction}
-      expandedActions={running && (earlier > 0 || (showEarlier && recentStart > 0)) ? (
-        <Button variant="ghost" size="small" className="process-trace-filter" data-activity-review aria-expanded={showEarlier} onClick={() => {
-          setRetainedStart(undefined);
-          setShowEarlier(!showEarlier);
-        }}>
-          {t(showEarlier ? "tools.group.showRecent" : "tools.activity.earlier")}
-        </Button>
-      ) : !running && failedCalls.length > 0 ? (
+      expandedActions={!running && failedCalls.length > 0 ? (
         <Button variant="ghost" size="small" className="process-trace-filter" aria-pressed={showFailures}
           onClick={() => setFilterFailures(!showFailures)}>
           {showFailures ? t("tools.activity.showAll") : t(commandExits ? "tools.activity.nonzero" : "tools.activity.failures", { count: failedCalls.length })}
@@ -130,7 +118,6 @@ export function ProcessActivity({
       onUserOpenChange={(value) => {
         if (turnId) choices?.set("turn", turnId, value);
         setRevealed(value);
-        if (value && running) setRetainedStart(start);
         if (!value) setFilterFailures(false);
       }}
       items={renderItems(visibleItems, showFailures)}

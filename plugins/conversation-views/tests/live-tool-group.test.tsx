@@ -18,7 +18,6 @@ vi.mock("@yomni/ui-runtime", () => ({
     callId === "custom" || callId === "question" ? <span>plugin-{callId}:{String(open)}</span> : fallback,
 }));
 vi.mock("../ui/features/chat/ToolApprovalScope", () => ({
-  useDecisionReceipts: () => new Map(),
   usePendingToolCalls: () => new Set(["approval"]),
 }));
 vi.mock("../ui/features/chat/ToolCard", () => ({
@@ -52,7 +51,6 @@ function render(ids: string[], pending: string[], props: Partial<ComponentProps<
         }]}
         running
         autoFollow={false}
-        recentCallLimit={3}
         {...props}
       />
     </ConversationDisclosureContext.Provider></UiProvider>,
@@ -60,11 +58,11 @@ function render(ids: string[], pending: string[], props: Partial<ComponentProps<
   return { html, ids: Array.from(html.matchAll(/data-tool-call-id="([^"]+)"/g), (match) => match[1]) };
 }
 
-it("keeps the current action visible beside the latest calls without opening the running terminal", () => {
+it("keeps all rows in the expanded live group without opening the running terminal", () => {
   const ids = ["first", "current", "a", "b", "c", "d"];
   const live = render(ids, ["current"], { groupOpen: true });
-  expect(live.ids).toEqual(["current", "c", "d"]);
-  expect(live.html).toContain("tools.group.showEarlier3");
+  expect(live.ids).toEqual(ids);
+  expect(live.html).not.toContain("tool-timeline-earlier");
   expect(live.html).toContain("current:closed");
   expect(render(ids, [], { running: false, groupOpen: true }).ids).toEqual(ids);
 });
@@ -75,8 +73,8 @@ it("keeps earlier approvals, questions, reader choices, and the current search h
     groupOpen: false,
     revealTool: { toolCallId: "match" },
   });
-  expect(result.ids).toEqual(ids.slice(1));
-  expect(result.html).toContain("tools.group.showEarlier1");
+  expect(result.ids).toEqual(ids);
+  expect(result.html).not.toContain("tool-timeline-earlier");
   expect(result.html).toContain("reading:open");
   expect(result.html).toContain("match:open");
 });

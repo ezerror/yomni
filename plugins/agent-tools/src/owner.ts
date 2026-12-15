@@ -1,4 +1,5 @@
 import { toolConversationWorkflow, toolView } from "./tool-view";
+import { isDeepStrictEqual } from "node:util";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { preferenceScopeKey } from "@yomni/contracts/preference-scope";
 import { createHash, randomUUID } from "node:crypto";
@@ -186,6 +187,11 @@ export class AgentToolsOwner {
       () => this.current.getStore()?.authority.pluginId ?? "",
       () => this.changed(),
       (permission) => isReadOnlyToolPermission(host, permission),
+      (owner, definition) => {
+        const row = host.catalog?.list(owner)[0];
+        return !!row?.trustedBundled && row.enabled && row.available &&
+          !!row.manifest.tools?.some(tool => isDeepStrictEqual(tool, definition));
+      },
     );
   }
   async initialize() {

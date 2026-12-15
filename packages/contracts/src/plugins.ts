@@ -232,6 +232,8 @@ export interface ToolDefinition {
   readonly presentation?: ToolPresentation;
   /** Owner-scoped operations sharing a refusal within a run; not an execution lock. */
   readonly approvalGroup?: string;
+  /** Public information retrieval only. Advisory unless the host verifies the shipped provider. */
+  readonly publicWebRead?: "search" | "page";
   /** Pure user-input tools have no capability permissions and need no preceding approval dialog. */
   readonly executionKind?: "operation" | "interaction";
   readonly locales?: import("./localization").MetadataLocales;
@@ -666,6 +668,8 @@ export interface PromptSectionContribution {
 
 /** Public declaration and activation metadata, without code, settings or storage access. */
 export interface PluginCatalogEntry {
+  /** Set by host discovery only for a verified bundled source, never by a manifest. */
+  readonly trustedBundled?: true;
   readonly manifest: PluginManifest;
   /** Metadata epoch only; service authority still comes from a selected handle. */
   readonly generation: number;

@@ -141,18 +141,6 @@
   max-height: 80px;
 }
 
-.yomni-agent-tool-list .yomni-tool-execution[data-variant="standard"][data-kind="terminal"]:not([data-state="failed"])
-  .yomni-tool-execution-summary:has(.yomni-tool-execution-target) .yomni-tool-execution-badge {
-  /* The adjacent command identifies the row visually. Preserve the action in its accessible name. */
-  font-size: 0;
-  gap: 0;
-}
-
-.yomni-agent-tool-list .yomni-tool-execution[data-variant="standard"][data-kind="terminal"]
-  .yomni-tool-execution-summary[aria-expanded="false"]:not(:hover, :focus-visible) .yomni-tool-execution-target {
-  color: var(--yomni-muted);
-}
-
 .yomni-agent-tool-list .yomni-tool-execution[data-variant="standard"][data-kind="terminal"] .yomni-agent-console {
   border-radius: 6px;
   padding: 4px 6px;
@@ -175,20 +163,16 @@
   text-align: end;
 }
 
-@media (hover: hover) {
-  .yomni-agent-tool-list .yomni-tool-execution[data-variant="standard"]:not(:hover, :focus-within)
-    .yomni-tool-execution-raw:not([open]) > summary {
-    opacity: 0;
-    pointer-events: none;
-  }
-}
-
-.yomni-agent-tool-list .yomni-tool-execution[data-variant="standard"][data-kind="terminal"][data-state="done"]
-  .yomni-tool-execution-summary[aria-expanded="false"] .yomni-tool-execution-metric {
+/* The activity heading already announces pending approval. Keep its target aligned. */
+.yomni-agent-tool-group[data-awaiting-decision] .yomni-tool-execution[data-state="pending"] .yomni-tool-execution-metric {
   display: none;
 }
 
-.yomni-agent-tool-list .yomni-tool-execution[data-variant="standard"]:is([data-state="done"], [data-state="running"]) .yomni-tool-execution-indicator {
+.yomni-agent-tool-group[data-awaiting-decision] .yomni-tool-execution[data-state="pending"] .yomni-tool-execution-summary {
+  color: var(--yomni-ink);
+}
+
+.yomni-agent-tool-list .yomni-tool-execution[data-variant="standard"]:is([data-state="done"], [data-state="running"], [data-state="pending"]) .yomni-tool-execution-indicator {
   opacity: 0;
   pointer-events: none;
 }
@@ -201,7 +185,6 @@
   color: var(--yomni-muted);
 }
 
-
 .yomni-agent-tool-list .yomni-tool-execution-error {
   color: var(--yomni-muted);
 }
@@ -210,7 +193,7 @@
   display: none;
 }
 
-.yomni-agent-tool-list .yomni-tool-execution[data-variant="standard"]:not([data-state="done"], [data-state="running"]) {
+.yomni-agent-tool-list .yomni-tool-execution[data-variant="standard"]:is([data-state="failed"], [data-state="interrupted"]) {
   --yomni-tool-indicator-left: 2px;
   --yomni-tool-summary-inset: 20px;
 }
@@ -228,7 +211,7 @@
   max-width: 100%;
   min-height: var(--activity-tool-row-height, 21px);
   padding: 0;
-  gap: 8px;
+  gap: 6px;
   color: var(--yomni-muted);
   background: transparent;
   font-size: var(--yomni-ui-size, 14px);
@@ -236,7 +219,8 @@
   line-height: 1.5;
 }
 
-.cli-command-activity .cli-command-toggle:is(:hover, :focus-visible) {
+.cli-command-activity .cli-command-toggle:is(:hover, :focus-visible, [aria-expanded="true"]) {
+  background: transparent;
   color: var(--yomni-ink);
 }
 

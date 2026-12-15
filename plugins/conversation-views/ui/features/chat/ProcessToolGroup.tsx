@@ -107,7 +107,6 @@ function ProcessToolSubgroup({
       results={results}
       running={running}
       currentActivity={currentActivity ?? false}
-      recentCallLimit={3}
       groupOpen={open ?? (initiallyExpanded ? true : undefined)}
       onGroupOpenChange={changeOpen}
       autoFollow={false}

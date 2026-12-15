@@ -5,13 +5,6 @@ import type { ToolApprovalRequest } from "@yomni/contracts";
 export function useToolApprovals() {
   const { i18n } = useTranslation("core");
   const zh = i18n.language.startsWith("zh");
-  const [decisions, setDecisions] = useState<
-    readonly {
-      sessionId: string;
-      callId: string;
-      action: "once" | "remember" | "deny";
-    }[]
-  >([]);
   const [requests, setRequests] = useState<readonly ToolApprovalRequest[]>([]);
   const [error, setError] = useState("");
   const [readError, setReadError] = useState("");
@@ -64,15 +57,6 @@ export function useToolApprovals() {
       setError("");
       try {
         await applicationServices().tools.resolveApproval(id, allow, remember);
-        // Keep recent UI receipts only, without retaining tool inputs or previews.
-        setDecisions((previous) => [
-          ...previous.slice(-99),
-          {
-            sessionId: request.sessionId,
-            callId: request.call.id,
-            action: allow ? (remember ? "remember" : "once") : "deny",
-          },
-        ]);
         revision.current++;
         setRequests((items) => items.filter((item) => item.id !== id));
       } catch {
@@ -88,7 +72,7 @@ export function useToolApprovals() {
     [zh],
   );
   return useMemo(
-    () => ({ requests, decisions, error: error || readError, busy, resolve }),
-    [requests, decisions, error, readError, busy, resolve],
+    () => ({ requests, error: error || readError, busy, resolve }),
+    [requests, error, readError, busy, resolve],
   );
 }

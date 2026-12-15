@@ -24,16 +24,27 @@ test("browser operations show meaningful receipts, scripts and snapshots", async
   }
 });
 
-test("web search localizes parameters and keeps source excerpts compact", async ({ page }) => {
+test("web search shows query and engine once and switches excerpts without following a link", async ({ page }) => {
   await page.goto("/#/components/tools/web_search");
   await page.getByRole("tab", { name: "EN", exact: true }).click();
   const panel = page.locator(".tools-fixture-preview");
-  await expect(panel.locator(".yomni-web-search-parameters")).toContainText("Result limit");
-  await expect(panel.locator(".yomni-agent-result-meta")).toContainText("Query");
-  await expect(panel.locator(".yomni-agent-result-items article")).not.toHaveCount(0);
-  await expect(panel.locator(".yomni-agent-result-items article").first()).toHaveCSS("border-top-width", "1px");
-  await expect(panel.locator(".yomni-web-result-external")).toHaveCount(2);
-  await expect(panel.locator(".yomni-tool-execution-metric")).toContainText("results");
+  const summary = panel.locator(".yomni-tool-execution-summary");
+  await expect(summary).toContainText("界面设计 信息层次 动效");
+  await expect(summary).toContainText("2 results · bing");
+  await expect(panel.locator(".yomni-web-search-parameters")).toHaveCount(0);
+  const grid = panel.locator(".yomni-source-grid");
+  await expect(grid.getByRole("link", { name: /Open source/ })).toHaveCount(2);
+  const reader = panel.locator(".yomni-source-reader");
+  await expect(reader).toContainText("Designing a clear visual hierarchy");
+  await grid.getByRole("button", { name: /Motion that guides attention/ }).click();
+  await expect(reader).toContainText("Motion that guides attention");
+  await expect(reader.getByRole("link")).toHaveAttribute("href", "https://example.org/motion");
+  await summary.click();
+  await expect(summary).toHaveAttribute("aria-expanded", "false");
+  await expect(reader).not.toBeInViewport();
+  await summary.click();
+  await expect(summary).toHaveAttribute("aria-expanded", "true");
+  await expect(reader).toBeInViewport();
   await panel.screenshot({ path: "test-results/web-browser/search-en.png" });
 });
 

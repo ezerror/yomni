@@ -20,7 +20,7 @@ import {
   Globe2,
   FileText,
   FilePenLine,
-  Terminal,
+  SquareTerminal,
   ListTodo,
   MessageCircleQuestion,
 } from "./icons.js";
@@ -329,7 +329,7 @@ export function ToolExecution({
         file: FileText,
         edit: FilePenLine,
         search: Search,
-        terminal: Terminal,
+        terminal: SquareTerminal,
         tasks: ListTodo,
         question: MessageCircleQuestion,
       }[kind]
@@ -522,7 +522,8 @@ export function ToolExecution({
             >
               <span className="yomni-tool-execution-badge">
                 {icon ?? <Glyph size={13} />}
-                {displayTitle}
+                {kind === "terminal" && name === "terminal_execute" && displayTarget && state === "done"
+                  ? (zh ? "已运行" : "Ran") : displayTitle}
               </span>
               {state === "running" && (
                 <LoaderCircle
@@ -536,7 +537,6 @@ export function ToolExecution({
                   <span className="yomni-tool-execution-divider">/</span>
                   <strong
                     className="yomni-tool-execution-target"
-                    title={file ? undefined : displayTarget}
                   >
                     {file && (
                       <FileTypeIcon
@@ -601,11 +601,6 @@ export function ToolExecution({
                     : "yomni-tool-execution-chevron"
                 }
               />
-              {source && (
-                <small className="yomni-tool-source yomni-tool-source-header">
-                  {source}
-                </small>
-              )}
             </button>
           </Tooltip>
           <div
@@ -681,6 +676,7 @@ export function ToolExecution({
               <summary>
                 <Braces size={13} />
                 {zh ? "调用详情" : "Call details"}
+                {source && <small className="yomni-tool-source yomni-tool-source-header">{source}</small>}
               </summary>
               {currentOpen && parentVisible && rawOpen && (
                 <>

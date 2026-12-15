@@ -23,6 +23,7 @@ it("provides an empty substrate and lists disabled or deferred declarations with
     }),
   }));
   runtime.add({
+    trustedBundled: true,
     manifest: parsePluginManifest({
       id: "example.reader",
       name: "Reader",
@@ -57,6 +58,8 @@ it("provides an empty substrate and lists disabled or deferred declarations with
   const wanted = new Set(["example.reader", "example.deferred"]);
   await runtime.reconcile(wanted, {}, new Set(["example.reader"]));
   const rows = catalog.list();
+  expect(catalog.list("example.reader")[0]?.trustedBundled).toBe(true);
+  expect(catalog.list("example.deferred")[0]?.trustedBundled).toBeUndefined();
   expect(catalog.list("example.deferred")).toEqual(
     rows.filter((row) => row.manifest.id === "example.deferred"),
   );

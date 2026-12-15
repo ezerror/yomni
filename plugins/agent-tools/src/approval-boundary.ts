@@ -1,3 +1,4 @@
+import { webUrl } from "@yomni/plugin-sdk";
 import { createHash } from "node:crypto";
 import {
   isAbsolute,
@@ -40,6 +41,49 @@ function inside(root: string, target: unknown) {
           /^(?:\.\.|\.git|\.ssh|\.env(?:\..*)?|\.npmrc|\.yomni)$/i.test(part),
         )
     );
+  } catch {
+    return false;
+  }
+}
+
+/** Only the narrow input of a verified public reader is eligible. The browser
+ * process is an implementation detail, never a grant to run arbitrary commands. */
+export function isPublicWebRead(call: ToolCall, tool: ToolDefinition): boolean {
+  if (
+    !tool.publicWebRead ||
+    tool.concurrency !== "independent-read" ||
+    tool.contextCategory === "mcp" ||
+    call.approvalPreview != null ||
+    !tool.requiredPermissions.includes("yomni.network.fetch") ||
+    !tool.requiredPermissions.every((permission) =>
+      [
+        "yomni.network.fetch",
+        "yomni.network-proxy.read",
+        "yomni.process.spawn",
+      ].includes(permission),
+    )
+  )
+    return false;
+
+  const input = record(call.input);
+  if (tool.publicWebRead === "search") {
+    return (
+      typeof input.query === "string" &&
+      !!input.query.trim() &&
+      Object.keys(input).every((key) => key === "query" || key === "maxResults")
+    );
+  }
+  if (
+    tool.publicWebRead !== "page" ||
+    typeof input.url !== "string" ||
+    !Object.keys(input).every((key) =>
+      ["url", "offset", "maxChars"].includes(key),
+    )
+  )
+    return false;
+  try {
+    webUrl(input.url);
+    return true;
   } catch {
     return false;
   }

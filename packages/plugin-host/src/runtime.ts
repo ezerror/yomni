@@ -46,6 +46,7 @@ import {
 } from "./dependency-plan";
 
 export interface PluginSource {
+  readonly trustedBundled?: true;
   /** Validate an installed revision without importing or activating it. */
   verify?(): Promise<void>;
   readonly resourcePath?: string;
@@ -435,6 +436,7 @@ export class PluginRuntime {
     )
       return previous;
     const row = Object.freeze({
+      ...(entry.source.trustedBundled ? { trustedBundled: true as const } : {}),
       manifest: this.callerManifest(entry),
       generation: entry.generation,
       enabled,

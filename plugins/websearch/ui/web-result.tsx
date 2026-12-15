@@ -42,10 +42,10 @@ export default function WebResult({
       kind={call.name === "web_search" ? "search" : "web"}
       name={call.name}
       title={title}
-      target={value?.query ?? value?.url}
+      target={value?.query ?? value?.url?.replace(/^https?:\/\/([^/]+)\/?$/i, "$1")}
       metric={
         value?.kind === "search"
-          ? `${value.results?.length ?? 0} ${t("条结果", "results")}`
+          ? `${value.results?.length ?? 0} ${t("条结果", "results")}${value.engine ? " · " + value.engine : ""}`
           : undefined
       }
       state={state}
@@ -70,17 +70,7 @@ export default function WebResult({
             </small>
           )}
           {value.kind === "search" && (
-            <>
-              <AgentWebResults
-                {...(value.engine ? { engine: value.engine } : {})}
-                {...(value.limit !== undefined
-                  ? { maxResults: value.limit }
-                  : {})}
-                items={value.results ?? []}
-                queryLabel={t("查询", "Query")}
-                countLabel={t("条结果", "results")}
-              />
-            </>
+            <AgentWebResults items={value.results ?? []} />
           )}
           {value.kind === "document" && (
             <>

@@ -1,6 +1,6 @@
 import { delegationResultId } from "./delegation-result";
 import { VirtualTurn } from "./VirtualTurn";
-import { Button } from "@yomni/ui/primitives";
+import { Globe, SquareTerminal } from "@yomni/ui/icons";
 import { useLabel } from "@yomni/ui/provider";
 import { ToolExecutionSource } from "@yomni/ui/tool-execution";
 import { useTranslation } from "react-i18next";
@@ -27,7 +27,7 @@ import { toolExecutionOrigin } from "./tool-execution-origin";
 import type { ConversationFindMatch } from "./conversation-find-documents";
 import { ConversationDisclosureContext } from "./conversation-disclosure";
 import { ConversationTerminalOutputContext } from "./terminal-find-output";
-import { useDecisionReceipts, usePendingToolCalls } from "./ToolApprovalScope";
+import { usePendingToolCalls } from "./ToolApprovalScope";
 import { toolGroupSummary } from "./tool-group-counts";
 export function ToolTimeline({
   sessionId,
@@ -39,7 +39,6 @@ export function ToolTimeline({
   initiallyExpanded = false,
   renderResult,
   autoFollow = true,
-  recentCallLimit,
   groupOpen,
   onGroupOpenChange,
   revealTool,
@@ -53,7 +52,6 @@ export function ToolTimeline({
   initiallyExpanded?: boolean;
   renderResult?: (call: ToolCall, fallback: React.ReactNode) => React.ReactNode;
   autoFollow?: boolean;
-  recentCallLimit?: number;
   groupOpen?: boolean | undefined;
   onGroupOpenChange?: (open: boolean) => void;
   revealTool?: Pick<ConversationFindMatch, "toolCallId" | "fileIndex" | "diffPage"> | undefined;
@@ -63,9 +61,7 @@ export function ToolTimeline({
   const choices = useContext(ConversationDisclosureContext);
   const pendingApprovalCalls = usePendingToolCalls();
   const { tools, toolsReady, sessionId: slotSessionId } = usePluginUi();
-  const receipts = useDecisionReceipts(sessionId ?? slotSessionId);
   const [localGroupOpen, setLocalGroupOpen] = useState(groupOpen);
-  const [showEarlier, setShowEarlier] = useState(false);
   const [dismissedReveal, setDismissedReveal] = useState<typeof revealTool>();
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(
     () => new Set(initiallyExpanded ? calls.map((c) => c.id) : []),
@@ -137,38 +133,12 @@ export function ToolTimeline({
   const progressActivity = progress?.call.cliActivity;
   const progressLabel = !awaitingDecision && progressActivity?.kind === "progress"
     ? activityRunning ? progressActivity.runningLabel : progressActivity.completedLabel : undefined;
-  let recentIds: Set<string> | undefined;
-  if (running && recentCallLimit && entries.length > recentCallLimit) {
-    const ordinary = entries.filter((entry) => !entry.pinned);
-    const current = ordinary.findLast((entry) => entry.state === "running");
-    const recent = ordinary.slice(-recentCallLimit);
-    if (current && !recent.includes(current)) recent[0] = current;
-    recentIds = new Set(recent.map((entry) => entry.call.id));
-  }
-  const earlierCount = recentIds
-    ? entries.filter((entry) => !entry.pinned && !recentIds.has(entry.call.id)).length
-    : 0;
   const content = (
     <>
-      {earlierCount > 0 && (
-        <Button
-          size="small"
-          variant="quiet"
-          className="tool-timeline-earlier"
-          data-activity-review
-          aria-expanded={showEarlier}
-          onClick={() => setShowEarlier(!showEarlier)}
-        >
-          {showEarlier ? t("tools.group.showRecent") : t("tools.group.showEarlier", { count: earlierCount })}
-        </Button>
-      )}
       {entries.map((entry, index) => {
         const { call, definition, cli, state, message, open, pinned, awaitingInput,
           awaitingApproval, childId, contributedTerminal } = entry;
         if (entry === progress && call.id !== revealTool?.toolCallId && !awaitingInput && !awaitingApproval) return null;
-        const hidden = !showEarlier && !pinned && !!recentIds && !recentIds.has(call.id);
-        // Live plugin terminals publish searchable output while their summaries are hidden.
-        if (hidden && !(contributedTerminal && state === "running")) return null;
         const origin = toolExecutionOrigin(call, !!definition, message);
         const source =
           origin === "codex"
@@ -247,8 +217,7 @@ export function ToolTimeline({
             fallback={fallback}
           />
         );
-        const receipt=receipts.get(call.id);
-        const row = (
+        return (
           <VirtualTurn
             key={call.id}
             toolCallId={call.id}
@@ -256,9 +225,6 @@ export function ToolTimeline({
             initialVisible={index >= calls.length - 4}
             pinned={!message || open || pinned}
           >
-            {receipt && !awaitingApproval && <button type="button" className="yomni-decision-receipt" data-activity-review aria-expanded={open} onClick={()=>toggle(call.id,!open)}>
-              {receipt==="deny"?label("已拒绝","Denied"):receipt==="remember"?label("已允许并记住","Allowed and remembered"):label("已允许本次操作","Allowed once")}
-            </button>}
             {contributedTerminal ? (
               <TerminalToolSource callId={call.id} label={source}>{card}</TerminalToolSource>
             ) : (
@@ -266,9 +232,6 @@ export function ToolTimeline({
             )}
           </VirtualTurn>
         );
-        return contributedTerminal && recentCallLimit
-          ? <div key={call.id} hidden={hidden}>{row}</div>
-          : row;
       })}
     </>
   );
@@ -287,8 +250,13 @@ export function ToolTimeline({
         <span data-activity-running={activityRunning || undefined}>{progressLabel}</span>
       </div>
     );
+  const GroupIcon = entries.every(({ cli, definition }) =>
+    cli?.icon === "terminal" || definition?.presentation?.kind === "terminal")
+    ? SquareTerminal
+    : entries.every(({ definition }) => definition?.presentation?.kind === "web" || definition?.presentation?.kind === "browser") ? Globe : undefined;
   return (
     <AgentToolGroup
+      icon={GroupIcon && <GroupIcon size={14} className="yomni-agent-tool-group-icon" aria-hidden="true" />}
       summary={summary}
       running={activityRunning}
       awaitingDecision={awaitingDecision}

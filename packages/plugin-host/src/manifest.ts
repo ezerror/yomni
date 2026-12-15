@@ -358,6 +358,7 @@ const manifestSchema = z.object({
         inputSchema: z.record(z.unknown()),
         requiredPermissions: z.array(permissionSchema),
         approvalGroup: z.string().min(1).optional(),
+        publicWebRead: z.enum(["search", "page"]).optional(),
         executionKind: z.enum(["operation", "interaction"]).optional(),
         contextCategory: z
           .enum(["tools", "agents", "mcp", "skills"])

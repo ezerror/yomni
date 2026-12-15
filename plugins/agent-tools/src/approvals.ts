@@ -9,7 +9,7 @@ import type {
 } from "@yomni/contracts";
 import type { ToolRegistry } from "@yomni/tool-runtime";
 import type { AgentToolsApprovalSnapshot } from "@yomni/contracts/agent-tools";
-import { approvalBoundary } from "./approval-boundary";
+import { approvalBoundary, isPublicWebRead } from "./approval-boundary";
 import { ToolPreferences } from "./preferences";
 interface Pending {
   external: boolean;
@@ -82,6 +82,10 @@ export class ToolApprovals {
     private readonly consumer: () => string,
     private readonly changed: () => void,
     private readonly readOnlyPermission: (permission: string) => boolean,
+    private readonly shippedTool: (
+      owner: string,
+      definition: import("@yomni/contracts").ToolDefinition,
+    ) => boolean = () => false,
   ) {}
   snapshot(
     scope?: Pick<ToolContext, "projectId" | "sessionId" | "runId">,
@@ -196,11 +200,16 @@ export class ToolApprovals {
     const remembered = Boolean(key && this.preferences.has(key));
     const mode =
       options.fixedMode ?? this.preferences.effectiveMode(context.projectId);
-    const boundary = approvalBoundary(
-      call,
-      context,
-      this.registry()?.get(call.name)?.contribution.definition,
-    );
+    const registered = this.registry()?.get(call.name);
+    const definition = registered?.contribution.definition;
+    const boundary = approvalBoundary(call, context, definition);
+    const publicRead =
+      !options.external &&
+      options.fixedMode !== "ask" &&
+      registered &&
+      definition &&
+      isPublicWebRead(call, definition) &&
+      this.shippedTool(registered.ownerPluginId, definition);
     const editable =
       !options.fixedMode &&
       !options.external &&
@@ -210,6 +219,7 @@ export class ToolApprovals {
       version !== undefined
         ? remembered
         : mode === "full" ||
+          publicRead ||
           editable ||
           (remembered && (!options.fixedMode || mode === "smart")) ||
           (mode === "smart" && !options.external && this.lowRisk(call));

@@ -1,6 +1,6 @@
 import { useId, type ReactNode } from "react";
 import { AgentDisclosure } from "@yomni/ui/agent-disclosure";
-import { ChevronRight, Terminal } from "@yomni/ui/icons";
+import { ChevronRight, SquareTerminal } from "@yomni/ui/icons";
 import { useLabel } from "@yomni/ui/provider";
 
 export function CliCommandActivity({
@@ -35,7 +35,8 @@ export function CliCommandActivity({
         aria-label={[label, preview, !open && status].filter(Boolean).join(" ")}
         onClick={() => onOpenChange(!open)}
       >
-        <Terminal size={14} aria-hidden="true" />
+        <SquareTerminal size={14} aria-hidden="true" />
+        {state === "done" && <span className="cli-command-status">{localize("已运行", "Ran")}</span>}
         {state === "failed" && <span className="cli-command-status">{label}</span>}
         <span className="cli-command-preview" dir="auto" data-activity-running={state === "running" || undefined}>{preview}</span>
         <ChevronRight size={12} className="cli-command-chevron" aria-hidden="true" />
