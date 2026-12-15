@@ -9,6 +9,7 @@ import { historyAgents, scanSessionHistory, type HistoryFileCache, type HistoryR
 import { resumeCommand, sessionResume, sessionTerminalFork, type HistoryResume } from "./session-history-resume";
 import { historyDisplayText } from "./session-history-text";
 import { codexRolloutPath, transcriptStream } from "./codex-rollout";
+import { physicalThread } from "./codex-lineage";
 
 export interface HistoryWorkspace {
   path: string;
@@ -365,9 +366,12 @@ export class SessionHistory {
   }
 
   private canDelete(record: HistoryRecord) {
-    return record.entry.agent === "codex" && !record.hasCompressedTwin && basename(dirname(record.path)) === "archived_sessions" &&
-      !record.parentId && [...this.files.values()].filter((file) =>
-        file.records.some((item) => item.entry.key === record.entry.key || item.parentId === record.id && item.root === record.root),
+    if (record.entry.agent !== "codex" || record.hasCompressedTwin || record.parentId ||
+        basename(dirname(record.path)) !== "archived_sessions") return false;
+    const physical = physicalThread(record.path) ?? record.id;
+    return [...this.files.values()].filter((file) =>
+        file.records.some((item) => item.entry.key === record.entry.key ||
+          (item.root === record.root && (item.parentId === record.id || item.codexAncestors?.includes(physical)))),
       ).length === 1;
   }
 
@@ -382,8 +386,19 @@ export class SessionHistory {
 
   async perform(key: string, action: AgentSessionHistoryAction, context: HistoryContext): Promise<HistoryActionResult> {
     context.signal.throwIfAborted();
-    if (action === "delete") return this.enqueue(() => this.deleteRecord(key, context.signal));
     let record = this.record(key);
+    if (action === "delete") {
+      if (!this.canDelete(record)) throw new Error("This session action is unavailable");
+      const fingerprint = this.files.get(record.path)?.fingerprint;
+      // A new fork can depend on a file without changing the file itself.
+      await this.refresh(context, ["codex"], true);
+      return this.enqueue(() => {
+        if (this.partial || this.record(key).path !== record.path ||
+            this.files.get(record.path)?.fingerprint !== fingerprint)
+          throw new Error("Transcript changed. Refresh before deleting.");
+        return this.deleteRecord(key, context.signal);
+      });
+    }
     if (record.entry.agent === "codex" && action !== "copy-id") {
       const candidate = await codexRolloutPath(record.path);
       if (candidate !== record.path) {

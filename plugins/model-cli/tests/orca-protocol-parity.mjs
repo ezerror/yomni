@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createVitest, startVitest } from "vitest/node";
+import { replayCodexLineage } from "./orca-codex-lineage.mjs";
 import { openCodeActivity } from "../src/protocols/opencode-activity.ts";
 import { openCodeToolFormat } from "../src/protocols/acp-tool-format.ts";
 import { acpTool } from "../src/protocols/tool-events.ts";
@@ -105,7 +106,7 @@ async function replayCodex() {
       }
       reports.push({ file, sha256: createHash("sha256").update(bytes).digest("hex"), count, failed, cancelled });
     }
-    return reports;
+    return { recordings: reports, lineage: await replayCodexLineage(root, temp, project) };
   } finally {
     await project.close();
   }

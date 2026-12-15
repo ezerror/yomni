@@ -6,6 +6,8 @@ import { createInterface } from "node:readline";
 import type { AgentSessionHistoryEntry, AgentSessionHistoryMessage } from "@yomni/contracts/model-cli";
 import { clipHistoryText, historyDisplayText } from "./session-history-text";
 import { isCodexInterruptNotice, transcriptStream } from "./codex-rollout";
+import { CodexHistorySources, codexLines, physicalThread } from "./codex-lineage";
+import { readCodexTranscript } from "./protocols/codex-history-items";
 
 type Json = Record<string, unknown>;
 type JsonAgent = "jcode" | "kiro" | "cline" | "rovo" | "grok" | "devin" | "gemini" | "antigravity";
@@ -21,6 +23,7 @@ export interface HistoryRecord {
   parentId?: string;
   lastTurnId?: string;
   hasCompressedTwin?: true;
+  codexAncestors?: readonly string[];
   database?: true;
 }
 
@@ -188,6 +191,7 @@ async function readEntry(
   agent: HistoryAgent,
   root: string,
   signal: AbortSignal,
+  sources: CodexHistorySources,
   parentId?: string,
 ): Promise<HistoryRecord | undefined> {
   const file = await open(path);
@@ -195,7 +199,8 @@ async function readEntry(
     const stat = await file.stat();
     if (!stat.isFile() || !stat.size) return;
     const stream = transcriptStream(file, path, stat.size, signal);
-    const lines = createInterface({ input: stream, crlfDelay: Infinity });
+    const reader = agent === "codex" ? undefined : createInterface({ input: stream, crlfDelay: Infinity });
+    const lines = reader ?? codexLines(stream, signal);
     let id: string | undefined;
     let cwd: string | undefined;
     let model: string | undefined;
@@ -204,6 +209,8 @@ async function readEntry(
     let prompt: string | undefined;
     let createdAt: string | undefined;
     let lastTurnId: string | undefined;
+    let hasBase = false;
+    let paginated = false;
     const messages: AgentSessionHistoryMessage[] = [];
     const codexEvents: AgentSessionHistoryMessage[] = [];
     try {
@@ -221,6 +228,9 @@ async function readEntry(
         if (agent === "codex") {
           if (row.type === "session_meta" && !id) {
             id ??= string(payload.id);
+            paginated = payload.history_mode === "paginated";
+            if (id && paginated) physicalThread(path, id);
+            hasBase = payload.history_base != null;
             cwd ??= string(payload.cwd);
             branch ??= string(object(payload.git).branch);
             createdAt = string(payload.timestamp) ?? createdAt;
@@ -243,6 +253,16 @@ async function readEntry(
             lastTurnId = string(payload.turn_id) ?? lastTurnId;
           }
           if (row.type === "event_msg") {
+            if (paginated && payload.type === "item_completed") {
+              const item = object(payload.item);
+              if (["UserMessage", "userMessage", "user_message"].includes(String(item.type))) {
+                lastTurnId = string(payload.turn_id) ?? lastTurnId;
+                addMessage(codexEvents, "user", string(item.text) ?? contentText(item.content));
+              }
+              if (["AgentMessage", "agentMessage", "agent_message"].includes(String(item.type)))
+                addMessage(codexEvents, "assistant", string(item.text) ?? contentText(item.content));
+            }
+            if (paginated) continue;
             if (payload.type === "user_message") addMessage(codexEvents, "user", string(payload.message));
             if (payload.type === "agent_message") addMessage(codexEvents, "assistant", string(payload.message));
           }
@@ -298,12 +318,27 @@ async function readEntry(
         }
       }
     } finally {
-      lines.close();
+      reader?.close();
       stream.destroy();
     }
     if (!id) return;
+    if (hasBase) {
+      const history = await readCodexTranscript(path, id, signal, sources);
+      if (!history.ancestors.length) throw new Error("Codex history changed. Refresh history.");
+      const inherited: AgentSessionHistoryMessage[] = [];
+      for (const turn of history.turns.values())
+        for (const message of turn)
+          if (message.content) addMessage(inherited, message.role, message.content);
+      return {
+        ...sessionRecord(agent, root, path, id, stat.mtime, {
+          cwd, model, branch, title, prompt, messages: inherited, parentId,
+          lastTurnId: history.lastTurnId ?? lastTurnId, createdAt: createdAt ?? stat.birthtime.toISOString(),
+        }),
+        codexAncestors: history.ancestors,
+      };
+    }
     const effective = codexEvents.some((item) => item.role === "user") &&
-      codexEvents.filter((item) => item.role === "assistant").length >= messages.filter((item) => item.role === "assistant").length
+      (paginated || codexEvents.filter((item) => item.role === "assistant").length >= messages.filter((item) => item.role === "assistant").length)
       ? codexEvents : messages;
     if (!effective.length) addMessage(effective, "user", prompt);
     return sessionRecord(agent, root, path, id, stat.mtime, {
@@ -424,6 +459,7 @@ export async function scanSessionHistory(
   const entries: HistoryRecord[] = [];
   const pathOrder = new Map<string, number>();
   const codexTwins = new Set<string>();
+  const codexSources = new CodexHistorySources();
   const titlesByRoot = new Map<string, ReadonlyMap<string, string>>();
   let partial = false;
   async function capture(path: string, reader: () => Promise<HistoryRecord[]>, database = false) {
@@ -435,7 +471,8 @@ export async function scanSessionHistory(
       const wal = database ? await stat(path + "-wal").catch(() => undefined) : undefined;
       const fingerprint = [info.dev, info.ino, info.size, info.mtimeMs, info.ctimeMs, wal?.size, wal?.mtimeMs].join("/");
       const existing = cache?.read(path);
-      const matched = existing?.fingerprint === fingerprint;
+      // A child can stay unchanged while a referenced parent is moved or rewritten.
+      const matched = existing?.fingerprint === fingerprint && !existing.records.some(r => r.codexAncestors);
       const records = matched ? existing.records : await reader();
       if (!matched) cache?.write(path, fingerprint, records);
       const titled = records.map((record) => {
@@ -487,7 +524,7 @@ export async function scanSessionHistory(
       const parentId = basename(dirname(path)) === "subagents"
         ? basename(dirname(dirname(path))) : undefined;
       await capture(path, async () => {
-        const record = await readEntry(path, agent, root, signal, parentId);
+        const record = await readEntry(path, agent, root, signal, codexSources, parentId);
         return record ? [record] : [];
       });
     }, agent === "codex");
@@ -531,9 +568,16 @@ export async function scanSessionHistory(
   }
   // A failed directory read could hide existing entries temporarily.
   if (!partial) cache?.prune(new Set(pathOrder.keys()), agents);
-  entries.sort((a, b) =>
+  // A revert writes a new physical segment for the same logical thread.
+  // Recompression of the older segment can advance its mtime past the live one.
+  const superseded = new Set<string>();
+  for (const record of entries)
+    for (const id of record.codexAncestors ?? []) superseded.add(record.entry.key + ":" + id);
+  const visible = superseded.size ? entries.filter(record => record.entry.agent !== "codex" ||
+    !superseded.has(record.entry.key + ":" + physicalThread(record.path))) : entries;
+  visible.sort((a, b) =>
     b.entry.updatedAt.localeCompare(a.entry.updatedAt) || pathOrder.get(a.path)! - pathOrder.get(b.path)!);
-  return { records: entries, partial };
+  return { records: visible, partial };
 }
 
 export async function listSessionHistory(

@@ -1,8 +1,8 @@
 import { open } from "node:fs/promises";
-import { createInterface } from "node:readline";
 import { externalToolCallIdentity, type ChatMessage } from "@yomni/contracts";
 import { codexTool } from "./tool-events";
-import { codexRolloutPath, isCodexInterruptNotice, transcriptStream } from "../codex-rollout";
+import { codexRolloutPath, isCodexInterruptNotice } from "../codex-rollout";
+import { CodexHistorySources, codexRows, physicalThread, type RolloutSource } from "../codex-lineage";
 
 type Json = Record<string, any>;
 export type CodexHistoryTurn = { id: string; status: string; items: Json[]; startedAt?: number; durationMs?: number };
@@ -54,7 +54,8 @@ export function codexTurnMessages(turn: CodexHistoryTurn, saved: readonly ChatMe
 
 function retainTurnDuration(messages: ChatMessage[], duration: unknown) {
   if (typeof duration !== "number" || !Number.isFinite(duration) || duration < 0) return;
-  const index = messages.findLastIndex((message) => message.role === "assistant");
+  let index = messages.length - 1;
+  while (index >= 0 && messages[index]!.role !== "assistant") index--;
   if (index >= 0) messages[index] = { ...messages[index]!, turnDurationMs: duration };
 }
 
@@ -125,106 +126,166 @@ function stoppedCommand(item: Json, payload: Json, stoppedAt: number | undefined
 
 /** Read full tool history on demand without adding outputs to the sidebar index. */
 export async function readCodexHistory(path: string, threadId: string, signal: AbortSignal) {
+  return (await readCodexTranscript(path, threadId, signal)).turns;
+}
+
+export async function readCodexTranscript(
+  path: string, threadId: string, signal: AbortSignal, sources = new CodexHistorySources(),
+) {
   signal.throwIfAborted();
-  path = await codexRolloutPath(path);
+  let source: RolloutSource = { path: await codexRolloutPath(path), id: threadId };
+  const seen = new Set<string>();
+  const segments: { source: RolloutSource; turns: Map<string, ChatMessage[]> }[] = [];
+  const latestOwner = new Map<string, string>();
+  const messageOwners = new Map<string, RolloutSource>();
+  for (;;) {
+    signal.throwIfAborted();
+    const fileId = physicalThread(source.path) ?? source.id;
+    if (seen.has(fileId)) throw new Error("The Codex conversation contains a circular history reference.");
+    seen.add(fileId);
+    const turns = await readSegment(source, signal);
+    if (!source.base && !source.end) return { turns, ancestors: [], lastTurnId: source.lastTurnId };
+    for (const [key, messages] of turns) {
+      if (!latestOwner.has(key) && messages.some(m => m.role === "user")) latestOwner.set(key, fileId);
+      for (const message of messages)
+        if (!messageOwners.has(message.id)) messageOwners.set(message.id, source);
+    }
+    segments.push({ source, turns });
+    if (!source.base) break;
+    source = await sources.parent(source.path, source.base, signal);
+  }
+  const ancestors = segments.slice(1).map(segment => segment.source.id);
+  const turns = new Map<string, ChatMessage[]>();
+  let lastTurnId: string | undefined;
+  for (const segment of segments.reverse()) {
+    const { source } = segment;
+    lastTurnId = source.lastTurnId ?? lastTurnId;
+    for (const [id, messages] of segment.turns) {
+      if (!messages.length && !source.interrupted?.has(id)) continue;
+      const prior = turns.get(id);
+      if (prior && !messages.some(m => m.role === "user")) {
+        // A fork can close the inherited turn. Its tool evidence remains
+        // local to this segment, even when the native turn ID matches.
+        const revised = new Map(prior.map(m => [m.id, m]));
+        for (const message of messages) revised.set(message.id, message);
+        const merged = [...revised.values()];
+        if (source.interrupted?.has(id) && !merged.some(m => m.runInterruption))
+          addInterruption(merged, id, merged.at(-1)!.createdAt);
+        turns.set(id, merged);
+        continue;
+      }
+      // A segment can reuse local message and turn IDs. Keep native keys for
+      // the newest occurrence so terminal lookups still find the right turn.
+      const key = source.end && latestOwner.has(id) && latestOwner.get(id) !== source.id ? source.id + ":" + id : id;
+      // Keep unique IDs intact: the terminal's RPC items use those same IDs
+      // to fill in missing outputs without appending another tool call.
+      const scoped = (value: string) => messageOwners.get(value) === source
+        ? value : "codex-" + source.id + ":" + value;
+      turns.set(key, source.end ? messages.map(message => ({
+        ...message, id: scoped(message.id),
+        ...(message.runInterruption?.startMessageId ? { runInterruption: {
+          ...message.runInterruption, startMessageId: scoped(message.runInterruption.startMessageId),
+        } } : {}),
+      })) : messages);
+    }
+  }
+  return { turns, ancestors, lastTurnId };
+}
+
+async function readSegment(source: RolloutSource, signal: AbortSignal) {
+  const { path } = source;
   const file = await open(path).catch((error: NodeJS.ErrnoException) => {
-    if (error.code !== "ENOENT") throw error;
+    if (source.end || error.code !== "ENOENT") throw error;
   });
   const result = new Map<string, ChatMessage[]>();
   if (!file) return result;
   try {
     const stat = await file.stat();
-    if (!stat.isFile() || !stat.size) return result;
-    const stream = transcriptStream(file, path, stat.size, signal);
-    const lines = createInterface({ input: stream, crlfDelay: Infinity });
+    if (!stat.isFile() || !stat.size) {
+      if (source.end) throw new Error("The Codex conversation history is incomplete.");
+      return result;
+    }
     const turns = new Map<string, SavedTurn>();
-    let verified = false;
     let turnId = "";
     let latestStart = -Infinity;
     let stoppedAt: number | undefined;
-    let at = 0;
-    try {
-      for await (const line of lines) {
-        signal.throwIfAborted();
-        at++;
-        let row: Json;
-        try { row = JSON.parse(line); } catch { continue; }
-        const payload = row?.payload;
-        if (!payload || typeof payload !== "object") continue;
-        if (row.type === "session_meta" && !verified) {
-          if (payload.id !== threadId) return result;
-          verified = true;
+    for await (const { row, at } of codexRows(file, source, stat.size, signal)) {
+      signal.throwIfAborted();
+      const payload = row?.payload;
+      if (!payload || typeof payload !== "object") continue;
+      if (source.paginated && (
+        (row.type === "response_item" && payload.type === "message") ||
+        (row.type === "event_msg" && ["agent_message", "user_message"].includes(payload.type))
+      )) continue;
+      if (typeof payload.turn_id === "string" &&
+          (row.type === "turn_context" || (row.type === "event_msg" &&
+            (payload.type === "task_started" || ["UserMessage", "userMessage", "user_message"].includes(payload.item?.type))))) {
+        turnId = payload.turn_id;
+        source.lastTurnId = turnId;
+      }
+      const key = row.type === "event_msg" && typeof payload.turn_id === "string" ? payload.turn_id : turnId;
+      let turn = turns.get(key);
+      if (!turn) {
+        turn = { events: new Map(), calls: new Map(), responses: [], legacyText: [], interrupted: false };
+        turns.set(key, turn);
+      }
+      const date = typeof row.timestamp === "string" ? row.timestamp : stat.mtime.toISOString();
+      if (row.type === "event_msg" && key && payload.turn_id === key) {
+        const time = typeof row.timestamp === "string" ? Date.parse(row.timestamp) : NaN;
+        if (payload.type === "task_started" && !turn.started && !turn.ended &&
+            Number.isFinite(time) && time > latestStart) {
+          turn.started = true;
+          latestStart = time;
+          stoppedAt = undefined;
         }
-        if (!verified) continue;
-        if ((row.type === "turn_context" || (row.type === "event_msg" && payload.type === "task_started")) &&
-            typeof payload.turn_id === "string") turnId = payload.turn_id;
-        const key = row.type === "event_msg" && typeof payload.turn_id === "string" ? payload.turn_id : turnId;
-        let turn = turns.get(key);
-        if (!turn) {
-          turn = { events: new Map(), calls: new Map(), responses: [], legacyText: [], interrupted: false };
-          turns.set(key, turn);
-        }
-        const date = typeof row.timestamp === "string" ? row.timestamp : stat.mtime.toISOString();
-        if (row.type === "event_msg" && key && payload.turn_id === key) {
-          const time = typeof row.timestamp === "string" ? Date.parse(row.timestamp) : NaN;
-          if (payload.type === "task_started" && !turn.started && !turn.ended &&
-              Number.isFinite(time) && time > latestStart) {
-            turn.started = true;
-            latestStart = time;
-            stoppedAt = undefined;
-          }
-          if (!turn.ended && (payload.type === "turn_aborted" || payload.type === "task_complete")) {
-            turn.ended = true;
-            if (payload.type === "turn_aborted" && payload.reason === "interrupted" &&
-                turn.started && Number.isFinite(time) && time >= latestStart) stoppedAt = time;
-          }
-        }
-        if (row.type === "event_msg" && payload.type === "turn_aborted") turn.interrupted = true;
-        if (row.type === "event_msg" && ["task_complete", "turn_aborted"].includes(payload.type) &&
-            typeof payload.duration_ms === "number") turn.durationMs = payload.duration_ms;
-        if (row.type === "event_msg" && ["agent_message", "user_message"].includes(payload.type)) {
-          const message = textMessage({ type: payload.type === "user_message" ? "userMessage" : "agentMessage",
-            text: payload.message, id: `line-${at}`, phase: payload.phase }, date);
-          if (message) turn.legacyText.push({ message, at });
-        }
-        if (row.type === "event_msg" && ["item_started", "item_completed"].includes(payload.type)) {
-          const item = payload.item;
-          if (typeof item?.type !== "string" || typeof item.id !== "string") continue;
-          const existing = turn.events.get(item.id);
-          if (!existing || payload.type === "item_completed") {
-            const prior = existing?.item;
-            const inherit = prior && rolloutType(prior) === "fileChange" && rolloutType(item) === "fileChange" &&
-              restoreChanges(item.changes, prior.changes);
-            const terminal = payload.type === "item_completed" &&
-              ["completed", "failed", "declined", "interrupted"].includes(item.status);
-            const cancelled = terminal && rolloutType(item) === "commandExecution" &&
-              item.status === "failed" && (item.exit_code ?? item.exitCode) === -1 &&
-              (existing?.terminal ? existing.cancelled :
-                !!turn.started && payload.turn_id === key && stoppedCommand(item, payload, stoppedAt));
-            turn.events.set(item.id, {
-              item: inherit ? { ...item, changes: prior.changes } : item, at: existing?.at ?? at, date,
-              terminal: !!existing?.terminal || terminal, cancelled,
-            });
-          }
-        }
-        if (row.type === "response_item" && payload.type === "message" && ["user", "assistant"].includes(payload.role)) {
-          const message = textMessage({ ...payload, id: payload.id ?? `line-${at}`,
-            type: payload.role === "user" ? "userMessage" : "agentMessage" }, date);
-          if (message && !(message.role === "user" && isCodexInterruptNotice(message.content)))
-            turn.responses.push({ message, at });
-        }
-        if (row.type === "response_item" && typeof payload.call_id === "string") {
-          if (["function_call", "custom_tool_call"].includes(payload.type) && typeof payload.name === "string")
-            turn.calls.set(payload.call_id, { call: payload, at, date });
-          if (["function_call_output", "custom_tool_call_output"].includes(payload.type)) {
-            const call = turn.calls.get(payload.call_id);
-            if (call) call.output = payload.output;
-          }
+        if (!turn.ended && (payload.type === "turn_aborted" || payload.type === "task_complete")) {
+          turn.ended = true;
+          if (payload.type === "turn_aborted" && payload.reason === "interrupted" &&
+              turn.started && Number.isFinite(time) && time >= latestStart) stoppedAt = time;
         }
       }
-    } finally {
-      lines.close();
-      stream.destroy();
+      if (row.type === "event_msg" && payload.type === "turn_aborted") turn.interrupted = true;
+      if (row.type === "event_msg" && ["task_complete", "turn_aborted"].includes(payload.type) &&
+          typeof payload.duration_ms === "number") turn.durationMs = payload.duration_ms;
+      if (row.type === "event_msg" && ["agent_message", "user_message"].includes(payload.type)) {
+        const message = textMessage({ type: payload.type === "user_message" ? "userMessage" : "agentMessage",
+          text: payload.message, id: `line-${at}`, phase: payload.phase }, date);
+        if (message) turn.legacyText.push({ message, at });
+      }
+      if (row.type === "event_msg" && ["item_started", "item_completed"].includes(payload.type)) {
+        const item = payload.item;
+        if (typeof item?.type !== "string" || typeof item.id !== "string") continue;
+        const existing = turn.events.get(item.id);
+        if (!existing || payload.type === "item_completed") {
+          const prior = existing?.item;
+          const inherit = prior && rolloutType(prior) === "fileChange" && rolloutType(item) === "fileChange" &&
+            restoreChanges(item.changes, prior.changes);
+          const terminal = payload.type === "item_completed" &&
+            ["completed", "failed", "declined", "interrupted"].includes(item.status);
+          const cancelled = terminal && rolloutType(item) === "commandExecution" &&
+            item.status === "failed" && (item.exit_code ?? item.exitCode) === -1 &&
+            (existing?.terminal ? existing.cancelled :
+              !!turn.started && payload.turn_id === key && stoppedCommand(item, payload, stoppedAt));
+          turn.events.set(item.id, {
+            item: inherit ? { ...item, changes: prior.changes } : item, at: existing?.at ?? at, date,
+            terminal: !!existing?.terminal || terminal, cancelled,
+          });
+        }
+      }
+      if (row.type === "response_item" && payload.type === "message" && ["user", "assistant"].includes(payload.role)) {
+        const message = textMessage({ ...payload, id: payload.id ?? `line-${at}`,
+          type: payload.role === "user" ? "userMessage" : "agentMessage" }, date);
+        if (message && !(message.role === "user" && isCodexInterruptNotice(message.content)))
+          turn.responses.push({ message, at });
+      }
+      if (row.type === "response_item" && typeof payload.call_id === "string") {
+        if (["function_call", "custom_tool_call"].includes(payload.type) && typeof payload.name === "string")
+          turn.calls.set(payload.call_id, { call: payload, at, date });
+        if (["function_call_output", "custom_tool_call_output"].includes(payload.type)) {
+          const call = turn.calls.get(payload.call_id);
+          if (call) call.output = payload.output;
+        }
+      }
     }
     for (const [id, turn] of turns) {
       const roles = new Set(turn.responses.map(({ message }) => message.role));
@@ -255,7 +316,10 @@ export async function readCodexHistory(path: string, threadId: string, signal: A
       }
       const messages = timeline.sort((left, right) => left.at - right.at).flatMap((entry) => entry.messages);
       retainTurnDuration(messages, turn.durationMs);
-      if (turn.interrupted && messages.length) addInterruption(messages, id, messages.at(-1)!.createdAt);
+      if (turn.interrupted) {
+        (source.interrupted ??= new Set()).add(id);
+        if (messages.length) addInterruption(messages, id, messages.at(-1)!.createdAt);
+      }
       result.set(id, messages);
     }
     return result;

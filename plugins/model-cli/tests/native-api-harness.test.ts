@@ -2,7 +2,8 @@ import { createServer } from "node:http";
 import { mkdtemp, readFile, readdir, rm, unlink, writeFile } from "node:fs/promises";
 import { zstdCompressSync } from "node:zlib";
 import { readCodexHistory } from "../src/protocols/codex-history-items";
-import { join } from "node:path";
+import { scanSessionHistory } from "../src/session-history";
+import { join, toNamespacedPath } from "node:path";
 import { tmpdir } from "node:os";
 import { expect, it, vi } from "vitest";
 import type { ModelRequest, SessionId, RunId } from "@yomni/contracts";
@@ -18,6 +19,7 @@ for (const adapter of ["claude", "codex"] as const) {
     "send", "stop-edit", "stop-continue", "complete-edit", "prior-stop-edit", "prior-complete-edit",
     ...(adapter === "codex" ? [
       "lost-stop-edit", "prior-lost-complete-edit", "prior-compressed-complete-edit", "prior-compressed-stop-edit",
+      "prior-fork-complete-edit", "prior-fork-stop-edit",
     ] as const
       : ["prior-missing-edit", "auth-error", "rate-limit", "prior-rate-limit"] as const),
   ] as const;
@@ -361,6 +363,42 @@ for (const adapter of ["claude", "codex"] as const) {
           expect(final?.threadId).toBeTruthy();
           expect(final?.threadId === initial).toBe(adapter === "codex" || !edit);
           expect(final?.pending).toBeUndefined();
+          if (scenario.startsWith("prior-fork-")) {
+            const { home } = service.apiHome(adapter, executable!, "api", "test-endpoint", model, storage);
+            const rpc = new CodexRpc(executable!, home, storage, {
+              home, model, apiKey: "local-test-lease", baseUrl: `http://127.0.0.1:${address.port}/v1`,
+            }, undefined, undefined, true);
+            try {
+              await rpc.initialize();
+              type Thread = { id: string; path: string };
+              const { thread } = await rpc.request<{ thread: Thread }>("thread/read", {
+                threadId: final!.threadId, includeTurns: false,
+              });
+              const original = await readCodexHistory(thread.path, thread.id, signal);
+              const texts = (messages: typeof original) =>
+                [...messages.values()].flat().filter(m => m.role === "user").map(m => m.content);
+              expect(texts(original)).toEqual(["KEPT_CONTEXT", "Test the native API route"]);
+              expect(final!.lastTurnId).toBeTruthy();
+              const { thread: fork } = await rpc.request<{ thread: Thread }>("thread/fork", {
+                threadId: thread.id, beforeTurnId: final!.lastTurnId, threadSource: "user",
+                cwd: storage, model, excludeTurns: true,
+              });
+              expect(fork.id).not.toBe(thread.id);
+              const history = await readCodexHistory(fork.path, fork.id, signal);
+              expect(texts(history)).toEqual(["KEPT_CONTEXT"]);
+              expect([...history.values()].flat().some(m => m.content === "Native API route confirmed.")).toBe(true);
+              const result = await scanSessionHistory(signal, storage, { CODEX_HOME: home }, new Set(["codex"]));
+              expect(result.partial).toBe(false);
+              const record = result.records.find(r => r.id === fork.id);
+              expect(result.records.filter(r => r.id === thread.id)).toHaveLength(1);
+              expect(toNamespacedPath(result.records.find(r => r.id === thread.id)!.path)).toBe(toNamespacedPath(thread.path));
+              expect(record?.messages.filter(m => m.role === "user").map(m => m.text)).toEqual(["KEPT_CONTEXT"]);
+              expect(record?.lastTurnId).toBe([...history.keys()].at(-1));
+              expect(inputs).toHaveLength(3);
+            } finally {
+              rpc.close();
+            }
+          }
           if (scenario === "prior-missing-edit") {
             expect(inputs.at(-1)).toContain("Read-only conversation history");
             expect(inputs.at(-1)).not.toContain("Native API route confirmed.");
