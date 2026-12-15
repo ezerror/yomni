@@ -294,6 +294,24 @@ it("saves the parent before a late child finishes without losing its result",asy
   expect(f.events.at(-2)).toMatchObject({name:"subAgent",input:{description:"check"},status:"completed",output:"child result"});
 });
 
+it("keeps separate starting receivers for parent and child waits with the same item ID",async()=>{
+  const wait=(threadId:string,turnId:string,target:string,done=false)=>({
+    method:done?"item/completed":"item/started",
+    params:{threadId,turnId,item:{id:"same",type:"collabAgentToolCall",tool:"wait",
+      status:done?"completed":"inProgress",receiverThreadIds:done?[]:[target],
+      agentsStates:done?{[target]:{status:"completed",message:target+" result"}}:{}}}
+  });
+  const f=run([spawn(),turn()]);
+  await f.started;
+  f.send(wait("main","p","a"),wait("child","h","b"),wait("main","p","a",true),wait("child","h","b",true),
+    turn("child","h","completed"),parentEnd);
+  expect(await f.result).toBe("ok");
+  const waits=f.events.filter(e=>e.type==="external-tool"&&e.name==="wait_agent");
+  expect(waits).toHaveLength(4);
+  expect(waits[2]).toMatchObject({id:"same",output:"a result"});
+  expect(waits[3]).toMatchObject({id:"codex-helper-1/same",output:"b result"});
+});
+
 it("withdraws only the helper's approval on completion",async()=>{
   const f=run([spawn(),turn(),approve()],{hold:true});
   await f.started;

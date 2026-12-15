@@ -1,5 +1,6 @@
 import type { AgentEvent, CliToolActivity } from "@yomni/contracts";
 import type { AcpToolFormat } from "./acp-tool-format";
+import { CodexCollaboration } from "./codex-collaboration";
 type ToolEvent = Extract<AgentEvent, { type: "external-tool" }>;
 
 export function viewedImage(path: unknown): CliToolActivity | undefined {
@@ -19,6 +20,7 @@ function codexActivity(item: Record<string, any>): CliToolActivity | undefined {
 export function codexTool(
   method: string,
   params: Record<string, any>,
+  collaboration?: CodexCollaboration,
 ): ToolEvent | undefined {
   if (method === "item/fileChange/patchUpdated") {
     if (typeof params.itemId !== "string" || !Array.isArray(params.changes))
@@ -48,6 +50,8 @@ export function codexTool(
     ].includes(item.type)
   )
     return;
+  if (item.type === "collabAgentToolCall")
+    return (collaboration ?? new CodexCollaboration()).accept(method,item);
   if (item.type === "imageGeneration")
     return {
       type: "external-tool",

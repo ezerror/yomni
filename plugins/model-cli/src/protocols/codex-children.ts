@@ -5,6 +5,7 @@ import type { AgentRpc, RpcMessage } from "../transport/stdio-rpc";
 import { CodexApprovals } from "./codex-approvals";
 import { CodexQuestions } from "./codex-questions";
 import { CodexBacklog } from "./codex-backlog";
+import { codexHelperLabel, CodexCollaboration } from "./codex-collaboration";
 import { codexTool } from "./tool-events";
 
 type Fields = Record<string, any>;
@@ -26,17 +27,6 @@ export function codexHelperIds(item: Fields | undefined): string[] {
   return [...ids].filter(id => item.agentsStates?.[id]?.status !== "notFound");
 }
 
-export function codexHelperLabel(item: Fields): string | undefined {
-  if (item.type === "subAgentActivity" && text(item.agentPath)) {
-    const parts = item.agentPath.split("/").filter(Boolean).map(part => part.trim());
-    return (parts[0] === "root" ? parts.slice(1) : parts).filter(Boolean).join("/") || undefined;
-  }
-  if (item.type !== "collabAgentToolCall" || item.tool !== "spawnAgent" || !text(item.prompt)) return;
-  const label = item.prompt.trim().replace(/\s+/g, " ");
-  if (label.length <= 80) return label || undefined;
-  return label.slice(0, 79).replace(/[\uD800-\uDBFF]$/, "") + "…";
-}
-
 export function* codexHistoryHelpers(result: Fields) {
   for (const turns of [result.thread?.turns, result.data]) {
     if (!Array.isArray(turns)) continue;
@@ -55,6 +45,7 @@ type Child = {
   id: string;
   label: string | undefined;
   approvals: CodexApprovals;
+  collaboration: CodexCollaboration;
   questions: CodexQuestions;
   ended: boolean;
   result: string;
@@ -66,6 +57,7 @@ export type CodexFrame = { message: RpcMessage; child?: Child };
  * matching turn/started may receive client actions or be interrupted. */
 export class CodexChildren {
   private readonly announced = new Map<string, string | undefined>();
+  readonly collaboration = new CodexCollaboration(id=>this.announced.get(id));
   private readonly running = new Map<string, Child>();
   private readonly seen = new Set<string>();
   private readonly interrupts = new Set<Promise<unknown>>();
@@ -183,6 +175,7 @@ export class CodexChildren {
       const child: Child = {
         thread, turn, label:this.announced.get(thread), id:"codex-helper-" + this.seen.size, result:"", ended:false,
         approvals:new CodexApprovals(this.rpc),
+        collaboration:new CodexCollaboration(id=>this.announced.get(id)),
         questions:new CodexQuestions(this.rpc,this.request.signal,this.ports.imageTask ? undefined : this.ports.ask),
       };
       this.running.set(thread,child);
@@ -233,7 +226,7 @@ export class CodexChildren {
     }
     if (method === "item/completed" && p.item?.type === "agentMessage" &&
         p.item.phase !== "commentary" && typeof p.item.text === "string") child.result = p.item.text;
-    const tool = codexTool(method ?? "",p);
+    const tool = codexTool(method ?? "",p,child.collaboration);
     if (tool && tool.name !== "imageGeneration") return {...tool,id:child.id + "/" + tool.id};
   }
 }

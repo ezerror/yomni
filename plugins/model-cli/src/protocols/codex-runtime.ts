@@ -418,7 +418,7 @@ export class CodexRuntime implements AgentRuntime {
           this.ports.hostTools &&
           params.item?.type === "mcpToolCall" &&
           params.item.server === hostToolServerName;
-        const mappedTool = gatewayEcho ? undefined : codexTool(message.method ?? "", params);
+        const mappedTool = gatewayEcho ? undefined : codexTool(message.method ?? "", params, children.collaboration);
         if (mappedTool) {
           const tool = { ...mappedTool, order: activity.order(mappedTool.id) };
           if (tool.name === "imageGeneration") {

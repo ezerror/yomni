@@ -16,7 +16,6 @@ import { replayAcpWorker } from "./orca-acp-workers.mjs";
 import { compareSharedInputs } from "./orca-shared-inputs.mjs";
 import { openCodeActivity } from "../src/protocols/opencode-activity.ts";
 import { openCodeToolFormat } from "../src/protocols/acp-tool-format.ts";
-import { acpTool } from "../src/protocols/tool-events.ts";
 import { ClaudeDispatch } from "../src/protocols/claude-dispatch.ts";
 import { ClaudeUsageLimits } from "../src/protocols/claude-usage-limits.ts";
 import {
@@ -222,7 +221,7 @@ async function replayMenus() {
 
 // Limit replay to the prompt lifetime, the same as AcpRuntime. A child may
 // actually finish later. A background launch is not proof of its result.
-async function replayOpenCode() {
+async function replayOpenCode(acpTool) {
   const samples = [];
   for (const [name, expected] of Object.entries({
     foreground: ["DONE"], rerun: ["FIRST", "SECOND"], background: [], close: [], stop: [],
@@ -391,6 +390,7 @@ async function replayCatalogs(temp) {
         m.reasoningOptions.map(o => [o.id, o.label])]), expected);
     }
     return { kiro: { samples: samples.length, labels: ids.length }, opencodeListing: listings.length,
+      childSessions:await replayOpenCode((await local.import("/src/protocols/tool-events.ts")).acpTool),
       cursor:await compareCursor(upstream,local),
       vendors:await compareVendorAcp(upstream,local),
       codexChildren:await compareCodexChildren(upstream,local),
@@ -509,7 +509,7 @@ async function compare(temp) {
   const actual = await run("yomni", temp);
   assert.deepEqual(actual, baseline, "Different reference and plugin test cases");
   assert.deepEqual(await fingerprints(), inputs, "Test source changed between runs");
-  const fixtures = { ...await replayMenus(), childSessions: await replayOpenCode(),
+  const fixtures = { ...await replayMenus(),
     ...await compareSharedInputs(root, temp, orcaRequire),
     claude: await replayClaude(), codex: await replayCodex(), ...await replayCatalogs(temp),
     grok: await replayAcpWorker(root, temp, "grok"), opencode: await replayAcpWorker(root, temp, "opencode") };

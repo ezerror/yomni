@@ -1,6 +1,7 @@
 import { open } from "node:fs/promises";
 import { externalToolCallIdentity, type ChatMessage } from "@yomni/contracts";
 import { codexTool } from "./tool-events";
+import { CodexCollaboration, combineCollabCall, rolloutCollaboration } from "./codex-collaboration";
 import { CodexTextLog } from "./codex-text-log";
 import { codexRolloutPath, isCodexInterruptNotice } from "../codex-rollout";
 import { CodexHistorySources, codexRows, physicalThread, type RolloutSource } from "../codex-lineage";
@@ -24,12 +25,12 @@ function textMessage(item: Json, createdAt: string): ChatMessage | undefined {
   return { id: `codex-${item.id}`, role, content, createdAt, ...(phase ? { phase } : {}) };
 }
 
-function itemMessages(item: Json, createdAt: string): ChatMessage[] {
+function itemMessages(item: Json, createdAt: string, collaboration?: CodexCollaboration): ChatMessage[] {
   if (item.type === "userMessage" || item.type === "agentMessage") {
     const message = textMessage(item, createdAt);
     return message ? [message] : [];
   }
-  const tool = codexTool("item/completed", { item });
+  const tool = codexTool("item/completed", { item }, collaboration);
   if (!tool) return [];
   const id = `codex-${item.id}`;
   const call = externalToolCallIdentity("codex", tool);
@@ -48,7 +49,8 @@ function itemMessages(item: Json, createdAt: string): ChatMessage[] {
 
 export function codexTurnMessages(turn: CodexHistoryTurn, saved: readonly ChatMessage[] = []): ChatMessage[] {
   const createdAt = new Date(turn.startedAt ? turn.startedAt * 1000 : Date.now()).toISOString();
-  const messages = turn.items.flatMap((item) => itemMessages(item, createdAt));
+  const collaboration = new CodexCollaboration();
+  const messages = turn.items.flatMap((item) => itemMessages(item, createdAt, collaboration));
   retainTurnDuration(messages, turn.durationMs);
   if (turn.status === "interrupted") addInterruption(messages, turn.id, createdAt);
   return mergeCodexTools(messages, saved) ?? messages;
@@ -256,8 +258,9 @@ async function readSegment(source: RolloutSource, signal: AbortSignal) {
           turn.legacyText.push({ message, at });
       }
       if (row.type === "event_msg" && ["item_started", "item_completed"].includes(payload.type)) {
-        const item = payload.item;
-        if (typeof item?.type !== "string" || typeof item.id !== "string") continue;
+        const raw = payload.item;
+        if (typeof raw?.type !== "string" || typeof raw.id !== "string") continue;
+        const item = rolloutType(raw) === "collabAgentToolCall" ? rolloutCollaboration(raw) : raw;
         const existing = turn.events.get(item.id);
         if (!existing || payload.type === "item_completed") {
           const prior = existing?.item;
@@ -270,7 +273,9 @@ async function readSegment(source: RolloutSource, signal: AbortSignal) {
             (existing?.terminal ? existing.cancelled :
               !!turn.started && payload.turn_id === key && stoppedCommand(item, payload, stoppedAt));
           turn.events.set(item.id, {
-            item: inherit ? { ...item, changes: prior.changes } : item, at: existing?.at ?? at, date,
+            item: prior && rolloutType(item) === "collabAgentToolCall" && rolloutType(prior) === "collabAgentToolCall"
+              ? combineCollabCall(prior,item) : inherit ? { ...item, changes: prior.changes } : item,
+            at: existing?.at ?? at, date,
             terminal: !!existing?.terminal || terminal, cancelled,
           });
         }
@@ -290,6 +295,7 @@ async function readSegment(source: RolloutSource, signal: AbortSignal) {
         }
       }
     }
+    const collaboration = new CodexCollaboration();
     for (const [id, turn] of turns) {
       const roles = new Set(turn.responses.map(({ message }) => message.role));
       const texts = new CodexTextLog<{ message:ChatMessage; at:number }>();
@@ -303,6 +309,7 @@ async function readSegment(source: RolloutSource, signal: AbortSignal) {
       }
       const timeline = texts.items.map(({ message, at }) => ({ messages: [message], at }));
       const nativeKinds = new Set<string>();
+      const collaborationCalls = new Set<string>();
       for (const { item, at, date, cancelled } of turn.events.values()) {
         const normalized = rolloutItem(item, turn.interrupted);
         if (cancelled) {
@@ -313,11 +320,13 @@ async function readSegment(source: RolloutSource, signal: AbortSignal) {
         }
         if ((normalized.type === "agentMessage" && roles.has("assistant")) ||
             (normalized.type === "userMessage" && roles.has("user"))) continue;
-        const messages = itemMessages(normalized, date);
+        const messages = itemMessages(normalized, date, collaboration);
+        if (normalized.type === "collabAgentToolCall" && messages.length) collaborationCalls.add(normalized.id);
         if (messages[0]?.toolCalls?.length) nativeKinds.add(normalized.type);
         timeline.push({ messages, at });
       }
       for (const [callId, { call, output, at, date }] of turn.calls) {
+        if (collaborationCalls.has(callId)) continue;
         const messages = legacyTool(callId, call, output, date, nativeKinds, turn.interrupted);
         if (messages.length) timeline.push({ messages, at });
       }

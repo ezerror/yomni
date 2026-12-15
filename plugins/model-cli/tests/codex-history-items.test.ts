@@ -38,6 +38,23 @@ async function fixture(rows: object[]) {
   }
 }
 
+it("keeps initial wait targets on disk and pairs the native result with only the matching legacy call",async()=>{
+  const history=await fixture([
+    item("collab_agent_tool_call","spawn",{status:"completed",tool:"spawn_agent",
+      receiver_thread_ids:["private"],prompt:"Review"}),
+    event("item_started",{item:{id:"wait",type:"collab_agent_tool_call",tool:"wait",receiver_thread_ids:["private"]}}),
+    response("function_call",{call_id:"wait",name:"wait_agent",arguments:"{}"}),
+    response("function_call_output",{call_id:"wait",output:"duplicate"}),
+    item("collab_agent_tool_call","wait",{tool:"wait",status:"completed",receiver_thread_ids:[],
+      agents_states:{private:{status:"completed",message:"done"}}}),
+    response("function_call",{call_id:"different",name:"wait_agent",arguments:"{}"}),
+    response("function_call_output",{call_id:"different",output:"another"}),
+  ]);
+  const messages=history.get(turnId)!;
+  expect(messages.filter(m=>m.role==="tool").map(m=>m.content)).toEqual(["Spawned","done","another"]);
+  expect(messages[2]?.toolCalls?.[0]?.input).toEqual({description:"Review"});
+});
+
 const multiPatch = {
   "/w/from.txt": { type: "update", move_path: "/w/to.txt", unified_diff: "@@ -2 +2 @@\n-x\n+y\n" },
   "/w/b.txt": { type: "add", content: "one\r\ntwo\r\n" },
