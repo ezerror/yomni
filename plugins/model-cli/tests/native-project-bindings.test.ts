@@ -36,6 +36,13 @@ const session = "chat" as ModelRequest["sessionId"];
 const original = {threadId:"imported",lastMessageId:"old",requireSameThread:true as const};
 const pending = {...original,pending:true,lastMessageId:"new",runId:"run"};
 
+it("does not pick a legacy Codex binding by directory order when two roots share a thread id",async()=>{
+  const {store,id}=await setup("codex");
+  for(const name of ["one","two"])
+    await store.saveBinding(id,name,{...original,nativeRoot:join(root,name)});
+  await expect(store.findLegacyConversationBinding(id,new Set(["old"]))).rejects.toThrow(/Several Codex sessions/);
+});
+
 it.each([pending,{...original,threadId:"other"},{...original,lastMessageId:"later"}])(
   "never replays a legacy delivery from an older import boundary (%j)",async legacy=>{
     const {store,id,open} = await setup("grok");
@@ -45,7 +52,7 @@ it.each([pending,{...original,threadId:"other"},{...original,lastMessageId:"late
     expect(await store.loadBinding(id,session)).toEqual(legacy);
   });
 
-it.each(["claude","cursor","grok","antigravity","opencode","kimi","kiro","custom-acp"])(
+it.each(["claude","cursor","grok","antigravity","opencode","kimi","kiro","custom-acp","droid","copilot","qwen-code"])(
   "uses the imported %s session across service restarts, projects and unsent rollback", async agent=>{
     const {store,id,open} = await setup(agent);
     await store.saveConversationBinding(id,session,"p",original);

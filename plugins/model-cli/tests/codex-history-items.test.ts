@@ -194,6 +194,7 @@ it.each([
   ["TERMINAL_UNLINKED", undefined],
   ["TERMINAL_HISTORY", { lastMessageId: "missing" }],
   ["TERMINAL_UNSYNCED", { lastMessageId: assistant.id }],
+  ["TERMINAL_CONNECTION", { lastMessageId: user.id, nativeRoot: join(tmpdir(),"other-codex-home") }],
 ] as const)("identifies %s before launching and leaves chat history intact", async (code, binding) => {
   const signal = new AbortController().signal;
   const release = vi.fn();
@@ -277,7 +278,7 @@ it.each([false, true])("commits the terminal's tools once after handoff or confi
     const launch = await prepareCodexTerminalHandoff(host, connections,
       { model: "fixture", profileId: "profile", reasoningEffort: "none" },
       { projectId: "project", sessionId: "chat", signal } as ServiceCallContext,
-      signal, "codex", { executable: "codex", name: "Codex", args: [] }, [], "own");
+      signal, "codex", { executable: "codex", name: "Codex", args: [], env:{CODEX_HOME:dir} }, [], "own");
     if (active) {
       await expect(launch.requestFinish?.()).rejects.toMatchObject({ code: "managed-terminal-busy" });
       expect(interrupt).not.toHaveBeenCalled();
@@ -295,7 +296,7 @@ it.each([false, true])("commits the terminal's tools once after handoff or confi
     expect(saved[4]).toMatchObject({ content: "not found", commandOutcome: { exitCode: 2 } });
     expect(saved.at(-1)?.runInterruption).toMatchObject({ status: "interrupted", startMessageId: user.id });
     expect(save).toHaveBeenCalledWith("profile", "chat", "project", expect.objectContaining({
-      threadId: "original", lastTurnId: turnId, lastMessageId: "codex-image-result",
+      threadId: "original", lastTurnId: turnId, lastMessageId: "codex-image-result", nativeRoot:dir,
     }));
   } finally {
     await rm(dir, { recursive: true, force: true });

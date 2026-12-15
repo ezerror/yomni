@@ -1,4 +1,4 @@
-import { homedir } from "node:os";
+import { claudeHome } from "../native-session-home";
 import { join, resolve } from "node:path";
 import type { ModelRequest } from "@yomni/contracts";
 import { isRemotePath } from "@yomni/plugin-sdk/workspace-path";
@@ -19,7 +19,7 @@ export function claudeToolWait(request: ModelRequest, threadId: string, ports: R
   const { diagnostic } = ports;
   const cwd = request.workspacePath;
   if (!diagnostic || !cwd) return;
-  const home = ports.apiRoute?.home ?? (process.env.CLAUDE_CONFIG_DIR || join(homedir(), ".claude"));
+  const home = ports.apiRoute?.home ?? claudeHome();
   const transcriptPath = claudeTranscriptPath(home, cwd, threadId);
   if (!transcriptPath) return;
   let timer: ReturnType<typeof setTimeout> | undefined;

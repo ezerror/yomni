@@ -170,6 +170,33 @@ const input = {
   messages: [{ id: "1", role: "user", content: "hello", createdAt: "" }],
 } as unknown as ModelRequest;
 
+it("keeps the Claude configuration across checkpoints and refuses to fork or resume elsewhere",async()=>{
+  const f=fixture();
+  const root=join(tmpdir(),"claude-first");
+  const saved:ThreadBinding[]=[];
+  const run=async(request:ModelRequest)=>{
+    const runtime=new ClaudeRuntime("fixture",{load:async()=>saved.at(-1),
+      save:async(_,b)=>{saved.push(b);},approve:async()=>false},
+      {profileId:"cli",model:"m",reasoningEffort:"default"},f.spawn);
+    for await (const _ of runtime.run(request)) { /* consume */ }
+  };
+  try {
+    vi.stubEnv("CLAUDE_CONFIG_DIR",root);
+    await run(input);
+    const next={...input,runId:"second" as ModelRequest["runId"],messages:[...input.messages,
+      {...input.messages[0]!,id:"2",content:"followup"}]};
+    vi.stubEnv("CLAUDE_CONFIG_DIR",join(tmpdir(),"claude-second"));
+    await expect(run(next)).rejects.toThrow(/original CLI configuration/);
+    const prompts=()=>f.invocations.filter(({message})=>message.type==="user");
+    expect(prompts()).toHaveLength(1);
+    expect(saved).toHaveLength(2);
+    expect(saved.every(b=>b.nativeRoot===root)).toBe(true);
+    vi.stubEnv("CLAUDE_CONFIG_DIR",root);
+    await run(next);
+    expect(prompts()[1]?.args).toContain("--resume="+saved[1]!.threadId);
+  } finally { vi.unstubAllEnvs(); }
+});
+
 it.each(["partial", "empty", "cancel", "unavailable", "multi"])(
   "routes Claude user questions outside approval decisions (%s)", async scenario => {
     const questions = ["Database?", "Features?", "Region?"].map((question, index) => ({

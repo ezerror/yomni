@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { join } from "node:path";
 import type { ModelRequest, AgentEvent } from "@yomni/contracts";
 import {
   CodexRuntime,
@@ -261,6 +262,49 @@ async function collect(runtime: CodexRuntime, input = request) {
   for await (const event of runtime.run(input)) events.push(event);
   return events;
 }
+
+it.each([false,true])("does not send or recover a Codex turn in a different home (pending %s)",async pending=>{
+  const home=join(process.cwd(),"first");
+  const rpc=new FixtureRpc();
+  const saves: ThreadBinding[]=[];
+  const open=()=>new CodexRuntime({connect:async()=>rpc,load:async()=>saves.at(-1),
+    save:async(_,binding)=>{saves.push(binding);},approve:async()=>false},selection);
+  try {
+    vi.stubEnv("CODEX_HOME",home);
+    await collect(open());
+    if (pending) saves.pop();
+    const saved=saves.slice();
+    const next={...request,runId:"next" as ModelRequest["runId"],messages:[...request.messages,
+      {...request.messages[0]!,id:"user-2",content:"followup"}]};
+    rpc.calls.length=0;
+    vi.stubEnv("CODEX_HOME",join(process.cwd(),"second"));
+    await expect(collect(open(),next)).rejects.toThrow(/original CLI configuration/);
+    expect(rpc.calls).toHaveLength(0);
+    expect(saves).toEqual(saved);
+    expect(saved.every(row=>row.nativeRoot===home)).toBe(true);
+    if(!pending){
+      vi.stubEnv("CODEX_HOME",home+"/");
+      await collect(open(),next);
+      expect(rpc.calls.filter(row=>row.method==="thread/resume")).toHaveLength(1);
+    }
+  } finally {vi.unstubAllEnvs();}
+});
+
+it("isolates a managed Codex home from system home changes",async()=>{
+  const isolatedHome=join(process.cwd(),"managed");
+  const saves:ThreadBinding[]=[];
+  const open=()=>new CodexRuntime({isolatedHome,connect:async()=>new FixtureRpc(),load:async()=>saves.at(-1),
+    save:async(_,b)=>{saves.push(b);},approve:async()=>false},selection);
+  try {
+    vi.stubEnv("CODEX_HOME",join(process.cwd(),"first"));
+    await collect(open());
+    vi.stubEnv("CODEX_HOME",join(process.cwd(),"second"));
+    await collect(open(),{...request,runId:"next" as ModelRequest["runId"],messages:[...request.messages,
+      {...request.messages[0]!,id:"user-2",content:"followup"}]});
+    expect(saves).toHaveLength(6);
+    expect(saves.every(b=>b.nativeRoot===isolatedHome)).toBe(true);
+  } finally {vi.unstubAllEnvs();}
+});
 
 it.each(["error","turn/completed"])("reports typed Codex quota on %s without logging provider text or replaying",async method=>{
   const rpc=new FixtureRpc();

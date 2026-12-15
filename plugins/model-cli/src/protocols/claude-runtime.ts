@@ -1,4 +1,6 @@
 import { randomUUID } from "node:crypto";
+import { isRemotePath } from "@yomni/plugin-sdk/workspace-path";
+import { checkNativeHome, claudeHome } from "../native-session-home";
 import { ClaudeChannel } from "./claude-channel";
 import { claudeQuestionReply } from "./native-questions";
 import { ClaudeDispatch } from "./claude-dispatch";
@@ -83,10 +85,12 @@ export class ClaudeRuntime implements AgentRuntime {
   ) {}
   async *run(request: ModelRequest): AsyncIterable<AgentEvent> {
     const stored = await this.ports.load(request.sessionId);
+    const nativeRoot = isRemotePath(request.workspacePath) || this.ports.apiRoute ? undefined : claudeHome();
+    checkNativeHome(stored?.nativeRoot, nativeRoot);
     const fork = stored && claudeReplacement(request, stored, this.ports.historyInputBudget);
     const input = fork?.input ?? harnessTurnInput(request, stored, this.ports.historyInputBudget);
     try {
-      yield* this.runTurn(request, input, stored, fork);
+      yield* this.runTurn(request, input, nativeRoot, stored, fork);
     } catch (error) {
       if (!input.binding || input.binding.requireSameThread || !(error instanceof MissingClaudeSession))
         throw error;
@@ -94,6 +98,7 @@ export class ClaudeRuntime implements AgentRuntime {
       yield* this.runTurn(
         request,
         harnessTurnInput(request, undefined, this.ports.historyInputBudget),
+        nativeRoot,
         stored,
       );
     }
@@ -102,6 +107,7 @@ export class ClaudeRuntime implements AgentRuntime {
   private async *runTurn(
     request: ModelRequest,
     input: ReturnType<typeof harnessTurnInput>,
+    nativeRoot: string | undefined,
     stored?: ThreadBinding,
     fork?: ReturnType<typeof claudeReplacement>,
   ): AsyncIterable<AgentEvent> {
@@ -174,6 +180,7 @@ export class ClaudeRuntime implements AgentRuntime {
     let beganWork = false;
     let entryId: string | undefined;
     const checkpoint = {
+      ...(nativeRoot && { nativeRoot }),
       threadId,
       ...input.checkpoint,
       ...(claudeEdit ? { claudeEdit } : {}),

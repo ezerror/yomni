@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { checkNativeHome } from "../native-session-home";
 import {
   physicalPath,
   isRemotePath,
@@ -158,13 +159,12 @@ export class AcpRuntime implements AgentRuntime {
       if (extensions?.authenticate) await extensions.authenticate(rpc, handshake);
       request.signal.throwIfAborted();
       const stored = await this.ports.load(request.sessionId);
+      const nativeRoot = extensions?.nativeRoot?.();
+      checkNativeHome(stored?.nativeRoot, nativeRoot);
       const resumable = handshake.agentCapabilities?.loadSession ||
         handshake.agentCapabilities?.sessionCapabilities?.resume;
       const input = acpTurnInput(request, stored, !!resumable, this.ports.historyInputBudget);
       const { binding } = input;
-      const nativeRoot = extensions?.nativeRoot?.();
-      if (binding?.nativeRoot && binding.nativeRoot !== nativeRoot)
-        throw new Error("Reconnect the original CLI configuration before continuing this chat.");
       const projected = binding ? request : { ...request, messages: input.messages };
       const images = await imageInput(projected, this.ports, binding);
       const files = await fileInput(projected, this.ports, binding, request);

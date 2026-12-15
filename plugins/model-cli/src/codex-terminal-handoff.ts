@@ -10,6 +10,7 @@ import {
 import { ConversationWorkspaceClient } from "@yomni/plugin-sdk/workspace-bindings";
 import { isRemotePath } from "@yomni/plugin-sdk/workspace-path";
 import { inheritedCodexSessionKeys } from "./adapters/codex-launch-environment";
+import { matchesNativeHome, systemCodexHome } from "./native-session-home";
 import { codexTerminalTokenEnv, startCodexTerminalServer } from "./adapters/codex-terminal-server";
 import type { ConnectionService } from "./connection-service";
 import { applyCodexTerminalModel, codexTerminalModelOptions } from "./codex-terminal-model";
@@ -73,6 +74,9 @@ export async function prepareCodexTerminalHandoff(
       if (value === null) delete env[key];
       else env[key] = value;
     }
+    const nativeRoot = systemCodexHome(env);
+    if (!matchesNativeHome(binding?.nativeRoot, nativeRoot))
+      throw terminalHandoffError("TERMINAL_CONNECTION", "Reconnect the original Codex configuration before switching to Terminal.");
     const approval = binding?.codexApproval ?? await connections.terminalCodexApproval(context, mode);
     const windowsSandbox = await connections.codexWindowsSandbox();
     const startServer = () => startCodexTerminalServer(executable, cwd, env, preparing, approval, windowsSandbox);
@@ -184,6 +188,7 @@ export async function prepareCodexTerminalHandoff(
       }
       else if (appendMessages.length) await records.commit({ id: sessionId, expectedRevision: latest.revision, appendMessages }, scope);
       if (checkpointMessage) await connections.store.saveConversationBinding(selection.profileId, sessionId, projectId, {
+        nativeRoot,
         threadId, lastMessageId: checkpointMessage.id, lastTurnId: turns.at(-1)!.id, requireSameThread: true, codexApproval: approval,
       });
       synced = true;

@@ -284,7 +284,13 @@ test("continues local Codex history as a bound chat without a saved connection",
     const [profile] = await store.list();
     const id = [...saved.keys()][0];
     expect(profile).toMatchObject({ adapterId: "codex", authentication: "cli", models: ["fixture"], enabled: true });
-    expect(await store.loadConversationBinding(profile!.id, id, "project")).toMatchObject({ threadId: record.id, lastTurnId: "turn-1" });
+    const bound=await store.loadConversationBinding(profile!.id, id, "project");
+    expect(bound).toMatchObject({threadId:record.id,lastTurnId:"turn-1",nativeRoot:directory});
+    await store.saveConversationBinding(profile!.id,id,"project",{...bound!,nativeRoot:join(directory,"other")});
+    expect(await owner.resumeBoundHistoryChat(record,"project",signal)).toBeUndefined();
+    await expect(owner.openHistoryChat(record,true,{...context,workspaces:[{path:workspacePath,projectId:"project",projectName:"Project"}]}))
+      .rejects.toThrow(/original CLI configuration/);
+    await store.saveConversationBinding(profile!.id,id,"project",bound!);
     expect(saved.get(id)?.preferences.modelSelection).toMatchObject({ profileId: profile!.id, model: "fixture" });
     expect(pending[0]).toEqual([{ mode: "chat" }, id, "project"]);
     expect(publish).toHaveBeenCalledWith("publish", expect.objectContaining({

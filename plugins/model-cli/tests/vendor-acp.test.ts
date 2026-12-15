@@ -47,10 +47,10 @@ it.each(["droid","copilot"] as const)("uses the original %s home for both histor
     [{type:"session.start",data:{sessionId:"original",context:{cwd:root}}},{type:"user.message",data:{content:"first"}}];
   await writeFile(join(dir,"original.jsonl"),rows.map(row=>JSON.stringify(row)).join("\n"));
   const store=new ConnectionStore(root);
-  await store.save({name:agent,adapterId:agent,executable:agent,authentication:"cli",enabled:true,models:["m"]});
+  const profile=await store.save({name:agent,adapterId:agent,executable:agent,authentication:"cli",enabled:true,models:["m"]});
   const signal=new AbortController().signal;
   const owner=new ModelCliOwner({storagePath:root,signal,pluginId:"yomni.model-cli",services:{
-    recordsQuery:{call:async()=>[]},recordsWrite:{call:async()=>{}},
+    recordsQuery:{call:async(method:string)=>method==="list"?[]:undefined},recordsWrite:{call:async()=>{}},
   }} as unknown as PluginContext);
   const result=await scanSessionHistory(signal,root,process.env,new Set([agent]));
   expect(result.records).toHaveLength(1);
@@ -61,6 +61,10 @@ it.each(["droid","copilot"] as const)("uses the original %s home for both histor
     const page=await history.query({agents:[agent]},context);
     expect(page.entries[0]!.actions).toEqual(expect.arrayContaining(["resume","resume-chat"]));
     expect(sessionResume(result.records[0]!)?.env).toEqual({[key]:account});
+    const chat=await owner.openHistoryChat(result.records[0]!,true,context);
+    expect(await store.loadConversationBinding(profile.id,chat,"p")).toMatchObject({
+      nativeRoot:account,threadId:"original",requireSameThread:true,
+    });
     vi.stubEnv(key,join(root,"other"));
     expect(history.page({agents:[agent]},{...context,chatSources:(await owner.historyChatSources(signal))!})
       .entries[0]!.actions).not.toContain("resume-chat");

@@ -10,6 +10,7 @@ import type {
 } from "@yomni/contracts";
 import { readJson, writeJson } from "./atomic-json";
 import type { ThreadBinding } from "./adapter";
+import { matchesNativeHome } from "./native-session-home";
 
 export class ConnectionStore {
   private writes: Promise<unknown> = Promise.resolve();
@@ -199,7 +200,9 @@ export class ConnectionStore {
       if (!file.isFile() || !/^[0-9a-f]{64}\.json$/.test(file.name)) continue;
       const candidate = await readJson<ThreadBinding | undefined>(join(directory, file.name), undefined);
       if (!candidate || !messageIds.has(candidate.lastMessageId)) continue;
-      if (match && match.threadId !== candidate.threadId)
+      if (match && (match.threadId !== candidate.threadId ||
+          !matchesNativeHome(match.nativeRoot, candidate.nativeRoot) ||
+          !matchesNativeHome(candidate.nativeRoot, match.nativeRoot)))
         throw new Error("Several Codex sessions match this history. Continue in Chat first.");
       match = candidate;
     }

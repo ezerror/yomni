@@ -12,6 +12,7 @@ import type { AgentRpc, RpcMessage } from "../transport/stdio-rpc";
 
 import { CodexTurnUsage, codexUsage } from "./usage";
 import { CodexUsageLimits } from "./codex-usage-limits";
+import { checkNativeHome, systemCodexHome } from "../native-session-home";
 import { CodexTurnActivity } from "./codex-turn-activity";
 import { CodexQuestions } from "./codex-questions";
 import { recoverCodexInterruption } from "./codex-interruption";
@@ -32,6 +33,7 @@ import { hostToolServerName } from "./host-tool-gateway";
 import { codexApproval, codexSandbox } from "../adapters/codex-permissions";
 export type { ThreadBinding } from "../adapter";
 export interface CodexRuntimePorts extends RuntimePorts {
+  isolatedHome?: string;
   connect(cwd?: string, request?: ModelRequest): Promise<AgentRpc>;
   load(sessionId: string): Promise<ThreadBinding | undefined>;
   save(sessionId: string, binding: ThreadBinding): Promise<void>;
@@ -51,6 +53,11 @@ export class CodexRuntime implements AgentRuntime {
     return new Error(prefix + detail);
   }
   async *run(request: ModelRequest): AsyncIterable<AgentEvent> {
+    request.signal.throwIfAborted();
+    const stored = await this.ports.load(request.sessionId);
+    const nativeRoot = isRemotePath(request.workspacePath) || this.ports.apiRoute ? undefined :
+      this.ports.isolatedHome ?? systemCodexHome();
+    checkNativeHome(stored?.nativeRoot, nativeRoot);
     request.signal.throwIfAborted();
     await this.ports.imageTask?.progress?.("connecting", "", "");
     const rpc = await this.ports.connect(request.workspacePath, request);
@@ -108,7 +115,6 @@ export class CodexRuntime implements AgentRuntime {
     request.signal.addEventListener("abort", abort, { once: true });
     try {
       request.signal.throwIfAborted();
-      const stored = await this.ports.load(request.sessionId);
       const historyInputBudget = this.ports.historyInputBudget;
       const edit = stored && !this.ports.imageTask
         ? codexReplacement(request, stored, historyInputBudget) : undefined;
@@ -206,6 +212,7 @@ export class CodexRuntime implements AgentRuntime {
         request.messages.at(-1)?.role === "user" ? codexEditBase(input, threadId) : undefined;
       // Save the binding before starting: a crashed request is never silently replayed.
       const pending = {
+        ...(nativeRoot && { nativeRoot }),
         threadId,
         ...input.checkpoint,
         ...(codexEdit ? { codexEdit } : {}),
@@ -389,6 +396,7 @@ export class CodexRuntime implements AgentRuntime {
               String(params.turn.error?.message ?? `Codex turn ${params.turn.status}`),
             );
           await this.ports.save(request.sessionId, {
+            ...(nativeRoot && { nativeRoot }),
             threadId,
             ...input.checkpoint,
             ...(codexEdit ? { codexEdit } : {}),

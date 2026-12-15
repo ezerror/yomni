@@ -56,6 +56,7 @@ import { withWorkspaceOperation } from "@yomni/plugin-sdk/workspace-services";
 import { ConversationWorkspaceClient } from "@yomni/plugin-sdk/workspace-bindings";
 import { conversationRecordsClient, recordMessages, restoreRecordMessages } from "@yomni/plugin-sdk/conversation-records";
 import { codexAccountHome } from "./adapters/codex-launch-environment";
+import { checkNativeHome, claudeHome, historyNativeHome, matchesNativeHome, systemCodexHome } from "./native-session-home";
 import { piHarnessId } from "./pi/identity";
 import { piStoragePath } from "./pi/storage";
 import { preparePiHistoryAdoption } from "./pi/history-adoption";
@@ -505,8 +506,8 @@ export class ModelCliOwner {
       if (!includeDisabled && (!connection.enabled || !connection.models.length)) return [];
       const agent = connection.adapterId;
       const root = agent === "codex" ?
-        codexAccountHome(this.store.root, connection) ?? this.systemCodexHome() :
-        agent === "claude" ? home(process.env.CLAUDE_CONFIG_DIR, ".claude") :
+        codexAccountHome(this.store.root, connection) ?? systemCodexHome() :
+        agent === "claude" ? claudeHome() :
         agent === "opencode" ? join(home(process.env.XDG_DATA_HOME, ".local/share"), "opencode") :
         agent === "kimi" ? home(process.env.KIMI_CODE_HOME, ".kimi-code") :
         agent === "kiro" ? join(home(process.env.KIRO_HOME, ".kiro"), "sessions", "cli") :
@@ -518,14 +519,10 @@ export class ModelCliOwner {
       return root ? [{ connection, agent, root }] : [];
     });
   }
-  private systemCodexHome() {
-    const override = process.env.CODEX_HOME;
-    return override && isAbsolute(override) ? override : join(homedir(), ".codex");
-  }
   private systemCodexHistorySource(connections: readonly AgentConnection[]) {
     if (connections.some(({ adapterId, authentication }) => adapterId === "codex" && authentication === "cli")) return;
     const executable = this.connections.findAgentExecutable("codex");
-    if (executable) return { agent: "codex", root: this.systemCodexHome(), executable };
+    if (executable) return { agent: "codex", root: systemCodexHome(), executable };
   }
   private async historyPiProfiles(signal: AbortSignal) {
     const profiles = await this.host.services?.modelProfiles?.call("list", {}, { signal })
@@ -615,7 +612,7 @@ export class ModelCliOwner {
       if (typeof profileId !== "string" || !profileIds.has(profileId)) continue;
       signal.throwIfAborted();
       const binding = await this.store.loadConversationBinding(profileId, candidate.id, projectId);
-      if (binding?.threadId === record.id) return candidate.id;
+      if (binding?.threadId === record.id && matchesNativeHome(binding.nativeRoot, historyNativeHome(record))) return candidate.id;
     }
   }
   private async restoreHistoryChatTools(record: HistoryRecord, id: string, projectId: string, signal: AbortSignal) {
@@ -701,7 +698,15 @@ export class ModelCliOwner {
     const id = [hash.slice(0, 8), hash.slice(8, 12), "5" + hash.slice(13, 16),
       "8" + hash.slice(17, 20), hash.slice(20, 32)].join("-");
     const existing = await records.get({ id }, scope);
-    if (existing) return bind(await this.restoreHistoryChatTools(record, existing.id, projectId, signal));
+    const nativeRoot = historyNativeHome(record);
+    if (existing) {
+      const existingProfile = existing.preferences.modelSelection?.profileId;
+      if (nativeRoot && typeof existingProfile === "string") {
+        const binding = await this.store.loadConversationBinding(existingProfile, existing.id, projectId);
+        checkNativeHome(binding?.nativeRoot, nativeRoot);
+      }
+      return bind(await this.restoreHistoryChatTools(record, existing.id, projectId, signal));
+    }
     const history = codex ? await readCodexHistory(record.path, record.id, signal) : undefined;
     const snapshot: ChatMessage[] = [];
     for (const [turnId, turn] of history ?? []) {
@@ -716,6 +721,7 @@ export class ModelCliOwner {
       // A concurrent retry must save the same boundary, even before the chat receipt exists.
       for (const [index, message] of messages.entries()) message.id = `${id}-${index}`;
       await this.store.saveConversationBinding(profileId, id, projectId, {
+        ...(nativeRoot && { nativeRoot }),
         threadId: record.id,
         lastMessageId: snapshot.filter((message) => !message.runInterruption).at(-1)?.id ?? messages.at(-1)!.id,
         requireSameThread: true,

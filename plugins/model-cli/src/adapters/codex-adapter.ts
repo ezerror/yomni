@@ -331,9 +331,11 @@ export class CodexAdapter implements ConnectionAdapter {
     input: StartRunInput,
     ports: RuntimePorts,
   ) {
+    const isolatedHome = codexAccountHome(this.root, connection);
     return new CodexRuntime(
       {
         ...ports,
+        ...(isolatedHome && { isolatedHome }),
         connect: async (cwd?: string, request?: import("@yomni/contracts").ModelRequest) => {
           if (!request || !ports.prepareCodexSandbox || isRemotePath(cwd))
             return this.connect(connection, cwd, ports.apiRoute, ports.hostTools);
