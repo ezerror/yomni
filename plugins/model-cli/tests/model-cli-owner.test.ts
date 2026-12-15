@@ -927,10 +927,11 @@ describe("native CLI owner", () => {
     ).toBe(true);
     expect(JSON.stringify(await f.client.list())).not.toContain("accessToken");
   });
-  it("opens the same host tools for a standalone native profile", async () => {
-    const f = await fixture();
-    const connection = await f.save("mcp");
-    const { selection, request } = await f.open(connection.id);
+  async function runWithHostTool(
+    f: Awaited<ReturnType<typeof fixture>>,
+    { selection, request }: Awaited<ReturnType<typeof f.open>>,
+    execute: () => Promise<string>,
+  ) {
     const selected = await f.models.resolveSelection(selection);
     expect(selected.provider.agentRuntime).toMatchObject(AGENT_RUNTIME_CONTRACT);
     const scope = {
@@ -942,8 +943,7 @@ describe("native CLI owner", () => {
       provider: selected.provider.owner,
       service: selected.provider.agentRuntime!.id,
     }, scope);
-    const execute = vi.fn(async () => "fixture search result");
-    const events = await drain(handle.stream("run", {
+    return drain(handle.stream("run", {
       request,
       dependencies: {
         nativeConnection: { selection },
@@ -960,6 +960,12 @@ describe("native CLI owner", () => {
         },
       },
     } satisfies AgentRunInvocation, scope));
+  }
+  it("opens the same host tools for a standalone native profile", async () => {
+    const f = await fixture();
+    const connection = await f.save("mcp");
+    const execute = vi.fn(async () => "fixture search result");
+    const events = await runWithHostTool(f, await f.open(connection.id), execute);
     expect(events).toContainEqual(expect.objectContaining({
       type: "tool-finished",
       message: expect.objectContaining({ content: "fixture search result" }),
@@ -970,6 +976,87 @@ describe("native CLI owner", () => {
     expect(events.at(-1)).toMatchObject({ type: "completed" });
     expect(execute).toHaveBeenCalledOnce();
   });
+  it("rejects a second delivery during a tool write and a stale retry after reopening", async () => {
+    const f = await fixture();
+    const connection = await f.save("mcp-save");
+    const original = await f.open(connection.id, undefined, undefined, "original task");
+    let release!: () => void;
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    const execute = vi.fn(async () => {
+      await gate;
+      return "fixture search result";
+    });
+    const first = runWithHostTool(f, original, execute);
+    try {
+      await vi.waitFor(() => expect(execute).toHaveBeenCalledOnce(), { timeout: 5000 });
+      await expect(runWithHostTool(f, original, execute)).rejects.toThrow(/TERMINAL_BUSY|active Codex turn/);
+    } finally {
+      release();
+      expect((await first).at(-1)).toMatchObject({ type: "completed" });
+    }
+    await f.runtime.close();
+    const reopened = await fixture(f.root);
+    const stale = { ...original, request: { ...original.request, runId: randomUUID() as RunId } };
+    await expect(runWithHostTool(reopened, stale, execute)).rejects.toThrow(/already been delivered/);
+    const next = await reopened.open(connection.id, undefined, original.request.sessionId,
+      "next input", original.request.messages);
+    expect((await runWithHostTool(reopened, next, execute)).at(-1)).toMatchObject({ type: "completed" });
+    expect(execute).toHaveBeenCalledOnce();
+    const calls = await reopened.logs("mcp-save");
+    expect(calls.filter(row => row.method === "turn/start").map(row => row.params.input[0].text))
+      .toEqual(["original task", "next input"]);
+  }, 20_000);
+  it.each(["before", "after"])(
+    "does not replay a host write when the final checkpoint fails %s commit and the user edits on restart",
+    async phase => {
+      const f = await fixture();
+      const connection = await f.save("mcp-save");
+      const original = await f.open(connection.id, undefined, undefined, "original task");
+      const ledger = join(f.root, "effects.txt");
+      const execute = vi.fn(async () => {
+        await writeFile(ledger, "effect\n", { flag: "a" });
+        return "fixture search result";
+      });
+      const write = bindingFiles.writeJson;
+      let binding = "";
+      const checkpoint = vi.spyOn(bindingFiles, "writeJson").mockImplementation(async (path, value) => {
+        const record = value as { pending?: boolean; lastTurnId?: string };
+        if (record?.lastTurnId !== "fixture-turn" || record.pending) return write(path, value);
+        binding = path;
+        if (phase === "after") await write(path, value);
+        throw new Error("fixture final checkpoint failure");
+      });
+      try {
+        await expect(runWithHostTool(f, original, execute)).rejects.toThrow(/checkpoint failure/);
+      } finally {
+        checkpoint.mockRestore();
+      }
+      expect(execute).toHaveBeenCalledOnce();
+      expect(await readFile(ledger, "utf8")).toBe("effect\n");
+      const saved = JSON.parse(await readFile(binding, "utf8"));
+      expect(saved.lastMessageId).toBe(original.request.messages[0]!.id);
+      if (phase === "before") expect(saved).toMatchObject({ pending: true, pendingTurnId: "fixture-turn" });
+      else expect(saved.lastTurnId).toBe("fixture-turn");
+      await f.runtime.close();
+      const reopened = await fixture(f.root);
+      const edit = await reopened.open(connection.id, undefined, original.request.sessionId,
+        "replacement", [], [saved.lastMessageId]);
+      const result = runWithHostTool(reopened, edit, execute);
+      if (phase === "before") {
+        await expect(result).rejects.toThrow(/edited history/);
+        expect(JSON.parse(await readFile(binding, "utf8"))).toEqual(saved);
+      } else {
+        expect((await result).at(-1)).toMatchObject({ type: "completed" });
+        expect(JSON.parse(await readFile(binding, "utf8")).lastMessageId).toBe(edit.request.messages[0]!.id);
+      }
+      const calls = await reopened.logs("mcp-save");
+      expect(calls.filter(row => row.method === "thread/revert")).toHaveLength(phase === "before" ? 0 : 1);
+      expect(calls.filter(row => row.method === "turn/start").map(row => row.params.input[0].text))
+        .toEqual(phase === "before" ? ["original task"] : ["original task", "replacement"]);
+      expect(execute).toHaveBeenCalledOnce();
+      expect(await readFile(ledger, "utf8")).toBe("effect\n");
+    }, 20_000,
+  );
   it("applies the selected model's input budget on the native runtime service without a tool executor", async () => {
     const f = await fixture();
     const connection = await f.save();

@@ -121,6 +121,15 @@ readline.createInterface({ input: process.stdin }).on("line", (line) => {
   if (input.method === "thread/start" || input.method === "thread/resume")
     result = { thread: { id: "fixture-thread", turns: [] } };
   if (input.method === "turn/start") result = { turn: { id: "fixture-turn" } };
+  if (mode === "mcp-save") {
+    if (["thread/start", "thread/resume", "thread/read", "thread/revert"].includes(input.method))
+      result = { thread: { id: "fixture-thread", historyMode: "paginated", status: { type: "idle" } } };
+    if (input.method === "thread/turns/list") {
+      const reverted = fs.readFileSync(log, "utf8").trim().split("\n")
+        .some(line => JSON.parse(line).method === "thread/revert");
+      result = { data: reverted ? [] : [{ id: "fixture-turn", status: "completed" }], nextCursor: null };
+    }
+  }
   if (mode === "edit" && input.method === "thread/turns/list") {
     const interrupted = fs.readFileSync(log, "utf8").trim().split("\n")
       .map((line) => JSON.parse(line))
@@ -134,7 +143,7 @@ readline.createInterface({ input: process.stdin }).on("line", (line) => {
       return;
     }
     if (mode === "stall") return;
-    if (mode === "mcp") {
+    if (mode === "mcp" || (mode === "mcp-save" && input.params.input[0].text.includes("original task"))) {
       void callHostTool().catch(() => process.exit(1));
       return;
     }
