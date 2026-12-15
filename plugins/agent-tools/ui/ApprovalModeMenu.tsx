@@ -1,26 +1,29 @@
-import { MenuSurface } from "@yomni/ui/menu";
-import { Tooltip } from "@yomni/ui/tooltip";
+import type { ApprovalMode } from "@yomni/contracts";
+import type { ProjectAccess } from "@yomni/contracts/agent-tools";
 import {
-  Check,
+  observeServiceEvents,
+  useApplicationServices,
+} from "@yomni/plugin-sdk/application-clients";
+import {
+  Button,
+  MenuItems,
+  MenuPanel,
+  PopoverMorph,
+  useProjectAccessOptions,
+} from "@yomni/ui";
+import {
   ChevronDown,
   Hand,
   Lock,
   ShieldAlert,
   ShieldCheck,
 } from "@yomni/ui/icons";
+import { Tooltip } from "@yomni/ui/tooltip";
 import { useEffect, useRef, useState } from "react";
-import type { ApprovalMode } from "@yomni/contracts";
 import { useTranslation } from "react-i18next";
-import { useApprovalMode } from "./useApprovalMode";
 import { FullAccessConfirmation } from "./FullAccessConfirmation";
+import { useApprovalMode } from "./useApprovalMode";
 import "./approval-mode.css";
-
-import {
-  useApplicationServices,
-  observeServiceEvents,
-} from "@yomni/plugin-sdk/application-clients";
-import type { ProjectAccess } from "@yomni/contracts/agent-tools";
-import { ProjectAccessPanel, useProjectAccessOptions } from "@yomni/ui";
 
 export function ApprovalModeMenu({
   launchApprovalMode,
@@ -35,12 +38,186 @@ export function ApprovalModeMenu({
     return (
       <ProjectMenu key={projectId} projectId={projectId} running={!!running} />
     );
+  return <DefaultMenu launchApprovalMode={launchApprovalMode} />;
+}
+
+function useDefaultOptions() {
+  const zh = useTranslation().i18n.language.startsWith("zh");
+  return [
+    {
+      id: "ask",
+      title: zh ? "请求批准" : "Ask approval",
+      icon: Hand,
+      detail: zh
+        ? "未记住的工具操作需要确认"
+        : "Ask before actions without a saved rule",
+    },
+    {
+      id: "smart",
+      title: zh ? "帮我批准" : "Approve low-risk",
+      icon: ShieldCheck,
+      detail: zh
+        ? "自动批准只读操作与已记住的规则"
+        : "Allow read-only tools and saved rules",
+    },
+    {
+      id: "full",
+      title: zh ? "完全访问" : "Full access",
+      icon: ShieldAlert,
+      detail: zh
+        ? "允许联网和访问电脑文件，不逐次询问"
+        : "Allow network and file access without asking",
+    },
+  ] as const;
+}
+
+type Option<T extends string> = {
+  id: T;
+  title: string;
+  detail: string;
+  icon: typeof Hand;
+};
+
+function PermissionMenu<T extends string>({
+  active,
+  options,
+  heading,
+  project,
+  busy,
+  error,
+  onSelect,
+  running,
+}: {
+  active: Option<string>;
+  options: readonly Option<T>[];
+  heading: string;
+  project?: boolean;
+  busy: boolean;
+  error: string;
+  onSelect(value: T): Promise<boolean | void>;
+  running?: boolean;
+}) {
+  const zh = useTranslation().i18n.language.startsWith("zh");
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+  const [confirm, setConfirm] = useState<T | null>(null);
+  const Icon = active.icon;
+  const close = () => {
+    setOpen(false);
+    setConfirm(null);
+  };
+  useEffect(() => {
+    if (running) close();
+  }, [running]);
+  const select = async (next: T) => {
+    if (busy) return;
+    if (project && next === "full" && active.id !== next && !confirm) {
+      setConfirm(next);
+      return;
+    }
+    if (active.id !== next && (await onSelect(next)) === false) return;
+    close();
+    trigger.current?.focus({ preventScroll: true });
+  };
   return (
-    <DefaultMenu {...(launchApprovalMode ? { launchApprovalMode } : {})} />
+    <>
+      <Tooltip content={active.title}>
+        <button
+          type="button"
+          ref={trigger}
+          className={
+            project
+              ? "approval-mode-trigger approval-project-trigger"
+              : "approval-mode-trigger"
+          }
+          data-mode={active.id}
+          aria-label={active.title}
+          aria-haspopup="menu"
+          aria-expanded={open}
+          disabled={busy}
+          onClick={() => (open ? close() : setOpen(true))}
+        >
+          <Icon size={14} />
+          <span>{active.title}</span>
+          <ChevronDown size={12} />
+        </button>
+      </Tooltip>
+      <PopoverMorph
+        anchor={trigger.current}
+        placement="above-start"
+        align="start"
+        open={open}
+        onOpenChange={(next) => {
+          if (!next) close();
+        }}
+        className="approval-mode-popover"
+      >
+        <div
+          onKeyDown={(event) => {
+            if (event.key !== "Escape" || event.nativeEvent.isComposing) return;
+            event.preventDefault();
+            event.stopPropagation();
+            if (confirm) setConfirm(null);
+            else {
+              close();
+              trigger.current?.focus({ preventScroll: true });
+            }
+          }}
+        >
+          {confirm ? (
+            <div className="approval-confirm" role="group">
+              <strong>
+                {zh ? "确认开启完全访问？" : "Enable full access?"}
+              </strong>
+              <p>
+                {zh
+                  ? "工具可运行命令、联网并修改已获授权的项目外文件。仅在你信任此项目时开启。"
+                  : "Tools can run commands, use the network and modify authorized files outside this project. Enable only for trusted projects."}
+              </p>
+              <footer>
+                <Button
+                  autoFocus
+                  variant="quiet"
+                  size="small"
+                  disabled={busy}
+                  onClick={() => setConfirm(null)}
+                >
+                  {zh ? "返回" : "Back"}
+                </Button>
+                <Button
+                  size="small"
+                  disabled={busy}
+                  onClick={() => void select(confirm)}
+                >
+                  {zh ? "确认完全访问" : "Confirm full access"}
+                </Button>
+              </footer>
+            </div>
+          ) : (
+            <MenuPanel label={heading}>
+              <p>{heading}</p>
+              <MenuItems
+                autoFocus
+                // A pending confirmation or failed save must keep the menu mounted.
+                close={() => {}}
+                items={options.map((item) => ({
+                  role: "menuitemradio",
+                  label: item.title,
+                  description: item.detail,
+                  checked: active.id === item.id,
+                  disabled: busy,
+                  onSelect: () => void select(item.id),
+                }))}
+              />
+            </MenuPanel>
+          )}
+          {error && <p role="alert">{error}</p>}
+        </div>
+      </PopoverMorph>
+    </>
   );
 }
 
-const dismissed = new Set<string>();
 function ProjectMenu({
   projectId,
   running,
@@ -48,19 +225,14 @@ function ProjectMenu({
   projectId: string;
   running: boolean;
 }) {
-  const { tools, projects } = useApplicationServices();
-  const [project, setProject] = useState("");
-  const { i18n } = useTranslation();
-  const zh = i18n.language.startsWith("zh");
+  const { tools } = useApplicationServices();
+  const zh = useTranslation().i18n.language.startsWith("zh");
+  const defaults = useDefaultOptions();
   const options = useProjectAccessOptions();
-  const [value, setValue] = useState<ProjectAccess>("edit");
   const [access, setAccess] = useState<ProjectAccess>();
-  const [open, setOpen] = useState(false);
+  const [fallback, setFallback] = useState<ApprovalMode>("ask");
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
-  const [ready, setReady] = useState(false);
-  const [fallback, setFallback] = useState<ApprovalMode>("ask");
-  const trigger = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     let live = true,
       revision = 0;
@@ -70,9 +242,8 @@ function ProjectMenu({
         const snapshot = await tools.projectApprovals(projectId);
         if (!live || ticket !== revision) return;
         setAccess(snapshot.projectAccess);
-        if (snapshot.projectAccess) dismissed.add(projectId);
         setFallback(snapshot.mode);
-        setReady(true);
+        setFailed(false);
       } catch {
         if (live && ticket === revision) setFailed(true);
       }
@@ -87,137 +258,55 @@ function ProjectMenu({
       stop();
     };
   }, [projectId, tools]);
-  useEffect(() => {
-    if (!ready || access || running || dismissed.has(projectId)) return;
-    const el = trigger.current;
-    if (!el) return;
-    const observer = new IntersectionObserver((entries) => {
-      if (
-        entries.some((e) => e.isIntersecting) &&
-        !dismissed.has(projectId) &&
-        !document.querySelector(".project-create-dialog")
-      ) {
-        dismissed.add(projectId);
-        setOpen(true);
-        observer.disconnect();
-      }
-    });
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [ready, access, running, projectId]);
-  useEffect(() => {
-    if (!open) return;
-    let active = true;
-    void projects
-      .list()
-      .then(({ items }) => {
-        if (active)
-          setProject(items.find((item) => item.id === projectId)?.name ?? "");
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, [open, projectId, projects]);
-  // Sending from the composer uses the saved permission, never an unconfirmed draft.
-  useEffect(() => {
-    if (running) setOpen(false);
-  }, [running]);
-  const current = options.find((o) => o.id === access);
-  const Icon = current?.icon ?? ShieldCheck;
-  const save = async () => {
+  const save = async (value: ProjectAccess) => {
     setBusy(true);
     setFailed(false);
     try {
       await tools.setProjectAccess(projectId, value);
       setAccess(value);
-      setOpen(false);
-      dismissed.add(projectId);
+      return true;
     } catch {
       setFailed(true);
+      return false;
     } finally {
       setBusy(false);
     }
   };
-  const label =
-    current?.title ??
-    (fallback === "full"
-      ? zh
-        ? "完全访问"
-        : "Full access"
-      : fallback === "smart"
-        ? zh
-          ? "帮我批准"
-          : "Approve low-risk"
-        : zh
-          ? "请求批准"
-          : "Ask approval");
+  const current = options.find((o) => o.id === access);
+  const inherited = defaults.find((o) => o.id === fallback)!;
+  const heading = zh ? "项目权限" : "Project permissions";
   return (
-    <>
-      <button
-        type="button"
-        ref={trigger}
-        className="approval-mode-readonly approval-project-trigger"
-        onClick={() => {
-          setValue(access ?? "edit");
-          setOpen(!open);
-        }}
-        disabled={busy}
-        aria-expanded={open}
-      >
-        <Icon size={14} />
-        <span>{label}</span>
-        <ChevronDown size={13} />
-      </button>
-      {open && (
-        <ProjectAccessPanel
-          trigger={trigger}
-          project={project}
-          value={value}
-          disabled={busy}
-          onChange={setValue}
-          onCancel={() => setOpen(false)}
-          onSave={() => void save()}
-          cancelLabel={
-            access
-              ? zh
-                ? "取消"
-                : "Cancel"
-              : (zh ? "本次沿用默认 · " : "Use default · ") + label
-          }
-          error={
-            failed
-              ? zh
-                ? "无法保存项目权限，请检查工具插件后重试。"
-                : "Check the tools plugin and try saving again."
-              : undefined
-          }
-        />
-      )}
-    </>
+    <PermissionMenu
+      project
+      running={running}
+      heading={
+        current
+          ? heading
+          : heading + (zh ? " · 沿用默认设置" : " · Using default")
+      }
+      active={current ?? { ...inherited, id: "inherited" }}
+      options={options.map((item) => ({ ...item, detail: item.summary }))}
+      busy={busy}
+      error={
+        failed
+          ? zh
+            ? "请检查工具插件后重试。"
+            : "Check the tools plugin and try again."
+          : ""
+      }
+      onSelect={save}
+    />
   );
 }
+
 function DefaultMenu({
   launchApprovalMode,
 }: {
-  launchApprovalMode?: ApprovalMode;
+  launchApprovalMode: ApprovalMode | undefined;
 }) {
-  const menu = useRef<HTMLDetailsElement>(null);
-  useEffect(() => {
-    const closeOutside = (event: Event) => {
-      if (menu.current?.open && !menu.current.contains(event.target as Node))
-        menu.current.open = false;
-    };
-    document.addEventListener("pointerdown", closeOutside, true);
-    document.addEventListener("focusin", closeOutside, true);
-    return () => {
-      document.removeEventListener("pointerdown", closeOutside, true);
-      document.removeEventListener("focusin", closeOutside, true);
-    };
-  }, []);
-  const { i18n } = useTranslation();
+  const zh = useTranslation().i18n.language.startsWith("zh");
   const {
-    mode: globalMode,
+    mode,
     ready,
     busy,
     error,
@@ -226,114 +315,42 @@ function DefaultMenu({
     cancelFull,
     approveFull,
   } = useApprovalMode();
-  const zh = i18n.language.startsWith("zh");
-  const options: {
-    value: ApprovalMode;
-    title: string;
-    description: string;
-    icon: typeof Hand;
-  }[] = [
-    {
-      value: "ask",
-      title: zh ? "请求批准" : "Ask approval",
-      description: zh
-        ? "未记住的工具操作均需确认"
-        : "Ask before tool actions without a saved rule",
-      icon: Hand,
-    },
-    {
-      value: "smart",
-      title: zh ? "帮我批准" : "Approve low-risk",
-      description: zh
-        ? "自动批准只读操作与已记住的规则"
-        : "Allow read-only tools and saved rules",
-      icon: ShieldCheck,
-    },
-    {
-      value: "full",
-      title: zh ? "完全访问权限" : "Full access",
-      description: zh
-        ? "不逐次询问，可访问互联网和电脑上的文件"
-        : "No per-action prompts; can access network and computer files",
-      icon: ShieldAlert,
-    },
-  ];
-  if (!launchApprovalMode && !ready)
-    return error ? <small role="alert">{error}</small> : null;
-  const mode = launchApprovalMode ?? globalMode;
-  const active = options.find((item) => item.value === mode)!;
-  const ActiveIcon = active.icon;
+  const options = useDefaultOptions();
+  const active = options.find(
+    (item) => item.id === (launchApprovalMode ?? mode),
+  )!;
+  const Icon = active.icon;
   if (launchApprovalMode) {
     const description = zh
-      ? "此对话沿用启动智能体时的权限设置"
-      : "This conversation uses the agent’s permissions at launch.";
+      ? "沿用启动智能体时的权限设置"
+      : "Uses the agent’s permissions at launch";
     return (
-      <Tooltip content={description}>
+      <Tooltip content={active.title + " · " + description}>
         <button
           type="button"
           aria-disabled="true"
           aria-label={active.title}
           className="approval-mode-readonly"
-          data-mode={mode}
+          data-mode={launchApprovalMode}
         >
-          <ActiveIcon size={14} />
+          <Icon size={14} />
           <span>{active.title}</span>
           <Lock size={12} aria-hidden="true" />
         </button>
       </Tooltip>
     );
   }
+  if (!ready) return error ? <small role="alert">{error}</small> : null;
   return (
     <>
-      <details
-        ref={menu}
-        className="approval-mode-menu"
-        data-mode={mode}
-        onKeyDown={(event) => {
-          if (event.key === "Escape") {
-            event.currentTarget.open = false;
-            event.currentTarget.querySelector("summary")?.focus();
-          }
-        }}
-      >
-        <Tooltip content={active.title}>
-          <summary role="button" aria-label={active.title}>
-            <ActiveIcon size={14} />
-            <span>{active.title}</span>
-            <ChevronDown size={13} />
-          </summary>
-        </Tooltip>
-        <MenuSurface className="approval-mode-popover">
-          <p>{zh ? "操作权限" : "Action permissions"}</p>
-          {options.map((item) => {
-            const Icon = item.icon;
-            return (
-              <button
-                type="button"
-                key={item.value}
-                data-mode={item.value}
-                disabled={busy}
-                aria-pressed={item.value === mode}
-                className={item.value === mode ? "selected" : ""}
-                onClick={(event) => {
-                  void update(item.value);
-                  event.currentTarget.closest("details")!.open = false;
-                }}
-              >
-                <Icon size={16} />
-                <span>
-                  <strong>{item.title}</strong>
-                  <small>{item.description}</small>
-                </span>
-                <span className="approval-mode-check" aria-hidden="true">
-                  {item.value === mode && <Check size={14} />}
-                </span>
-              </button>
-            );
-          })}
-          {error && <small role="alert">{error}</small>}
-        </MenuSurface>
-      </details>
+      <PermissionMenu
+        heading={zh ? "操作权限" : "Action permissions"}
+        active={active}
+        options={options}
+        busy={busy}
+        error={error}
+        onSelect={update}
+      />
       <FullAccessConfirmation
         open={confirmFull}
         busy={busy}

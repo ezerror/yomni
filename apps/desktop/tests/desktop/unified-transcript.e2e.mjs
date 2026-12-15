@@ -44,7 +44,7 @@ await writeFile(
       ].join("\n"))
       .replace(
         '  notify("item/completed", {',
-        '  await new Promise(resolve => setTimeout(resolve, 4500));\n  notify("item/completed", {',
+        '  await new Promise(resolve => setTimeout(resolve, 6500));\n  notify("item/completed", {',
       ),
 );
 await writeFile(
@@ -96,6 +96,16 @@ try {
   await expect(
     page.locator(".composer :is(textarea,.composer-rich-input):visible").last(),
   ).toBeVisible({ timeout: 30000 });
+  const globalTrigger = page.locator(".approval-mode-trigger:visible").last();
+  await globalTrigger.click();
+  const globalChoices = page.locator(".approval-mode-popover:visible").getByRole("menuitemradio");
+  await expect(globalChoices).toHaveCount(3);
+  await globalChoices.last().click();
+  const confirmation = page.locator(".full-access-confirmation:visible");
+  await expect(confirmation).toBeVisible();
+  await confirmation.getByRole("button", { name: /^(Cancel|取消)$/ }).click();
+  await expect(confirmation).toBeHidden();
+  await expect(globalTrigger).not.toHaveAttribute("data-mode", "full");
   const model = "review-fixture";
   const connection = await call("modelOperations", "save", {
     name: "Transcript QA",
@@ -210,27 +220,27 @@ try {
   await resizeNativeWorkbench(app, page, 1280, 835);
   async function inspect(spec, openScreenshot, collapsedScreenshot) {
     if (spec === specs[0]) {
-      const dialog = page.locator(".project-access-dialog:visible").first();
-      await expect(dialog).toBeVisible({ timeout: 15000 });
-      await expect(
-        page.locator("[data-project-access] .project-access-dialog"),
-      ).toBeVisible();
-      await expect(dialog.locator(".yomni-decision-context")).toContainText(
-        project.name,
-      );
-      await expect(
-        page.locator(
-          ".composer-with-accessory:has(.project-access-dialog) .yomni-workspace-identity",
-        ),
-      ).toBeHidden();
-      await capture("first-access.png");
+      const trigger = page.locator(".approval-project-trigger:visible").first();
+      await expect(trigger).toBeVisible({ timeout: 15000 });
+      const popup = page.locator(".approval-mode-popover:visible");
+      await expect(page.locator(".project-access-dialog:visible")).toHaveCount(0);
+      await expect(popup).toHaveCount(0);
+      await expect(trigger).toHaveCSS("font-size", "12px");
+      await trigger.press("Enter");
+      const items = popup.getByRole("menuitemradio");
+      await expect(items).toHaveCount(3);
+      assert.ok((await popup.boundingBox()).width <= 310);
+      await capture("project-menu-dark.png");
+      await items.first().press("ArrowDown");
+      await expect(items.nth(1)).toBeFocused();
+      await items.nth(1).press("Escape");
+      await expect(trigger).toBeFocused();
+      await expect(popup).toHaveCount(0);
       await appearance("light");
-      await dialog
-        .locator(".yomni-project-access [role=group] button")
-        .first()
-        .click();
-      await dialog.locator("footer .yomni-button-primary").last().click();
-      await expect(dialog).not.toBeVisible();
+      await trigger.click();
+      await items.first().click();
+      await expect(trigger).toHaveAttribute("data-mode", "review");
+      await expect(popup).toHaveCount(0);
     }
     await page
       .locator(`.app-sidebar [data-sidebar-session="${spec.id}"]:visible`)
@@ -342,7 +352,7 @@ try {
     adapterId: "codex",
     executable: join(artifacts, "codex.cjs"),
     authentication: "isolated-cli",
-    models: ["fixture"],
+    models: ["fixture-long-model-name"],
     enabled: true,
   });
   await page.evaluate(
@@ -351,7 +361,7 @@ try {
         key,
         JSON.stringify({
           profileId,
-          model: "fixture",
+          model: "fixture-long-model-name",
           reasoningEffort: "none",
         }),
       );
@@ -389,7 +399,49 @@ try {
   await expect(liveSummary).toHaveText("fixture command");
   await liveActivity.press("Enter");
   await expect(liveSummary).toBeHidden();
+  const toolbar = codexPane.locator(".composer .yomni-prompt-input-toolbar:visible").last();
+  const checkToolbar = async () => {
+    const layout = await toolbar.evaluate((node) => {
+      const rect = node.getBoundingClientRect();
+      const options = node.querySelector(".yomni-prompt-input-options");
+      const send = options.querySelector(".yomni-prompt-input-submit");
+      const plus = node.querySelector(".composer-utility-menu");
+      return {
+        height: rect.height,
+        width: rect.width,
+        excess: node.scrollWidth - node.clientWidth,
+        left: plus.getBoundingClientRect().left - rect.left,
+        right: rect.right - send.getBoundingClientRect().right,
+        rows: getComputedStyle(node).flexWrap,
+      };
+    });
+    assert.ok(layout.height <= 36 && layout.excess <= 1 && Math.abs(layout.left) <= 1 &&
+      Math.abs(layout.right) <= 1, JSON.stringify(layout));
+  };
+  await checkToolbar();
   await capture("codex-running-light.png");
+  await composer.fill("Queued draft");
+  await checkToolbar();
+  // Exercise a split pane without resizing the OS window or changing the sidebar.
+  const surface = codexPane.locator(".composer-with-accessory:visible").last();
+  for (const width of [656, 560, 390, 462]) {
+    await surface.evaluate((node, size) => { node.style.width = size + "px"; }, width);
+    await checkToolbar();
+  }
+  await expect(toolbar.locator(".yomni-workspace-shortcuts")).toBeHidden();
+  await expect(toolbar.locator(".approval-project-trigger > span")).toBeHidden();
+  await expect(toolbar.locator(".approval-project-trigger")).toHaveCSS("width", "28px");
+  await checkToolbar();
+  await capture("composer-narrow-running.png");
+  const stats = surface.locator(".composer-run-panel .statistics-items:visible");
+  await expect(stats).toBeVisible();
+  assert.ok(await stats.evaluate(node => node.offsetHeight <= 32), "running metrics fit one row");
+  await toolbar.locator(".approval-project-trigger").click();
+  await capture("composer-narrow-menu.png");
+  await page.keyboard.press("Escape");
+  await surface.evaluate(node => node.style.removeProperty("width"));
+  await composer.fill("");
+  await checkToolbar();
   const newest = codexPane.locator(".conversation-turn").last();
   await expect(newest.getByText("native answer", { exact: true })).toBeVisible({
     timeout: 16000,
@@ -593,24 +645,23 @@ try {
   }
   console.log("Always allow, reuse, revoke and deny passed");
   await yomni.locator(".approval-project-trigger:visible").last().click();
-  const access = page.locator(".project-access-dialog:visible").first();
-  const choices = access.locator(".yomni-project-access [role=group] button");
+  const access = page.locator(".approval-mode-popover:visible").first();
+  const choices = access.getByRole("menuitemradio");
   await appearance("light");
   await capture("access-light.png");
   await choices.first().press("Escape");
   await expect(access).toBeHidden();
   await yomni.locator(".approval-project-trigger:visible").last().click();
   await choices.last().click();
-  await access.locator("footer .yomni-button-primary").click();
   const full = access
     .filter({ hasText: /Enable full access\?|确认开启完全访问/ })
     .last();
   await expect(full).toBeVisible();
   await capture("confirm-full.png");
   await full.getByRole("button", { name: /^Back$|^返回$/ }).click();
-  await expect(choices.first()).toHaveAttribute("aria-pressed", "true");
+  await expect(choices.first()).toHaveAttribute("aria-checked", "true");
   await choices.nth(1).click();
-  await access.locator("footer .yomni-button-primary").last().click();
+  await expect(yomni.locator(".approval-project-trigger:visible").last()).toHaveAttribute("data-mode", "edit");
   await expect(access).toBeHidden();
   await input.fill("Transcript plugin check automatically");
   await input.press("Enter");

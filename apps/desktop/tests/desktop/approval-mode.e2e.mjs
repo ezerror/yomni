@@ -13,19 +13,19 @@ let app;
 try {
   app = await launch();
   let page = await app.firstWindow();
-  await page.getByRole("button", { name: "批准模式" }).click();
+  await page.locator(".approval-mode-trigger:visible").click();
   await expect(page.locator(".approval-mode-popover")).toBeVisible();
   await page
     .locator(".approval-mode-popover")
-    .getByRole("button", { name: /帮我批准/ })
+    .getByRole("menuitemradio", { name: /帮我批准/ })
     .click();
   await expect
     .poll(() => page.evaluate(() => window.yomni.approvals.mode()))
     .toBe("smart");
-  await page.getByRole("button", { name: "批准模式" }).click();
+  await page.locator(".approval-mode-trigger:visible").click();
   await page
     .locator(".approval-mode-popover")
-    .getByRole("button", { name: /完全访问权限/ })
+    .getByRole("menuitemradio", { name: /完全访问/ })
     .click();
   await expect(
     page.getByRole("dialog", { name: "要开启完全访问权限吗？" }),
@@ -71,8 +71,8 @@ try {
   await expect
     .poll(() => page.evaluate(() => window.yomni.approvals.mode()))
     .toBe("full");
-  await expect(page.getByRole("button", { name: "批准模式" })).toContainText(
-    "完全访问权限",
+  await expect(page.locator(".approval-mode-trigger:visible")).toContainText(
+    "完全访问",
   );
   console.log("Approval mode desktop flow passed", data);
 } finally {

@@ -21,6 +21,10 @@ export function useProjectAccessOptions() {
       id: "review",
       icon: Eye,
       title: t("只读分析", "Review changes"),
+      summary: t(
+        "自动批准只读操作，修改前按规则确认",
+        "Allow reads, ask before changes unless authorized",
+      ),
       detail: t(
         "Yomni 自动批准只读操作，修改前确认，已记住的规则除外。",
         "Yomni allows read-only tools and asks before changes unless a saved rule applies.",
@@ -30,6 +34,10 @@ export function useProjectAccessOptions() {
       id: "edit",
       icon: FolderOpen,
       title: t("项目内编辑", "Edit project files"),
+      summary: t(
+        "允许编辑项目文件、搜索和读取公开网页",
+        "Edit project files and read the public web",
+      ),
       detail: t(
         "自动编辑项目内的普通文件、搜索和读取公开网页。其他操作按规则确认。",
         "Edit project files and read the public web. Other actions follow approval rules.",
@@ -39,6 +47,10 @@ export function useProjectAccessOptions() {
       id: "full",
       icon: Lock,
       title: t("完全访问", "Full access"),
+      summary: t(
+        "允许执行命令和联网，仍受引擎及插件权限限制",
+        "Allow commands and network within engine and plugin limits",
+      ),
       detail: t(
         "自动批准普通工具调用，包括命令和联网。仍受执行引擎和插件权限限制。",
         "Approve routine tools, commands and network access within engine and plugin limits.",

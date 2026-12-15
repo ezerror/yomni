@@ -46,11 +46,11 @@ try {
     };
   });
   assert.ok(bounds.delta < 5 && bounds.width > 300, JSON.stringify(bounds));
-  await page.locator(".approval-mode-menu > summary").click();
+  await page.locator(".approval-mode-trigger").click();
   await expect(page.locator(".approval-mode-popover")).toBeVisible();
   const approvalBounds = await page.evaluate(() => {
     const trigger = document
-      .querySelector(".approval-mode-menu")
+      .querySelector(".approval-mode-trigger")
       .getBoundingClientRect();
     const popup = document
       .querySelector(".approval-mode-popover")
@@ -75,24 +75,18 @@ try {
   );
   await page.screenshot({ path: join(artifacts, "approval-unclipped.png") });
   await page.keyboard.press("Escape");
-  await page.locator(".approval-mode-menu > summary").click();
+  await page.locator(".approval-mode-trigger").click();
   await page.locator(".topbar").click();
-  await expect(page.locator(".approval-mode-menu")).not.toHaveAttribute(
-    "open",
-    "",
-  );
+  await expect(page.locator(".approval-mode-trigger")).toHaveAttribute("aria-expanded", "false");
   await page.locator(".composer-utility-menu > summary").click();
-  await page.locator(".approval-mode-menu > summary").click();
+  await page.locator(".approval-mode-trigger").click();
   await expect(page.locator(".composer-utility-menu")).not.toHaveAttribute(
     "open",
     "",
   );
-  await expect(page.locator(".approval-mode-menu")).toHaveAttribute("open", "");
+  await expect(page.locator(".approval-mode-trigger")).toHaveAttribute("aria-expanded", "true");
   await page.locator(".topbar").click();
-  await expect(page.locator(".approval-mode-menu")).not.toHaveAttribute(
-    "open",
-    "",
-  );
+  await expect(page.locator(".approval-mode-trigger")).toHaveAttribute("aria-expanded", "false");
   await app.evaluate(({ dialog }, directory) => {
     dialog.showOpenDialog = async () => ({
       canceled: false,

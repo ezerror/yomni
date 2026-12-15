@@ -111,12 +111,7 @@ try {
   await sidebar(alpha.id).click();
   await expect(message(alpha.marker)).toBeVisible();
   await expect(page.locator(".workbench-chat .composer:visible").first()).toBeVisible();
-  // Complete first-use setup in the isolated project before timing ordinary
-  // switches. The permission card otherwise displaces the last message.
-  const access = page.locator(".conversation-pane[data-conversation-visible=true] .project-access-dialog");
-  await access.locator("[aria-pressed]").first().click();
-  await access.locator("footer button").last().click();
-  await expect(access).toHaveCount(0);
+  await expect(page.locator(".project-access-dialog:visible, .approval-mode-popover:visible")).toHaveCount(0);
   await expect(message(alpha.marker)).toBeInViewport();
   const draftOwner = await page.evaluateHandle(() => {
     const links = globalThis.__yomniTrustedRenderer?.composerDraftLinks;

@@ -805,9 +805,9 @@ try {
     node.scrollTop = 0;
   });
 
-  await page.getByRole("button", { name: "批准模式", exact: true }).click();
+  await page.locator(".approval-mode-trigger:visible").click();
   await expect(
-    page.locator(".approval-mode-popover.yomni-menu-surface"),
+    page.locator(".approval-mode-popover.yomni-popover-morph"),
   ).toBeVisible();
   await expect(page.locator(".approval-mode-popover")).toHaveCSS(
     "border-radius",

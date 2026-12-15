@@ -96,14 +96,14 @@ export function RunStatistics({
             </span>
           </Tooltip>
         )}
-        <Tooltip content={t("stats.modelTooltip")}>
+        <Tooltip content={t("stats.modelTooltip") + " · " + metrics.model}>
           <span
-            className="stat-hint"
+            className="stat-hint run-model"
             tabIndex={0}
             aria-label={t("stats.modelTooltip")}
           >
             <ModelBrandIcon model={metrics.model} size={13} />
-            {metrics.model}
+            <span>{metrics.model}</span>
           </span>
         </Tooltip>
       </div>

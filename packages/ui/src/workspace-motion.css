@@ -376,19 +376,7 @@ button:hover .yomni-folder-flap {
   }
 }
 @container prompt-input (max-width:620px) {
-  .yomni-workspace-shortcuts > button:nth-of-type(n + 3) {
-    display: none;
-  }
-}
-@container prompt-input (max-width:550px) {
-  .yomni-workspace-shortcuts > button {
-    display: none;
-  }
-}
-@container prompt-input (max-width:460px) {
-  .yomni-workspace-shortcuts::after {
-    display: none;
-  }
+  .yomni-workspace-shortcuts { display: none; }
 }
 .yomni-dialog.yomni-shortcut-editor {
   width: min(440px, calc(100vw - 36px));

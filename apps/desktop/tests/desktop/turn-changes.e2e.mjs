@@ -287,7 +287,7 @@ try {
         page.locator(".yomni-model-selector-reasoning-label"),
       ).toHaveCSS("display", width <= 620 ? "none" : "block");
       await expect(
-        page.locator(".approval-mode-menu summary > span"),
+        page.locator(".approval-mode-trigger > span"),
       ).toHaveCSS("display", width <= 620 ? "none" : "block");
       const overflow = await page
         .locator(".yomni-prompt-input-toolbar")

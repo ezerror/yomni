@@ -351,7 +351,33 @@
 /* Container width follows split panes and embedded/ShadowRoot composers. */
 .yomni-prompt-input { container: prompt-input / inline-size; }
 .yomni-prompt-input-toolbar > * { flex-shrink: 0; }
-.yomni-prompt-input-options { margin-inline-start: auto; flex-shrink: 0; }
+/* Keep both ends anchored. The model label gives up space before actions do. */
+.yomni-prompt-input .yomni-prompt-input-toolbar > .yomni-prompt-input-options {
+  margin-inline-start: auto;
+  flex-shrink: 1;
+  flex-wrap: nowrap;
+}
+.yomni-prompt-input.composer .yomni-prompt-input-toolbar:has(> .yomni-prompt-input-options) {
+  flex-wrap: nowrap;
+}
+.yomni-prompt-input-options > :not(.yomni-model-controls) { flex-shrink: 0; }
+.yomni-prompt-input-options > .yomni-model-controls {
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+.yomni-prompt-input-options .yomni-model-controls > .yomni-menu-host { flex-shrink: 0; }
+.yomni-prompt-input-options .yomni-model-controls > button.yomni-model-trigger[type] {
+  min-width: 34px;
+  flex-shrink: 1;
+}
+.yomni-prompt-input-options .yomni-model-trigger > :not(.yomni-picker-trigger-name) { flex-shrink: 0; }
+@container prompt-input (max-width: 740px) {
+  .yomni-prompt-input-options .yomni-model-trigger > .yomni-picker-next-turn { display: none; }
+}
+@container prompt-input (max-width: 420px) {
+  .yomni-prompt-input-options .yomni-model-trigger > :is(.yomni-picker-trigger-name, .yomni-picker-trigger-detail, .yomni-picker-source-name, svg:last-child),
+  .yomni-prompt-input-toolbar .yomni-composer-mode-label { display: none; }
+}
 @container prompt-input (max-width: 620px) {
   .yomni-model-selector-reasoning-label,
   .yomni-model-selector-divider,

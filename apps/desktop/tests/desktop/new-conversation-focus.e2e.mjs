@@ -114,28 +114,28 @@ try {
   await page.locator(".model-menu-trigger").click();
   await expect(input).not.toBeFocused();
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "批准模式", exact: true }).click();
-  await page.locator('.approval-mode-popover button[data-mode="full"]').click();
+  await page.locator(".approval-mode-trigger:visible").click();
+  await page.locator(".approval-mode-popover").getByRole("menuitemradio", {name: "完全访问"}).click();
   const confirmation = page.getByRole("dialog", {
     name: "要开启完全访问权限吗？",
   });
   await expect(confirmation).toBeVisible();
   await confirmation.getByRole("button", { name: "取消", exact: true }).click();
-  await expect(page.locator(".approval-mode-menu")).toHaveAttribute(
+  await expect(page.locator(".approval-mode-trigger")).toHaveAttribute(
     "data-mode",
     "ask",
   );
-  await page.getByRole("button", { name: "批准模式", exact: true }).click();
-  await page.locator('.approval-mode-popover button[data-mode="full"]').click();
+  await page.locator(".approval-mode-trigger:visible").click();
+  await page.locator(".approval-mode-popover").getByRole("menuitemradio", {name: "完全访问"}).click();
   await confirmation.getByRole("button", { name: "确认", exact: true }).click();
-  await expect(page.locator(".approval-mode-menu")).toHaveAttribute(
+  await expect(page.locator(".approval-mode-trigger")).toHaveAttribute(
     "data-mode",
     "full",
   );
   await page.evaluate(() => {
     window.observedApprovalModes = [];
     const sample = () => {
-      const menu = document.querySelector(".approval-mode-menu");
+      const menu = document.querySelector(".approval-mode-trigger");
       if (menu)
         window.observedApprovalModes.push(menu.getAttribute("data-mode"));
     };
@@ -156,7 +156,7 @@ try {
   await expect(input).toBeFocused();
   await second.click();
   await expect(input).toBeFocused();
-  await expect(page.locator(".approval-mode-menu")).toHaveAttribute(
+  await expect(page.locator(".approval-mode-trigger")).toHaveAttribute(
     "data-mode",
     "full",
   );
