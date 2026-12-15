@@ -16,6 +16,7 @@ import { compareGrokTasks } from "./orca-grok-tasks.mjs";
 import { compareAcpInstructions } from "./orca-acp-instructions.mjs";
 import { compareCodexChildren } from "./orca-codex-children.mjs";
 import { comparePiBlocks } from "./orca-pi-blocks.mjs";
+import { compareCodexJournal } from "./orca-codex-journal.mjs";
 import { replayCodexLineage } from "./orca-codex-lineage.mjs";
 import { replayAcpWorker } from "./orca-acp-workers.mjs";
 import { compareSharedInputs } from "./orca-shared-inputs.mjs";
@@ -489,6 +490,7 @@ async function replayCatalogs(temp) {
     return { kiro: { samples: samples.length, labels: ids.length }, opencodeListing: listings.length,
       claude: await replayClaude(upstream, local),
       piBlocks: await comparePiBlocks(upstream, local),
+      codexJournal: await compareCodexJournal(upstream,local),
       childSessions:await replayOpenCode((await local.import("/src/protocols/tool-events.ts")).acpTool,
         (await local.import("/src/protocols/opencode-activity.ts")).openCodeActivity),
       openCodeTurns:await replayOpenCodeTurns(root,local,temp),

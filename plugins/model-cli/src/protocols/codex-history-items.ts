@@ -3,6 +3,7 @@ import { externalToolCallIdentity, type ChatMessage } from "@yomni/contracts";
 import { codexTool } from "./tool-events";
 import { CodexCollaboration, combineCollabCall, rolloutCollaboration } from "./codex-collaboration";
 import { CodexTextLog } from "./codex-text-log";
+import { uniqueCodexTurns } from "./codex-turn-identity";
 import { codexRolloutPath, isCodexInterruptNotice } from "../codex-rollout";
 import { CodexHistorySources, codexRows, physicalThread, type RolloutSource } from "../codex-lineage";
 
@@ -130,7 +131,7 @@ function stoppedCommand(item: Json, payload: Json, stoppedAt: number | undefined
 
 /** Read full tool history on demand without adding outputs to the sidebar index. */
 export async function readCodexHistory(path: string, threadId: string, signal: AbortSignal) {
-  return (await readCodexTranscript(path, threadId, signal)).turns;
+  return uniqueCodexTurns((await readCodexTranscript(path, threadId, signal)).turns);
 }
 
 export async function readCodexTranscript(

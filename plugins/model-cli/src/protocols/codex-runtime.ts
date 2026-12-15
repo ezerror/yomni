@@ -11,7 +11,7 @@ import { MODEL_CONNECTION_ERRORS } from "@yomni/contracts/model-inference";
 import type { AgentRpc, RpcMessage } from "../transport/stdio-rpc";
 
 import { CodexTurnUsage, codexUsage } from "./usage";
-import { CodexUsageLimits } from "./codex-usage-limits";
+import { CodexTurnFailure } from "./codex-turn-failure";
 import { checkNativeHome, systemCodexHome } from "../native-session-home";
 import type { CodexThreadLease } from "../codex-thread-ownership";
 import { CodexTurnActivity } from "./codex-turn-activity";
@@ -87,9 +87,9 @@ export class CodexRuntime implements AgentRuntime {
     let childTimer: ReturnType<typeof setTimeout> | undefined;
     const processedImages = new Set<string>();
     const usage = new CodexTurnUsage();
-    const quota = new CodexUsageLimits(Date.now, !isRemotePath(request.workspacePath) && !this.ports.apiRoute);
-    const checkQuota = (payload: unknown) => {
-      const event = quota.diagnostic(payload);
+    const failures = new CodexTurnFailure(!isRemotePath(request.workspacePath) && !this.ports.apiRoute);
+    const checkFailure = (payload: Record<string, unknown>, turn: unknown) => {
+      const event = failures.diagnostic(payload, turn);
       if (!event) return;
       this.ports.diagnostic?.(event, request.sessionId);
       throw new Error(event.code);
@@ -373,14 +373,17 @@ export class CodexRuntime implements AgentRuntime {
           continue;
         }
         if (message.id === undefined && message.method === "account/rateLimits/updated") {
-          quota.observe("notification:" + message.method, params);
+          failures.quota.observe("notification:" + message.method, params);
           continue;
         }
         if (child?.ended) continue;
         if ((child?.questions ?? questions).handle(message, child?.thread ?? threadId, child?.turn ?? turnId)) continue;
         if (message.method === "error") {
-          if (!params.willRetry) checkQuota(params);
-          else if (quota.failure(params)) continue;
+          if (!params.willRetry) checkFailure(params, params.turnId);
+          else {
+            failures.observeRetry(params);
+            if (failures.diagnostic(params, params.turnId)) continue;
+          }
           const detail = String(
             params.error?.message ?? "Codex CLI request failed",
           ).slice(0, 1000);
@@ -471,7 +474,7 @@ export class CodexRuntime implements AgentRuntime {
         ) {
           questions.close();
           request.signal.throwIfAborted();
-          if (params.turn.status === "failed") checkQuota(params.turn);
+          if (params.turn.status === "failed") checkFailure(params.turn, params.turn.id);
           if (params.turn.status !== "completed")
             throw this.requestError(
               String(params.turn.error?.message ?? `Codex turn ${params.turn.status}`),

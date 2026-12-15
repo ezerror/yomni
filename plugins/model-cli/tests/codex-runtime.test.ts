@@ -337,6 +337,172 @@ it.each(["error","turn/completed"])("reports typed Codex quota on %s without log
   expect(save).toHaveBeenLastCalledWith(request.sessionId,expect.objectContaining({pending:true,pendingTurnId:"turn-1"}));
 });
 
+const failureCases = [
+  ["rateLimitExceeded", undefined, "throttle", "UNAVAILABLE"],
+  ["responseTooManyFailedAttempts", 429, "throttle", "UNAVAILABLE"],
+  ["serverOverloaded", undefined, "overload", "UNAVAILABLE"],
+  ["policyCapacityUnavailable", undefined, "overload", "UNAVAILABLE"],
+  ["flexUnavailable", undefined, "overload", "UNAVAILABLE"],
+  ["modelNotFound", undefined, "model", "MODEL"],
+  ["unauthorized", undefined, "auth", "AUTH"],
+  ["httpConnectionFailed", 401, "auth", "AUTH"],
+  ["responseStreamDisconnected", 401, "auth", "AUTH"],
+  ["responseStreamConnectionFailed", 401, "auth", "AUTH"],
+  ["responseTooManyFailedAttempts", 401, "auth", "AUTH"],
+] as const;
+for (const method of ["error", "turn/completed"]) {
+  it.each(failureCases)(
+    "classifies Codex %s %s on " +
+      method +
+      " without exposing the original detail",
+    async (variant, status, operation, code) => {
+      const rpc = new FixtureRpc();
+      rpc.mode = "wait";
+      const diagnostic = vi.fn();
+      const save = vi.fn(async () => {});
+      const runtime = new CodexRuntime(
+        {
+          connect: async () => rpc,
+          load: async () => undefined,
+          save,
+          diagnostic,
+          approve: async () => false,
+        },
+        selection,
+      );
+      const result = expect(collect(runtime)).rejects.toThrow(
+        new RegExp("^MODEL_CONNECTION_" + code + "$"),
+      );
+      await vi.waitFor(() =>
+        expect(rpc.calls.at(-1)?.method).toBe("turn/start"),
+      );
+      const ids = { threadId: "thread-1", turnId: "turn-1" };
+      const error = {
+        codexErrorInfo: status
+          ? { [variant]: { httpStatusCode: status } }
+          : variant,
+        message: "private service message",
+      };
+      rpc.emit({
+        method: "account/rateLimits/updated",
+        params: {
+          rateLimits: { limitId: "codex", secondary: { usedPercent: 100 } },
+        },
+      });
+      rpc.emit({
+        method,
+        params: {
+          ...ids,
+          ...(method === "error"
+            ? { error, willRetry: false }
+            : { turn: { id: "turn-1", status: "failed", error } }),
+        },
+      });
+      await result;
+      expect(diagnostic).toHaveBeenCalledOnce();
+      expect(diagnostic).toHaveBeenCalledWith(
+        {
+          level: "error",
+          operation: "cli.codex." + operation,
+          code: "MODEL_CONNECTION_" + code,
+          ...(status ? { status } : {}),
+        },
+        request.sessionId,
+      );
+      expect(save).toHaveBeenLastCalledWith(
+        request.sessionId,
+        expect.objectContaining({ pending: true, pendingTurnId: "turn-1" }),
+      );
+      expect(rpc.calls.filter((c) => c.method === "turn/start")).toHaveLength(
+        1,
+      );
+    },
+  );
+}
+
+it.each([
+  "same",
+  "details",
+  "foreign",
+  "different",
+  "explicit",
+  "untyped",
+  "non-http",
+  "non-429",
+  "missing-turn",
+] as const)(
+  "matches typed retry evidence to its own final Codex failure (%s)",
+  async (mode) => {
+    const rpc = new FixtureRpc();
+    rpc.mode = "wait";
+    const diagnostic = vi.fn();
+    const runtime = new CodexRuntime(
+      {
+        connect: async () => rpc,
+        load: async () => undefined,
+        save: async () => {},
+        diagnostic,
+        approve: async () => false,
+      },
+      selection,
+    );
+    const matched = mode === "same" || mode === "details";
+    const explicit = mode === "explicit";
+    const result = expect(collect(runtime)).rejects.toThrow(
+      matched
+        ? /^MODEL_CONNECTION_UNAVAILABLE$/
+        : explicit
+          ? /^MODEL_CONNECTION_MODEL$/
+          : /private/,
+    );
+    await vi.waitFor(() => expect(rpc.calls.at(-1)?.method).toBe("turn/start"));
+    const ids = { threadId: "thread-1", turnId: "turn-1" };
+    const retry = {
+      codexErrorInfo: "rateLimitExceeded",
+      message: "private",
+      ...(mode === "details" ? { additionalDetails: "same detail" } : {}),
+    };
+    rpc.emit({
+      method: "error",
+      params: {
+        ...ids,
+        turnId:
+          mode === "foreign"
+            ? "another"
+            : mode === "missing-turn"
+              ? undefined
+              : ids.turnId,
+        error: retry,
+        willRetry: true,
+      },
+    });
+    const info =
+      mode === "explicit"
+        ? "modelNotFound"
+        : mode === "untyped"
+          ? undefined
+          : mode === "non-http"
+            ? { other: { httpStatusCode: 401 } }
+            : mode === "non-429"
+              ? { responseTooManyFailedAttempts: { httpStatusCode: 503 } }
+              : "other";
+    const error = {
+      codexErrorInfo: info,
+      message: ["different", "details", "non-http"].includes(mode)
+        ? "new private"
+        : "private",
+      ...(mode === "details" ? { additionalDetails: "same detail" } : {}),
+    };
+    rpc.emit({
+      method: "turn/completed",
+      params: { ...ids, turn: { id: ids.turnId, status: "failed", error } },
+    });
+    await result;
+    expect(diagnostic).toHaveBeenCalledTimes(matched || explicit ? 1 : 0);
+    expect(JSON.stringify(diagnostic.mock.calls)).not.toContain("private");
+  },
+);
+
 it("does not fail a recovered retry or attach its quota to another turn",async()=>{
   const rpc=new FixtureRpc();
   rpc.mode="wait";

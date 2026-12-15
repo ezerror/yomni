@@ -15,7 +15,8 @@ import { codexTerminalTokenEnv, startCodexTerminalServer } from "./adapters/code
 import type { ConnectionService } from "./connection-service";
 import type { CodexThreadLease } from "./codex-thread-ownership";
 import { applyCodexTerminalModel, codexTerminalModelOptions } from "./codex-terminal-model";
-import { codexTurnMessages, readCodexHistory, repairCodexHistory, type CodexHistoryTurn } from "./protocols/codex-history-items";
+import { codexTurnMessages, readCodexTranscript, repairCodexHistory, type CodexHistoryTurn } from "./protocols/codex-history-items";
+import { CodexTurnIdentity, uniqueCodexTurns } from "./protocols/codex-turn-identity";
 import { withoutCodexPermissionOverrides } from "./adapters/codex-permissions";
 
 type Thread = { id: string; path?: string; status: { type: string } };
@@ -167,6 +168,8 @@ export async function prepareCodexTerminalHandoff(
         return;
       }
       const turns: CodexHistoryTurn[] = [];
+      const seenTurns = new Set<string>();
+      const cursors = new Set<string>();
       let cursor: string | undefined;
       let seenCheckpoint = !binding?.lastTurnId;
       do {
@@ -176,26 +179,40 @@ export async function prepareCodexTerminalHandoff(
         for (const turn of page.data) {
           if (turn.id === binding?.lastTurnId) { seenCheckpoint = true; break; }
           if (turn.status === "inProgress") throw new CodexTerminalBusyError();
+          if (seenTurns.has(turn.id)) continue;
+          seenTurns.add(turn.id);
           turns.push(turn);
         }
         cursor = page.nextCursor;
+        if (cursor && !(seenCheckpoint && binding?.lastTurnId)) {
+          if (cursors.has(cursor)) throw new Error("The Codex conversation history is incomplete.");
+          cursors.add(cursor);
+        }
       } while (cursor && !(seenCheckpoint && binding?.lastTurnId));
       if (!seenCheckpoint) throw new Error("The Codex conversation history is incomplete.");
-      const history = current.path ? await readCodexHistory(current.path, threadId, lifetime) : new Map<string, ChatMessage[]>();
-      const transcript = turns.reverse().flatMap((turn) => codexTurnMessages(turn, history.get(turn.id)));
-      const checkpointMessage = transcript.filter((message) => !message.runInterruption).at(-1);
-      const messages = recordMessages(transcript);
+      const history = current.path ? (await readCodexTranscript(current.path, threadId, lifetime)).turns : new Map<string, ChatMessage[]>();
       const latest = await records.get({ id: sessionId }, scope);
       if (!latest || latest.projectId !== projectId || !await matchesRecordHistory(base, latest.messages))
         throw new Error("The Codex conversation changed while Terminal was open.");
+      // Match native tool evidence before assigning conversation-wide IDs.
+      // Only seed with the pre-handoff prefix: a retry after a binding write
+      // failure must reproduce the already committed suffix exactly.
+      const prior = restoreRecordMessages(latest.messages.slice(0, base.messageCount));
+      const incoming = turns.reverse().map(turn => ({
+        turn, rows: codexTurnMessages(turn, history.get(turn.id)),
+      }));
+      const repair = incoming.some(({ rows }) => rows.some(row => !row.runInterruption)) || !binding?.historyHash
+        ? repairCodexHistory(sessionId, prior, uniqueCodexTurns(history))
+        : undefined;
+      const ids = new CodexTurnIdentity(repair ?? prior);
+      const transcript = incoming.flatMap(({ turn, rows }) => ids.append(turn.id, rows));
+      const checkpointMessage = transcript.filter((message) => !message.runInterruption).at(-1);
+      const messages = recordMessages(transcript);
       const imported = new Set(messages.map(({ id }) => id));
       if (latest.messages.slice(base.messageCount).some(({ id }) => !imported.has(id)))
         throw new Error("The Codex conversation received other input while Terminal was open.");
       const saved = new Set(latest.messages.map(({ id }) => id));
       const appendMessages = messages.filter(({ id }) => !saved.has(id));
-      const repair = checkpointMessage || !binding?.historyHash
-        ? repairCodexHistory(sessionId, restoreRecordMessages(latest.messages.slice(0, base.messageCount)), history)
-        : undefined;
       if (repair) {
         const committed = await records.commit({ id: sessionId, expectedRevision: latest.revision,
           messages: [...recordMessages(repair), ...latest.messages.slice(base.messageCount), ...appendMessages],
