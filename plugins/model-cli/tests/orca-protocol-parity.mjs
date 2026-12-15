@@ -27,6 +27,11 @@ const local = canonical(fileURLToPath(new URL("../src/transport/acp/", import.me
 const protocol = name => canonical(fileURLToPath(new URL("../src/protocols/" + name + ".ts", import.meta.url)));
 const reference = [
   {
+    test: "src/main/acp/launch/acp-windows-install-directories.test.ts",
+    imports: ["./acp-windows-install-directories"],
+    target: canonical(fileURLToPath(new URL("../src/transport/vendor-install-dirs.ts", import.meta.url))),
+  },
+  {
     test: "src/main/claude/structured/journal/claude-usage-limits.test.ts",
     imports: ["./claude-usage-limits"],
     target: protocol("claude-usage-limits"),

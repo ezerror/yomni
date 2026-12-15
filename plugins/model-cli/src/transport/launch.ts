@@ -14,6 +14,7 @@ import { homedir } from "node:os";
 import { spawn } from "node:child_process";
 import { currentCliProcessScope } from "./process-scope";
 import { toolchainDirs } from "./toolchain-dirs";
+import { vendorInstallDirs } from "./vendor-install-dirs";
 
 function file(path: string) {
   try {
@@ -63,6 +64,7 @@ export function resolveLaunchCandidates(
 ) {
   const directories = [
     ...toolchainDirs(env),
+    ...vendorInstallDirs(executable, env),
     ...codexDesktopBins(executable, env),
   ];
   const extensions =
