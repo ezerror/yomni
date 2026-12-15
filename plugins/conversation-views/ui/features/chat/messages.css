@@ -87,15 +87,13 @@
     )
   );
   margin-inline: auto;
+  padding-inline: 0;
 }
 .standard-conversation {
   display: flex;
   flex: none;
   flex-direction: column;
   min-height: 100%;
-}
-.conversation-scroller .standard-conversation[data-transcript="cli"] {
-  padding-inline: 0;
 }
 .standard-conversation > .empty-state {
   flex: 1;
@@ -362,38 +360,6 @@
   border-radius: 2px;
   background: light-dark(#7e8a9c, var(--surface-hover));
   animation: blink 0.9s infinite;
-}
-.thinking-block {
-  margin-bottom: 16px;
-  color: light-dark(#657084, var(--text-secondary));
-}
-.thinking-toggle {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  border: 0;
-  background: transparent;
-  color: light-dark(#58647a, var(--text-secondary));
-  padding: 4px 0;
-  font-size: 12px;
-  cursor: pointer;
-}
-.thinking-meta {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  color: var(--text-muted);
-  font-size: var(--font-small, 12px);
-}
-.thinking-toggle .collapsed {
-  transform: rotate(-90deg);
-}
-.thinking-content {
-  padding-top: 6px;
-  line-height: 1.8;
-  font-size: 13px;
-  max-height: 320px;
-  overflow: auto;
 }
 .markdown > :first-child {
   margin-top: 0;
@@ -738,30 +704,6 @@
   font-weight: var(--yomni-code-weight, 430);
   line-height: var(--line-code, max(1.5em, 20px));
 }
-.thinking-toggle {
-  background: light-dark(
-    #f5f7fb,
-    color-mix(in srgb, #f5f7fb 12%, var(--surface))
-  );
-  border: 1px solid light-dark(#edf0f6, var(--border-strong));
-  border-radius: 7px;
-  padding: 6px 9px;
-  gap: 7px;
-  font-size: var(--font-small, 12px);
-  color: light-dark(#7f8ca3, var(--text-muted));
-}
-.thinking-toggle > svg:first-child {
-  color: light-dark(#737780, var(--text-secondary));
-}
-.thinking-content {
-  margin-top: 8px;
-  border-left: 2px solid light-dark(#e5e7eb, var(--border));
-  padding: 8px 14px;
-  background: transparent;
-  border-radius: 0 8px 8px 0;
-  color: light-dark(#545861, var(--text-secondary));
-  font-size: 13px;
-}
 .message-actions {
   opacity: 0;
   pointer-events: none;
@@ -837,9 +779,6 @@
 :root[data-theme="dark"] .run-statistics .statistics-items::before,
 :root[data-theme="dark"] .run-statistics .statistics-items::after {
   background: var(--border);
-}
-:root[data-theme="dark"] .thinking-content {
-  color: var(--text-secondary);
 }
 .message-attachment-images {
   display: flex;

@@ -12,6 +12,7 @@ await copyFile(
 );
 for (const file of [
   "workspace-motion.css",
+  "agent-tool-group.css",
   "studio.css",
   "studio-controls.css",
   "settings-atlas.css",

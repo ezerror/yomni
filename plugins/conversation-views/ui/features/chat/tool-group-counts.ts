@@ -24,7 +24,7 @@ export function toolGroupCounts(
   return counts;
 }
 
-export function cliToolGroupSummary(
+export function toolGroupSummary(
   entries: readonly GroupEntry[],
   label: (zh: string, en: string) => string,
   locale: string,

@@ -150,15 +150,6 @@ export function ChildConversationPanel({ sessionId }: { sessionId: string }) {
               conversation.run?.status === "cancelled"
             }
           />
-          {running &&
-            !stream.content &&
-            !stream.thinking &&
-            !stream.activityMessages?.length &&
-            !stream.toolCalls.length && (
-              <p className="waiting" role="status">
-                {zh ? "正在等待模型输出…" : "Waiting for model output…"}
-              </p>
-            )}
           {(stream.error || conversation.run?.error) && (
             <p role="alert">
               {zh

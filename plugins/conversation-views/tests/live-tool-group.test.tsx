@@ -14,7 +14,8 @@ vi.mock("react-i18next", () => ({
 }));
 vi.mock("@yomni/ui-runtime", () => ({
   usePluginUi: () => ({ toolsReady: true, tools: [] }),
-  ToolPresentationSlot: ({ fallback }: { fallback: ReactNode }) => fallback,
+  ToolPresentationSlot: ({ callId, fallback, open }: { callId: string; fallback: ReactNode; open: boolean }) =>
+    callId === "custom" || callId === "question" ? <span>plugin-{callId}:{String(open)}</span> : fallback,
 }));
 vi.mock("../ui/features/chat/ToolApprovalScope", () => ({
   usePendingToolCalls: () => new Set(["approval"]),
@@ -60,11 +61,11 @@ function render(ids: string[], pending: string[], props: Partial<ComponentProps<
 
 it("keeps the current action visible beside the latest calls without opening the running terminal", () => {
   const ids = ["first", "current", "a", "b", "c", "d"];
-  const live = render(ids, ["current"]);
+  const live = render(ids, ["current"], { groupOpen: true });
   expect(live.ids).toEqual(["current", "c", "d"]);
   expect(live.html).toContain("tools.group.showEarlier3");
   expect(live.html).toContain("current:closed");
-  expect(render(ids, [], { running: false }).ids).toEqual(ids);
+  expect(render(ids, [], { running: false, groupOpen: true }).ids).toEqual(ids);
 });
 
 it("keeps earlier approvals, questions, reader choices, and the current search hit in order", () => {
@@ -81,18 +82,18 @@ it("keeps earlier approvals, questions, reader choices, and the current search h
 
 it("shows a single group summary for settled CLI tools until details are opened", () => {
   const ids = ["a", "b", "c", "d"];
-  const result = render(ids, [], { compact: true, running: false });
+  const result = render(ids, [], { running: false });
   expect(result.html).toContain("Ran commands");
   expect(result.html).toContain('aria-expanded="false"');
   expect(result.ids).toEqual([]);
-  expect(render(ids, [], { compact: true, running: false, groupOpen: true }).ids).toEqual(ids);
+  expect(render(ids, [], { running: false, groupOpen: true }).ids).toEqual(ids);
 });
 
 it("keeps failed calls in CLI activity details without a failure tally on the summary", () => {
   const results = new Map<string, ChatMessage>([["command", {
     id: "result", role: "tool", toolCallId: "command", content: "", createdAt: "", outcome: "failed",
   }]]);
-  const settings = { compact: true, running: false, results };
+  const settings = { running: false, results };
   const collapsed = render(["command"], [], settings);
   expect(collapsed.html).toContain("Ran a command");
   expect(collapsed.html).not.toContain("yomni-agent-tool-failure-count");
@@ -106,20 +107,20 @@ it("uses normalized progress as the group heading without showing its tool call"
     } },
     { id: "command", name: "cli.commandExecution", input: {} },
   ];
-  const running = render(["progress", "command"], ["command"], { calls, compact: true, groupOpen: true });
+  const running = render(["progress", "command"], ["command"], { calls, groupOpen: true });
   expect(running.html).toContain("Checking workspace");
   expect(running.html).not.toContain("Checked workspace");
   expect(running.ids).toEqual(["command"]);
 
-  const betweenCalls = render(["progress", "command"], [], { calls, compact: true, currentActivity: true });
+  const betweenCalls = render(["progress", "command"], [], { calls, currentActivity: true });
   expect(betweenCalls.html).toContain("Checking workspace");
   expect(betweenCalls.html).not.toContain("Checked workspace");
-  expect(betweenCalls.html).toContain('data-cli-running="true"');
+  expect(betweenCalls.html).toContain('data-activity-running="true"');
 
-  const settled = render(["progress", "command"], [], { calls, compact: true, groupOpen: true, running: false });
+  const settled = render(["progress", "command"], [], { calls, groupOpen: true, running: false });
   expect(settled.html).toContain("Checked workspace");
   expect(settled.ids).toEqual(["command"]);
-  expect(settled.html).not.toContain("data-cli-running");
+  expect(settled.html).not.toContain("data-activity-running");
 });
 
 it("uses the readable MCP name while a CLI call is running", () => {
@@ -127,20 +128,16 @@ it("uses the readable MCP name while a CLI call is running", () => {
     id: "search", name: "cli.codegraph/codegraph_explore", title: "codegraph/codegraph_explore",
     executionOrigin: "external-mcp", input: {},
   };
-  const active = render([call.id], [call.id], { calls: [call], compact: true });
+  const active = render([call.id], [call.id], { calls: [call] });
   expect(active.html).toContain("Codegraph explore");
   expect(active.html).not.toContain("codegraph/codegraph_explore");
 });
 
-it("keeps CLI approvals, questions and the search target reachable inside the group", () => {
-  const ids = ["old", "approval", "question", "reading", "match", "a", "b", "c"];
-  const result = render(ids, ["approval", "question"], {
-    compact: true,
-    revealTool: { toolCallId: "match" },
-  });
-  expect(result.html).toContain("cli-tool-list");
-  expect(result.html).not.toContain("<summary");
-  expect(result.ids).toEqual(ids.slice(1));
-  expect(result.html).toContain("reading:open");
-  expect(result.html).toContain("match:open");
+it("renders plugin results and opens interactive contributions inside a collapsed group", () => {
+  const calls = [{ id: "custom", name: "custom_tool", input: {} }, { id: "question", name: "ask", input: {} }];
+  const result = render(["custom", "question"], ["question"], { calls, groupOpen: false });
+  expect(result.html).toContain("yomni-agent-tool-list");
+  expect(result.html).toContain("plugin-question:true");
+  expect(result.html).toContain("plugin-custom:false");
+  expect(result.html).toContain('aria-disabled="true"');
 });

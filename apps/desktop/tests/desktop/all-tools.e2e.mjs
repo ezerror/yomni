@@ -750,7 +750,7 @@ async function validateCards(row, history) {
       (await toggle.getAttribute("aria-expanded")) !== "true"
     )
       await toggle.click();
-  for (const toggle of await page.locator(".tool-timeline > summary").all())
+  for (const toggle of await page.locator(".yomni-agent-tool-group-toggle").all())
     if (
       (await toggle.isVisible()) &&
       (await toggle.getAttribute("aria-expanded")) !== "true"

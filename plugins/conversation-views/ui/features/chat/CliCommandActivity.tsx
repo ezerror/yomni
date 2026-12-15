@@ -37,7 +37,7 @@ export function CliCommandActivity({
       >
         <Terminal size={14} aria-hidden="true" />
         {state === "failed" && <span className="cli-command-status">{label}</span>}
-        <span className="cli-command-preview" dir="auto" data-cli-running={state === "running" || undefined}>{preview}</span>
+        <span className="cli-command-preview" dir="auto" data-activity-running={state === "running" || undefined}>{preview}</span>
         <ChevronRight size={12} className="cli-command-chevron" aria-hidden="true" />
       </button>
       <AgentDisclosure open={open} id={id} className="yomni-tool-execution-detail">

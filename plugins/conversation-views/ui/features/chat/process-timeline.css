@@ -1,10 +1,3 @@
-.process-timeline {
-  margin: 8px 0 18px;
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px 14px;
-}
 .process-trace-filter.yomni-button {
   min-height: 24px;
   padding: 2px 6px;
@@ -14,69 +7,6 @@
 .process-trace-filter.yomni-button[aria-pressed="true"] {
   background: var(--yomni-soft);
   color: var(--yomni-ink);
-}
-.process-toggle {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  border: 0;
-  background: none;
-  padding: 5px 0;
-  color: var(--text-secondary);
-  font-size: 12px;
-  cursor: pointer;
-}
-.process-toggle small {
-  font-size: var(--font-small, 12px);
-  color: var(--text-muted);
-}
-.process-toggle .expanded {
-  transform: rotate(90deg);
-}
-.process-timeline > .run-statistics {
-  margin: 0;
-  font-size: var(--font-small, 12px);
-}
-.process-steps {
-  width: 100%;
-  border-top: 1px solid var(--border);
-  padding: 14px 0 4px;
-}
-.process-step .message-row.assistant {
-  margin: 0 0 4px;
-  padding: 0;
-}
-.process-step .tool-timeline {
-  margin: 4px 0;
-}
-.process-step .tool-timeline > summary {
-  display: none;
-}
-.process-step .tool-timeline-list {
-  border: 0;
-  padding-left: 0;
-}
-.process-step .thinking-toggle {
-  border: 0;
-  background: transparent;
-  padding: 5px 0;
-  font-size: 13px;
-  color: light-dark(#626974, var(--text-secondary));
-}
-.process-step .thinking-content {
-  background: transparent;
-  border: 0;
-  padding: 4px 0 6px;
-  margin: 0;
-  color: var(--text-secondary);
-}
-.process-step .message-content {
-  font-size: var(--font-body, 14px);
-  line-height: 1.7;
-  color: var(--text);
-}
-.process-step .message-content p {
-  margin: 0;
 }
 .conversation-turn {
   width: 100%;
@@ -100,122 +30,6 @@
   color: var(--yomni-muted);
   font-size: 12px;
 }
-.process-step .tool-node-detail {
-  animation: none;
-}
-
-.process-compaction {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 0;
-  color: var(--text-secondary);
-  font-size: 12px;
-}
-.process-compaction.running {
-  color: var(--accent);
-}
-.process-compaction small {
-  color: var(--text-muted);
-  font-size: var(--font-small, 12px);
-}
-
-.process-tool-group {
-  margin: 0;
-}
-.process-group-toggle {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 5px 0;
-  border: 0;
-  background: transparent;
-  color: var(--text-secondary);
-  font-size: 13px;
-  cursor: pointer;
-}
-.process-group-toggle:hover {
-  color: var(--text);
-}
-.process-group-toggle small {
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-}
-.process-group-toggle .expanded {
-  transform: rotate(90deg);
-}
-.process-group-body {
-  max-height: 420px;
-  overflow: auto;
-  padding: 4px 10px 4px 0;
-  scrollbar-gutter: stable;
-}
-.process-group-body .message-actions {
-  display: none;
-}
-.process-group-body .tool-timeline {
-  margin: 0;
-}
-
-.process-reasoning-records {
-  margin-top: 8px;
-  color: var(--text-secondary);
-}
-.process-reasoning-records > summary {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  cursor: pointer;
-  font-size: var(--font-small);
-  padding: 5px 0;
-}
-.process-reasoning-records > summary:hover {
-  color: var(--text);
-}
-
-.process-step {
-  margin: 0;
-  padding: 0;
-}
-.process-steps {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-.process-step .message-row {
-  margin: 0;
-  padding: 0;
-}
-.process-tool-group > .message-row {
-  margin-top: 14px;
-}
-
-.process-timeline {
-  --process-font-size: 14px;
-}
-.process-toggle,
-.process-toggle small,
-.process-group-toggle,
-.process-group-toggle small,
-.process-step .thinking-toggle,
-.process-step .thinking-meta,
-.process-step .message-content,
-.process-step .thinking-content {
-  font-size: var(--process-font-size);
-  line-height: 1.65;
-  font-weight: 400;
-}
-.process-step .message-content p {
-  margin: 0;
-}
-.process-steps {
-  gap: 12px;
-}
-.process-step .message-row.assistant,
-.process-tool-group {
-  margin: 0;
-  padding: 0;
-}
 .process-interruption {
   margin: 8px 0 16px;
   color: var(--yomni-muted);
@@ -223,36 +37,14 @@
   line-height: 1.5;
 }
 
-.process-step .thinking-block {
-  margin: 0;
-}
-.process-step .thinking-toggle,
-.process-group-toggle,
-.process-toggle {
-  padding-top: 0;
-  padding-bottom: 0;
-  min-height: 24px;
-}
-
-.process-compaction,
-.process-compaction small {
-  font-size: var(--process-font-size);
-  line-height: 1.65;
-  font-weight: 400;
-}
 .process-compaction {
-  padding: 0;
-  min-height: 24px;
+  display: flex;
+  align-items: center;
   gap: 8px;
-}
-.process-compaction.running {
+  min-height: 24px;
   color: var(--text-secondary);
-}
-.process-turn .yomni-agent-activity-toggle {
-  padding-bottom: 5px;
-}
-.process-turn .yomni-agent-activity-heading {
-  border-bottom: 1px solid var(--yomni-line);
+  font-size: var(--process-font-size, 14px);
+  line-height: 1.65;
 }
 .process-turn .yomni-agent-activity-body {
   margin-top: 0;
@@ -268,40 +60,27 @@
 .process-turn .yomni-agent-activity .message-content p:last-child {
   margin-bottom: 0;
 }
-.process-turn .yomni-agent-activity .tool-timeline {
-  margin: 0;
-}
-.process-turn .yomni-agent-activity .tool-timeline > summary {
-  padding: 4px 0;
-}
-.process-turn .yomni-agent-activity .tool-timeline-list {
-  margin: 4px 0 0 8px;
-  padding: 0 0 0 16px;
-  border-left: 1px solid var(--yomni-line);
-  gap: 4px;
-}
-
 .conversation-agent-identity {
   margin: 2px 0 14px;
 }
 
-.conversation-turn[data-transcript="cli"] .message-row.user[data-variant="bubble"] .message-content {
+.conversation-turn .message-row.user[data-variant="bubble"] .message-content {
   background: var(--yomni-soft);
 }
 
-.conversation-turn[data-transcript="cli"] .message-row.user {
+.conversation-turn .message-row.user {
   margin-bottom: 8px;
 }
 
-.process-turn[data-compact] .yomni-agent-activity[data-variant="standard"] {
+.process-turn .yomni-agent-activity[data-variant="standard"] {
   margin: 8px 0 16px;
 }
 
-.process-turn[data-compact] .yomni-agent-activity-heading {
+.process-turn .yomni-agent-activity-heading {
   border-bottom: 0;
 }
 
-.process-turn[data-compact] .yomni-agent-activity-toggle {
+.process-turn .yomni-agent-activity-toggle {
   width: fit-content;
   max-width: 100%;
   min-height: 21px;
@@ -309,257 +88,145 @@
   padding-block: 0;
 }
 
-.process-turn[data-compact] .yomni-agent-activity-toggle[aria-expanded="true"] .yomni-agent-activity-summary {
+.process-turn .yomni-agent-activity-toggle[aria-expanded="true"] .yomni-agent-activity-summary {
   display: none;
 }
 
-.cli-elapsed-activity .yomni-agent-activity-toggle > svg:first-child {
+.process-elapsed-activity .yomni-agent-activity-toggle > svg:first-child {
   display: none;
 }
 
-.process-turn[data-compact] .yomni-agent-activity[data-variant="standard"] .yomni-agent-activity-items {
+.process-turn .yomni-agent-activity[data-variant="standard"] .yomni-agent-activity-items {
   gap: 16px;
 }
 
-.process-turn[data-compact] .yomni-agent-activity[data-variant="standard"] .yomni-agent-activity-body {
+.process-turn .yomni-agent-activity[data-variant="standard"] .yomni-agent-activity-body {
   padding-block-start: 16px;
 }
 
-.process-turn[data-compact] .cli-tool-group-toggle.yomni-button.yomni-control-button[type] {
-  --button-ink: var(--yomni-muted);
-  --button-hover: transparent;
-  display: inline-flex;
-  justify-content: flex-start;
-  max-width: 100%;
-  gap: 8px;
-  padding: 0 2px;
-  font-size: var(--yomni-ui-size, 14px);
-  font-weight: inherit;
-  line-height: 1.5;
-  text-align: start;
-}
-
-.process-turn[data-compact] .cli-tool-group-toggle.yomni-button.yomni-control-button[type]:is(:hover, :focus-visible) {
-  --button-ink: var(--yomni-ink);
-}
-
-@media (pointer: fine) {
-  .process-turn[data-compact] .cli-tool-group-toggle.yomni-button.yomni-control-button[type] {
-    --button-height: calc(var(--yomni-ui-size, 14px) * 1.5);
-  }
-}
-
-.process-turn[data-compact] :is(.yomni-agent-activity-toggle, .cli-tool-group-toggle.yomni-button, .cli-tool-list .yomni-tool-execution-summary):is(:hover, :focus-visible, [aria-expanded="true"]) {
+.process-turn :is(.yomni-agent-activity-toggle, .yomni-agent-tool-group-toggle.yomni-button, .yomni-agent-tool-list .yomni-tool-execution-summary):is(:hover, :focus-visible, [aria-expanded="true"]) {
   background: transparent;
 }
 
-.process-turn[data-compact] .yomni-agent-activity-toggle:is(:hover, :focus-visible) {
+.process-turn .yomni-agent-activity-toggle:is(:hover, :focus-visible) {
   color: var(--yomni-ink);
 }
 
-.cli-tool-group-toggle > svg {
-  flex: none;
-}
-
-.cli-tool-group-note {
-  color: var(--yomni-muted);
-  font-size: var(--yomni-ui-size, 14px);
-  line-height: 1.5;
-}
-
-.cli-startup-status {
+.process-startup-status {
   margin: 8px 0 16px;
   color: var(--yomni-muted);
   font-size: var(--yomni-ui-size, 14px);
   line-height: 1.5;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  :where(.yomni-scope:not([data-motion="reduced"])) [data-cli-running="true"] {
-    background: linear-gradient(110deg, currentColor 38%, var(--yomni-ink) 50%, currentColor 62%) 100% 0 / 230% 100%;
-    background-clip: text;
-    -webkit-text-fill-color: transparent;
-    animation: cli-running-sweep calc(1.8s * var(--yomni-motion-time-scale, 1)) linear infinite;
-  }
-}
-
-@keyframes cli-running-sweep {
-  to { background-position-x: 0; }
-}
-
-.cli-activity-groups {
+.process-activity-groups {
   display: flex;
   flex-direction: column;
   gap: 16px;
 }
 
-.cli-viewed-images {
+.process-viewed-images {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
   gap: 6px;
 }
 
-.cli-viewed-images > div {
+.process-viewed-images > div {
   min-width: 0;
   max-width: min(320px, 100%);
 }
 
-.cli-viewed-images .message-inline-image img {
+.process-viewed-images .message-inline-image img {
   max-height: 80px;
 }
 
-.cli-tool-group-label {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.cli-tool-group-chevron {
-  transition: transform 160ms ease;
-}
-
-.cli-tool-group-toggle[aria-expanded="true"] .cli-tool-group-chevron {
-  transform: rotate(90deg);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .cli-tool-group-chevron { transition: none; }
-}
-
-.process-turn[data-compact] .yomni-agent-activity .cli-tool-list {
-  --yomni-tool-summary-inset: 0px;
-  --cli-tool-row-height: calc(var(--yomni-ui-size, 14px) * 1.5);
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  row-gap: 12px;
-  margin: 12px 0 0;
-  margin-inline-start: 8px;
-  border: 0;
-  border-inline-start: 1px solid var(--yomni-line);
-  padding: 0;
-  padding-inline-start: 15px;
-}
-
-.cli-tool-list .yomni-tool-execution[data-variant="standard"] .yomni-tool-execution-summary {
-  flex: 0 1 auto;
-  min-height: var(--cli-tool-row-height);
-  padding-block: 0;
-  font-size: var(--yomni-ui-size, 14px);
-  line-height: 1.5;
-}
-
-.cli-tool-list .yomni-tool-execution[data-variant="standard"] .yomni-tool-execution-summary:is(:hover, :focus-visible) :is(.yomni-tool-execution-badge, .yomni-tool-execution-target) {
-  color: var(--yomni-ink);
-}
-
-.cli-tool-list .yomni-tool-execution[data-variant="standard"] .yomni-tool-execution-indicator {
-  top: calc(var(--cli-tool-row-height) / 2);
-}
-
-.cli-tool-list .yomni-tool-execution[data-variant="standard"] .yomni-tool-execution-badge,
-.cli-tool-list .yomni-tool-execution[data-variant="standard"] .yomni-tool-execution-metric {
-  background: transparent;
-  padding: 0;
-}
-
-.cli-tool-list .yomni-tool-execution[data-variant="standard"] .yomni-tool-execution-badge svg {
-  width: 14px;
-  height: 14px;
-}
-
-.cli-tool-list .yomni-tool-execution[data-variant="standard"][data-kind="terminal"]:not([data-state="failed"])
+.yomni-agent-tool-list .yomni-tool-execution[data-variant="standard"][data-kind="terminal"]:not([data-state="failed"])
   .yomni-tool-execution-summary:has(.yomni-tool-execution-target) .yomni-tool-execution-badge {
   /* The adjacent command identifies the row visually. Preserve the action in its accessible name. */
   font-size: 0;
   gap: 0;
 }
 
-.cli-tool-list .yomni-tool-execution[data-variant="standard"][data-kind="terminal"]
+.yomni-agent-tool-list .yomni-tool-execution[data-variant="standard"][data-kind="terminal"]
   .yomni-tool-execution-summary[aria-expanded="false"]:not(:hover, :focus-visible) .yomni-tool-execution-target {
   color: var(--yomni-muted);
 }
 
-.cli-tool-list .yomni-tool-execution[data-variant="standard"][data-kind="terminal"] .yomni-agent-console {
+.yomni-agent-tool-list .yomni-tool-execution[data-variant="standard"][data-kind="terminal"] .yomni-agent-console {
   border-radius: 6px;
   padding: 4px 6px;
   background: var(--yomni-soft);
 }
 
-.cli-tool-list .yomni-tool-execution[data-variant="standard"][data-kind="terminal"]
+.yomni-agent-tool-list .yomni-tool-execution[data-variant="standard"][data-kind="terminal"]
   .yomni-agent-console pre:not(.yomni-agent-console-command) {
   max-height: 220px;
 }
 
-.cli-tool-list .cli-command-exit-reported .yomni-tool-execution-error,
-.cli-tool-list .cli-command-exit-reported .yomni-tool-execution-metric {
+.yomni-agent-tool-list .cli-command-exit-reported .yomni-tool-execution-error,
+.yomni-agent-tool-list .cli-command-exit-reported .yomni-tool-execution-metric {
   display: none;
 }
 
-.cli-tool-list .cli-command-exit-reported .yomni-agent-console > small[role="status"] {
+.yomni-agent-tool-list .cli-command-exit-reported .yomni-agent-console > small[role="status"] {
   padding-inline: 8px;
   color: var(--yomni-muted);
   text-align: end;
 }
 
 @media (hover: hover) {
-  .cli-tool-list .yomni-tool-execution[data-variant="standard"]:not(:hover, :focus-within)
+  .yomni-agent-tool-list .yomni-tool-execution[data-variant="standard"]:not(:hover, :focus-within)
     .yomni-tool-execution-raw:not([open]) > summary {
     opacity: 0;
     pointer-events: none;
   }
 }
 
-.cli-tool-list .yomni-tool-execution[data-variant="standard"][data-kind="terminal"][data-state="done"]
+.yomni-agent-tool-list .yomni-tool-execution[data-variant="standard"][data-kind="terminal"][data-state="done"]
   .yomni-tool-execution-summary[aria-expanded="false"] .yomni-tool-execution-metric {
   display: none;
 }
 
-.cli-tool-list .yomni-tool-execution[data-variant="standard"]:is([data-state="done"], [data-state="running"]) .yomni-tool-execution-indicator {
+.yomni-agent-tool-list .yomni-tool-execution[data-variant="standard"]:is([data-state="done"], [data-state="running"]) .yomni-tool-execution-indicator {
   opacity: 0;
   pointer-events: none;
 }
 
-.cli-tool-list .yomni-tool-execution[data-variant="standard"][data-state="failed"] {
+.yomni-agent-tool-list .yomni-tool-execution[data-variant="standard"][data-state="failed"] {
   --yomni-node-status: var(--yomni-muted);
 }
 
-.cli-tool-list .yomni-tool-execution[data-variant="standard"] .yomni-tool-execution-metric[data-state="failed"] {
+.yomni-agent-tool-list .yomni-tool-execution[data-variant="standard"] .yomni-tool-execution-metric[data-state="failed"] {
   color: var(--yomni-muted);
 }
 
-.process-turn[data-compact] .cli-tool-list .tool-failure {
-  border-color: var(--yomni-line);
-  background: var(--yomni-soft);
-  color: var(--yomni-ink);
-}
 
-.cli-tool-list .yomni-tool-execution-error {
+.yomni-agent-tool-list .yomni-tool-execution-error {
   color: var(--yomni-muted);
 }
 
-.cli-tool-list .yomni-tool-execution-divider {
+.yomni-agent-tool-list .yomni-tool-execution-divider {
   display: none;
 }
 
-.cli-tool-list .yomni-tool-execution[data-variant="standard"]:not([data-state="done"], [data-state="running"]) {
+.yomni-agent-tool-list .yomni-tool-execution[data-variant="standard"]:not([data-state="done"], [data-state="running"]) {
   --yomni-tool-indicator-left: 2px;
   --yomni-tool-summary-inset: 20px;
 }
 
-.cli-tool-list .yomni-tool-execution[data-variant="standard"] :is(.yomni-tool-execution-badge, .yomni-tool-execution-target) {
+.yomni-agent-tool-list .yomni-tool-execution[data-variant="standard"] :is(.yomni-tool-execution-badge, .yomni-tool-execution-target) {
   font: inherit;
 }
 
-.cli-tool-list .yomni-tool-execution[data-variant="standard"] .yomni-tool-execution-metric {
+.yomni-agent-tool-list .yomni-tool-execution[data-variant="standard"] .yomni-tool-execution-metric {
   font-size: 0.875em;
 }
 
 .cli-command-activity .cli-command-toggle {
   width: fit-content;
   max-width: 100%;
-  min-height: var(--cli-tool-row-height, 21px);
+  min-height: var(--activity-tool-row-height, 21px);
   padding: 0;
   gap: 8px;
   color: var(--yomni-muted);

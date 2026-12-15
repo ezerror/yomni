@@ -576,7 +576,7 @@ try {
     exact: true,
   });
   if (!(await directoryLink.isVisible())) {
-    const group = page.locator(".tool-timeline > summary").first();
+    const group = page.locator(".yomni-agent-tool-group-toggle").first();
     if (await group.isVisible()) await group.click();
     if (!(await directoryLink.isVisible()))
       await page.locator(".yomni-tool-execution-summary").first().click();

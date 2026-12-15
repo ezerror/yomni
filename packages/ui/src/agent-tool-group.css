@@ -1,0 +1,107 @@
+.yomni-agent-tool-group-toggle.yomni-button.yomni-control-button[type] {
+  --button-ink: var(--yomni-muted);
+  --button-hover: transparent;
+  display: inline-flex;
+  justify-content: flex-start;
+  max-width: 100%;
+  gap: 8px;
+  padding: 0 2px;
+  font-size: var(--yomni-ui-size, 14px);
+  font-weight: inherit;
+  line-height: 1.5;
+  text-align: start;
+}
+
+.yomni-agent-tool-group-toggle.yomni-button.yomni-control-button[type]:is(:hover, :focus-visible) {
+  --button-ink: var(--yomni-ink);
+}
+
+@media (pointer: fine) {
+  .yomni-agent-tool-group-toggle.yomni-button.yomni-control-button[type] {
+    --button-height: calc(var(--yomni-ui-size, 14px) * 1.5);
+  }
+}
+
+.yomni-agent-tool-group-toggle > svg {
+  flex: none;
+}
+
+.yomni-agent-tool-group-note {
+  color: var(--yomni-muted);
+  font-size: var(--yomni-ui-size, 14px);
+  line-height: 1.5;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :where(.yomni-scope:not([data-motion="reduced"])) [data-activity-running="true"] {
+    background: linear-gradient(110deg, currentColor 38%, var(--yomni-ink) 50%, currentColor 62%) 100% 0 / 230% 100%;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    animation: yomni-activity-sweep calc(1.8s * var(--yomni-motion-time-scale, 1)) linear infinite;
+  }
+}
+
+@keyframes yomni-activity-sweep {
+  to { background-position-x: 0; }
+}
+
+.yomni-agent-tool-group-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.yomni-agent-tool-group-chevron {
+  transition: transform calc(160ms * var(--yomni-motion-time-scale, 1)) ease;
+}
+
+.yomni-agent-tool-group-toggle[aria-expanded="true"] .yomni-agent-tool-group-chevron {
+  transform: rotate(90deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .yomni-agent-tool-group-chevron { transition: none; }
+}
+
+.yomni-agent-tool-list {
+  --yomni-tool-indicator-left: -23px;
+  --yomni-tool-summary-inset: 0px;
+  --activity-tool-row-height: calc(var(--yomni-ui-size, 14px) * 1.5);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: 12px;
+  margin: 12px 0 0;
+  margin-inline-start: 8px;
+  border: 0;
+  border-inline-start: 1px solid var(--yomni-line);
+  padding: 0;
+  padding-inline-start: 15px;
+}
+
+.yomni-agent-tool-list .yomni-tool-execution[data-variant="standard"] .yomni-tool-execution-summary {
+  flex: 0 1 auto;
+  min-height: var(--activity-tool-row-height);
+  padding-block: 0;
+  font-size: var(--yomni-ui-size, 14px);
+  line-height: 1.5;
+}
+
+.yomni-agent-tool-list .yomni-tool-execution[data-variant="standard"] .yomni-tool-execution-summary:is(:hover, :focus-visible) :is(.yomni-tool-execution-badge, .yomni-tool-execution-target) {
+  color: var(--yomni-ink);
+}
+
+.yomni-agent-tool-list .yomni-tool-execution[data-variant="standard"] .yomni-tool-execution-indicator {
+  top: calc(var(--activity-tool-row-height) / 2);
+}
+
+.yomni-agent-tool-list .yomni-tool-execution[data-variant="standard"] .yomni-tool-execution-badge,
+.yomni-agent-tool-list .yomni-tool-execution[data-variant="standard"] .yomni-tool-execution-metric {
+  background: transparent;
+  padding: 0;
+}
+
+.yomni-agent-tool-list .yomni-tool-execution[data-variant="standard"] .yomni-tool-execution-badge svg {
+  width: 14px;
+  height: 14px;
+}

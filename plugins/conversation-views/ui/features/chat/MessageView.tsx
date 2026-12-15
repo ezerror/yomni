@@ -125,11 +125,10 @@ export const MessageView = memo(function MessageView({
   intermediate = false,
   showOutcome = true,
   sourceTarget = false,
-  cliReasoningId,
+  reasoningId,
   reasoningOpen,
   reasoningMatch,
   summaryMetrics,
-  showReasoningMetrics = true,
   onQuote,
   bookmarks,
   deletion,
@@ -143,11 +142,10 @@ export const MessageView = memo(function MessageView({
   readonly intermediate?: boolean;
   readonly showOutcome?: boolean;
   readonly sourceTarget?: boolean;
-  readonly cliReasoningId?: string | undefined;
+  readonly reasoningId?: string | undefined;
   readonly reasoningOpen?: boolean | undefined;
   readonly reasoningMatch?: ConversationFindMatch | undefined;
   readonly summaryMetrics?: ChatMessage["metrics"];
-  readonly showReasoningMetrics?: boolean;
   readonly bookmarks?: MessageBookmarks | undefined;
   readonly deletion?: MessageDeletionContext | undefined;
   readonly onQuote?:
@@ -164,7 +162,7 @@ export const MessageView = memo(function MessageView({
   const thinkingActive = live && !message.content;
   const thinkingDuration = message.reasoning?.durationMs ??
     (message.activityOrder === undefined ? message.metrics?.thinkingDurationMs : undefined);
-  const cliReasoningTitle = thinkingActive ? label("思考中", "Thinking")
+  const reasoningTitle = thinkingActive ? label("思考中", "Thinking")
     : thinkingDuration === undefined || thinkingDuration <= 0 ? label("思考完毕", "Thought")
     : thinkingDuration < 1000 ? label("思考用时不到 1 秒", "Thought for less than 1s")
     : label(`思考用时 ${Math.floor(thinkingDuration / 1000)} 秒`, `Thought for ${Math.floor(thinkingDuration / 1000)}s`);
@@ -172,8 +170,8 @@ export const MessageView = memo(function MessageView({
   const link = useContext(MessageLinkContext)?.(message.id);
   const { collapse, tools: showTools } = useInputPreferences();
   const [reasoningExpanded, setReasoningExpanded] = useState<boolean>();
-  const savedReasoningOpen = cliReasoningId ? disclosures?.get("reasoning", message.id) ??
-    disclosures?.get("reasoning", cliReasoningId) : undefined;
+  const savedReasoningOpen = reasoningId ? disclosures?.get("reasoning", message.id) ??
+    disclosures?.get("reasoning", reasoningId) : undefined;
   const [copyError, setCopyError] = useState(false);
   const [editing, setEditing] = useState(false);
   const [editText, setEditText] = useState("");
@@ -187,9 +185,9 @@ export const MessageView = memo(function MessageView({
     if (reasoningMatch) setReasoningExpanded(true);
   }, [reasoningMatch]);
   useEffect(() => {
-    if (cliReasoningId && cliReasoningId !== message.id && savedReasoningOpen !== undefined)
+    if (reasoningId && reasoningId !== message.id && savedReasoningOpen !== undefined)
       disclosures?.set("reasoning", message.id, savedReasoningOpen);
-  }, [cliReasoningId, disclosures, message.id, savedReasoningOpen]);
+  }, [reasoningId, disclosures, message.id, savedReasoningOpen]);
   useEffect(() => {
     if (!copied) return;
     const timer = setTimeout(() => setCopied(undefined), 1500);
@@ -272,35 +270,23 @@ export const MessageView = memo(function MessageView({
       />
       {message.thinking && (
         <AgentReasoning
-          {...(cliReasoningId ? { variant: "standard" } : {})}
-          defaultOpen={cliReasoningId ? !collapse : reasoningOpen ?? !collapse}
+          defaultOpen={reasoningOpen ?? !collapse}
           open={reasoningExpanded ?? savedReasoningOpen}
           onOpenChange={(open) => {
             setReasoningExpanded(open);
-            if (cliReasoningId) disclosures?.set("reasoning", message.id, open);
+            if (reasoningId) disclosures?.set("reasoning", message.id, open);
           }}
-          preview={thinkingActive && !cliReasoningId ? liveReasoningPreview(message.thinking) : undefined}
-          title={
-            cliReasoningId ? cliReasoningTitle : thinkingActive
-              ? t("conversation.thinking")
-              : message.activityOrder !== undefined
-                ? i18n.language.startsWith("zh")
-                  ? "推理摘要"
-                  : "Reasoning summary"
-                : i18n.language.startsWith("zh")
-                  ? "思考完毕"
-                  : "Thought"
-          }
+          preview={thinkingActive ? liveReasoningPreview(message.thinking) : undefined}
+          title={reasoningTitle}
           running={thinkingActive}
-          {...(showReasoningMetrics && summaryMetrics
+          {...(summaryMetrics
             ? {
                 tokens: i18n.language.startsWith("zh")
                   ? `整轮 ${summaryMetrics.thinkingTokensEstimated ? "≈" : ""}${formatTokens(summaryMetrics.thinkingTokens)} tokens`
                   : `${summaryMetrics.thinkingTokensEstimated ? "≈" : ""}${formatTokens(summaryMetrics.thinkingTokens)} tokens this turn`,
               }
-            : showReasoningMetrics && (message.reasoning || message.metrics)
+            : (message.reasoning || message.metrics)
               ? {
-                  duration: `${((message.reasoning?.durationMs ?? message.metrics?.thinkingDurationMs ?? 0) / 1000).toFixed(1)}s`,
                   tokens: `${(message.reasoning?.estimated ?? message.metrics?.thinkingTokensEstimated) ? "≈" : ""}${formatTokens(message.reasoning?.tokens ?? message.metrics?.thinkingTokens ?? 0)} tokens`,
                 }
               : {})}

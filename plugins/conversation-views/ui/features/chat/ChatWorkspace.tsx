@@ -2,7 +2,6 @@ import { composerShortcutKey, useInputPreferences } from "@yomni/ui-runtime/pref
 import { composerInlineToken, visibleComposerText } from "@yomni/plugin-sdk/composer-ui";
 import { connectorTarget } from "./connector-actions";
 import { useComposerProjectTools } from "./ComposerProjectTools";
-import { YomniLogo } from "@yomni/ui/yomni-logo";
 import { scopedComposer as scopedComposerForPlatform } from "@yomni/plugin-sdk/application-clients";
 import { AGENT_SESSION_HISTORY_DRAG_TYPE, AGENT_SESSION_HISTORY_PANEL } from "@yomni/contracts/model-cli";
 import { reportOperationError } from "../errors/operation-error-events";
@@ -33,7 +32,6 @@ import { useStableEvent } from "./useStableEvent";
 import {
   conversationModel,
   conversationModelLocked,
-  conversationTranscriptMode,
   saveConversationModel,
   supportsConversationExecutor,
 } from "./conversation-model";
@@ -628,13 +626,6 @@ export function ChatWorkspace({
         : sessionModel;
   const selectedProfile = profiles.find(
     (profile) => profile.id === selection.profileId,
-  );
-  const transcriptSelection = roleExecution && conversationModelLocked(conversation)
-    ? roleExecution.selection
-    : sessionModel;
-  const transcriptMode = conversationTranscriptMode(
-    profiles.find((profile) => profile.id === transcriptSelection.profileId),
-    transcriptSelection,
   );
   const launchApprovalMode = activeComposerDraft
     ? undefined
@@ -3221,7 +3212,7 @@ export function ChatWorkspace({
             onClickCapture: (event) => {
               if (
                 (event.target as Element).closest(
-                  "summary, .yomni-agent-reasoning > button, .yomni-agent-activity-toggle, .process-group-toggle, .yomni-tool-execution-summary",
+                  "summary, .yomni-agent-reasoning > button, .yomni-agent-activity-toggle, [data-activity-review], .yomni-tool-execution-summary",
                 )
               )
                 readingHistory.current = true;
@@ -3273,7 +3264,7 @@ export function ChatWorkspace({
             />
           ) : !immersive ? (
             <div style={{ display: "contents" }}>
-              <ChatMessageList className="standard-conversation" data-transcript={transcriptMode}>
+              <ChatMessageList className="standard-conversation">
                 {conversation &&
                   (!workbenchView ||
                     detailFullConversation ||
@@ -3350,14 +3341,11 @@ export function ChatWorkspace({
                   <MessageLinkContext.Provider value={linkForMessage}>
                   <ConversationMessages
                     sessionId={conversation?.id}
-                    mode={transcriptMode}
                     disclosureScope={readingScope}
                     identity={conversationAgentIdentity(
                       conversation,
                       i18n.language.startsWith("zh"),
-                    ) ?? (!sidePanel && !workbenchView && !presentation.contextKey && !presentation.welcomeIcon && !activeConversationView && transcriptMode !== "cli"
-                      ? { name: "Yomni", avatar: <YomniLogo width={21} height={21} /> }
-                      : undefined)}
+                    )}
                     goal={conversation?.goal}
                     deletion={deletion}
                     bookmarks={bookmarks}
@@ -3412,13 +3400,6 @@ export function ChatWorkspace({
                   {...(conversation ? { sessionId: conversation.id } : {})}
                   onPendingChange={onTranscriptPendingChange}
                 />
-                {transcriptMode !== "cli" && detailRunning &&
-                  !stream.content &&
-                  !stream.thinking &&
-                  !stream.activityMessages?.length &&
-                  !stream.toolCalls.length && (
-                    <p className="waiting" role="status">{t("conversation.waiting")}</p>
-                  )}
                 {detailRunning && stream.toolProgress.size > 0 && (
                   <p className="waiting" role="status">
                     {[...stream.toolProgress.values()].at(-1)}
@@ -3453,6 +3434,7 @@ export function ChatWorkspace({
                 results={stream.toolResults}
                 running
                 initiallyExpanded
+                standalone
               />
             </div>
           )}

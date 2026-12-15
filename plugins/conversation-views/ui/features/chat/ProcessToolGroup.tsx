@@ -4,17 +4,16 @@ import type { ProcessItem } from "./processProjection";
 import { ToolTimeline } from "./ToolTimeline";
 import type { ConversationFindMatch } from "./conversation-find-documents";
 import { ConversationDisclosureContext } from "./conversation-disclosure";
-import { CliActivityGroup } from "./CliActivityGroup";
+import { AgentToolGroup } from "@yomni/ui/agent-activity";
 import { MarkdownImage } from "./MarkdownImage";
 import { processToolState } from "./process-tool-state";
 import { useLabel } from "@yomni/ui/provider";
 import { ImageIcon } from "@yomni/ui/icons";
 
 export const ProcessToolGroup = memo(function ProcessToolGroup(props: ProcessToolGroupProps) {
-  if (!props.compact) return <ProcessToolSubgroup {...props} />;
-  const groups = groupCliActivities(props.item.calls, props.results, props.running);
+  const groups = groupActivities(props.item.calls, props.results, props.running);
   return (
-    <div className="cli-activity-groups">
+    <div className="process-activity-groups">
       {groups.map((calls, index) => (
         <ProcessToolSubgroup
           {...props}
@@ -31,7 +30,7 @@ export const ProcessToolGroup = memo(function ProcessToolGroup(props: ProcessToo
 
 type ProcessToolGroupProps = {
   sessionId?: string | undefined;
-  compact?: boolean;
+  initiallyExpanded: boolean;
   item: Extract<ProcessItem, { kind: "tools" }>;
   results: ReadonlyMap<string, ChatMessage>;
   running: boolean;
@@ -41,7 +40,7 @@ type ProcessToolGroupProps = {
   revealTool?: Pick<ConversationFindMatch, "toolCallId" | "fileIndex" | "diffPage"> | undefined;
 };
 
-function groupCliActivities(calls: ProcessToolGroupProps["item"]["calls"], results: ProcessToolGroupProps["results"], running: boolean) {
+function groupActivities(calls: ProcessToolGroupProps["item"]["calls"], results: ProcessToolGroupProps["results"], running: boolean) {
   const groups: (typeof calls)[] = [];
   let inImages = false;
   for (const call of calls) {
@@ -61,7 +60,7 @@ function groupCliActivities(calls: ProcessToolGroupProps["item"]["calls"], resul
 
 function ProcessToolSubgroup({
   sessionId,
-  compact = false,
+  initiallyExpanded,
   item,
   results,
   running,
@@ -79,38 +78,37 @@ function ProcessToolSubgroup({
     choices?.set("group", item.id, value);
     setOpen(value);
   };
-  if (compact && item.calls.every((call) => call.cliActivity?.kind === "image-view" &&
+  if (item.calls.every((call) => call.cliActivity?.kind === "image-view" &&
       processToolState(call, results.get(call.id), running) === "done")) {
     const imagesOpen = open ?? true;
     const images = item.calls.flatMap((call) => call.cliActivity?.kind === "image-view"
       ? call.cliActivity.paths.map((path) => ({ call: call.id, path })) : []);
     return (
-      <CliActivityGroup
+      <AgentToolGroup
         summary={label(`已查看 ${images.length} 张图片`, `Viewed ${images.length} ${images.length === 1 ? "image" : "images"}`)}
         icon={<ImageIcon size={14} aria-hidden="true" />}
         open={imagesOpen}
         onOpenChange={changeOpen}
       >
-        <div className="cli-viewed-images">
+        <div className="process-viewed-images">
           {imagesOpen && images.map(({ call, path }, index) => (
             <div key={`${call}:${index}`} data-tool-call-id={call}>
               <MarkdownImage src={path} alt={path.split(/[\\/]/).at(-1) ?? path} />
             </div>
           ))}
         </div>
-      </CliActivityGroup>
+      </AgentToolGroup>
     );
   }
   return (
     <ToolTimeline
       sessionId={sessionId}
-      compact={compact}
       calls={item.calls}
       results={results}
       running={running}
       currentActivity={currentActivity ?? false}
-      {...(!compact ? { recentCallLimit: 3 } : {})}
-      groupOpen={open ?? !compact}
+      recentCallLimit={3}
+      groupOpen={open ?? (initiallyExpanded ? true : undefined)}
       onGroupOpenChange={changeOpen}
       autoFollow={false}
       revealTool={revealTool}

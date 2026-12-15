@@ -82,10 +82,10 @@ try {
     "aria-expanded",
     "true",
   );
-  await expect(page.locator(".tool-timeline > summary").last()).toHaveAttribute(
-    "aria-expanded",
-    "true",
-  );
+  const firstGroup = page.locator(".yomni-agent-tool-group-toggle").last();
+  await expect(firstGroup).toHaveAttribute("aria-expanded", "false");
+  await firstGroup.click();
+  await expect(firstGroup).toHaveAttribute("aria-expanded", "true");
   await expect(
     page.locator(".yomni-tool-execution-summary").last(),
   ).toHaveAttribute("aria-expanded", "false");
@@ -124,20 +124,20 @@ try {
   });
   await send({ type: "model.thinking.delta", delta: "Second reasoning" });
   await expect(thought.last()).toHaveAttribute("aria-expanded", "false");
-  await expect(page.locator(".tool-timeline > summary").last()).toHaveAttribute(
+  await expect(page.locator(".yomni-agent-tool-group-toggle").last()).toHaveAttribute(
     "aria-expanded",
     "true",
   );
   // Manual review of an older thought must win over subsequent updates and completion.
   await thought.first().click();
   await expect(thought.first()).toHaveAttribute("aria-expanded", "true");
-  await page.locator(".tool-timeline > summary").last().click();
-  await expect(page.locator(".tool-timeline > summary").last()).toHaveAttribute(
+  await page.locator(".yomni-agent-tool-group-toggle").last().click();
+  await expect(page.locator(".yomni-agent-tool-group-toggle").last()).toHaveAttribute(
     "aria-expanded",
     "false",
   );
-  await page.locator(".tool-timeline > summary").last().click();
-  await expect(page.locator(".tool-timeline > summary").last()).toHaveAttribute(
+  await page.locator(".yomni-agent-tool-group-toggle").last().click();
+  await expect(page.locator(".yomni-agent-tool-group-toggle").last()).toHaveAttribute(
     "aria-expanded",
     "true",
   );
@@ -157,7 +157,7 @@ try {
     "true",
   );
   await expect(thought.first()).toHaveAttribute("aria-expanded", "true");
-  await expect(page.locator(".tool-timeline > summary").last()).toHaveAttribute(
+  await expect(page.locator(".yomni-agent-tool-group-toggle").last()).toHaveAttribute(
     "aria-expanded",
     "true",
   );

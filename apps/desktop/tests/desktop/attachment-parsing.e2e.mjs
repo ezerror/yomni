@@ -366,7 +366,7 @@ try {
   const activity = page.locator(".yomni-agent-activity-toggle").last();
   if ((await activity.getAttribute("aria-expanded")) === "false")
     await activity.click();
-  const timeline = page.locator(".tool-timeline > summary").last();
+  const timeline = page.locator(".yomni-agent-tool-group-toggle").last();
   if ((await timeline.getAttribute("aria-expanded")) === "false")
     await timeline.click();
   const results = page.locator(".yomni-tool-execution-summary");

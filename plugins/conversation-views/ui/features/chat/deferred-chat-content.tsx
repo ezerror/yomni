@@ -32,7 +32,7 @@ const Approvals = lazy(() =>
 );
 
 export function ConversationMessages(props: ComponentProps<typeof Messages>) {
-  if (!props.messages.length && !props.live) return null;
+  if (!props.messages.length && !props.live && !props.running) return null;
   return (
     <Suspense fallback={null}>
       <Messages {...props} />

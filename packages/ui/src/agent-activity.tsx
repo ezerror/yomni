@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode, type Ref } from "react";
-import { Brain, Check, ChevronDown, Clock3, LoaderCircle, ShieldAlert, ShieldCheck, Circle, Wrench, Search, MessageSquare, AlertCircle } from "./icons.js";
+import { Brain, ListChecks, ChevronRight, Check, ChevronDown, Clock3, LoaderCircle, ShieldAlert, ShieldCheck, Circle, Wrench, Search, MessageSquare, AlertCircle } from "./icons.js";
 import { cx, useLabel, useUi, useUiMotion } from "./provider.js";
 import { AnimatePresence, motion } from "motion/react";
 import type { ExecutionStyle } from "./appearance.js";
@@ -100,7 +100,7 @@ export function AgentActivity({ label, status, summary, expandedActions, failedT
     if (live && manual !== true && isLiveTerminalReading(event)) keepOpenForReview();
   }
   return <ExecutionStyleContext.Provider value={style}><ActivityInteractionContext.Provider value={registerInteraction}><section className={cx("yomni-agent-activity", className)} data-variant={style} data-status={status} onClickCapture={event => {
-    const target = (event.target as Element).closest("[data-activity-review], .yomni-agent-reasoning > button, .process-group-toggle, .yomni-tool-execution-summary, summary");
+    const target = (event.target as Element).closest("[data-activity-review], .yomni-agent-reasoning > button, .yomni-tool-execution-summary, summary");
     if (target) keepOpenForReview();
   }} onWheelCapture={retainReading} onKeyDownCapture={retainReading}>
     <div className="yomni-agent-activity-heading" data-inspect={inspect ? "" : undefined}>
@@ -212,4 +212,47 @@ export function AgentToolApproval({ title, warning, tool, arguments: args, onApp
   const t = useLabel();
   if (status !== "pending") return null;
   return <section ref={regionRef} className="yomni-agent-tool-approval" data-variant={style} role="region" aria-label={title}><header><ShieldAlert size={18} /><div><strong>{title}</strong><p>{warning}</p></div></header><div className="yomni-agent-tool-approval-body"><label>{t("工具", "Tool")}</label><code>{tool}</code>{args !== undefined && <><label>{t("参数", "Arguments")}</label><pre>{JSON.stringify(args, null, 2)}</pre></>}{children}<footer><Button disabled={busy} variant="secondary" onClick={onDeny}>{t("拒绝", "Deny")}</Button><Button disabled={busy} onClick={onApprove}>{t("允许", "Allow")}</Button>{onAlwaysApprove && <Button disabled={busy} onClick={onAlwaysApprove}>{alwaysLabel ?? t("始终允许", "Always allow")}</Button>}</footer></div></section>;
+}
+
+export function AgentToolGroup({
+  summary,
+  running = false,
+  awaitingDecision = false,
+  icon,
+  open,
+  onOpenChange,
+  children,
+}: {
+  summary: string;
+  running?: boolean;
+  awaitingDecision?: boolean;
+  icon?: ReactNode;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  children: ReactNode;
+}) {
+  const id = useId();
+  return (
+    <div className="yomni-agent-tool-group">
+      <Button
+        size="small"
+        variant="quiet"
+        className="yomni-agent-tool-group-toggle"
+        data-activity-review
+        aria-expanded={open}
+        aria-controls={id}
+        aria-disabled={awaitingDecision || undefined}
+        onClick={() => { if (!awaitingDecision) onOpenChange(!open); }}
+      >
+        {icon ?? (
+          <ListChecks size={14} className="yomni-agent-tool-group-icon" aria-hidden="true" />
+        )}
+        <span className="yomni-agent-tool-group-label" dir="auto" data-activity-running={running || undefined}>{summary}</span>
+        <ChevronRight size={12} className="yomni-agent-tool-group-chevron" aria-hidden="true" />
+      </Button>
+      <AgentDisclosure open={open} id={id}>
+        <div className="yomni-agent-tool-list">{children}</div>
+      </AgentDisclosure>
+    </div>
+  );
 }

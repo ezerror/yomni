@@ -163,7 +163,6 @@ it("shows aggregate added and removed lines on a collapsed CLI file row", () => 
         } })}
         label="Edit files"
         state="done"
-        compact
         zh={false}
         open={false}
         onToggle={() => {}}

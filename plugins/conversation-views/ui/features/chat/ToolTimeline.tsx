@@ -1,8 +1,5 @@
 import { delegationResultId } from "./delegation-result";
 import { VirtualTurn } from "./VirtualTurn";
-import { ChevronRight } from "@yomni/ui/icons";
-import { AgentDisclosure } from "@yomni/ui/agent-disclosure";
-import { AgentToolFailureCount } from "@yomni/ui/agent-activity";
 import { Button } from "@yomni/ui/primitives";
 import { useLabel } from "@yomni/ui/provider";
 import { ToolExecutionSource } from "@yomni/ui/tool-execution";
@@ -14,14 +11,14 @@ import type {
   ToolDefinition,
   ToolInputPreview,
 } from "@yomni/contracts";
-import { failedToolIds, processToolState } from "./process-tool-state";
+import { processToolState } from "./process-tool-state";
 import "./tools.css";
 import "./tool-cards.css";
 import { ToolPresentationSlot } from "@yomni/ui-runtime";
 import { usePluginUi } from "@yomni/ui-runtime";
 import { localizeMetadata } from "@yomni/contracts";
 import { ToolCard } from "./ToolCard";
-import { CliActivityGroup } from "./CliActivityGroup";
+import { AgentToolGroup } from "@yomni/ui/agent-activity";
 import { cliMcpLabel, cliToolPresentation } from "./cliToolPresentation";
 import { compactCommandPreview, isNativeCommandTool } from "./commandDisplay";
 import { DelegationToolCard } from "./DelegationToolCard";
@@ -31,7 +28,7 @@ import type { ConversationFindMatch } from "./conversation-find-documents";
 import { ConversationDisclosureContext } from "./conversation-disclosure";
 import { ConversationTerminalOutputContext } from "./terminal-find-output";
 import { usePendingToolCalls } from "./ToolApprovalScope";
-import { cliToolGroupSummary, toolGroupCounts } from "./tool-group-counts";
+import { toolGroupSummary } from "./tool-group-counts";
 export function ToolTimeline({
   sessionId,
   calls,
@@ -43,8 +40,7 @@ export function ToolTimeline({
   renderResult,
   autoFollow = true,
   recentCallLimit,
-  compact = false,
-  groupOpen = !compact,
+  groupOpen,
   onGroupOpenChange,
   standalone = false,
   revealTool,
@@ -59,10 +55,9 @@ export function ToolTimeline({
   renderResult?: (call: ToolCall, fallback: React.ReactNode) => React.ReactNode;
   autoFollow?: boolean;
   recentCallLimit?: number;
-  groupOpen?: boolean;
+  groupOpen?: boolean | undefined;
   onGroupOpenChange?: (open: boolean) => void;
   standalone?: boolean;
-  compact?: boolean;
   revealTool?: Pick<ConversationFindMatch, "toolCallId" | "fileIndex" | "diffPage"> | undefined;
 }): React.JSX.Element | null {
   const { t, i18n } = useTranslation("core");
@@ -112,6 +107,8 @@ export function ToolTimeline({
     const awaitingApproval = state === "running" && !!pendingApprovalCalls?.has(call.id);
     const nativeCommand = isNativeCommandTool(call.name);
     const contributedTerminal = definition?.presentation?.kind === "terminal" && !nativeCommand;
+    const childId = state !== "failed" && definition?.requiredPermissions.includes("yomni.runs.delegate")
+      ? delegationResultId(parsedResult(message)) : undefined;
     const target = revealTool?.toolCallId === call.id;
     const chosenOpen = manual.current.get(call.id) ?? choices?.get("tool", call.id);
     const followTerminal = autoFollow && (contributedTerminal || nativeCommand) &&
@@ -120,19 +117,23 @@ export function ToolTimeline({
       (chosenOpen ?? (expanded.has(call.id) || followTerminal));
     return {
       call, message, definition, cli: cliToolPresentation(call.name, zh), state, open,
-      awaitingInput, awaitingApproval, nativeCommand, contributedTerminal,
+      awaitingInput, awaitingApproval, childId, contributedTerminal,
       pinned: awaitingInput || awaitingApproval || target || chosenOpen === true,
     } as const;
   });
   const awaitingDecision = entries.some((entry) => entry.awaitingInput || entry.awaitingApproval);
-  const active = compact ? entries.findLast((entry) => entry.state === "running") : undefined;
+  const active = entries.findLast((entry) => entry.state === "running");
   const activityRunning = !awaitingDecision && (!!active || (running && currentActivity));
-  const visibleGroup = awaitingDecision || (onGroupOpenChange ? groupOpen : localGroupOpen);
+  // Mount active plugin terminals while they publish output, and expose child navigation.
+  const preferredOpen = onGroupOpenChange ? groupOpen : localGroupOpen;
+  const visibleGroup = awaitingDecision || (preferredOpen ?? entries.some((entry) =>
+    !!entry.childId || (entry.contributedTerminal && entry.state === "running"),
+  ));
   const changeGroupOpen = (value: boolean) => {
     if (onGroupOpenChange) onGroupOpenChange(value);
     else setLocalGroupOpen(value);
   };
-  const progress = compact && !standalone && entries[0]?.call.cliActivity?.kind === "progress" &&
+  const progress = !standalone && entries[0]?.call.cliActivity?.kind === "progress" &&
     (entries[0].state === "done" || entries[0].state === "running") ? entries[0] : undefined;
   const progressActivity = progress?.call.cliActivity;
   const progressLabel = !awaitingDecision && progressActivity?.kind === "progress"
@@ -164,18 +165,18 @@ export function ToolTimeline({
       )}
       {entries.map((entry, index) => {
         const { call, definition, cli, state, message, open, pinned, awaitingInput,
-          awaitingApproval, nativeCommand, contributedTerminal } = entry;
+          awaitingApproval, childId, contributedTerminal } = entry;
         if (entry === progress && call.id !== revealTool?.toolCallId && !awaitingInput && !awaitingApproval) return null;
         const hidden = !showEarlier && !pinned && !!recentIds && !recentIds.has(call.id);
         // Live plugin terminals publish searchable output while their summaries are hidden.
         if (hidden && !(contributedTerminal && state === "running")) return null;
         const origin = toolExecutionOrigin(call, !!definition, message);
         const source =
-          !compact && origin === "codex"
+          origin === "codex"
             ? t("tools.source.codexNative")
-            : !compact && origin === "claude"
+            : origin === "claude"
               ? t("tools.source.claudeNative")
-              : !compact && origin === "yomni"
+              : origin === "yomni"
                 ? t("tools.source.yomniPlugin")
                 : undefined;
         const fallback = (
@@ -193,7 +194,6 @@ export function ToolTimeline({
                   (definitions || toolsReady ? (call.title ?? call.name) : "…"))
             }
             state={state}
-            compact={compact}
             awaitingInput={awaitingInput}
             awaitingApproval={awaitingApproval}
             zh={zh}
@@ -203,13 +203,7 @@ export function ToolTimeline({
             {...(renderResult ? { renderResult: (fallback: ReactNode) => renderResult(call, fallback) } : {})}
           />
         );
-        const output = nativeCommand ? undefined : parsedResult(message);
-        const childId = delegationResultId(output);
-        if (
-          childId &&
-          definition?.requiredPermissions.includes("yomni.runs.delegate") &&
-          state !== "failed"
-        )
+        if (childId)
           return (
             <VirtualTurn
               key={call.id}
@@ -258,7 +252,7 @@ export function ToolTimeline({
           <VirtualTurn
             key={call.id}
             toolCallId={call.id}
-            estimate={compact ? 21 : 44}
+            estimate={21}
             initialVisible={index >= calls.length - 4}
             pinned={!message || open || pinned}
           >
@@ -277,58 +271,31 @@ export function ToolTimeline({
   );
   if (standalone)
     return <div className="tool-interaction-standalone">{content}</div>;
-  if (compact) {
-    const command = active && compactCommandPreview(active.call);
-    const activeLabel = active && (
-      command ? label(`正在运行 ${command}`, `Running ${command}`)
-        : active.definition ? localizeMetadata(active.definition, i18n.language).title
-        : cliMcpLabel(active.call) || active.cli?.label || active.call.title || label("正在调用工具", "Calling a tool")
-    );
-    const summary = progressLabel || activeLabel || (activityRunning
-      ? t("conversations.activity.running")
-      : cliToolGroupSummary(entries, label, zh ? "zh-CN" : "en"));
-    if (progressLabel && entries.length === 1 && !revealTool && !awaitingDecision)
-      return (
-        <div className="cli-tool-group-note" dir="auto" role={activityRunning ? "status" : undefined}>
-          <span data-cli-running={activityRunning || undefined}>{progressLabel}</span>
-        </div>
-      );
+  const command = active && compactCommandPreview(active.call);
+  const activeLabel = active && (
+    command ? label(`正在运行 ${command}`, `Running ${command}`)
+      : active.definition ? localizeMetadata(active.definition, i18n.language).title
+      : cliMcpLabel(active.call) || active.cli?.label || active.call.title || label("正在调用工具", "Calling a tool")
+  );
+  const summary = progressLabel || activeLabel || (activityRunning
+    ? t("conversations.activity.running")
+    : toolGroupSummary(entries, label, zh ? "zh-CN" : "en"));
+  if (progressLabel && entries.length === 1 && !revealTool && !awaitingDecision)
     return (
-      <CliActivityGroup
-        summary={summary}
-        running={activityRunning}
-        awaitingDecision={awaitingDecision}
-        open={visibleGroup}
-        onOpenChange={changeGroupOpen}
-      >
-        {content}
-      </CliActivityGroup>
+      <div className="yomni-agent-tool-group-note" dir="auto" role={activityRunning ? "status" : undefined}>
+        <span data-activity-running={activityRunning || undefined}>{progressLabel}</span>
+      </div>
     );
-  }
-  const groupLabel = [...toolGroupCounts(entries)]
-    .map(([category, count]) =>
-      t(category === "other" ? "tools.count" : `tools.group.${category}`, { count }),
-    )
-    .join(" · ");
   return (
-    <details className="tool-timeline" open>
-      <summary
-        aria-expanded={visibleGroup}
-        onClick={(event) => {
-          event.preventDefault();
-          changeGroupOpen(!visibleGroup);
-        }}
-      >
-        <span>{groupLabel}</span>
-        {!visibleGroup && (
-          <AgentToolFailureCount count={failedToolIds(calls, results).length} />
-        )}
-        <ChevronRight size={12} aria-hidden="true" />
-      </summary>
-      <AgentDisclosure open={visibleGroup}>
-        <div className="tool-timeline-list">{content}</div>
-      </AgentDisclosure>
-    </details>
+    <AgentToolGroup
+      summary={summary}
+      running={activityRunning}
+      awaitingDecision={awaitingDecision}
+      open={visibleGroup}
+      onOpenChange={changeGroupOpen}
+    >
+      {content}
+    </AgentToolGroup>
   );
 }
 

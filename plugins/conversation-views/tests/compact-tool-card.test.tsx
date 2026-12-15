@@ -17,7 +17,7 @@ const call: ToolCall = {
   input: { command: "npm run verify", cwd: "D:/workspace/example" },
 };
 
-function commandCard(exitCode: number, compact: boolean, open = true) {
+function commandCard(exitCode: number, open = true) {
   const message: ChatMessage = {
     id: "result-1",
     role: "tool",
@@ -35,7 +35,6 @@ function commandCard(exitCode: number, compact: boolean, open = true) {
           message={message}
           label="Run command"
           state={exitCode ? "failed" : "done"}
-          compact={compact}
           zh={false}
           open={open}
           onToggle={() => {}}
@@ -46,7 +45,7 @@ function commandCard(exitCode: number, compact: boolean, open = true) {
 }
 
 it("shows the CLI command output without the working directory or successful exit metrics", () => {
-  const compact = commandCard(0, true);
+  const compact = commandCard(0);
   expect(compact).toContain('class="cli-command-activity"');
   expect(compact).toContain('aria-expanded="true"');
   expect(compact).toContain('class="cli-command-heading">Terminal output</div>');
@@ -56,22 +55,17 @@ it("shows the CLI command output without the working directory or successful exi
   expect(compact).not.toContain("D:/workspace/example");
   expect(compact).not.toContain("Exit code 0");
   expect(compact).not.toContain("0.3 s");
-
-  const native = commandCard(0, false);
-  expect(native).not.toContain('class="cli-command-activity"');
-  expect(native).toContain("D:/workspace/example");
-  expect(native).toContain("Exit code 0");
 });
 
 it("keeps the actual failure code below the CLI output", () => {
-  const failed = commandCard(7, true);
+  const failed = commandCard(7);
   expect(failed).toContain('data-state="failed"');
   expect(failed).toMatch(/Verification output.*class="cli-command-exit" role="status">Failed · Exit code 7<\/small>/s);
   expect(failed).not.toContain("0.3 s");
 });
 
 it("identifies a collapsed CLI failure before the command", () => {
-  const failed = commandCard(7, true, false);
+  const failed = commandCard(7, false);
   expect(failed).toContain('aria-label="Command failed npm run verify Exit code 7"');
   expect(failed).toMatch(/>Command failed<\/span><span class="cli-command-preview"[^>]*>npm run verify<\/span>/);
 });
@@ -85,7 +79,6 @@ it.each(["cli.codegraph/codegraph_explore", "cli.mcp__codegraph__codegraph_explo
           call={{ id: "mcp-1", name, executionOrigin: "external-mcp", input: { query: "Find exported symbols" } }}
           label={name}
           state="done"
-          compact
           zh={false}
           open={false}
           onToggle={() => {}}
@@ -113,7 +106,6 @@ it.each([
           message={{ id: "response", role: "tool", toolCallId: "mcp-1", content, createdAt: "" }}
           label={name}
           state="done"
-          compact
           zh={false}
           open
           onToggle={() => {}}

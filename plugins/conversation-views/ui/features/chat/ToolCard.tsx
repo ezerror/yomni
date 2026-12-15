@@ -41,7 +41,6 @@ export function ToolCard({
   state,
   awaitingInput = false,
   awaitingApproval = false,
-  compact = false,
   zh,
   open,
   revealDiff,
@@ -57,7 +56,6 @@ export function ToolCard({
   state: ToolState;
   awaitingInput?: boolean;
   awaitingApproval?: boolean;
-  compact?: boolean;
   zh: boolean;
   open: boolean;
   revealDiff?: Pick<ConversationFindMatch, "fileIndex" | "diffPage"> | undefined;
@@ -82,20 +80,20 @@ export function ToolCard({
   const output = nativeCommand ? nativeCommand.output : parsedResult(message);
   const imagePath = /^cli\.(imageView|view_image)$/.test(call.name)
     ? (call.input as { path?: unknown } | undefined)?.path : undefined;
-  const metric = (compact && state === "done" && codexFileChangeStats(nativeFiles)) ||
+  const metric = (state === "done" && codexFileChangeStats(nativeFiles)) ||
     toolMetric(output, presentation, zh);
   const failure = state === "failed" ? toolResult(message) : undefined;
   const setup = failure && toolSetupSettingsTarget(call, message);
-  const compactCommand = compact && !!nativeCommand;
-  const mcpLabel = compact && !definition ? cliMcpLabel(call) : undefined;
-  const commandLabel = compactCommand && state === "failed" && !setup && !failure?.approvalDeclined
+  const isCommand = !!nativeCommand;
+  const mcpLabel = !definition ? cliMcpLabel(call) : undefined;
+  const commandLabel = isCommand && state === "failed" && !setup && !failure?.approvalDeclined
     ? (zh ? "命令执行失败" : "Command failed")
     : label;
   const recordedOutcome = nativeCommand ? message?.commandOutcome : undefined;
   const exitCode = recordedOutcome?.exitCode;
-  const reportedExit = compactCommand && state === "failed" && !setup && !failure?.approvalDeclined &&
+  const reportedExit = isCommand && state === "failed" && !setup && !failure?.approvalDeclined &&
     typeof exitCode === "number" && exitCode !== 0;
-  const displayedOutcome = compactCommand ? (reportedExit ? { exitCode } : undefined) : recordedOutcome;
+  const displayedOutcome = reportedExit ? { exitCode } : undefined;
   const mcpStatus = failure?.mcpOutcome && t(`mcp.toolStatus.${failure.mcpOutcome}`);
   const status =
     state === "running"
@@ -124,11 +122,11 @@ export function ToolCard({
           removed?: number;
         })
       : undefined;
-  const plainText = compact && state === "done" && !kind && !imagePath && !streamingPreview &&
+  const plainText = state === "done" && !kind && !imagePath && !streamingPreview &&
     nativeFiles.length === 0 && (call.name.startsWith("cli.") || call.executionOrigin === "external-mcp")
     ? toolPlainText(output) : undefined;
   const target =
-    (compact ? compactCommandPreview(call) : command?.split(/\r?\n/, 1)[0]) ??
+    compactCommandPreview(call) ??
     (nativeFiles.length === 1
       ? (nativeFiles[0]?.movePath ?? nativeFiles[0]?.path)
       : nativeFiles.length > 1
@@ -136,25 +134,25 @@ export function ToolCard({
         : undefined) ??
     streamingPreview?.path ??
     toolTarget(call, message, presentation);
-  const showCliCommand = compactCommand && command && target && !definition && !renderResult &&
+  const showCliCommand = isCommand && command && target && !definition && !renderResult &&
     !awaitingApproval && !awaitingInput && (state !== "failed" || reportedExit);
   const consoleOutput = nativeCommand
     ? {
         ...nativeCommand,
         status: reportedExit
           ? `${zh ? "退出码" : "Exit code"} ${exitCode}`
-          : state === "interrupted" || (state === "running" && !compactCommand)
+          : state === "interrupted"
             ? status
             : undefined,
       }
     : undefined;
-  const executionOutput = compactCommand && recordedOutcome
+  const executionOutput = isCommand && recordedOutcome
     ? { output, commandOutcome: recordedOutcome }
     : state === "failed" && consoleOutput ? consoleOutput : output;
   const fallback = awaitingApproval ? null : consoleOutput ? (
     <AgentConsoleResult
       {...consoleOutput}
-      cwd={compactCommand ? undefined : consoleOutput.cwd}
+      cwd={undefined}
       status={showCliCommand ? undefined : consoleOutput.status}
       followOutput={state === "running"}
       readOutput={hasPagedOutput ? readOutput : undefined}
@@ -276,7 +274,7 @@ export function ToolCard({
       kind={kind}
       title={mcpLabel ?? commandLabel}
       target={mcpLabel ? "" : target}
-      metric={compactCommand ? undefined : metric}
+      metric={isCommand ? undefined : metric}
       commandOutcome={displayedOutcome}
       state={state}
       awaitingInput={awaitingInput}
