@@ -1,6 +1,7 @@
 import { open } from "node:fs/promises";
 import { externalToolCallIdentity, type ChatMessage } from "@yomni/contracts";
 import { codexTool } from "./tool-events";
+import { CodexTextLog } from "./codex-text-log";
 import { codexRolloutPath, isCodexInterruptNotice } from "../codex-rollout";
 import { CodexHistorySources, codexRows, physicalThread, type RolloutSource } from "../codex-lineage";
 
@@ -15,7 +16,8 @@ function textParts(parts: unknown, separator = "\n") {
 
 function textMessage(item: Json, createdAt: string): ChatMessage | undefined {
   const role = item.type === "userMessage" ? "user" : "assistant";
-  const content = item.text ?? textParts(item.content, role === "user" ? "\n" : "");
+  const content = item.text ?? (typeof item.content === "string" ? item.content :
+    textParts(item.content, role === "user" ? "\n" : ""));
   if (!content || typeof content !== "string") return;
   if (role === "user" && /^\s*(<environment_context>|# AGENTS\.md|<permissions instructions>|<local-command-)/.test(content)) return;
   const phase = item.phase === "commentary" || item.phase === "final_answer" ? item.phase : undefined;
@@ -250,7 +252,8 @@ async function readSegment(source: RolloutSource, signal: AbortSignal) {
       if (row.type === "event_msg" && ["agent_message", "user_message"].includes(payload.type)) {
         const message = textMessage({ type: payload.type === "user_message" ? "userMessage" : "agentMessage",
           text: payload.message, id: `line-${at}`, phase: payload.phase }, date);
-        if (message) turn.legacyText.push({ message, at });
+        if (message && !(message.role === "user" && isCodexInterruptNotice(message.content)))
+          turn.legacyText.push({ message, at });
       }
       if (row.type === "event_msg" && ["item_started", "item_completed"].includes(payload.type)) {
         const item = payload.item;
@@ -289,12 +292,16 @@ async function readSegment(source: RolloutSource, signal: AbortSignal) {
     }
     for (const [id, turn] of turns) {
       const roles = new Set(turn.responses.map(({ message }) => message.role));
-      const timeline = turn.responses.map(({ message, at }) => ({ messages: [message], at }));
+      const texts = new CodexTextLog<{ message:ChatMessage; at:number }>();
       const eventKinds = new Set([...turn.events.values()].map(({ item }) => item.type.toLowerCase()));
-      for (const { message, at } of turn.legacyText) {
+      const legacy = new Set(turn.legacyText);
+      for (const entry of [...turn.responses, ...turn.legacyText].sort((a,b) => a.at - b.at)) {
+        const { message } = entry;
         const eventKind = message.role === "assistant" ? "agentmessage" : "usermessage";
-        if (!roles.has(message.role) && !eventKinds.has(eventKind)) timeline.push({ messages: [message], at });
+        if (legacy.has(entry) && eventKinds.has(eventKind)) continue;
+        texts.append(entry, message.role, message.content, id, legacy.has(entry));
       }
+      const timeline = texts.items.map(({ message, at }) => ({ messages: [message], at }));
       const nativeKinds = new Set<string>();
       for (const { item, at, date, cancelled } of turn.events.values()) {
         const normalized = rolloutItem(item, turn.interrupted);

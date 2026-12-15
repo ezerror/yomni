@@ -2,11 +2,12 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
-import { appendFile, mkdir, mkdtemp, readFile, realpath, rm, stat, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createVitest, startVitest } from "vitest/node";
+import { compareIncrementalHistory } from "./orca-incremental-history.mjs";
 import { replayCodexLineage } from "./orca-codex-lineage.mjs";
 import { replayAcpWorker } from "./orca-acp-workers.mjs";
 import { compareSharedInputs } from "./orca-shared-inputs.mjs";
@@ -299,40 +300,6 @@ async function replayClaude() {
 }
 
 // Source-to-source samples are separate from the upstream assertion count.
-async function replayAntigravityHistory(upstream, local, home) {
-  const base = "/src/main/ai-vault/scanners/antigravity/session-scanner-antigravity-";
-  const { antigravityFixture } = await upstream.import(base + "fixtures.ts");
-  const { parseAntigravitySessionFile } = await upstream.import(base + "parser.ts");
-  const { scanSessionHistory } = await local.import("/src/session-history.ts");
-  const fixture = antigravityFixture();
-  const path = join(home,".gemini","antigravity-cli","brain",fixture.fileName);
-  await mkdir(dirname(path), {recursive:true});
-  const counts = [];
-  const entries = new Map();
-  const cache = {
-    read:key=>entries.get(key), write:(key,fingerprint,records)=>entries.set(key,{fingerprint,records}),
-    prune:()=>{},
-  };
-  for (const stage of ["seedLines","appendLines","truncatedLines"]) {
-    const write = stage === "appendLines" ? appendFile : writeFile;
-    await write(path, fixture[stage].join("\n") + "\n");
-    const {mtime,mtimeMs} = await stat(path);
-    const messages = [];
-    const expected = await parseAntigravitySessionFile({path,mtimeMs,modifiedAt:mtime.toISOString()}, process.platform,
-      {active:true, push:({role,text})=>messages.push({role,text})});
-    const result = await scanSessionHistory(new AbortController().signal,home,{},new Set([fixture.agent]),cache);
-    assert.equal(result.partial,false);
-    assert.equal(result.records.length,1);
-    const row = result.records[0];
-    assert.equal(row.id,expected.sessionId);
-    assert.equal(row.entry.messageCount,expected.messageCount);
-    assert.deepEqual(row.messages,messages);
-    counts.push(messages.length);
-  }
-  assert.deepEqual(counts,[2,3,1]);
-  return counts;
-}
-
 async function replayCatalogs(temp) {
   const projects = [];
   try {
@@ -388,7 +355,7 @@ async function replayCatalogs(temp) {
         m.reasoningOptions.map(o => [o.id, o.label])]), expected);
     }
     return { kiro: { samples: samples.length, labels: ids.length }, opencodeListing: listings.length,
-      agyHistory:await replayAntigravityHistory(upstream,local,join(temp,"agy")) };
+      incrementalHistory:await compareIncrementalHistory(upstream,local,join(temp,"incremental")) };
   } finally {
     await Promise.all(projects.map(project => project.close()));
   }

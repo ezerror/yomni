@@ -9,6 +9,7 @@ import { clipHistoryText, historyDisplayText } from "./session-history-text";
 import { isCodexInterruptNotice, transcriptStream } from "./codex-rollout";
 import { CodexHistorySources, codexLines, physicalThread } from "./codex-lineage";
 import { readCodexTranscript } from "./protocols/codex-history-items";
+import { CodexTextLog } from "./protocols/codex-text-log";
 
 type Json = Record<string, unknown>;
 type JsonAgent = "jcode" | "kiro" | "cline" | "rovo" | "grok" | "devin" | "gemini" | "antigravity";
@@ -55,10 +56,15 @@ function contentText(content: unknown): string | undefined {
   return string(content.map((part) => string(part) ?? string(object(part).text) ?? "").filter(Boolean).join("\n"));
 }
 
-function addMessage(messages: AgentSessionHistoryMessage[], role: unknown, text: string | undefined) {
+function historyMessage(role: unknown, text: string | undefined): AgentSessionHistoryMessage | undefined {
   if (role !== "user" && role !== "assistant" || !text) return;
   if (role === "user" && /^\s*(<environment_context>|# AGENTS\.md|<permissions instructions>|<local-command-)/.test(text)) return;
-  messages.push({ role, text });
+  return { role, text };
+}
+
+function addMessage(messages: AgentSessionHistoryMessage[], role: unknown, text: string | undefined) {
+  const value = historyMessage(role, text);
+  if (value) messages.push(value);
 }
 
 export function sessionRecord(
@@ -274,7 +280,13 @@ async function readEntry(
     let openingAt: number | undefined;
     let paginated = false;
     const messages: AgentSessionHistoryMessage[] = [];
-    const codexEvents: AgentSessionHistoryMessage[] = [];
+    const codexEvents = new CodexTextLog<AgentSessionHistoryMessage>();
+    let turn = "";
+    const codexMessage = (role:unknown, text:string | undefined, event:boolean, turnId = turn) => {
+      if (role === "user" && isCodexInterruptNotice(text)) return;
+      const value = historyMessage(role, text);
+      if (value) codexEvents.append(value, value.role, value.text, turnId, event);
+    };
     try {
       for await (const line of lines) {
         signal.throwIfAborted();
@@ -319,36 +331,39 @@ async function readEntry(
             }
           }
           if (row.type === "turn_context") {
-            model ??= string(payload.model);
+            model = string(payload.model) ?? model;
+            turn = string(payload.turn_id) ?? turn;
             lastTurnId = string(payload.turn_id) ?? lastTurnId;
           }
           if (row.type === "event_msg") {
+            if (payload.type === "task_started") turn = string(payload.turn_id) ?? turn;
+            if (payload.type === "token_count") model = string(payload.model) ?? model;
             if (paginated && payload.type === "item_completed") {
               const item = object(payload.item);
               if (["UserMessage", "userMessage", "user_message"].includes(String(item.type))) {
                 lastTurnId = string(payload.turn_id) ?? lastTurnId;
-                addMessage(codexEvents, "user", string(item.text) ?? contentText(item.content));
+                addMessage(messages, "user", string(item.text) ?? contentText(item.content));
               }
               if (["AgentMessage", "agentMessage", "agent_message"].includes(String(item.type)))
-                addMessage(codexEvents, "assistant", string(item.text) ?? contentText(item.content));
+                addMessage(messages, "assistant", string(item.text) ?? contentText(item.content));
             }
             if (paginated) continue;
-            if (payload.type === "user_message") addMessage(codexEvents, "user", string(payload.message));
-            if (payload.type === "agent_message") addMessage(codexEvents, "assistant", string(payload.message));
+            if (payload.type === "user_message") codexMessage("user",string(payload.message),true,string(payload.turn_id));
+            if (payload.type === "agent_message") codexMessage("assistant",string(payload.message),true,string(payload.turn_id));
           }
-          if (row.type === "response_item" && payload.type !== "reasoning") {
-            const text = contentText(payload.content);
-            if (payload.role !== "user" || !isCodexInterruptNotice(text)) addMessage(messages, payload.role, text);
+          if (!paginated && row.type === "response_item" && payload.type !== "reasoning") {
+            codexMessage(payload.role,contentText(payload.content),false);
           }
         } else if (agent === "copilot") {
           const data = object(row.data);
           if (row.type === "session.start") {
-            id ??= string(data.sessionId) ?? basename(dirname(path));
+            id ??= string(data.sessionId) ?? (basename(path) === "events.jsonl" ? basename(dirname(path)) : basename(path,".jsonl"));
             const context = object(data.context);
             cwd ??= string(context.cwd) ?? string(context.gitRoot);
             branch ??= string(context.branch);
           }
-          if (row.type === "session.model_change") model ??= string(data.newModel);
+          if (row.type === "session.model_change") model = string(data.newModel) ?? model;
+          if (row.type === "session.shutdown") model = string(data.currentModel) ?? model;
           if (row.type === "user.message") addMessage(messages, "user", contentText(data.content ?? data.transformedContent));
           if (row.type === "assistant.message") addMessage(messages, "assistant", contentText(data.content));
         } else if (agent === "claude" || agent === "codebuddy" || agent === "qoder") {
@@ -368,8 +383,12 @@ async function readEntry(
         } else if (agent === "muse" || agent === "kimi" || agent === "cursor") {
           const params = object(row.params);
           const data = object(params.message ?? params);
-          id ??= string(row.sessionId) ?? string(row.session_id) ?? string(params.sessionId)
-            ?? (agent === "muse" ? basename(dirname(path)) : basename(path, ".jsonl"));
+          if (!id) {
+            const fileId = basename(path, ".jsonl");
+            const cursorId = agent === "cursor" ? /[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.exec(fileId)?.[0] : undefined;
+            id = string(row.sessionId) ?? string(row.session_id) ?? string(params.sessionId)
+              ?? (agent === "muse" ? basename(dirname(path)) : cursorId ?? fileId);
+          }
           cwd ??= string(row.cwd) ?? string(params.cwd) ?? string(row.workspaceRoot);
           model ??= string(row.model);
           title ??= string(row.title);
@@ -381,9 +400,18 @@ async function readEntry(
             id ??= string(row.id);
             cwd ??= string(row.cwd) ?? string(row.workingDirectory);
           }
-          if (row.type === "session_info") title ??= string(row.name);
-          if (row.type === "model_change") model ??= string(row.modelId);
-          if (row.type === "message") addMessage(messages, message.role, contentText(message.content));
+          if (agent === "droid") {
+            if (row.type === "session_start") title ??= string(row.title);
+            id ??= string(row.session_id) ?? string(row.sessionId);
+          }
+          if (row.type === "session_info") title = string(row.name) ?? (agent === "pi" ? undefined : title);
+          if (row.type === "model_change") model = string(row.modelId) ?? string(row.model) ?? model;
+          if (row.type === "message") {
+            const role = agent === "droid" ? row.role ?? message.role : message.role;
+            if (role === "assistant") model = string(message.model) ?? model;
+            const flat = agent === "droid" ? string(row.text) : undefined;
+            addMessage(messages, role, flat ?? contentText(message.content));
+          }
           if (row.type === "session_start") prompt ??= string(row.prompt);
         }
       }
@@ -418,9 +446,7 @@ async function readEntry(
         codexAncestors: history.ancestors,
       };
     }
-    const effective = codexEvents.some((item) => item.role === "user") &&
-      (paginated || codexEvents.filter((item) => item.role === "assistant").length >= messages.filter((item) => item.role === "assistant").length)
-      ? codexEvents : messages;
+    const effective = agent === "codex" && !paginated ? codexEvents.items : messages;
     if (!effective.length) addMessage(effective, "user", prompt);
     return sessionRecord(agent, root, path, id, stat.mtime, {
       cwd, model, branch, title, prompt, messages: effective, parentId, lastTurnId,
@@ -609,7 +635,7 @@ export async function scanSessionHistory(
       titlesByRoot.set(root, titles);
     }
     await discover(directory, ".jsonl", async (path) => {
-      if (agent === "copilot" && basename(path) !== "events.jsonl") return;
+      if (agent === "copilot" && basename(path) !== "events.jsonl" && dirname(path) !== directory) return;
       if (agent === "openclaw" && basename(dirname(path)) !== "sessions") return;
       if ((agent === "pi" || agent === "omp") && path.split(sep).includes("subagent-artifacts")) return;
       if (agent === "kimi" && basename(path) !== "wire.jsonl" && basename(path) !== "context.jsonl") return;
