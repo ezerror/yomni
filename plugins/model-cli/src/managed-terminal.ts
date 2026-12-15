@@ -1,6 +1,7 @@
 import { mkdir } from "node:fs/promises";
 import {
   MANAGED_TERMINAL_PROVIDER_CONTRACT,
+  terminalHandoffError,
   type AgentLaunchApprovalMode,
   type ManagedTerminalAgentLaunch,
   type ManagedTerminalProviderRequest,
@@ -78,7 +79,7 @@ export async function prepareManagedTerminal(
     };
     if (localProvider) return localProvider(input, context);
     if (!terminalProviderAvailable(host, target.provider))
-      throw new Error("The selected agent terminal provider is unavailable");
+      throw terminalHandoffError("TERMINAL_UNAVAILABLE", "The selected agent terminal provider is unavailable");
     const scope = {
       signal: context.signal,
       ...(context.projectId ? { projectId: context.projectId } : {}),
@@ -93,10 +94,11 @@ export async function prepareManagedTerminal(
   }
   const executable = target.executable;
   if (!executable)
-    throw new Error("Install Codex or configure its executable path");
+    throw terminalHandoffError("TERMINAL_EXECUTABLE", "Install Codex or configure its executable path");
   if (target.continueConversation && !selection.harness) {
     const connection = await connections.store.get(selection.profileId);
-    if (!connection.enabled || connection.adapterId !== "codex") throw new Error("Enable the selected native Codex connection.");
+    if (!connection.enabled || connection.adapterId !== "codex")
+      throw terminalHandoffError("TERMINAL_CONNECTION", "Enable the selected native Codex connection.");
     const native = connections.resolveAgentExecutable(executable);
     const env: Record<string, string | null> = { ...native.env };
     for (const key of inheritedCodexSessionKeys()) env[key] = null;

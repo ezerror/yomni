@@ -68,7 +68,7 @@ export interface PanelTab {
   transient?: boolean;
   mainOnly?: boolean;
   /** Ephemeral failure handler for a panel opened in the main tab strip. */
-  onOpenFailure?: (() => void) | undefined;
+  onOpenFailure?: ((cause: unknown) => void) | undefined;
   expandWhenNarrow?: boolean;
   stageId?: string;
   key: string;

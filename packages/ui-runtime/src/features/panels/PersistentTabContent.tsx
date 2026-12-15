@@ -107,9 +107,9 @@ function PluginPanelContent({
           active={active}
           workspace={stateRef.current}
           onOpenFailure={
-            tab.onOpenFailure && (() => {
+            tab.onOpenFailure && ((cause) => {
               if (tab.instance) panels.closeMainPanel(tab.instance);
-              tab.onOpenFailure?.();
+              tab.onOpenFailure?.(cause);
             })
           }
           request={{

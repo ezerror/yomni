@@ -6,7 +6,7 @@ import { access } from "@yomni/plugin-sdk/workspace-fs";
 import { constants } from "node:fs";
 import { basename } from "@yomni/plugin-sdk/workspace-path";
 import { randomUUID } from "node:crypto";
-import { MANAGED_TERMINAL_BUSY } from "@yomni/contracts";
+import { MANAGED_TERMINAL_BUSY, terminalHandoffError } from "@yomni/contracts";
 import type {
   ManagedTerminalAgentLaunch,
   ManagedTerminalFinishResult,
@@ -239,14 +239,14 @@ export class TerminalControl {
       this.host.signal.throwIfAborted();
     };
     if (!context.workspacePath)
-      throw new Error("Terminal requires a project workspace");
+      throw terminalHandoffError("TERMINAL_WORKSPACE", "Terminal requires a project workspace");
     const scoped = [...this.sessions.values()].filter(
       (item) =>
         item.ownerSession === context.sessionId &&
         item.projectId === context.projectId,
     );
     if (scoped.length >= 8)
-      throw new Error("At most 8 terminal tabs may be open");
+      throw terminalHandoffError("TERMINAL_LIMIT", "At most 8 terminal tabs may be open");
     const cwd = program?.cwd ?? await workingDirectory(context.workspacePath, input.cwd || ".");
     const launch = program ?? (await this.shellProgram(input, context, cwd));
     const agent = program && !("readyMarker" in program) ? program : undefined;
@@ -278,7 +278,7 @@ export class TerminalControl {
             item.projectId === context.projectId,
         ).length >= 8
       )
-        throw new Error("At most 8 terminal tabs may be open");
+        throw terminalHandoffError("TERMINAL_LIMIT", "At most 8 terminal tabs may be open");
     } catch (error) {
       try {
         processHandle.kill();

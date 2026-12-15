@@ -255,6 +255,34 @@ it("associates SDK and run events through a host-derived trace and filters again
   });
 });
 
+it("correlates a failed save with a terminal refusal without exporting the IPC message or ticket", async () => {
+  const log = await fixture();
+  const client = new DiagnosticsClient({
+    call: async (_, input, scope) =>
+      log.record("chat", input as never, scope?.sessionId),
+  });
+  await log.record(
+    "runs",
+    { operation: "run.save.result.image", level: "error", code: "ENOSPC" },
+    "secret-session",
+  );
+  await client.failure(
+    "terminal.handoff.panel",
+    new Error(
+      "Error invoking remote method 'plugins:host-panel-open': Error: TERMINAL_PENDING: PRIVATE",
+    ),
+    1,
+    "secret-session",
+  );
+  const { report: data } = await report(log);
+  expect(data.timeline[1]).toMatchObject({
+    operation: "terminal.handoff.panel",
+    code: "TERMINAL_PENDING",
+    trace: data.timeline[0].trace,
+  });
+  expect(data.timeline[1].trace).toMatch(/^[0-9a-f]{16}$/);
+});
+
 it("exports bounded memory events when the log directory cannot be used", async () => {
   const log = await fixture();
   const path = join(log.root, "file");

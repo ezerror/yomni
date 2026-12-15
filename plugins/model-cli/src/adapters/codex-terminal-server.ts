@@ -47,10 +47,13 @@ export async function startCodexTerminalServer(
       startup.removeEventListener("abort", canceled);
       for (const reader of lines) reader.close();
     };
-    const fail = () => { cleanup(); reject(new Error("Could not start the local Codex terminal server.")); };
+    const fail = (cause?: Error) => {
+      cleanup();
+      reject(new Error("Could not start the local Codex terminal server.", { cause }));
+    };
     const canceled = () => { cleanup(); reject(startup.reason); };
     child.once("error", fail);
-    child.once("close", fail);
+    child.once("close", () => fail());
     startup.addEventListener("abort", canceled, { once: true });
     for (const reader of lines) reader.on("line", (line) => {
       const address = /^\s*listening on: (ws:\/\/127\.0\.0\.1:\d+)\s*$/.exec(line)?.[1];

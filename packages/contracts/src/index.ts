@@ -31,6 +31,7 @@ export * from "./plugin-surface";
 export * from "./plugin-panels";
 export * from "./web-preview";
 export * from "./terminal";
+export * from "./terminal-handoff";
 export * from "./localization";
 export * from "./session";
 export * from "./tool-output";

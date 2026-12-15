@@ -36,6 +36,7 @@ import { domainProjectId } from "../../app/project-scope";
 import { useConversationPaneActive } from "./ConversationPanes";
 import { TabLauncher } from "./TabLauncher";
 import { conversationTerminalHandoff, tabTerminalSelection } from "./tab-launch-runtimes";
+import { handoffFailure, type HandoffStage } from "./terminal-handoff-failure";
 import { useStableEvent } from "./useStableEvent";
 import "./conversation-tabs.css";
 
@@ -121,7 +122,7 @@ export function ConversationTabs({
   const platform = useApplicationPlatform();
   const panels = usePanels();
   const { descriptors, projectId, accountKey } = usePluginUi();
-  const { connections } = useApplicationServices();
+  const { connections, diagnostics } = useApplicationServices();
   const inFlight = useRef<AbortController | undefined>(undefined);
   useEffect(() => () => inFlight.current?.abort(), [projectId, accountKey]);
   const terminal = descriptors.find((item) =>
@@ -130,19 +131,18 @@ export function ConversationTabs({
   const [handoffAgents, setHandoffAgents] = useState<AgentLaunchCatalogItem[]>([]);
   const [changingSurface, setChangingSurface] = useState(false);
   const activeSession = tabs.find(({ id }) => id === activeId)?.sessionId;
-  const showTerminalLaunchFailure = useStableEvent(() => {
-    void surfaceCommands.execute("yomni.toast.show", {
-      level: "error",
-      text: t("conversation.tabs.agentTerminalStartFailed"),
-    }).catch((error) => console.warn("Could not show terminal startup failure", error));
-  });
-  const showSwitchFailure = useStableEvent((error: unknown) => {
-    console.warn("Agent session could not change surfaces", error);
+  const showSwitchFailure = useStableEvent((
+    error: unknown, stage: HandoffStage = "return", sessionId = activeSession,
+  ) => {
+    const { event, key } = handoffFailure(stage, error);
+    void diagnostics?.record(event, sessionId);
     return surfaceCommands.execute("yomni.toast.show", {
       level: "error",
-      text: t("conversation.tabs.agentHandoffFailed"),
-    }).catch((cause) => console.warn("Could not show session switch failure", cause));
+      text: t(key),
+    }).catch((cause) => void diagnostics?.failure("terminal.handoff.notice", cause, 1, sessionId));
   });
+  const panelFailure = (sessionId: SessionId) => (cause: unknown) =>
+    void showSwitchFailure(cause, "panel", sessionId);
   const checkHandoff = Boolean(canHandoff && activeSession && localAgentLaunch);
   useEffect(() => {
     if (!checkHandoff) return;
@@ -152,9 +152,14 @@ export function ConversationTabs({
         if (!controller.signal.aborted) setHandoffAgents(agents.filter(
           (agent) => agent.enabled && agent.terminalHandoff,
         ));
-      }).catch(() => {});
+      }).catch((cause) => {
+        if (controller.signal.aborted) return;
+        setHandoffAgents([]);
+        // Background discovery must not interrupt opening an unrelated chat.
+        void diagnostics?.record(handoffFailure("catalog", cause).event, activeSession);
+      });
     return () => controller.abort();
-  }, [connections, checkHandoff, activeSession, savedModel?.profileId, preferredModel.profileId]);
+  }, [connections, diagnostics, checkHandoff, activeSession, savedModel?.profileId, preferredModel.profileId]);
   const handoff = checkHandoff
     ? conversationTerminalHandoff(handoffAgents, profiles, savedModel, preferredModel)
     : undefined;
@@ -195,7 +200,7 @@ export function ConversationTabs({
         return false;
       }
       panels.closeMainPanel(entry.id);
-      void onAgentReturned().catch(showSwitchFailure);
+      void onAgentReturned().catch((cause) => showSwitchFailure(cause, "return", sessionId));
       return true;
     } finally {
       finishingPanels.current.delete(entry.id);
@@ -222,7 +227,7 @@ export function ConversationTabs({
       ...(request.historyKey ? { historyKey: request.historyKey } : {}),
     }), undefined, {
       mainOnly: true,
-      ...(request.linked ? { onOpenFailure: showTerminalLaunchFailure } : {}),
+      ...(request.linked ? { onOpenFailure: panelFailure(sessionId) } : {}),
     });
   });
   const requestedHistory = useRef<number | undefined>(undefined);
@@ -233,12 +238,16 @@ export function ConversationTabs({
     requestedHistory.current = historyNavigationKey;
     const history = createFrontendServiceHandle(platform.services, "agentSessionHistory");
     void history.call("takePresentation", {}, { projectId: domain, sessionId: activeSession })
-      .catch(() => null)
+      .catch((cause) => {
+        // This optional probe runs on ordinary chat navigation too.
+        void diagnostics?.record(handoffFailure("history", cause).event, activeSession);
+        return null;
+      })
       .then((request) => {
         if (request) return showHistoryPresentation(activeSession, request as AgentSessionHistoryPresentation);
       })
-      .catch(showSwitchFailure);
-  }, [paneActive, disabled, platform, projectId, activeSession, historyNavigationKey, showHistoryPresentation, showSwitchFailure]);
+      .catch((cause) => showSwitchFailure(cause, "history", activeSession));
+  }, [paneActive, disabled, platform, diagnostics, projectId, activeSession, historyNavigationKey, showHistoryPresentation, showSwitchFailure]);
   const launchAgent = useStableEvent(async (
     agentId: string,
     model?: ModelSelection,
@@ -272,7 +281,8 @@ export function ConversationTabs({
       if (pending.signal.aborted) return;
       if (result.surface === "terminal") {
         if (!terminal) {
-          onAgentLaunchError();
+          if (sessionId) void showSwitchFailure({ code: "TERMINAL_UNAVAILABLE" }, "resolve", sessionId);
+          else onAgentLaunchError();
           return;
         }
         panels.openMain(
@@ -285,7 +295,7 @@ export function ConversationTabs({
           undefined,
           {
             mainOnly: true,
-            ...(sessionId ? { onOpenFailure: showTerminalLaunchFailure } : {}),
+            ...(sessionId ? { onOpenFailure: panelFailure(sessionId) } : {}),
           },
         );
         if (replaceSetup) onReplaceSetupTab(replaceSetup);
@@ -300,8 +310,7 @@ export function ConversationTabs({
       }
     } catch (error) {
       if (!pending.signal.aborted) {
-        console.warn("Agent launch could not be resolved", error);
-        if (sessionId) void showSwitchFailure(error);
+        if (sessionId) void showSwitchFailure(error, "resolve", sessionId);
         else onAgentLaunchError();
       }
     } finally {
@@ -378,7 +387,7 @@ export function ConversationTabs({
     if (entry && tab.sessionId) {
       void finishTerminal(entry, tab.sessionId, true)
         .then((finished) => { if (finished) onClose(tab); })
-        .catch(showSwitchFailure);
+        .catch((cause) => showSwitchFailure(cause, "return", tab.sessionId));
     } else onClose(tab);
   };
   const canClose = () => !closeDisabled;

@@ -1,4 +1,4 @@
-import { uiDescriptorSlotId } from "@yomni/contracts";
+import { diagnosticError, uiDescriptorSlotId } from "@yomni/contracts";
 import { profileStartup } from "../infrastructure/startup-profile";
 import { registerAttachmentCapabilities } from "./commands/attachment-capabilities";
 import { ProviderDelegationService } from "./providers/provider-delegation-service";
@@ -901,6 +901,23 @@ export class PluginService {
     return this.operations.run(context, async () => {
       try {
         return await this.runtime.ui.request(request, context);
+      } catch (error) {
+        // Preserve the cause chain here, before Electron reduces errors to text.
+        if (this.options.diagnostics && (!context.signal.aborted || context.signal.reason?.name === "TimeoutError")) {
+          try {
+            const owner = this.runtime.ui
+              .list(context.projectId ?? "")
+              .find((item) => item.id === request.id)?.owner;
+            void this.options.diagnostics.record(owner ?? "desktop", {
+              operation: request.action ? "ui.action" : "ui.render",
+              level: "error",
+              ...diagnosticError(error),
+            }, context.sessionId);
+          } catch {
+            // A disappearing provider must not mask the original failure.
+          }
+        }
+        throw error;
       } finally {
         if (
           request.action &&

@@ -7,6 +7,9 @@ import {
   browserLoopbackTarget,
   normalizeBrowserUrl,
   operationErrorDetail,
+  diagnosticError,
+  terminalFailureCode,
+  terminalHandoffError,
   type PluginCommandDeclaration,
 } from "@yomni/contracts";
 import type { ModelCliTerminalLaunchRequest } from "@yomni/contracts/model-cli";
@@ -22,6 +25,16 @@ import type { QuickCommandChange } from "../shared/quick-commands";
 import { terminalReferenceFocusCommand } from "../shared/terminal-reference";
 
 type DomainPluginContext = PluginContext & AgentPluginCapabilities & DesktopPluginCapabilities;
+
+export function terminalStartupFailure(error: unknown, prepared: boolean, signal: AbortSignal) {
+  const deadline = signal.aborted && signal.reason?.name === "TimeoutError";
+  const detail = diagnosticError(deadline ? signal.reason : error);
+  const invalidDirectory = prepared && error instanceof Error &&
+    /Cannot create process, error code: 267\b/.test(error.message);
+  const code = deadline ? "TERMINAL_TIMEOUT" : invalidDirectory ? "TERMINAL_PATH" :
+    terminalFailureCode(detail) ?? (prepared ? "TERMINAL_PROCESS" : "TERMINAL_PREPARE");
+  return terminalHandoffError(code, "Could not start the linked terminal.", error);
+}
 
 /** One registration source; stream output remains on the existing PTY port. */
 export function registerTerminalPanel(
@@ -271,7 +284,7 @@ export function registerTerminalPanel(
       request.resource ?? "",
     ]);
   const ensureTab = async (request: PluginUiRequest, context: ToolContext) => {
-    const { tabId: explicit, ticket } = resourceInput(request);
+    const { tabId: explicit, ticket, handoffSession } = resourceInput(request);
     if (explicit) {
       control.assertOwned(explicit, context);
       return explicit;
@@ -292,7 +305,7 @@ export function registerTerminalPanel(
       try {
         if (ticket && launch) {
           if (isRemotePath(context.workspacePath))
-            throw new Error("Local agent launch unavailable");
+            throw terminalHandoffError("TERMINAL_WORKSPACE", "Local agent launch unavailable");
           const services = yomni.context.services;
           const serviceScope = {
             projectId: context.projectId,
@@ -311,7 +324,7 @@ export function registerTerminalPanel(
               "resolveTerminalLaunch", { ticket }, serviceScope,
             )) as TerminalProgram;
           } else {
-            throw new Error("Local agent launch unavailable");
+            throw terminalHandoffError("TERMINAL_UNAVAILABLE", "Local agent launch unavailable");
           }
           if ("release" in program) {
             const managed = program;
@@ -348,6 +361,8 @@ export function registerTerminalPanel(
         return tab.tabId;
       } catch (error) {
         launch?.abort();
+        if (ticket && handoffSession && handoffSession === context.sessionId)
+          throw terminalStartupFailure(error, program !== undefined, context.signal);
         throw error;
       }
     })();

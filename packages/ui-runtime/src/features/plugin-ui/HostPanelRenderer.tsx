@@ -145,7 +145,7 @@ export function HostPanelRenderer({
 }: {
   errorFallback?: React.ReactNode;
   loadingFallback?: React.ReactNode;
-  onOpenFailure?: (() => void) | undefined;
+  onOpenFailure?: ((cause: unknown) => void) | undefined;
   active?: boolean;
   workspace?: PanelWorkspaceApi;
   conversation?: import("@yomni/contracts").ConversationViewState;
@@ -610,7 +610,7 @@ export function HostPanelRenderer({
           error,
         });
         setError(String(error));
-        openFailure.current?.();
+        openFailure.current?.(error);
       }
     });
     return () => {

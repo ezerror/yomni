@@ -111,6 +111,36 @@ it("repairs historical activity metadata without replacing existing messages or 
   expect(repairCodexHistory("chat", repaired, history)).toBeUndefined();
 });
 
+it.each([
+  ["TERMINAL_PENDING", { pending: true, lastMessageId: assistant.id }],
+  ["TERMINAL_UNLINKED", undefined],
+  ["TERMINAL_HISTORY", { lastMessageId: "missing" }],
+  ["TERMINAL_UNSYNCED", { lastMessageId: assistant.id }],
+] as const)("identifies %s before launching and leaves chat history intact", async (code, binding) => {
+  const signal = new AbortController().signal;
+  const release = vi.fn();
+  const write = vi.fn();
+  const record = { projectId: "project", messages: recordMessages([assistant, user]) };
+  const host = { signal, services: {
+    recordsQuery: { call: async () => record },
+    recordsWrite: { call: write },
+    workspaceContext: { call: async () => ({ path: process.cwd() }) },
+  } } as unknown as PluginContext;
+  const connections = {
+    acquireCodexConversation: () => release,
+    store: { loadConversationBinding: async () => binding, findLegacyConversationBinding: async () => undefined },
+  } as unknown as ConnectionService;
+  const before = vi.mocked(startCodexTerminalServer).mock.calls.length;
+  await expect(prepareCodexTerminalHandoff(host, connections,
+    { model: "fixture", profileId: "profile", reasoningEffort: "none" },
+    { projectId: "project", sessionId: "chat", signal } as ServiceCallContext,
+    signal, "codex", { executable: "codex", name: "Codex", args: [] }, [], "own",
+  )).rejects.toMatchObject({ code });
+  expect(startCodexTerminalServer).toHaveBeenCalledTimes(before);
+  expect(write).not.toHaveBeenCalled();
+  expect(release).toHaveBeenCalledOnce();
+});
+
 it.each([false, true])("commits the terminal's tools once after handoff or confirmed interruption (active: %s)", async (active) => {
   const dir = await mkdtemp(join(tmpdir(), "yomni-codex-handoff-"));
   const path = join(dir, "rollout.jsonl");

@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
+import { terminalHandoffError } from "@yomni/contracts";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { writeJson } from "./atomic-json";
@@ -510,7 +511,7 @@ export class ConnectionService {
   private readonly activeCodexConversations = new Set<string>();
   acquireCodexConversation(sessionId: string) {
     if (this.activeCodexConversations.has(sessionId))
-      throw new Error("Finish the active Codex turn or return from Terminal first.");
+      throw terminalHandoffError("TERMINAL_BUSY", "Finish the active Codex turn or return from Terminal first.");
     this.activeCodexConversations.add(sessionId);
     return () => { this.activeCodexConversations.delete(sessionId); };
   }

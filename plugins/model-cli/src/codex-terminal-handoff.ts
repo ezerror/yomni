@@ -1,6 +1,6 @@
 import { stat } from "node:fs/promises";
 import { setTimeout as delay } from "node:timers/promises";
-import { MANAGED_TERMINAL_BUSY } from "@yomni/contracts";
+import { MANAGED_TERMINAL_BUSY, terminalHandoffError } from "@yomni/contracts";
 import type {
   AgentLaunchApprovalMode, ChatMessage, ManagedTerminalAgentLaunch, ModelSelection, PluginContext, ServiceCallContext, TerminalAgentLaunch,
 } from "@yomni/contracts";
@@ -39,7 +39,8 @@ export async function prepareCodexTerminalHandoff(
 ): Promise<ManagedTerminalAgentLaunch> {
   const { sessionId, projectId } = context;
   const { recordsQuery: query, recordsWrite: write, workspaceContext } = host.services ?? {};
-  if (!sessionId || !query || !write || !workspaceContext) throw new Error("Reopen this Codex conversation and retry.");
+  if (!sessionId || !query || !write || !workspaceContext)
+    throw terminalHandoffError("TERMINAL_SESSION", "Reopen this Codex conversation and retry.");
   const relinquish = connections.acquireCodexConversation(sessionId);
   const preparing = AbortSignal.any([context.signal, lifetime]);
   const scope = { sessionId, ...(projectId ? { projectId } : {}), signal: host.signal };
@@ -48,15 +49,24 @@ export async function prepareCodexTerminalHandoff(
   let observeTimer: ReturnType<typeof setTimeout> | undefined;
   try {
     const record = await records.get({ id: sessionId }, scope);
-    if (!record || record.projectId !== projectId) throw new Error("Reopen this Codex conversation and retry.");
+    if (!record || record.projectId !== projectId)
+      throw terminalHandoffError("TERMINAL_SESSION", "Reopen this Codex conversation and retry.");
     const { path: cwd } = await new ConversationWorkspaceClient(workspaceContext).context({ sessionId, ...(projectId ? { projectId } : {}) }, scope);
-    if (!cwd || isRemotePath(cwd)) throw new Error("Choose a local workspace for Codex Terminal.");
+    if (!cwd || isRemotePath(cwd))
+      throw terminalHandoffError("TERMINAL_WORKSPACE", "Choose a local workspace for Codex Terminal.");
     const binding = await connections.store.loadConversationBinding(selection.profileId, sessionId, projectId) ??
       await connections.store.findLegacyConversationBinding(selection.profileId, new Set(record.messages.map(({ id }) => id)));
     const checkpoint = binding && record.messages.findIndex(({ id }) => id === binding.lastMessageId);
-    if (binding?.pending || (record.messages.length && (checkpoint === undefined || checkpoint < 0 ||
-        record.messages.slice(checkpoint + 1).some(({ role }) => role === "user"))))
-      throw new Error("Finish a turn with this Codex account in Chat before switching to Terminal.");
+    if (binding?.pending)
+      throw terminalHandoffError("TERMINAL_PENDING", "Recover the pending Codex turn in Chat before switching.");
+    if (record.messages.length) {
+      if (checkpoint === undefined)
+        throw terminalHandoffError("TERMINAL_UNLINKED", "Finish a turn with this Codex account in Chat before switching to Terminal.");
+      if (checkpoint < 0)
+        throw terminalHandoffError("TERMINAL_HISTORY", "The linked message is missing from this chat.");
+      if (record.messages.slice(checkpoint + 1).some(({ role }) => role === "user"))
+        throw terminalHandoffError("TERMINAL_UNSYNCED", "The terminal checkpoint predates the latest user input.");
+    }
     const env = { ...process.env };
     for (const key of inheritedCodexSessionKeys(env)) delete env[key];
     for (const [key, value] of Object.entries(launch.env ?? {})) {

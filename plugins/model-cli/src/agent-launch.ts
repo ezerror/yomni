@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { terminalHandoffError } from "@yomni/contracts";
 import { mkdir } from "node:fs/promises";
 import { z } from "zod";
 import type { ApprovalMode, ModelSelection } from "@yomni/contracts";
@@ -246,7 +247,7 @@ export class CliAgentLaunchService {
         (agent.terminalModelAdapterId === "codex" && !!input.selection.harness) ||
         !scope.sessionId ||
         !agent.terminalHandoff)
-    ) throw new Error("This agent cannot continue the conversation in Terminal");
+    ) throw terminalHandoffError("TERMINAL_CONNECTION", "This agent cannot continue the conversation in Terminal");
     if (input.selection && input.surface !== "terminal")
       throw new Error("Select Terminal to use a native terminal model");
     if (!agent.surfaces.includes(surface))
@@ -327,7 +328,7 @@ export class CliAgentLaunchService {
       (launch.sessionId !== undefined && launch.sessionId !== sessionId) ||
       launch.expires <= Date.now()
     )
-      throw new Error("Agent launch has expired. Open the agent again.");
+      throw terminalHandoffError("TERMINAL_EXPIRED", "Agent launch has expired. Open the agent again.");
     this.tickets.delete(ticket);
     const boundSession = launch.sessionId;
     const trackStart = <T extends TerminalAgentLaunch>(program: T, name = program.name): T =>
@@ -418,27 +419,27 @@ export class CliAgentLaunchService {
   private validateManagedSelection(item: LaunchItem, selection: ModelSelection) {
     if (!item.catalog.terminalHarnessId ||
         item.catalog.terminalHarnessId !== selection.harness)
-      throw new Error("Choose a model supported by this agent in Terminal");
+      throw terminalHandoffError("TERMINAL_CONNECTION", "Choose a model supported by this agent in Terminal");
   }
 
   private async terminalModel(item: LaunchItem, selection: ModelSelection) {
     const adapter = item.catalog.terminalModelAdapterId;
     if (adapter !== "codex" || selection.harness)
-      throw new Error(
+      throw terminalHandoffError("TERMINAL_CONNECTION",
         "Choose a native Codex connection to use this model in Terminal",
       );
     const connection = (await this.connections.store.list()).find(
       ({ id }) => id === selection.profileId,
     );
     if (!connection?.enabled || connection.adapterId !== adapter)
-      throw new Error(
+      throw terminalHandoffError("TERMINAL_CONNECTION",
         "Choose an enabled native Codex connection to use this model in Terminal",
       );
     const executable = this.connections.findAgentExecutable(
       connection.executable,
     );
     if (!executable)
-      throw new Error(
+      throw terminalHandoffError("TERMINAL_EXECUTABLE",
         "The selected Codex connection's executable is unavailable",
       );
     return {

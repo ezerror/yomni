@@ -121,10 +121,17 @@ const request = (projectId: string, locale = "en"): PluginUiRequest => ({
   locale,
   resource: JSON.stringify({ path: "clock-resource" }),
 });
-function render(input: PluginUiRequest) {
+function render(
+  input: PluginUiRequest,
+  onOpenFailure?: (cause: unknown) => void,
+) {
   hooks.cursor = 0;
   hooks.pending = [];
-  const tree = HostPanelRenderer({ request: input, owner: "fixture" });
+  const tree = HostPanelRenderer({
+    request: input,
+    owner: "fixture",
+    onOpenFailure,
+  });
   for (const effect of hooks.pending) effect();
   return tree;
 }
@@ -177,6 +184,21 @@ afterEach(async () => {
   await flush();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+});
+
+it("passes the actual open failure once to the requesting panel without printing it in the page", async () => {
+  const failure = new Error(
+    "Error invoking remote method 'plugins:host-panel-open': Error: TERMINAL_PENDING: PRIVATE",
+  );
+  hooks.open.mockRejectedValueOnce(failure);
+  const notify = vi.fn();
+  const input = request("project-a");
+  render(input, notify);
+  await flush();
+  const tree = render(input, notify);
+  expect(notify).toHaveBeenCalledTimes(1);
+  expect(notify).toHaveBeenCalledWith(failure);
+  expect(text(tree)).not.toMatch(/TERMINAL_PENDING|PRIVATE|host-panel-open/);
 });
 
 it.each(["independent", "recent", "project-a"])(

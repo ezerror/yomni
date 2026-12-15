@@ -1,3 +1,5 @@
+import { isTerminalHandoffCode, terminalHandoffCode } from "./terminal-handoff";
+
 /** Diagnostic events contain identifiers and numeric positions only, never user text or request payloads. */
 export const DIAGNOSTICS_CONTRACT = {
   contract: "yomni.platform.diagnostics",
@@ -36,7 +38,9 @@ const modelCodes = new Set([
 ]);
 export function diagnosticCode(value: unknown): string {
   return typeof value === "string" &&
-    (errorCode.test(value) || modelCodes.has(value))
+    (errorCode.test(value) ||
+      modelCodes.has(value) ||
+      isTerminalHandoffCode(value))
     ? value
     : "Other";
 }
@@ -121,7 +125,8 @@ export function diagnosticError(cause: unknown): Partial<DiagnosticEvent> {
         /^(?:Uncaught (?:\(in promise\) )?)?([A-Za-z_0-9]+)(?:\b|:)/,
       )?.[1];
       const code = diagnosticCode(
-        error.code ??
+        terminalHandoffCode(message) ??
+          (typeof error.code === "string" ? error.code : undefined) ??
           (error.name === "Error" && diagnosticCode(label) !== "Other"
             ? label
             : error.name) ??

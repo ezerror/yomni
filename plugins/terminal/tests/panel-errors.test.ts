@@ -48,7 +48,18 @@ it("returns a terminal view on PTY startup failure and permits retry before a ta
     await expect(ui.render({
       ...request,
       resource: JSON.stringify({ agentLaunchTicket, handoffSession: context.sessionId }),
-    }, context)).rejects.toThrow("Cannot create process");
+    }, context)).rejects.toMatchObject({
+      code: "TERMINAL_PATH",
+      cause: expect.objectContaining({ message: "Cannot create process, error code: 267" }),
+    });
+    host.services.agentLaunch.call = vi.fn().mockRejectedValue(
+      Object.assign(new Error("PRIVATE"), { code: "TERMINAL_PENDING" }),
+    );
+    await expect(ui.render({
+      ...request,
+      resource: JSON.stringify({ agentLaunchTicket: "retry", handoffSession: context.sessionId }),
+    }, context)).rejects.toMatchObject({ code: "TERMINAL_PENDING" });
+    expect(open).toHaveBeenCalledTimes(4);
   } finally {
     controller.abort();
     await host.lifetime.dispose();
