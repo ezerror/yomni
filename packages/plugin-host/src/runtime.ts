@@ -39,6 +39,7 @@ import { SlotRegistry } from "./slots/slot-registry";
 import { SlotInstanceService } from "./slots/slot-instance-service";
 import { OpenerRegistry } from "./opener-registry";
 import { ServiceRegistry, serviceContractIssue } from "./service-registry";
+import { observe, type ActivationStage, type RuntimeObserver } from "./runtime-observer";
 import { validateContributionDeclarations } from "./contribution-declarations";
 import {
   resolvePluginDependencyPlan,
@@ -1466,6 +1467,7 @@ export class PluginRuntime {
     private readonly config?: (
       id: string,
     ) => import("@yomni/contracts").PluginConfigApi,
+    private readonly observer?: RuntimeObserver,
   ) {
     const owned = new Set(hostContributionKeys);
     for (const extension of extensions) {
@@ -1587,6 +1589,7 @@ export class PluginRuntime {
       },
       (owner, permissions) => this.captureAuthorization(owner, permissions),
       (owner, permission) => this.holdsPermission(owner, permission),
+      observer,
     );
   }
 
@@ -1956,6 +1959,11 @@ export class PluginRuntime {
     this.startup = startup;
     this.deferredStartup = undefined;
     this.plan = this.resolvePlan(wanted);
+    for (const issue of this.plan.issues)
+      observe(this.observer, {
+        kind: "plugin", owner: issue.pluginId, stage: "dependency",
+        provider: issue.chain[0]?.provider, error: { code: issue.code },
+      });
     const stopping: PluginRuntimeEntry[] = [];
     for (const [id, entry] of this.entries) {
       const discovered = this.resolvedBindings(id, wanted);
@@ -2047,6 +2055,7 @@ export class PluginRuntime {
           try {
             await this.registerPresentation(id, entry);
           } catch (cause) {
+            observe(this.observer, { kind: "plugin", owner: id, stage: "presentation", error: cause });
             entry.state = "error";
             entry.error = String(cause);
             pending.delete(id);
@@ -2327,6 +2336,7 @@ export class PluginRuntime {
       return;
     }
     entry.serviceBindings = this.resolvedBindings(id, wanted);
+    let stage: ActivationStage = "verify";
     try {
       // A failed early resource check must pass on retry before any code runs.
       if (entry.source.manifest.declarativeUi && entry.state === "error")
@@ -2454,6 +2464,7 @@ export class PluginRuntime {
           throw new Error("Plugin activation was superseded");
       };
       assertCurrent();
+      stage = "load";
       const module = await lifecycle(
         this.ownedOperation(() => entry.source.load()),
       );
@@ -2470,9 +2481,11 @@ export class PluginRuntime {
       });
       entry.lifetime = lifetime;
       entry.activating = true;
+      stage = "storage";
       const storagePath = await lifecycle(this.storagePath(id));
       assertCurrent();
       const runtime = this;
+      stage = "activate";
       const contributions = await lifecycle(
         this.ownedOperation(() =>
           module.activate({
@@ -2578,6 +2591,7 @@ export class PluginRuntime {
         ),
       );
       assertCurrent();
+      stage = "register";
       const supported = new Set([
         ...hostContributionKeys,
         ...this.extensions.flatMap(
@@ -2883,6 +2897,7 @@ export class PluginRuntime {
       delete entry.error;
       delete entry.cleanupErrors;
     } catch (cause) {
+      observe(this.observer, { kind: "plugin", owner: id, stage, error: cause });
       await this.stop(entry);
       entry.state = "error";
       entry.error = String(cause);

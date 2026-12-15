@@ -280,10 +280,10 @@ export class RunService {
       this.events.notify({ type: "run.started", sessionId, runId: run.runId });
       const close = releaseWorkspace;
       const execution = this.launchOwned(() =>
-        this.execution.execute(
+        this.persistence.within(sessionId, () => this.execution.execute(
           input, run.runId, current.messages, profile, controller, workspacePath,
           { state: latest, lookup, tools: this.executor },
-        ),
+        )),
       )
         .catch((error: unknown) =>
           this.executionFailed(sessionId, run.runId, error),
@@ -1477,8 +1477,9 @@ export class RunService {
         // Child runs inherit this run's policy. The active handoff call only
         // authorizes delegation and does not define the child's tool budget.
         this.runLaunchContexts.set(runId, AsyncLocalStorage.snapshot());
-        return this.execution
-          .execute(input, runId, messages, profile, controller, workspacePath)
+        return this.persistence.within(input.sessionId, () =>
+          this.execution.execute(input, runId, messages, profile, controller, workspacePath),
+        )
           .catch((error: unknown) =>
             this.executionFailed(input.sessionId, runId, error),
           )

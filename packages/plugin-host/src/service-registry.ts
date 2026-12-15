@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
+import { ServiceObserver, type RuntimeObserver } from "./runtime-observer";
 import type {
   PluginPermission,
   PluginService,
@@ -197,6 +198,7 @@ export class ServiceRegistry {
     signal: AbortSignal;
     available(): boolean;
   }>();
+  private readonly observer?: ServiceObserver;
   constructor(
     private readonly available: (owner: string, projectId?: string) => boolean,
     private readonly permissions: (
@@ -236,7 +238,10 @@ export class ServiceRegistry {
       owner: string,
       permission: PluginPermission,
     ) => boolean,
-  ) {}
+    observer?: RuntimeObserver,
+  ) {
+    if (observer) this.observer = new ServiceObserver(observer);
+  }
 
   register(
     owner: string,
@@ -463,7 +468,7 @@ export class ServiceRegistry {
         entry.signal.aborted
       )
         continue;
-      handles[alias] = {
+      const handle: ServiceHandle = {
         apiVersion: entry.service.apiVersion,
         call: (method, input, scope) =>
           this.invoke(
@@ -501,6 +506,10 @@ export class ServiceRegistry {
             events.get(event)?.providerAuthorization,
           ),
       };
+      handles[alias] = this.observer?.wrap(
+        handle, consumer === HOST ? "desktop" : consumer, entry.owner, entry.service.contract,
+        new Set(methods.keys()), new Set(events.keys()),
+      ) ?? handle;
     }
     return handles;
   }

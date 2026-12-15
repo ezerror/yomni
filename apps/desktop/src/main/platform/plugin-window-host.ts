@@ -438,6 +438,10 @@ export class PluginWindowHost {
   available(slot: string): boolean {
     return this.ports.select(slot) !== undefined;
   }
+  diagnosticOwner(contentsId: number) {
+    return this.pages.get(contentsId)?.frontend.owner;
+  }
+
   has(window: BrowserWindow): boolean {
     return this.pages.has(window.webContents.id);
   }

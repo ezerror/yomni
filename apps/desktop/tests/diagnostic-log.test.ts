@@ -58,7 +58,13 @@ it("keeps chat text, paths, credentials and unexpected fields out of disk and zi
   );
   await writeFile(join(path, "unrelated.txt"), privateText);
   const zip = await JSZip.loadAsync(await log.archive(1));
-  expect(Object.keys(zip.files)).toHaveLength(2);
+  expect(Object.keys(zip.files)).toHaveLength(3);
+  expect(
+    JSON.parse(await zip.file("report.json")!.async("text")),
+  ).toMatchObject({
+    errors: 2,
+    groups: [{ count: 2, example: { operation: "conversation.detail" } }],
+  });
   for (const entry of Object.values(zip.files))
     expect(await entry.async("text")).not.toContain(privateText);
   expect(

@@ -1,4 +1,3 @@
-import { DIAGNOSTICS_CONTRACT } from "@yomni/contracts";
 import { uiDescriptorSlotId } from "@yomni/contracts";
 import { profileStartup } from "../infrastructure/startup-profile";
 import { registerAttachmentCapabilities } from "./commands/attachment-capabilities";
@@ -387,29 +386,9 @@ export class PluginService {
       if (source !== this.sources.get(owner))
         throw new Error("Frontend service source changed during activation");
     }
-    const handle = await (binding
+    return binding
       ? this.runtime.selectService(owner, alias, binding, scope)
-      : this.boundServiceHandle(owner, alias, scope));
-    const log = this.options.diagnostics;
-    // Reading or clearing diagnostics should not generate another diagnostic.
-    if (!log || requirement.contract === DIAGNOSTICS_CONTRACT.contract) return handle;
-    return {
-      apiVersion: handle.apiVersion,
-      stream: handle.stream.bind(handle),
-      subscribe: handle.subscribe.bind(handle),
-      async call(method, input, callScope) {
-        const operation = ("service." + alias + "." + method).toLowerCase();
-        try {
-          const result = await handle.call(method, input, callScope);
-          if (log.verbose) void log.record(owner, { operation, level: "info" });
-          return result;
-        } catch (error) {
-          if (!scope?.signal?.aborted && !callScope?.signal?.aborted)
-            void log.failure(owner, operation, error);
-          throw error;
-        }
-      },
-    } satisfies import("@yomni/contracts/plugin").ServiceHandle;
+      : this.boundServiceHandle(owner, alias, scope);
   }
   async demand(owner: string): Promise<void> {
     const active = this.runtime.available(owner);
@@ -1452,6 +1431,11 @@ export class PluginService {
       },
       (event) => this.notify(event),
       (id) => ({ read: async () => this.config.fresh(id) }),
+      this.options.diagnostics
+        ? (event) => this.options.diagnostics!.runtime(
+            event, this.sources.get(event.owner)?.manifest.version,
+          )
+        : undefined,
     );
     this.publicCapabilities = new PublicCapabilityService(this.runtime);
   }

@@ -4,38 +4,46 @@ import type {
   DiagnosticSummary,
 } from "@yomni/contracts";
 import type { ServiceHandle } from "@yomni/contracts/plugin";
+import { diagnosticError } from "@yomni/contracts";
 
 /** A failed diagnostic write must never change the outcome of a plugin operation. */
 export class DiagnosticsClient {
   constructor(private readonly service: Pick<ServiceHandle, "call">) {}
-  async record(event: DiagnosticEvent): Promise<void> {
+  async record(event: DiagnosticEvent, sessionId?: string): Promise<void> {
+    const scope = sessionId ? { sessionId } : undefined;
     try {
-      await this.service.call("record", event);
+      await this.service.call("record", event, scope);
     } catch {
-      /* Optional service or revoked caller. */
+      // Old v1 hosts use a strict input schema. Preserve the original event
+      // fields when talking to those hosts.
+      const {
+        causes,
+        durationMs,
+        status,
+        exitCode,
+        syscall,
+        reason,
+        ...legacy
+      } = event;
+      if (Object.keys(legacy).length !== Object.keys(event).length) {
+        try {
+          await this.service.call("record", legacy, scope);
+        } catch {
+          /* Optional service or revoked caller. */
+        }
+      }
     }
   }
-  failure(operation: string, cause: unknown, attempt = 1) {
-    const error = cause as {
-      code?: unknown;
-      name?: unknown;
-      stack?: unknown;
-    } | null;
-    const code = typeof error?.code === "string" ? error.code : error?.name;
-    const frames =
-      typeof error?.stack === "string"
-        ? error.stack
-            .split("\n")
-            .slice(1, 6)
-            .flatMap((line) => line.match(/\d+:\d+(?=\)?\s*$)/)?.[0] ?? [])
-        : [];
-    return this.record({
-      operation,
-      level: "error",
-      attempt,
-      ...(typeof code === "string" ? { code } : {}),
-      frames,
-    });
+  failure(operation: string, cause: unknown, attempt = 1, sessionId?: string) {
+    return this.record(
+      {
+        operation,
+        level: "error",
+        attempt,
+        ...diagnosticError(cause),
+      },
+      sessionId,
+    );
   }
   summary() {
     return this.service.call("summary", {}) as Promise<DiagnosticSummary>;

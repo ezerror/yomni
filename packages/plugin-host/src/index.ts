@@ -5,6 +5,7 @@ export * from "./config";
 export * from "./composition";
 export * from "./translation-registry";
 export * from "./runtime";
+export type { RuntimeObserver, RuntimeObservation } from "./runtime-observer";
 export * from "./resource-lifetime";
 export * from "./dependency-plan";
 export * from "./frontend-service-broker";

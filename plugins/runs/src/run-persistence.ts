@@ -1,7 +1,11 @@
-import type { DiagnosticEvent } from "@yomni/contracts";
+import { diagnosticError, type DiagnosticEvent } from "@yomni/contracts";
+import { AsyncLocalStorage } from "node:async_hooks";
 import { setTimeout as delay } from "node:timers/promises";
 
-export type RunDiagnostics = (event: DiagnosticEvent) => void;
+export type RunDiagnostics = (
+  event: DiagnosticEvent,
+  sessionId?: string,
+) => void;
 type ReplayableWrite =
   | "run.save.terminal"
   | "run.save.activity"
@@ -102,11 +106,19 @@ export class RunStepPersistenceError extends Error {
 }
 
 export class RunPersistence {
+  private readonly scope = new AsyncLocalStorage<string>();
+
+  within<T>(sessionId: string, operation: () => T): T {
+    return this.scope.run(sessionId, operation);
+  }
+
   constructor(private readonly record?: RunDiagnostics) {}
 
   private emit(event: DiagnosticEvent) {
     try {
-      this.record?.(event);
+      const sessionId = this.scope.getStore();
+      if (sessionId) this.record?.(event, sessionId);
+      else this.record?.(event);
     } catch {
       // Diagnostics are optional, including while the plugin is shutting down.
     }
@@ -115,11 +127,19 @@ export class RunPersistence {
   failure(operation: Stage, error: unknown, attempt = 1, canRetry = false) {
     try {
       const { code, frames, retry } = classify(error);
+      const detail = diagnosticError(error);
       const again = canRetry && retry;
       this.emit({
         operation,
         level: again ? "warn" : "error",
-        code,
+        ...(detail.status ? { status: detail.status } : {}),
+        ...(detail.reason ? { reason: detail.reason } : {}),
+        ...(detail.syscall ? { syscall: detail.syscall } : {}),
+        ...(detail.causes ? { causes: detail.causes } : {}),
+        code:
+          code === "Error" && detail.code && detail.code !== "Other"
+            ? detail.code
+            : code,
         frames,
         attempt,
       });

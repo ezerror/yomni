@@ -13,6 +13,12 @@ const event = z
     code: z.string().max(80).optional(),
     frames: z.array(z.string().max(20)).max(5).optional(),
     attempt: z.number().int().min(0).max(100).optional(),
+    causes: z.array(z.string().max(80)).max(4).optional(),
+    durationMs: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional(),
+    status: z.number().int().min(100).max(599).optional(),
+    exitCode: z.number().int().min(-2147483648).max(4294967295).optional(),
+    syscall: z.string().max(32).optional(),
+    reason: z.string().max(40).optional(),
   })
   .strict();
 const range = z
@@ -115,7 +121,7 @@ export function diagnosticsSource(
               record: {
                 requiredPermissions: [record],
                 call: (input, ctx) =>
-                  log.record(ctx.caller, event.parse(input)),
+                  log.record(ctx.caller, event.parse(input), ctx.sessionId),
               },
               summary: {
                 requiredPermissions: [manage],

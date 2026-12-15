@@ -9,59 +9,103 @@ import {
 import { appendFileSync } from "node:fs";
 import { join } from "node:path";
 import JSZip from "jszip";
-import type {
-  DiagnosticEvent,
-  DiagnosticRange,
-  DiagnosticSummary,
+import { createHmac, randomBytes } from "node:crypto";
+import {
+  diagnosticError,
+  DIAGNOSTICS_CONTRACT,
+  type DiagnosticRange,
+  type DiagnosticSummary,
 } from "@yomni/contracts";
+import type { RuntimeObservation } from "@yomni/plugin-host";
+import {
+  DiagnosticReport,
+  diagnosticInventory,
+  project,
+  resources,
+  snapshot,
+  type DiagnosticInventory,
+  type Entry,
+  type HostEvent,
+} from "./diagnostic-entry";
 
 const hour = 3600000;
 const segment = /^diagnostics-(\d{13})-(\d{5})\.jsonl$/;
-const identifier =
-  /^(?!sk-|ghp-|github-pat-|xox[baprs]-|bearer-)[a-z][a-z0-9.-]{0,79}$/;
-const codes =
-  /^(?:E(?:ACCES|PERM|IO|BUSY|XIST|NOENT|NOSPC|MFILE|CONNRESET|TIMEDOUT|PIPE)|ABORT_ERR|CLOSED|INVALID_STATE|STORAGE_FAILED|CONNECTION_FAILED|CONFLICT|NOT_FOUND|MODEL_UNAVAILABLE|ATTACHMENT_UNAVAILABLE|UNSUPPORTED_ATTACHMENT|VISION_UNAVAILABLE|MODEL_CONNECTION_(?:AUTH|BALANCE|MODEL|RATE_LIMIT|REQUEST|UNAVAILABLE)|CORRUPT|TIMEOUT|UNAVAILABLE|PERMISSION|METHOD|CANCELLED|NETWORK|AbortError|QuotaExceededError|TypeError|RangeError|SyntaxError|TimeoutError|ZodError|Error|RemoteHostError|DataCloneError|ServiceError)$/;
 const defaults = {
   maxBytes: 100 * 1024 * 1024,
   chunkBytes: 2 * 1024 * 1024,
   days: 7,
 };
-type Entry = DiagnosticEvent & { time: number; source: string };
 type File = { name: string; bytes: number; start: number };
 
-/** Re-project on export too. Only fixed identifiers, numeric locations and known error codes cross the boundary. */
-function project(time: number, source: string, event: DiagnosticEvent): Entry {
-  return {
-    time,
-    source: identifier.test(source) ? source : "plugin",
-    operation:
-      typeof event.operation === "string" && identifier.test(event.operation)
-        ? event.operation
-        : "unknown",
-    level:
-      event.level === "error" || event.level === "warn" ? event.level : "info",
-    ...(event.code
-      ? {
-          code:
-            typeof event.code === "string" && codes.test(event.code)
-              ? event.code
-              : "Other",
-        }
-      : {}),
-    ...(Number.isSafeInteger(event.attempt) ? { attempt: event.attempt } : {}),
-    ...(Array.isArray(event.frames)
-      ? {
-          frames: event.frames
-            .slice(0, 5)
-            .filter(
-              (x) => typeof x === "string" && /^\d{1,8}:\d{1,8}$/.test(x),
-            ),
-        }
-      : {}),
-  };
-}
-
 export class DiagnosticLog {
+  private readonly boot = randomBytes(8).toString("hex");
+  private readonly salt = randomBytes(32);
+  private readonly fallback: Entry[] = [];
+  private lastWriteFailure: Entry | undefined;
+  private logFailure(operation: string, error: unknown) {
+    return project(this.now(), "desktop", {
+      boot: this.boot,
+      operation,
+      level: "error",
+      ...diagnosticError(error),
+    });
+  }
+  private readonly preceding: Entry[] = [];
+  private sample?: { time: number; value: ReturnType<typeof resources> };
+  private trace(sessionId?: string) {
+    return sessionId
+      ? {
+          trace: createHmac("sha256", this.salt)
+            .update(sessionId)
+            .digest("hex")
+            .slice(0, 16),
+        }
+      : {};
+  }
+
+  runtime(event: RuntimeObservation, version?: string) {
+    if (event.kind === "plugin") {
+      void this.record(event.owner, {
+        operation: "plugin." + event.stage,
+        level: "error",
+        provider: event.provider,
+        version,
+        ...diagnosticError(event.error),
+      });
+      return;
+    }
+    if (event.contract === DIAGNOSTICS_CONTRACT.contract) return;
+    const failed = "error" in event;
+    const row: HostEvent = {
+      operation: "service." + event.kind,
+      level: failed ? "error" : "info",
+      contract: event.contract,
+      method: event.method,
+      provider: event.provider,
+      span: event.span,
+      parent: event.parent,
+      durationMs: event.durationMs,
+      version,
+      ...this.trace(event.sessionId),
+      ...(failed ? diagnosticError(event.error) : {}),
+    };
+    if (
+      row.code === "AbortError" ||
+      row.code === "CANCELLED" ||
+      row.code === "ABORT_ERR"
+    )
+      return;
+    if (!failed && !this.verbose) {
+      // A small in-memory trail, shared across calls and purged on clear.
+      this.preceding.push(
+        project(this.now(), event.owner, { ...row, boot: this.boot }),
+      );
+      if (this.preceding.length > 128) this.preceding.shift();
+      return;
+    }
+    void this.record(event.owner, row);
+  }
+
   private tail = Promise.resolve();
   private active: File | undefined;
   private total = 0;
@@ -110,16 +154,50 @@ export class DiagnosticLog {
     this.active = files.at(-1);
     return files;
   }
-  record(source: string, event: DiagnosticEvent): Promise<void> {
+  record(source: string, event: HostEvent, sessionId?: string): Promise<void> {
+    const time = this.now();
+    const row = project(time, source, {
+      ...event,
+      boot: this.boot,
+      ...this.trace(sessionId),
+    });
+    if (row.level === "error" && this.preceding.length) {
+      const selected = this.preceding
+        .filter(
+          (previous) =>
+            time - previous.time < 30000 &&
+            (row.trace
+              ? previous.trace === row.trace
+              : (row.parent !== undefined && previous.span === row.parent) ||
+                (row.span !== undefined && previous.parent === row.span) ||
+                (!previous.trace && previous.source === row.source)),
+        )
+        .slice(-6);
+      for (const previous of selected) {
+        this.preceding.splice(this.preceding.indexOf(previous), 1);
+        void this.enqueue(previous);
+      }
+    }
+    return this.enqueue(row);
+  }
+
+  private enqueue(row: Entry): Promise<void> {
     if (this.queued >= 1000) {
       this.dropped++;
       return Promise.resolve();
     }
-    const time = this.now();
-    const line = JSON.stringify(project(time, source, event)) + "\n";
-    const bytes = Buffer.byteLength(line);
+    const time = row.time;
+    let sample: ReturnType<typeof resources> | undefined;
+    if (row.level === "error" || row.operation === "app.start") {
+      if (!this.sample || time - this.sample.time >= 15000)
+        this.sample = { time, value: resources(this.root, time) };
+      sample = this.sample.value;
+    }
     this.queued++;
     return this.serialize(async () => {
+      if (sample) row.resources = await sample;
+      const line = JSON.stringify(row) + "\n";
+      const bytes = Buffer.byteLength(line);
       const start = Math.floor(time / hour) * hour;
       if (
         !this.active ||
@@ -128,12 +206,10 @@ export class DiagnosticLog {
         this.total + bytes > this.limits.maxBytes
       ) {
         const files = await this.scan(bytes);
-        const last = files.at(-1);
-        if (
-          !last ||
-          last.start !== start ||
-          last.bytes + bytes > this.limits.chunkBytes
-        ) {
+        // Recent context may arrive after the first write of the next hour.
+        const last = files.reverse().find((file) => file.start === start);
+        if (last) this.active = last;
+        if (!last || last.bytes + bytes > this.limits.chunkBytes) {
           const index =
             last?.start === start ? Number(segment.exec(last.name)![2]) + 1 : 0;
           this.active = {
@@ -153,23 +229,29 @@ export class DiagnosticLog {
       file.bytes += bytes;
       this.total += bytes;
     })
-      .catch(() => {
+      .catch((error: unknown) => {
         this.active = undefined;
+        this.lastWriteFailure = this.logFailure("log.write", error);
         this.dropped++;
+        if (this.fallback.length >= 100) this.fallback.shift();
+        this.fallback.push(row);
       })
       .finally(() => {
         this.queued--;
       });
   }
   // A terminating process cannot wait for the normal asynchronous write queue.
-  fatal(cause: unknown) {
+  fatal(cause: unknown, origin?: string) {
     try {
       const time = this.now();
       const start = Math.floor(time / hour) * hour;
       const event = project(time, "desktop", {
-        operation: "main.uncaught",
+        operation:
+          origin === "unhandledRejection" ? "main.rejection" : "main.uncaught",
         level: "error",
-        code: cause instanceof Error ? cause.name : "Error",
+        boot: this.boot,
+        ...diagnosticError(cause),
+        resources: snapshot(time),
       });
       appendFileSync(
         join(this.root, "diagnostics-" + start + "-00000.jsonl"),
@@ -181,22 +263,10 @@ export class DiagnosticLog {
     }
   }
   failure(source: string, operation: string, cause: unknown) {
-    const err = cause as {
-      code?: string;
-      name?: string;
-      stack?: string;
-    } | null;
     return this.record(source, {
       operation,
       level: "error",
-      code: err?.code ?? err?.name ?? "Error",
-      frames:
-        typeof err?.stack === "string"
-          ? err.stack
-              .split("\n")
-              .slice(1, 6)
-              .flatMap((x) => x.match(/\d+:\d+(?=\)?\s*$)/)?.[0] ?? [])
-          : [],
+      ...diagnosticError(cause),
     });
   }
   private info(files: number): DiagnosticSummary {
@@ -213,10 +283,16 @@ export class DiagnosticLog {
     };
   }
   summary() {
-    return this.serialize(async () => this.info((await this.scan()).length));
+    // Export must remain available even when the log volume is unavailable.
+    return this.serialize(async () =>
+      this.info((await this.scan().catch(() => [])).length),
+    );
   }
   clear() {
     return this.serialize(async () => {
+      this.fallback.length = 0;
+      this.lastWriteFailure = undefined;
+      this.preceding.length = 0;
       const files = await this.scan();
       this.active = undefined;
       for (const file of files) await unlink(join(this.root, file.name));
@@ -224,9 +300,15 @@ export class DiagnosticLog {
       this.dropped = 0;
     });
   }
-  archive(hours: DiagnosticRange) {
+  archive(hours: DiagnosticRange, inventory?: () => DiagnosticInventory) {
     return this.serialize(async () => {
-      const files = await this.scan();
+      let scanFailure: Entry | undefined;
+      let readFailure: Entry | undefined;
+      const files = await this.scan().catch((error: unknown) => {
+        scanFailure = this.logFailure("log.scan", error);
+        return [];
+      });
+      const report = new DiagnosticReport();
       const until = this.now(),
         since = until - hours * hour;
       const zip = new JSZip();
@@ -235,9 +317,14 @@ export class DiagnosticLog {
       for (const file of files) {
         if (file.start + hour <= since) continue;
         const lines: string[] = [];
-        for (const line of (
-          await readFile(join(this.root, file.name), "utf8")
-        ).split("\n")) {
+        const raw = await readFile(join(this.root, file.name), "utf8").catch(
+          (error: unknown) => {
+            readFailure = this.logFailure("log.read", error);
+            skipped++;
+            return "";
+          },
+        );
+        for (const line of raw.split("\n")) {
           if (!line) continue;
           try {
             const row = JSON.parse(line) as Entry;
@@ -249,7 +336,9 @@ export class DiagnosticLog {
               continue;
             }
             if (row.time < since || row.time > until) continue;
-            lines.push(JSON.stringify(project(row.time, row.source, row)));
+            const safe = project(row.time, row.source, row);
+            lines.push(JSON.stringify(safe));
+            report.add(safe);
           } catch {
             skipped++;
           }
@@ -257,6 +346,23 @@ export class DiagnosticLog {
         if (lines.length) zip.file(file.name, lines.join("\n") + "\n");
         count += lines.length;
       }
+      const recovered = this.fallback.filter(
+        (row) => row.time >= since && row.time <= until,
+      );
+      if (recovered.length) {
+        zip.file(
+          "memory.jsonl",
+          recovered
+            .map((row) => {
+              const safe = project(row.time, row.source, row);
+              report.add(safe);
+              return JSON.stringify(safe);
+            })
+            .join("\n") + "\n",
+        );
+        count += recovered.length;
+      }
+      zip.file("report.json", JSON.stringify(report.build(), null, 2));
       zip.file(
         "system.json",
         JSON.stringify(
@@ -266,6 +372,17 @@ export class DiagnosticLog {
             until,
             count,
             skipped,
+            scanFailed: !!scanFailure,
+            logFailures: [
+              this.lastWriteFailure && this.lastWriteFailure.time >= since
+                ? this.lastWriteFailure
+                : undefined,
+              scanFailure,
+              readFailure,
+            ].filter(Boolean),
+            memoryEvents: recovered.length,
+            resources: await resources(this.root, until),
+            atExport: diagnosticInventory(inventory),
             electron: process.versions.electron,
             node: process.versions.node,
           },

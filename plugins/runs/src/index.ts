@@ -1,3 +1,4 @@
+import { runDiagnostics } from "./run-diagnostics";
 import { DiagnosticsClient } from "@yomni/plugin-sdk";
 import { BackgroundModelsClient } from "@yomni/plugin-sdk/background-models";
 import { ConversationNaming } from "./conversation-naming";
@@ -480,18 +481,13 @@ export const activate: PluginModule["activate"] = async (host) => {
       }
     },
   });
+  const recordRun = runDiagnostics((event, sessionId) => void diagnostics?.record(event, sessionId));
   run = new RunService(
     workflow,
     models,
     journal,
     (event) => {
-      if (event.type === "run.failed") {
-        const code = reportedModelConnectionError(event.message);
-        void diagnostics?.record({ operation: event.type, level: "error", ...(code ? { code } : {}) });
-      } else if (event.type === "run.started" || event.type === "run.input.queued" ||
-        event.type === "run.queue.changed" || event.type === "run.completed" || event.type === "run.cancelled") {
-        void diagnostics?.record({ operation: event.type, level: "info" });
-      }
+      recordRun(event);
       const projectId = run.identity(event.runId, event.sessionId)?.projectId;
       const scheduledOwner = policies.getStore()?.scheduledOwner;
       const pending = gateway.invoke(undefined, async () => {
@@ -556,7 +552,7 @@ export const activate: PluginModule["activate"] = async (host) => {
       });
       return (await client.approvals(runId)).pending.some(item => item.sessionId === target.sessionId && item.runId === runId);
     },
-    (cause) => void diagnostics?.failure("run.queue.journal", cause),
+    (cause) => void diagnostics?.failure("run.queue.journal", cause, 1, scopes.getStore()?.sessionId),
     new ConversationNaming({
       signal: host.signal,
       profiles: () => models.list(),
@@ -566,7 +562,7 @@ export const activate: PluginModule["activate"] = async (host) => {
       apply: (...args) => workflow.applyRunTitle(...args),
       track: (task) => track(calls, task),
     }),
-    (event) => void diagnostics?.record(event),
+    (event, sessionId) => void diagnostics?.record(event, sessionId ?? scopes.getStore()?.sessionId),
   );
   run.delegation.backgroundTasks = async (child) => {
     if (!host.services?.taskCatalog || !child.run) return undefined;

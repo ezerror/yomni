@@ -1,4 +1,5 @@
 import { unwrapHostResult } from "@yomni/contracts";
+import "./renderer-diagnostics";
 import { encodeBridgeApi } from "./bridge-errors";
 import "./native-pointer";
 import { publicCommandId } from "@yomni/contracts";

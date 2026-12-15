@@ -59,6 +59,8 @@ import {
 } from "./platform/directory-grants-source";
 import { AttachmentClient } from "@yomni/plugin-sdk/attachments";
 import { join, resolve } from "node:path";
+import { observeRenderer } from "./infrastructure/renderer-diagnostics";
+import { diagnosticError } from "@yomni/contracts";
 import { DiagnosticLog } from "./infrastructure/diagnostic-log";
 import { diagnosticsSource } from "./platform/diagnostics-source";
 import { readFile, readdir, mkdir, writeFile } from "node:fs/promises";
@@ -200,13 +202,30 @@ const diagnostics = new DiagnosticLog(
   releaseRuntime ? app.getVersion() : product.version,
 );
 void diagnostics.record("desktop", { operation: "app.start", level: "info" });
-process.on("uncaughtExceptionMonitor", (cause) => {
-  diagnostics.fatal(cause);
+process.on("uncaughtExceptionMonitor", (cause, origin) => {
+  diagnostics.fatal(cause, origin);
 });
-app.on("render-process-gone", (_event, _contents, details) => {
+let diagnosticSurfaces: SurfaceService | undefined;
+function rendererSource(contents: Electron.WebContents) {
+  const owner = applicationWindows?.diagnosticOwner(contents.id);
+  if (owner) return { owner, component: "application" as const };
+  if (diagnosticSurfaces) {
+    try {
+      return {
+        owner: diagnosticSurfaces.commandOwner(contents),
+        component: "plugin" as const,
+      };
+    } catch {
+      /* Auxiliary or foreign contents. */
+    }
+  }
+  return undefined;
+}
+app.on("render-process-gone", (_event, contents, details) => {
   if (details.reason !== "clean-exit")
-    void diagnostics.record("desktop", {
+    void diagnostics.record(rendererSource(contents)?.owner ?? "desktop", {
       level: "error",
+      exitCode: details.exitCode,
       operation: "renderer." + details.reason,
     });
 });
@@ -215,20 +234,12 @@ app.on("child-process-gone", (_event, details) => {
     void diagnostics.record("desktop", {
       level: "error",
       operation: "child." + details.reason,
+      exitCode: details.exitCode,
+      processType: details.type,
     });
 });
 app.on("web-contents-created", (_event, contents) => {
-  contents.on("console-message", (event) => {
-    if (
-      event.level === "error" ||
-      (diagnostics.verbose && event.level === "warning")
-    )
-      void diagnostics.record("desktop", {
-        operation: "renderer.console",
-        level: event.level === "error" ? "error" : "warn",
-        frames: [String(event.lineNumber) + ":0"],
-      });
-  });
+  observeRenderer(contents, diagnostics, rendererSource);
 });
 app.setPath("userData", paths.electron);
 app.setPath("sessionData", paths.electron);
@@ -525,7 +536,10 @@ app.whenReady().then(async () => {
             });
             if (result.canceled || !result.filePath) return { saved: false };
             signal.throwIfAborted();
-            const data = await diagnostics.archive(hours);
+            const data = await diagnostics.archive(hours, () => ({
+              plugins: plugins.list(null).plugins,
+              processes: app.getAppMetrics(),
+            }));
             signal.throwIfAborted();
             await writeFile(result.filePath, data);
             return { saved: true };
@@ -785,7 +799,10 @@ app.whenReady().then(async () => {
   await plugins.initialize(async () => {
     await marketReady;
     await market.applyPending();
-  }, PLATFORM_MAIN_WINDOW_SLOT);
+  }, PLATFORM_MAIN_WINDOW_SLOT).catch((error) => {
+    void diagnostics.failure("desktop", "plugin.initialize", error);
+    throw error;
+  });
   startupMark("window-plugins-initialized");
   applicationWindows = new PluginWindowHost({
     delivery: windowDelivery,
@@ -879,6 +896,7 @@ app.whenReady().then(async () => {
     modelChoices,
     composerInputs,
   );
+  diagnosticSurfaces = surfaces;
   registerSurfaces(surfaces, {
     menuFrontends: {
       preload: (parent) =>
@@ -988,21 +1006,22 @@ app.whenReady().then(async () => {
     void plugins
       .finishStartup()
       .then(() => {
-        const issues = plugins
-          .list(null)
-          .plugins.filter((item) => item.enabled && (item.error || item.issues.length))
-          .map(({ manifest, error, issues }) => ({ id: manifest.id, error, issues }));
-        if (issues.length) {
-          void diagnostics.record("desktop", {
+        const catalog = plugins.list(null);
+        for (const { manifest, error, issues, enabled } of catalog.plugins) {
+          if (!enabled || (!error && !issues.length)) continue;
+          void diagnostics.record(manifest.id, {
             operation: "plugin.activation",
+            version: manifest.version,
             level: "error",
+            ...diagnosticError(error ?? issues[0]),
           });
-          console.warn("Plugin activation issues", issues);
         }
+        for (const issue of catalog.errors)
+          void diagnostics.failure("desktop", "plugin.discovery", issue.message);
         if (process.env.YOMNI_STARTUP_PROFILE === "1")
           console.info("[yomni.startup.background]", Math.round(process.uptime() * 1000));
       })
-      .catch((error) => console.error("Background plugin startup failed", error));
+      .catch((error) => diagnostics.failure("desktop", "plugin.startup", error));
   };
   // A disabled window contribution or failed document must still allow the
   // application's automatic background services to start.

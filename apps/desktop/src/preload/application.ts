@@ -1,3 +1,4 @@
+import "./renderer-diagnostics";
 import "./native-pointer";
 import { encodeBridgeApi } from "./bridge-errors";
 import { unwrapHostResult } from "@yomni/contracts";
