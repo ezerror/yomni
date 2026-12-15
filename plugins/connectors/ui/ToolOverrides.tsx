@@ -1,7 +1,7 @@
 import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
 
 import { useEffect, useState } from "react";
-import { Wrench } from "@yomni/ui/icons";
+import { Search } from "@yomni/ui/icons";
 import { useTranslation } from "react-i18next";
 import {
   localizeMetadata,
@@ -9,7 +9,7 @@ import {
   type ToolSettingsSnapshot,
   type ToolLoadingMode,
 } from "@yomni/contracts";
-import { Button } from "@yomni/ui/primitives";
+import { Button, Input } from "@yomni/ui/primitives";
 import { ManageItem } from "@yomni/ui/manage-item";
 import { ToolLoadingSelect } from "@yomni/ui/tool-loading-select";
 
@@ -33,6 +33,7 @@ export function ToolOverrides({
   const services = useApplicationServices();
   const { t, i18n } = useTranslation("core");
   const [snapshot, setSnapshot] = useState<ToolSettingsSnapshot>();
+  const [query, setQuery] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   useEffect(() => {
@@ -96,16 +97,52 @@ export function ToolOverrides({
       setBusy(false);
     }
   };
+  const zh = i18n.language.startsWith("zh");
+  const searchable = tools.length > 5;
+  const visible = tools.filter(
+    (tool) =>
+      !searchable ||
+      localizeMetadata(tool.definition, i18n.language)
+        .title.toLowerCase()
+        .includes(query.trim().toLowerCase()),
+  );
   return (
     <section className="extension-tools">
       {showHeading && <h2>{t("plugins.toolPreferences")}</h2>}
-      {tools.map((tool) => (
-        <div key={tool.definition.id}>
+      {searchable && (
+        <Input
+          label={zh ? "搜索工具" : "Search tools"}
+          placeholder={zh ? "搜索工具" : "Search tools"}
+          hideLabel
+          leftIcon={<Search size={14} />}
+          value={query}
+          onChange={setQuery}
+          onKeyDown={(event) => {
+            if (
+              event.key === "Escape" &&
+              query &&
+              !event.nativeEvent.isComposing
+            ) {
+              event.stopPropagation();
+              setQuery("");
+            }
+          }}
+        />
+      )}
+      {!visible.length && (
+        <p className="extension-empty">
+          {zh ? "没有匹配的工具" : "No matching tools"}
+        </p>
+      )}
+      {visible.map((tool) => (
+        <div className="connector-tool-row" key={tool.definition.id}>
           <ManageItem
             variant="row"
-            icon={<Wrench size={16} />}
+            iconBare
+            icon={null}
+            density="compact"
             title={localizeMetadata(tool.definition, i18n.language).title}
-            description={t(
+            metadata={t(
               tool.source === "project"
                 ? scope.projectId === "independent"
                   ? "plugins.conversation"

@@ -6,7 +6,7 @@ import { domainProjectId } from "../../app/project-scope";
 import { useStableEvent } from "./useStableEvent";
 import { Button, IconButton } from "@yomni/ui/primitives";
 import { createPortal } from "react-dom";
-import { InlineReferenceList, FileTypeIcon } from "@yomni/ui";
+import { InlineReferenceLink, InlineReferenceList, FileTypeIcon } from "@yomni/ui";
 import { Tooltip } from "@yomni/ui/tooltip";
 import {
   ChatAttachments,
@@ -973,9 +973,17 @@ export function ChatComposer({
         />
         {slots.map(({token,element},index) => {
           const item = inline.find(i => i.token === token);
-          return item && createPortal(<Tooltip content={item.status ?? item.label}>
-            <span className="yomni-inline-content" data-unavailable={item.status ? true : undefined}>{item.icon}<span>{item.ref.title}</span></span>
-          </Tooltip>, element, String(index));
+          return item && createPortal(
+            <InlineReferenceLink
+              label={item.label}
+              icon={item.icon}
+              status={item.status}
+              summary={item.summary}
+              detail={item.detail}
+              action={item.action}
+            >{item.ref.title}</InlineReferenceLink>,
+            element, String(index)
+          );
         })}
         {(turnAgent || !!ordinary.length) && (
           <div className="attachment-list">

@@ -266,6 +266,9 @@ export interface ChatComposerProps {
     icon: import("react").ReactNode;
     label: string;
     status?: string | undefined;
+    detail?: string | undefined;
+    summary?: string | undefined;
+    action?: { label: string; run: () => void } | undefined;
   } | undefined;
   readonly inlineChoices?: readonly {
     reference: ComposerContextReference;

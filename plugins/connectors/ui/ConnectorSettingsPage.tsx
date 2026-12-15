@@ -4,7 +4,10 @@ import {
   useComposerShortcuts,
 } from "@yomni/ui-runtime/preference-storage";
 import { usePluginUi } from "@yomni/ui-runtime";
-import { domainProjectId, useApplicationServices } from "@yomni/plugin-sdk/application-clients";
+import {
+  domainProjectId,
+  useApplicationServices,
+} from "@yomni/plugin-sdk/application-clients";
 
 import { useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -458,14 +461,13 @@ export function ConnectorSettingsPage({
                 : [
                     {
                       value: "project",
-                      label:
-                        !currentProject
-                          ? zh
-                            ? "当前对话"
-                            : "Current conversation"
-                          : zh
-                            ? "当前项目"
-                            : "Current project",
+                      label: !currentProject
+                        ? zh
+                          ? "当前对话"
+                          : "Current conversation"
+                        : zh
+                          ? "当前项目"
+                          : "Current project",
                     },
                   ]),
               { value: "global", label: zh ? "所有工作区" : "All workspaces" },
@@ -475,7 +477,7 @@ export function ConnectorSettingsPage({
                 setLevel(value as typeof level);
                 setFilter("all");
                 opener.current = undefined;
-                setSelection(null);
+                if (!customId || !instance) setSelection(null);
               });
             }}
           />
@@ -497,7 +499,10 @@ export function ConnectorSettingsPage({
       )}
       {loading ? null : customId ? (
         <McpDetail
-          key={customId}
+          key={level + ":" + customId}
+          onEditGlobal={() =>
+            requestSettingsNavigation(() => setLevel("global"))
+          }
           connectorMode
           item={custom.find((row) => row.id === customId)}
           scope={scope}

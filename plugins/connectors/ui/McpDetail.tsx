@@ -14,7 +14,7 @@ import {
 } from "@yomni/ui/settings";
 import { ExtensionIcon } from "./ExtensionVisuals";
 import { ToolOverrides } from "./ToolOverrides";
-import { ConnectorIcon } from "./ConnectorIcon";
+import { ConnectionHeader } from "./ConnectionHeader";
 
 export function McpDetail({
   item,
@@ -24,6 +24,7 @@ export function McpDetail({
   perform,
   connectorMode = false,
   readOnlyConfiguration = false,
+  onEditGlobal,
 }: {
   item?: McpServerStatus | undefined;
   scope: ConfigurationScope;
@@ -32,6 +33,7 @@ export function McpDetail({
   perform(action: () => Promise<void>): Promise<void>;
   connectorMode?: boolean;
   readOnlyConfiguration?: boolean;
+  onEditGlobal?: () => void;
 }): React.JSX.Element {
   const services = useApplicationServices();
   const { t, i18n } = useTranslation("core");
@@ -127,7 +129,7 @@ export function McpDetail({
   useEffect(() => {
     if (configurationLoaded) setBaseline(signature);
   }, [configurationLoaded, item?.id]);
-  const Heading = connectorMode ? "h2" : "h1";
+
   const importAction = !item && (
     <Button
       variant="outline"
@@ -140,65 +142,62 @@ export function McpDetail({
       {t("mcp.import")}
     </Button>
   );
-  return (
-    <div
-      className={`extension-detail${connectorMode ? " connector-custom-editor" : ""}`}
+  const heading = connectorMode ? (
+    <ConnectionHeader
+      title={item?.name ?? (zh ? "添加自定义连接器" : "Add custom connector")}
+      instance={item}
+      source="MCP"
+      description={
+        item
+          ? transport === "http"
+            ? "Streamable HTTP"
+            : transport === "sse"
+              ? "SSE"
+              : "stdio"
+          : undefined
+      }
     >
-      {connectorMode && (
-        <SettingsLeaveGuard
-          dirty={
-            configurationLoaded && !endpointReadOnly && signature !== baseline
+      {importAction}
+      {item && <span>{zh ? "启用连接" : "Enable connection"}</span>}
+      {item && (
+        <Switch
+          checked={item.enabled ?? false}
+          disabled={busy}
+          label={item.name}
+          onCheckedChange={(enabled) =>
+            void perform(() =>
+              enabled
+                ? services.mcp.connect(item.id, scope)
+                : services.mcp.disconnect(item.id, scope),
+            )
           }
-          busy={busy || authorizing}
         />
       )}
-      {!connectorMode && (
-        <Button variant="quiet" className="extension-back" onClick={onBack}>
-          <ArrowLeft size={16} />
-          {t("extensions.back")}
-        </Button>
-      )}
-      {!connectorMode && <ExtensionIcon kind="mcp" large />}
-      <header className="extension-detail-heading">
-        {connectorMode && <ConnectorIcon large />}
-        <div>
-          <Heading>
-            {item?.name ??
-              (connectorMode
-                ? zh
-                  ? "添加自定义连接器"
-                  : "Add custom connector"
-                : t("extensions.addMcp"))}
-          </Heading>
-          {!connectorMode && <p>{t("extensions.mcpScope")}</p>}
-        </div>
-        {connectorMode && importAction}
-        {item && (
-          <Switch
-            checked={item.enabled ?? false}
-            disabled={busy}
-            label={item.name}
-            onCheckedChange={(enabled) =>
-              void perform(() =>
-                enabled
-                  ? services.mcp.connect(item.id, scope)
-                  : services.mcp.disconnect(item.id, scope),
-              )
-            }
-          />
-        )}
-      </header>
-      {item && scope.projectId !== null && (
-        <Button
-          variant="quiet"
-          disabled={busy || item.projectOverride == null}
-          onClick={() =>
-            void perform(() => services.mcp.setEnabled(item.id, null, scope))
+    </ConnectionHeader>
+  ) : (
+    <header className="extension-detail-heading">
+      <div>
+        <h1>{item?.name ?? t("extensions.addMcp")}</h1>
+        <p>{t("extensions.mcpScope")}</p>
+      </div>
+      {item && (
+        <Switch
+          checked={item.enabled ?? false}
+          disabled={busy}
+          label={item.name}
+          onCheckedChange={(enabled) =>
+            void perform(() =>
+              enabled
+                ? services.mcp.connect(item.id, scope)
+                : services.mcp.disconnect(item.id, scope),
+            )
           }
-        >
-          {t("plugins.inherit")}
-        </Button>
+        />
       )}
+    </header>
+  );
+  const actions = (
+    <>
       {!connectorMode && importAction}
       {item && (item.enabled || item.state !== "connected") && (
         <Button
@@ -270,243 +269,347 @@ export function McpDetail({
           )}
         </div>
       )}
+      {item && scope.projectId !== null && item.projectOverride != null && (
+        <Button
+          variant="quiet"
+          disabled={busy || item.projectOverride == null}
+          onClick={() =>
+            void perform(() => services.mcp.setEnabled(item.id, null, scope))
+          }
+        >
+          {t("plugins.inherit")}
+        </Button>
+      )}
+
+      {connectorMode &&
+        endpointReadOnly &&
+        !readOnlyConfiguration &&
+        onEditGlobal && (
+          <Button variant="outline" disabled={busy} onClick={onEditGlobal}>
+            {zh ? "编辑共享配置" : "Edit shared settings"}
+          </Button>
+        )}
+    </>
+  );
+  const form = (
+    <Form
+      className={connectorMode ? "connector-custom-form" : "extension-form"}
+      columns={connectorMode ? 2 : 1}
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!configurationLoaded || endpointReadOnly) return;
+        void perform(async () => {
+          setFormError("");
+          try {
+            await services.mcp.save({
+              name,
+              transport,
+              ...(transport === "stdio"
+                ? {
+                    command,
+                    args: JSON.parse(args),
+                    env: JSON.parse(env),
+                    ...(cwd.trim() ? { cwd: cwd.trim() } : {}),
+                  }
+                : {
+                    url,
+                    headers: JSON.parse(headers),
+                    ...(oauthEnabled
+                      ? {
+                          oauth: {
+                            ...(clientId.trim()
+                              ? { clientId: clientId.trim() }
+                              : {}),
+                            ...(scopes.trim()
+                              ? { scopes: scopes.trim().split(/\s+/) }
+                              : {}),
+                            ...(callbackPort
+                              ? { callbackPort: Number(callbackPort) }
+                              : {}),
+                          },
+                        }
+                      : {}),
+                  }),
+              startupTimeoutMs: Number(startup),
+              toolTimeoutMs: Number(timeout),
+              ...(item ? { id: item.id } : {}),
+            });
+            onBack();
+          } catch {
+            setFormError(t("mcp.saveError"));
+          }
+        });
+      }}
+    >
+      {connectorMode && <h3>{zh ? "连接设置" : "Connection settings"}</h3>}
+      <FormItem label={t("mcp.name")}>
+        <Input
+          label={t("mcp.name")}
+          hideLabel
+          required
+          disabled={endpointReadOnly || busy || !configurationLoaded}
+          value={name}
+          maxLength={80}
+          onChange={setName}
+        />
+      </FormItem>
+      <FormItem label={t("mcp.transport")}>
+        <Select
+          label={t("mcp.transport")}
+          value={transport}
+          onValueChange={(value) =>
+            setTransport(value as "http" | "stdio" | "sse")
+          }
+          disabled={endpointReadOnly || busy || !configurationLoaded}
+          options={[
+            { value: "http", label: "Streamable HTTP" },
+            { value: "stdio", label: "stdio" },
+            { value: "sse", label: "SSE" },
+          ]}
+        />
+      </FormItem>
+      {transport !== "stdio" ? (
+        <>
+          <FormItem label="URL" span="full">
+            <Input
+              label="URL"
+              hideLabel
+              required
+              type="url"
+              disabled={endpointReadOnly || busy || !configurationLoaded}
+              value={url}
+              onChange={setUrl}
+              placeholder="https://example.com/mcp"
+            />
+          </FormItem>
+          <FormItem label="OAuth">
+            <Switch
+              label="OAuth"
+              checked={oauthEnabled}
+              onCheckedChange={setOauthEnabled}
+              disabled={endpointReadOnly || busy || !configurationLoaded}
+            />
+          </FormItem>
+          {oauthEnabled && (
+            <>
+              <FormItem label={t("mcp.oauthClient")}>
+                <Input
+                  label={t("mcp.oauthClient")}
+                  hideLabel
+                  value={clientId}
+                  onChange={setClientId}
+                  disabled={endpointReadOnly || busy || !configurationLoaded}
+                />
+              </FormItem>
+              <FormItem label={t("mcp.oauthScopes")}>
+                <Input
+                  label={t("mcp.oauthScopes")}
+                  hideLabel
+                  value={scopes}
+                  onChange={setScopes}
+                  disabled={endpointReadOnly || busy || !configurationLoaded}
+                />
+              </FormItem>
+              <FormItem label={t("mcp.oauthPort")}>
+                <Input
+                  label={t("mcp.oauthPort")}
+                  hideLabel
+                  type="number"
+                  min={1}
+                  max={65535}
+                  step={1}
+                  value={callbackPort}
+                  onChange={setCallbackPort}
+                  disabled={endpointReadOnly || busy || !configurationLoaded}
+                />
+              </FormItem>
+            </>
+          )}
+          <SettingsDisclosure
+            defaultOpen={!connectorMode}
+            title={t("mcp.headers")}
+          >
+            <Textarea
+              label={t("mcp.headers")}
+              hideLabel
+              rows={3}
+              value={headers}
+              disabled={endpointReadOnly || busy || !configurationLoaded}
+              onChange={(event) => setHeaders(event.target.value)}
+            />
+          </SettingsDisclosure>{" "}
+        </>
+      ) : (
+        <>
+          <FormItem label={t("mcp.command")} span="full">
+            <Input
+              label={t("mcp.command")}
+              hideLabel
+              required
+              value={command}
+              disabled={endpointReadOnly || busy || !configurationLoaded}
+              onChange={setCommand}
+            />
+          </FormItem>
+          <FormItem label={t("mcp.args")} span="full">
+            <Textarea
+              label={t("mcp.args")}
+              hideLabel
+              rows={2}
+              value={args}
+              disabled={endpointReadOnly || busy || !configurationLoaded}
+              onChange={(event) => setArgs(event.target.value)}
+            />
+          </FormItem>
+          <FormItem label={t("mcp.env")} span="full">
+            <Textarea
+              label={t("mcp.env")}
+              hideLabel
+              rows={3}
+              value={env}
+              disabled={endpointReadOnly || busy || !configurationLoaded}
+              onChange={(event) => setEnv(event.target.value)}
+            />
+          </FormItem>
+          <FormItem label={t("mcp.cwd")} span="full">
+            <Input
+              label={t("mcp.cwd")}
+              hideLabel
+              value={cwd}
+              disabled={endpointReadOnly || busy || !configurationLoaded}
+              onChange={setCwd}
+            />
+          </FormItem>
+        </>
+      )}
+      <SettingsDisclosure
+        defaultOpen={!connectorMode}
+        title={zh ? "超时设置" : "Timeouts"}
+      >
+        <FormItem label={t("mcp.startup")}>
+          <Input
+            label={t("mcp.startup")}
+            hideLabel
+            type="number"
+            required
+            min={1}
+            max={2147483647}
+            step={1}
+            value={startup}
+            disabled={endpointReadOnly || busy || !configurationLoaded}
+            onChange={setStartup}
+          />
+        </FormItem>
+        <FormItem label={t("mcp.timeout")}>
+          <Input
+            label={t("mcp.timeout")}
+            hideLabel
+            type="number"
+            required
+            min={1}
+            max={2147483647}
+            step={1}
+            value={timeout}
+            disabled={endpointReadOnly || busy || !configurationLoaded}
+            onChange={setTimeoutValue}
+          />
+        </FormItem>
+      </SettingsDisclosure>
+      <Button
+        type="submit"
+        variant="primary"
+        disabled={busy || endpointReadOnly || !configurationLoaded}
+      >
+        {t("mcp.save")}
+      </Button>
+    </Form>
+  );
+  const tools = item && (
+    <ToolOverrides
+      showHeading={!connectorMode}
+      owner={item.toolProvider?.owner ?? item.id}
+      {...(item.toolProvider ? { toolIds: item.toolProvider.toolIds } : {})}
+      scope={scope}
+      disabled={busy || !item.enabled || item.state !== "connected"}
+      {...(connectorMode
+        ? {
+            fallbackTools: item.tools,
+            revision: item.state + item.tools.join("|"),
+          }
+        : {})}
+    />
+  );
+  const removeAction = item && (
+    <Button
+      disabled={busy}
+      variant="outline"
+      className="extension-danger"
+      onClick={() => setRemoveOpen(true)}
+    >
+      {t("plugins.remove")}
+    </Button>
+  );
+  const body = !connectorMode ? (
+    <>
+      {actions}
+      {form}
+    </>
+  ) : !item ? (
+    form
+  ) : (
+    <div className="connector-detail-layout">
+      <div className="connector-detail-main">
+        {!endpointReadOnly && form}
+        <section className="connector-panel connector-tools-panel">
+          <header className="connector-panel-heading connector-panel-heading-inline">
+            <h3>
+              {zh ? "可用工具" : "Available tools"}
+              <span className="connector-count">{item.tools.length}</span>
+            </h3>
+          </header>
+          {item.tools.length ? (
+            tools
+          ) : (
+            <div className="connector-tools-empty">
+              <Wrench size={16} />
+              <p>{t("extensions.connectTools")}</p>
+            </div>
+          )}
+        </section>
+      </div>
+      <aside className="connector-detail-aside">
+        <section className="connector-panel connector-lifecycle">
+          <h3>{zh ? "连接管理" : "Manage connection"}</h3>
+          {actions}
+          <div className="connector-remove">{removeAction}</div>
+        </section>
+      </aside>
+    </div>
+  );
+  return (
+    <div
+      className={`extension-detail${connectorMode ? " connector-custom-editor yomni-workbench-reveal" : ""}`}
+    >
+      {connectorMode && (
+        <SettingsLeaveGuard
+          dirty={
+            configurationLoaded && !endpointReadOnly && signature !== baseline
+          }
+          busy={busy || authorizing}
+        />
+      )}
+      {!connectorMode && (
+        <Button variant="quiet" className="extension-back" onClick={onBack}>
+          <ArrowLeft size={16} />
+          {t("extensions.back")}
+        </Button>
+      )}
+      {!connectorMode && <ExtensionIcon kind="mcp" large />}
+      {heading}{" "}
       {!importOpen && formError && (
         <DialogNotice tone="error">{formError}</DialogNotice>
       )}
-      {connectorMode && endpointReadOnly && !readOnlyConfiguration && (
-        <DialogNotice>
-          {zh
-            ? "连接配置由所有工作区共享。切换管理范围到“所有工作区”后可编辑；当前范围可单独调整启用状态。"
-            : "Connection settings are shared. Select All workspaces to edit them; availability can be changed for the current scope."}
-        </DialogNotice>
-      )}
-      <Form
-        className={connectorMode ? "connector-custom-form" : "extension-form"}
-        columns={connectorMode ? 2 : 1}
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (!configurationLoaded || endpointReadOnly) return;
-          void perform(async () => {
-            setFormError("");
-            try {
-              await services.mcp.save({
-                name,
-                transport,
-                ...(transport === "stdio"
-                  ? {
-                      command,
-                      args: JSON.parse(args),
-                      env: JSON.parse(env),
-                      ...(cwd.trim() ? { cwd: cwd.trim() } : {}),
-                    }
-                  : {
-                      url,
-                      headers: JSON.parse(headers),
-                      ...(oauthEnabled
-                        ? {
-                            oauth: {
-                              ...(clientId.trim()
-                                ? { clientId: clientId.trim() }
-                                : {}),
-                              ...(scopes.trim()
-                                ? { scopes: scopes.trim().split(/\s+/) }
-                                : {}),
-                              ...(callbackPort
-                                ? { callbackPort: Number(callbackPort) }
-                                : {}),
-                            },
-                          }
-                        : {}),
-                    }),
-                startupTimeoutMs: Number(startup),
-                toolTimeoutMs: Number(timeout),
-                ...(item ? { id: item.id } : {}),
-              });
-              onBack();
-            } catch {
-              setFormError(t("mcp.saveError"));
-            }
-          });
-        }}
-      >
-        <FormItem label={t("mcp.name")}>
-          <Input
-            label={t("mcp.name")}
-            hideLabel
-            required
-            disabled={endpointReadOnly || busy || !configurationLoaded}
-            value={name}
-            maxLength={80}
-            onChange={setName}
-          />
-        </FormItem>
-        <FormItem label={t("mcp.transport")}>
-          <Select
-            label={t("mcp.transport")}
-            value={transport}
-            onValueChange={(value) =>
-              setTransport(value as "http" | "stdio" | "sse")
-            }
-            disabled={endpointReadOnly || busy || !configurationLoaded}
-            options={[
-              { value: "http", label: "Streamable HTTP" },
-              { value: "stdio", label: "stdio" },
-              { value: "sse", label: "SSE" },
-            ]}
-          />
-        </FormItem>
-        {transport !== "stdio" ? (
-          <>
-            <FormItem label="URL" span="full">
-              <Input
-                label="URL"
-                hideLabel
-                required
-                type="url"
-                disabled={endpointReadOnly || busy || !configurationLoaded}
-                value={url}
-                onChange={setUrl}
-                placeholder="https://example.com/mcp"
-              />
-            </FormItem>
-            <FormItem label="OAuth">
-              <Switch
-                label="OAuth"
-                checked={oauthEnabled}
-                onCheckedChange={setOauthEnabled}
-                disabled={endpointReadOnly || busy || !configurationLoaded}
-              />
-            </FormItem>
-            {oauthEnabled && (
-              <>
-                <FormItem label={t("mcp.oauthClient")}>
-                  <Input
-                    label={t("mcp.oauthClient")}
-                    hideLabel
-                    value={clientId}
-                    onChange={setClientId}
-                    disabled={endpointReadOnly || busy || !configurationLoaded}
-                  />
-                </FormItem>
-                <FormItem label={t("mcp.oauthScopes")}>
-                  <Input
-                    label={t("mcp.oauthScopes")}
-                    hideLabel
-                    value={scopes}
-                    onChange={setScopes}
-                    disabled={endpointReadOnly || busy || !configurationLoaded}
-                  />
-                </FormItem>
-                <FormItem label={t("mcp.oauthPort")}>
-                  <Input
-                    label={t("mcp.oauthPort")}
-                    hideLabel
-                    type="number"
-                    min={1}
-                    max={65535}
-                    step={1}
-                    value={callbackPort}
-                    onChange={setCallbackPort}
-                    disabled={endpointReadOnly || busy || !configurationLoaded}
-                  />
-                </FormItem>
-              </>
-            )}
-            <FormItem label={t("mcp.headers")} span="full">
-              <Textarea
-                label={t("mcp.headers")}
-                hideLabel
-                rows={3}
-                value={headers}
-                disabled={endpointReadOnly || busy || !configurationLoaded}
-                onChange={(event) => setHeaders(event.target.value)}
-              />
-            </FormItem>
-          </>
-        ) : (
-          <>
-            <FormItem label={t("mcp.command")} span="full">
-              <Input
-                label={t("mcp.command")}
-                hideLabel
-                required
-                value={command}
-                disabled={endpointReadOnly || busy || !configurationLoaded}
-                onChange={setCommand}
-              />
-            </FormItem>
-            <FormItem label={t("mcp.args")} span="full">
-              <Textarea
-                label={t("mcp.args")}
-                hideLabel
-                rows={2}
-                value={args}
-                disabled={endpointReadOnly || busy || !configurationLoaded}
-                onChange={(event) => setArgs(event.target.value)}
-              />
-            </FormItem>
-            <FormItem label={t("mcp.env")} span="full">
-              <Textarea
-                label={t("mcp.env")}
-                hideLabel
-                rows={3}
-                value={env}
-                disabled={endpointReadOnly || busy || !configurationLoaded}
-                onChange={(event) => setEnv(event.target.value)}
-              />
-            </FormItem>
-            <FormItem label={t("mcp.cwd")} span="full">
-              <Input
-                label={t("mcp.cwd")}
-                hideLabel
-                value={cwd}
-                disabled={endpointReadOnly || busy || !configurationLoaded}
-                onChange={setCwd}
-              />
-            </FormItem>
-          </>
-        )}
-        <SettingsDisclosure
-          defaultOpen={!connectorMode}
-          title={zh ? "超时设置" : "Timeouts"}
-        >
-          <FormItem label={t("mcp.startup")}>
-            <Input
-              label={t("mcp.startup")}
-              hideLabel
-              type="number"
-              required
-              min={1}
-              max={2147483647}
-              step={1}
-              value={startup}
-              disabled={endpointReadOnly || busy || !configurationLoaded}
-              onChange={setStartup}
-            />
-          </FormItem>
-          <FormItem label={t("mcp.timeout")}>
-            <Input
-              label={t("mcp.timeout")}
-              hideLabel
-              type="number"
-              required
-              min={1}
-              max={2147483647}
-              step={1}
-              value={timeout}
-              disabled={endpointReadOnly || busy || !configurationLoaded}
-              onChange={setTimeoutValue}
-            />
-          </FormItem>
-        </SettingsDisclosure>
-        <Button
-          type="submit"
-          variant="primary"
-          disabled={busy || endpointReadOnly || !configurationLoaded}
-        >
-          {t("mcp.save")}
-        </Button>
-      </Form>
+      {body}
       <Dialog
         open={importOpen}
         onOpenChange={setImportOpen}
@@ -571,31 +674,15 @@ export function McpDetail({
               )}
             </section>
           )}
-          <ToolOverrides
-            owner={item.toolProvider?.owner ?? item.id}
-            {...(item.toolProvider
-              ? { toolIds: item.toolProvider.toolIds }
-              : {})}
-            scope={scope}
-            disabled={busy || !item.enabled || item.state !== "connected"}
-            {...(connectorMode
-              ? {
-                  fallbackTools: item.tools,
-                  revision: item.state + item.tools.join("|"),
-                }
-              : {})}
-          />
+          {!connectorMode && (
+            <>
+              {tools}
+              {removeAction}
+            </>
+          )}{" "}
           {item.error && (
             <DialogNotice tone="error">{t("mcp.connectionError")}</DialogNotice>
           )}
-          <Button
-            disabled={busy}
-            variant="outline"
-            className="extension-danger"
-            onClick={() => setRemoveOpen(true)}
-          >
-            {t("plugins.remove")}
-          </Button>
           <Dialog
             open={removeOpen}
             onOpenChange={setRemoveOpen}

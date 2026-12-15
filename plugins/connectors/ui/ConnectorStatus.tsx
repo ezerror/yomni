@@ -1,11 +1,11 @@
-import type { ConnectorInstance } from "@yomni/contracts";
+import type { ConnectorInstance, McpServerStatus } from "@yomni/contracts";
 import { useTranslation } from "react-i18next";
 
 export function ConnectorStatus({
   instance,
   zh,
 }: {
-  instance: ConnectorInstance;
+  instance: ConnectorInstance | McpServerStatus;
   zh: boolean;
 }) {
   const { t } = useTranslation();

@@ -105,9 +105,33 @@ export function useComposerProjectTools({
     const item = entries.find((row) => row.instance?.id === target.instance);
     const loading = directory?.key !== key && !failed;
     const unavailable = !item || !ready(item);
+    const instance = item?.instance;
+    const connected = instance?.state === "connected";
+    const count = instance?.tools.length ?? 0;
+    const state = connected
+      ? zh
+        ? "已连接"
+        : "Connected"
+      : zh
+        ? "按需连接"
+        : "On demand";
     return {
       icon: mark(item?.brand ?? "", 14),
       label: item?.label ?? ref.title,
+      summary:
+        unavailable || loading
+          ? undefined
+          : zh
+            ? state + " · " + count + " 个工具"
+            : state + " · " + count + (count === 1 ? " tool" : " tools"),
+      detail: item?.detail === "MCP" ? undefined : item?.detail,
+      action: {
+        label: zh ? "打开连接设置" : "Open connection settings",
+        run: () =>
+          manage(
+            instance || loading ? "configure:" + target.instance : undefined,
+          ),
+      },
       status: loading
         ? zh
           ? "正在检查连接"

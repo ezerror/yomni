@@ -20,8 +20,7 @@ import {
   Wrench,
 } from "@yomni/ui/icons";
 import { ToolOverrides } from "./ToolOverrides";
-import { ConnectorIcon } from "./ConnectorIcon";
-import { ConnectorStatus } from "./ConnectorStatus";
+import { ConnectionHeader } from "./ConnectionHeader";
 
 export function ConnectorDetail({
   definition,
@@ -68,21 +67,17 @@ export function ConnectorDetail({
       Object.entries(nextValues).sort(([a], [b]) => a.localeCompare(b)),
     ]);
   const [baseline, setBaseline] = useState(() => signature(name, values));
-  const guideTitle = native
+  const guideTitle = oauth
     ? zh
-      ? "由插件提供"
-      : "Provided by a plugin"
-    : oauth
+      ? "安全授权连接"
+      : "Secure account authorization"
+    : fields.length
       ? zh
-        ? "安全授权连接"
-        : "Secure account authorization"
-      : fields.length
-        ? zh
-          ? "使用访问凭据"
-          : "Connect with credentials"
-        : zh
-          ? "直接连接服务"
-          : "Connect directly";
+        ? "使用访问凭据"
+        : "Connect with credentials"
+      : zh
+        ? "直接连接服务"
+        : "Connect directly";
 
   const title = native
     ? (entry?.name ?? instance?.name)
@@ -95,24 +90,32 @@ export function ConnectorDetail({
         dirty={!native && signature(name, values) !== baseline}
         busy={busy || authorizing}
       />
-      <header className="connector-detail-hero">
-        <ConnectorIcon
-          definitionId={definition?.id ?? instance?.definitionId}
-          icon={entry?.icon ?? instance?.icon}
-          large
-        />
-        <div className="connector-heading-copy">
-          <h2>{title}</h2>
-          <p>{entry?.description ?? instance?.description}</p>
-          <div className="connector-hero-meta">
-            {source && source !== title && source !== definition?.name && (
-              <span>{source}</span>
-            )}
-            {instance && <ConnectorStatus instance={instance} zh={zh} />}
-          </div>
-        </div>
+      <ConnectionHeader
+        title={title}
+        instance={instance}
+        definitionId={definition?.id ?? instance?.definitionId}
+        icon={entry?.icon ?? instance?.icon}
+        description={entry?.description ?? instance?.description}
+        source={
+          source !== title && source !== definition?.name ? source : undefined
+        }
+      >
         {instance && (
-          <div className="connector-enable">
+          <>
+            {scope.projectId !== null && instance.projectOverride != null && (
+              <Button
+                variant="quiet"
+                disabled={busy || instance.projectOverride == null}
+                onClick={() =>
+                  void perform(() =>
+                    services.connectors.setEnabled(instance.id, null, scope),
+                  )
+                }
+              >
+                {zh ? "沿用全局设置" : "Use global settings"}
+              </Button>
+            )}
+
             <span>{zh ? "启用连接" : "Enable connection"}</span>
             <Switch
               label={title ?? instance.name}
@@ -124,9 +127,9 @@ export function ConnectorDetail({
                 )
               }
             />
-          </div>
+          </>
         )}
-      </header>
+      </ConnectionHeader>
       {unavailable && (
         <DialogNotice>
           {zh
@@ -149,7 +152,10 @@ export function ConnectorDetail({
         </DialogNotice>
       )}
 
-      <div className="connector-detail-layout">
+      <div
+        className="connector-detail-layout"
+        data-native={native || undefined}
+      >
         <div className="connector-detail-main">
           {!native && definition && (
             <section className="connector-panel">
@@ -291,7 +297,6 @@ export function ConnectorDetail({
                     {instance.tools.length}
                   </span>
                 </h3>
-                <Wrench size={16} />
               </header>
               {!instance.tools.length ? (
                 <div className="connector-tools-empty">
@@ -302,19 +307,7 @@ export function ConnectorDetail({
                       : "Tools will appear here after you connect successfully."}
                   </p>
                 </div>
-              ) : (
-                <>
-                  <p className="connector-panel-description">
-                    {native
-                      ? zh
-                        ? "由来源插件提供，可分别设置工具是否可用。"
-                        : "Provided by the plugin. Manage each tool separately."
-                      : zh
-                        ? "这些工具可在当前启用范围的对话中使用。"
-                        : "Use these tools in conversations within the enabled scope."}
-                  </p>
-                </>
-              )}
+              ) : null}
               <ToolOverrides
                 owner={
                   native && instance.source.kind === "plugin"
@@ -334,142 +327,138 @@ export function ConnectorDetail({
             </section>
           )}
         </div>
-        <aside className="connector-detail-aside">
-          <section className="connector-guide">
-            <span className="connector-guide-icon">
-              {oauth ? <ShieldCheck size={22} /> : <KeyRound size={22} />}
-            </span>
-            <h3>{guideTitle}</h3>
-            <p>
-              {native
-                ? zh
-                  ? "连接器随来源插件提供。启用插件后，即可在当前范围使用工具。"
-                  : "Enable the source plugin to use its tools within the selected scope."
-                : oauth
-                  ? zh
-                    ? "通过浏览器登录并选择工作空间，无需手动填写访问令牌。"
-                    : "Sign in through your browser and choose a workspace. No access token is needed."
-                  : fields.length
+        {(!native ||
+          instance?.removable ||
+          instance?.authState === "signed-in") && (
+          <aside className="connector-detail-aside">
+            {!native && (
+              <section className="connector-guide">
+                <span className="connector-guide-icon">
+                  {oauth ? <ShieldCheck size={22} /> : <KeyRound size={22} />}
+                </span>
+                <h3>{guideTitle}</h3>
+                <p>
+                  {oauth
                     ? zh
-                      ? "从服务的开发者设置获取凭据，填写后保存并检查连接。"
-                      : "Get credentials from the service's developer settings, then save and check the connection."
-                    : zh
-                      ? "此服务不需要访问凭据。添加连接后，即可连接并获取工具。"
-                      : "No credentials are required. Add the connection, then connect to discover its tools."}
-            </p>
-            {entry?.docsUrl && (
-              <a
-                className="connector-guide-link"
-                href={entry.docsUrl}
-                data-open-external="true"
-                target="_blank"
-                rel="noreferrer"
-              >
-                {zh ? "查看接入说明" : "Read setup guide"}
-                <ArrowUpRight size={14} />
-              </a>
-            )}
-          </section>
-          {instance && (
-            <section className="connector-panel connector-lifecycle">
-              <h3>{zh ? "连接管理" : "Manage connection"}</h3>
-              {oauth &&
-                (authorizing ? (
-                  <Button
-                    onClick={() =>
-                      void services.connectors
-                        .cancelLogin(instance.id)
-                        .catch(() => setAuthError(true))
-                    }
-                  >
-                    {zh ? "取消授权" : "Cancel sign-in"}
-                  </Button>
-                ) : (
-                  <Button
-                    variant={
-                      instance.authState === "signed-in" ? "outline" : "primary"
-                    }
-                    disabled={busy || unavailable}
-                    onClick={() => {
-                      setLoginBusy(true);
-                      setAuthError(false);
-                      void perform(async () => {
-                        try {
-                          await services.connectors.login(instance.id, scope);
-                        } finally {
-                          setLoginBusy(false);
-                        }
-                      });
-                    }}
-                  >
-                    {instance.authState === "signed-in"
+                      ? "通过浏览器登录并选择工作空间，无需手动填写访问令牌。"
+                      : "Sign in through your browser and choose a workspace. No access token is needed."
+                    : fields.length
                       ? zh
-                        ? "重新授权"
-                        : "Sign in again"
+                        ? "从服务的开发者设置获取凭据，填写后保存并检查连接。"
+                        : "Get credentials from the service's developer settings, then save and check the connection."
                       : zh
-                        ? "登录授权"
-                        : "Sign in"}
-                  </Button>
-                ))}
-              {!native && !authorizing && (
-                <Button
-                  variant="outline"
-                  disabled={busy || unavailable}
-                  onClick={() =>
-                    void perform(() =>
-                      instance.enabled
-                        ? services.connectors.testConnection(instance.id, scope)
-                        : services.connectors.connect(instance.id, scope),
-                    )
-                  }
-                >
-                  {instance.enabled
-                    ? t("mcp.testConnection")
-                    : zh
-                      ? "连接并检查工具"
-                      : "Connect and discover tools"}
-                </Button>
-              )}
-              {instance.authState === "signed-in" && (
-                <Button
-                  variant="quiet"
-                  disabled={busy}
-                  onClick={() =>
-                    void perform(() => services.connectors.logout(instance.id))
-                  }
-                >
-                  {zh ? "退出授权" : "Sign out"}
-                </Button>
-              )}
-              {scope.projectId !== null && (
-                <Button
-                  variant="quiet"
-                  disabled={busy || instance.projectOverride == null}
-                  onClick={() =>
-                    void perform(() =>
-                      services.connectors.setEnabled(instance.id, null, scope),
-                    )
-                  }
-                >
-                  {zh ? "沿用全局设置" : "Use global settings"}
-                </Button>
-              )}
-              {instance.removable && (
-                <div className="connector-remove">
+                        ? "此服务不需要访问凭据。添加连接后，即可连接并获取工具。"
+                        : "No credentials are required. Add the connection, then connect to discover its tools."}
+                </p>
+                {entry?.docsUrl && (
+                  <a
+                    className="connector-guide-link"
+                    href={entry.docsUrl}
+                    data-open-external="true"
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    {zh ? "查看接入说明" : "Read setup guide"}
+                    <ArrowUpRight size={14} />
+                  </a>
+                )}
+              </section>
+            )}
+            {instance && (
+              <section className="connector-panel connector-lifecycle">
+                <h3>{zh ? "连接管理" : "Manage connection"}</h3>
+                {oauth &&
+                  (authorizing ? (
+                    <Button
+                      onClick={() =>
+                        void services.connectors
+                          .cancelLogin(instance.id)
+                          .catch(() => setAuthError(true))
+                      }
+                    >
+                      {zh ? "取消授权" : "Cancel sign-in"}
+                    </Button>
+                  ) : (
+                    <Button
+                      variant={
+                        instance.authState === "signed-in"
+                          ? "outline"
+                          : "primary"
+                      }
+                      disabled={busy || unavailable}
+                      onClick={() => {
+                        setLoginBusy(true);
+                        setAuthError(false);
+                        void perform(async () => {
+                          try {
+                            await services.connectors.login(instance.id, scope);
+                          } finally {
+                            setLoginBusy(false);
+                          }
+                        });
+                      }}
+                    >
+                      {instance.authState === "signed-in"
+                        ? zh
+                          ? "重新授权"
+                          : "Sign in again"
+                        : zh
+                          ? "登录授权"
+                          : "Sign in"}
+                    </Button>
+                  ))}
+                {!native && !authorizing && (
                   <Button
-                    data-tone="danger"
+                    variant="outline"
+                    disabled={busy || unavailable}
+                    onClick={() =>
+                      void perform(() =>
+                        instance.enabled
+                          ? services.connectors.testConnection(
+                              instance.id,
+                              scope,
+                            )
+                          : services.connectors.connect(instance.id, scope),
+                      )
+                    }
+                  >
+                    {instance.enabled
+                      ? t("mcp.testConnection")
+                      : zh
+                        ? "连接并检查工具"
+                        : "Connect and discover tools"}
+                  </Button>
+                )}
+                {instance.authState === "signed-in" && (
+                  <Button
                     variant="quiet"
                     disabled={busy}
-                    onClick={() => setRemove(true)}
+                    onClick={() =>
+                      void perform(() =>
+                        services.connectors.logout(instance.id),
+                      )
+                    }
                   >
-                    <Trash2 size={14} />
-                    {zh ? "移除连接" : "Remove connection"}
+                    {zh ? "退出授权" : "Sign out"}
                   </Button>
-                </div>
-              )}
-            </section>
-          )}
-        </aside>
+                )}
+                {instance.removable && (
+                  <div className="connector-remove">
+                    <Button
+                      data-tone="danger"
+                      variant="quiet"
+                      disabled={busy}
+                      onClick={() => setRemove(true)}
+                    >
+                      <Trash2 size={14} />
+                      {zh ? "移除连接" : "Remove connection"}
+                    </Button>
+                  </div>
+                )}
+              </section>
+            )}
+          </aside>
+        )}
       </div>
       <Dialog
         open={remove}

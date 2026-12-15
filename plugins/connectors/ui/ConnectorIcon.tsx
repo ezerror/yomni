@@ -1,4 +1,5 @@
 import { ConnectorBrandIcon } from "@yomni/ui";
+import { ConnectorGlyph } from "./ConnectorGlyph";
 import { ExtensionIcon } from "./ExtensionVisuals";
 
 /** Bundled brand assets stay legible and available offline in either theme. */
@@ -24,7 +25,12 @@ export function ConnectorIcon({
       <ConnectorBrandIcon
         definitionId={definitionId}
         size={large ? 40 : 30}
-        fallback={<ExtensionIcon kind="mcp" icon={icon} bare />}
+        fallback={
+          <ConnectorGlyph
+            symbol={icon}
+            fallback={<ExtensionIcon kind="mcp" icon={icon} bare />}
+          />
+        }
       />
     </span>
   );

@@ -151,23 +151,14 @@
   color: var(--yomni-muted);
   overflow: hidden;
 }
-.connector-logo[data-symbol] {
-  --glyph: var(--yomni-accent);
-  color: color-mix(in srgb, var(--glyph) 70%, var(--yomni-ink));
-  background: linear-gradient(145deg,
-    color-mix(in srgb, var(--glyph) 20%, transparent),
-    color-mix(in srgb, var(--glyph) 7%, transparent));
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--glyph) 12%, transparent);
-  border-radius: 11px;
+.connector-logo:has(.connector-glyph) {
+  background: transparent;
+  overflow: visible;
 }
-.connector-logo:is([data-symbol="bot"],[data-symbol="terminal"],[data-symbol="workflow"]) { --glyph: #8279ec; }
-.connector-logo:is([data-symbol="user"],[data-symbol="brain"],[data-symbol="sparkles"]) { --glyph: #db689a; }
-.connector-logo:is([data-symbol="compass"],[data-symbol="folder"],[data-symbol="globe"],[data-symbol="search"]) { --glyph: #409bf2; }
-.connector-logo:is([data-symbol="book"],[data-symbol="bell"],[data-symbol="clock"],[data-symbol="puzzle"]) { --glyph: #e69a37; }
-.connector-logo:is([data-symbol="monitor"],[data-symbol="tasks"],[data-symbol="message"],[data-symbol="git-branch"]) { --glyph: #26b398; }
-.connector-logo:is([data-symbol="blocks"],[data-symbol="chart-column"]) { --glyph: #eb7751; }
-.connector-logo[data-symbol] svg {
-  fill: color-mix(in srgb, currentColor 12%, transparent);
+.connector-logo:not(.connector-logo-brand) svg.connector-glyph {
+  width: 88%;
+  height: 88%;
+  filter: drop-shadow(0 2px 2px rgb(0 0 0 / 9%));
 }
 .connector-logo-brand {
   background: transparent;
@@ -246,47 +237,104 @@
 .connector-detail {
   min-width: 0;
 }
+.connector-toolbar-detail .connector-scope + .connector-scope {
+  margin-left: 12px;
+}
 .connector-detail-hero {
+  isolation: isolate;
+  overflow: hidden;
+  position: relative;
   display: flex;
   align-items: center;
   gap: 16px;
-  border-bottom: 1px solid var(--yomni-settings-divider);
-  padding-bottom: 22px;
-  margin-bottom: 22px;
+  padding: 22px;
+  border: 1px solid var(--yomni-settings-divider);
+  border-radius: 16px;
+  background:
+    radial-gradient(
+      ellipse 65% 180% at 0 0,
+      color-mix(in srgb, var(--yomni-accent) 14%, transparent),
+      transparent
+    ),
+    radial-gradient(
+      ellipse 50% 140% at 88% 110%,
+      color-mix(in srgb, var(--yomni-success) 7%, transparent),
+      transparent
+    ),
+    var(--yomni-settings-group-surface);
+  margin-bottom: 16px;
+}
+.connector-traces {
+  position: absolute;
+  z-index: -1;
+  width: min(50%, 400px);
+  right: 8%;
+  top: 50%;
+  transform: translateY(-50%);
+  color: color-mix(in srgb, var(--yomni-accent) 55%, var(--yomni-muted));
+  opacity: 0.3;
+  mask-image: linear-gradient(90deg, transparent, black 38%, transparent 95%);
+}
+.connector-detail-hero .connector-logo-large {
+  width: 56px;
+  height: 56px;
+  background: var(--yomni-page);
+  box-shadow:
+    0 2px 6px #00000008,
+    0 0 0 4px color-mix(in srgb, var(--yomni-muted) 8%, transparent);
+  border-radius: 16px;
+}
+.connector-detail-hero .connector-logo-large svg.connector-glyph {
+  width: 72%;
+  height: 72%;
 }
 .connector-heading-copy {
   flex: 1;
   min-width: 0;
 }
-.connector-heading-copy h2 {
-  margin: 0 0 6px;
-  color: var(--yomni-ink);
-  font-size: 21px;
-  font-weight: 600;
-  line-height: 24px;
-  overflow-wrap: anywhere;
-}
-.connector-heading-copy p {
-  margin: 0;
-  color: var(--yomni-muted);
-  font-size: 13px;
-  line-height: 21px;
-  max-width: 65ch;
-}
-.connector-hero-meta {
+.connector-identity {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 14px;
-  margin-top: 9px;
-  color: var(--yomni-muted);
+  gap: 6px 12px;
+}
+.connector-identity h2 {
+  margin: 0;
+  padding: 0;
+  border: none;
+  color: var(--yomni-ink);
+  font-size: 21px;
+  font-weight: 600;
+  line-height: 27px;
+  overflow-wrap: anywhere;
+}
+.connector-identity .connector-status,
+.connector-source {
   font-size: 11px;
+  line-height: 20px;
+  background: color-mix(in srgb, var(--yomni-page) 65%, transparent);
+  padding: 0 8px;
+  border-radius: 8px;
+}
+.connector-source {
+  color: var(--yomni-muted);
+  overflow-wrap: anywhere;
+}
+.connector-heading-copy p {
+  margin: 5px 0 0;
+  color: var(--yomni-muted);
+  font-size: 13px;
+  line-height: 20px;
+  max-width: 52ch;
+  overflow-wrap: anywhere;
 }
 .connector-enable {
   display: flex;
   align-items: center;
   gap: 10px;
   margin-left: auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   font-size: 12px;
   color: var(--yomni-muted);
   white-space: nowrap;
@@ -294,8 +342,11 @@
 .connector-detail-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(228px, 30%);
-  gap: 24px;
+  gap: 16px;
   align-items: start;
+}
+.connector-detail-layout:not(:has(aside)) {
+  grid-template-columns: minmax(0, 1fr);
 }
 .connector-detail-main,
 .connector-detail-aside {
@@ -303,7 +354,9 @@
   min-width: 0;
   gap: 16px;
 }
-.connector-panel {
+.connector-panel,
+.connector-settings .connector-custom-editor .connector-custom-form {
+  background: var(--yomni-settings-group-surface);
   min-width: 0;
   padding: 18px;
   border: 1px solid var(--yomni-settings-divider);
@@ -312,6 +365,7 @@
 .connector-panel-heading {
   margin-bottom: 14px;
 }
+.connector-custom-form > h3,
 .connector-panel h3,
 .connector-guide h3 {
   margin: 0;
@@ -387,8 +441,13 @@
 }
 .connector-guide-icon {
   display: inline-flex;
-  margin-bottom: 14px;
+  margin-right: 8px;
+  vertical-align: middle;
   color: var(--yomni-muted);
+}
+.connector-guide h3 {
+  display: inline;
+  vertical-align: middle;
 }
 .connector-guide p {
   margin: 10px 0 0;
@@ -462,41 +521,12 @@
   font-size: 11px;
   overflow-wrap: anywhere;
 }
-.connector-custom-editor .extension-detail-heading {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  padding: 0 0 16px;
-  border-bottom: 1px solid var(--yomni-line);
-}
-.connector-custom-editor .extension-detail-heading > div {
-  flex: 1;
-  min-width: 0;
-}
-.connector-custom-editor .extension-detail-heading h2 {
-  margin: 0 0 6px;
-  padding: 0;
-  border: 0;
-  font-size: 18px;
-  font-weight: 600;
-  line-height: 30px;
-  color: var(--yomni-ink);
-}
-.connector-custom-editor .extension-detail-heading p {
-  color: var(--yomni-muted);
-  font-size: 13px;
-  line-height: 21px;
-  margin: 0;
-}
 .connector-settings .connector-custom-editor .connector-custom-form {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
-  margin-top: 16px;
+  margin: 0;
   max-width: none;
-  padding: 18px;
-  border: 1px solid var(--yomni-settings-divider);
-  border-radius: 14px;
 }
 .connector-custom-editor .yomni-form-item-full,
 .connector-custom-editor .yomni-form-item:has([role="switch"]) {
@@ -547,15 +577,6 @@
   max-width: none;
   container: connector-editor / inline-size;
 }
-.connector-custom-editor .extension-detail-heading .connector-logo-large {
-  width: 36px;
-  height: 36px;
-  border-radius: 8px;
-}
-.connector-custom-editor .extension-detail-heading .connector-logo-large svg {
-  width: 20px;
-  height: 20px;
-}
 .yomni-scope.yomni-settings-codex
   .connector-settings.yomni-settings-page
   .connector-custom-form
@@ -567,7 +588,7 @@
 .connector-custom-editor .connector-custom-form > .yomni-button {
   justify-self: end;
 }
-@container connector-editor (max-width: 540px) {
+@container connector-page (max-width: 540px) {
   .yomni-scope.yomni-settings-codex
     .connector-settings.yomni-settings-page
     .connector-custom-form {
@@ -622,15 +643,6 @@
   .connector-enable {
     margin-left: 60px;
   }
-  .connector-custom-editor .extension-detail-heading {
-    flex-wrap: wrap;
-  }
-  .connector-custom-editor .extension-detail-heading > div {
-    flex: 1 1 calc(100% - 80px);
-  }
-  .connector-custom-editor .extension-detail-heading > .yomni-button {
-    margin-left: 48px;
-  }
   .yomni-scope.yomni-settings-codex
     .connector-settings.yomni-settings-page
     .connector-custom-form {
@@ -651,9 +663,80 @@
   flex-wrap: wrap;
   gap: 10px;
 }
-.connector-hero-meta:empty {
-  display: none;
+.connector-custom-form > h3 {
+  grid-column: 1 / -1;
 }
+.connector-custom-form
+  > .yomni-settings-disclosure
+  + .yomni-settings-disclosure {
+  margin-top: -12px;
+}
+.connector-settings .connector-lifecycle .extension-auth-actions {
+  margin: 0;
+  flex-direction: column;
+  align-items: stretch;
+}
+.connector-settings .connector-tool-row + .connector-tool-row {
+  border-top: 1px solid var(--yomni-settings-divider);
+}
+.connector-settings .connector-tool-row .yomni-manage-item {
+  display: flex;
+  min-height: 48px;
+  align-items: center;
+  padding: 8px 2px;
+  gap: 12px;
+}
+.connector-tool-row .yomni-manage-item-copy {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.connector-tool-row .yomni-manage-item-metadata {
+  color: var(--yomni-muted);
+  font-size: 11px;
+}
+.connector-settings .connector-tool-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.connector-tool-row > article {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+.connector-tools-panel:has(.extension-tools > .yomni-input) {
+  position: relative;
+}
+.connector-tools-panel .extension-tools > .yomni-input {
+  max-width: 240px;
+  margin-bottom: 6px;
+}
+.connector-lifecycle .connector-remove .yomni-button {
+  margin: 0;
+}
+@container connector-page (max-width: 640px) {
+  .connector-detail-hero {
+    padding: 16px;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .connector-enable {
+    margin-left: auto;
+  }
+  .connector-traces {
+    opacity: 0.13;
+  }
+  .connector-heading-copy {
+    flex-basis: calc(100% - 72px);
+  }
+  .connector-settings .connector-tool-row .yomni-manage-item {
+    gap: 6px;
+  }
+  .connector-toolbar-detail .connector-scope + .connector-scope {
+    margin-left: auto;
+  }
+}
+
 .connector-panel .connector-form {
   max-width: none;
 }
