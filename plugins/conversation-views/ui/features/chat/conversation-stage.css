@@ -42,6 +42,37 @@
   border-radius: 14px;
   box-shadow: 0 6px 28px color-mix(in srgb, var(--yomni-ink) 8%, transparent);
 }
+/* Shared decisions already provide a surface, scroll area and heading.
+   Standalone plugin views still use the stage's default panel. */
+.immersive-stage .stage-mode > .yomni-message-scroller-content >
+  :is(.yomni-decision-anchor, .stage-interactions:has(.yomni-decision)):not(:empty) {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  border-radius: 0;
+}
+.immersive-stage .stage-mode .yomni-decision {
+  max-height: min(48vh, 570px);
+}
+.immersive-stage .stage-interactions .yomni-agent-tool-list:has(.yomni-decision) {
+  padding: 0;
+  border: 0;
+  margin: 0;
+}
+.immersive-stage .stage-interactions .yomni-tool-execution[data-kind="question"]:has(.yomni-decision) {
+  .yomni-tool-execution-header-row,
+  .yomni-tool-execution-indicator,
+  .yomni-tool-execution-raw {
+    display: none;
+  }
+  .yomni-tool-execution-detail,
+  .yomni-tool-execution-body,
+  .yomni-decision-anchor {
+    margin: 0;
+    padding: 0;
+  }
+}
 .workspace.immersive-stage {
   container-type: inline-size;
 }

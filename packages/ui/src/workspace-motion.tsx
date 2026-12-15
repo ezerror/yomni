@@ -100,11 +100,13 @@ export function Tide({
   seed = 0,
   live: requested = false,
   ribbon = false,
+  duotone = false,
   className = "",
 }: {
   seed?: number;
   live?: boolean;
   ribbon?: boolean;
+  duotone?: boolean;
   className?: string;
 }) {
   const { appearance } = useUi();
@@ -112,14 +114,16 @@ export function Tide({
   return ribbon ? (
     <SettingsRibbon {...{ live, seed, className }} />
   ) : (
-    <WorkspaceTide {...{ live, className }} />
+    <WorkspaceTide {...{ live, duotone, className }} />
   );
 }
 function WorkspaceTide({
+  duotone,
   live,
   className,
 }: {
   live: boolean;
+  duotone: boolean;
   className: string;
 }) {
   const { reduced, speed, intensity } = useUiMotion(),
@@ -150,7 +154,9 @@ function WorkspaceTide({
       mx += (tx - mx) * 0.11;
       my += (ty - my) * 0.11;
       const u =
-        live && !reduced && intensity > 0 ? elapsed * speed * 0.00065 : 0;
+        live && !reduced && intensity > 0
+          ? elapsed * speed * (duotone ? 0.00074 : 0.00065)
+          : 0;
       for (let i = 0; i < paths.length; i++) {
         const a = i / (paths.length - 1),
           f = a * 2 - 1;
@@ -212,7 +218,7 @@ function WorkspaceTide({
       box.removeEventListener("pointermove", move);
       box.removeEventListener("pointerleave", leave);
     };
-  }, [live, reduced, speed, intensity]);
+  }, [live, reduced, speed, intensity, duotone]);
   return (
     <svg
       ref={ref}
@@ -226,9 +232,11 @@ function WorkspaceTide({
           key={j}
           style={{
             stroke:
-              "color-mix(in srgb,var(--yomni-accent) " +
-              (78 - j * 2.65) +
-              "%,var(--yomni-ink))",
+              "color-mix(in srgb,var(--decision-accent,var(--yomni-accent)) " +
+              (duotone ? 100 - j * 3.85 : 78 - j * 2.65) +
+              (duotone
+                ? "%,color-mix(in srgb,var(--yomni-danger) 50%,var(--yomni-ink)))"
+                : "%,var(--yomni-ink))"),
             opacity: 1 - Math.abs(j - 12) * 0.04,
           }}
         />

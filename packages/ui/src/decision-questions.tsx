@@ -1,5 +1,5 @@
 import { useRef, useState, type ReactNode } from "react";
-import { Check, ChevronLeft, CornerDownLeft } from "./icons.js";
+import { Check, Pencil, ChevronLeft, CornerDownLeft } from "./icons.js";
 import { Button, IconButton } from "./primitives.js";
 import { useLabel } from "./provider.js";
 import type { AskUserQuestion, AskUserAnswer } from "./ask-user-questions.js";
@@ -14,6 +14,7 @@ export function DecisionQuestions({
   onIndex,
   complete,
   supplement,
+  attachmentAction,
   onSkip,
 }: {
   questions: AskUserQuestion[];
@@ -24,6 +25,7 @@ export function DecisionQuestions({
   onIndex(index: number): void;
   complete(values: Values): void;
   supplement: ReactNode;
+  attachmentAction: ReactNode;
   onSkip?(id: string, index: number): void;
 }) {
   const t = useLabel(),
@@ -202,6 +204,21 @@ export function DecisionQuestions({
         {error && <div role="alert">{error}</div>}
       </div>
       <footer>
+        {!q.freeText && q.allowOther !== false ? (
+          <label className="yomni-decision-note">
+            <Pencil size={14} />
+            <textarea
+              rows={1}
+              placeholder={q.otherPlaceholder ?? t("补充说明…", "Add a note…")}
+              aria-label={t("补充回答", "Additional answer")}
+              value={notes}
+              onChange={(e) => set(selected, e.target.value)}
+            />
+          </label>
+        ) : (
+          <span style={{ flex: 1 }} />
+        )}
+        {attachmentAction}
         {index > 0 && (
           <IconButton
             aria-label={t("上一题", "Previous question")}
@@ -210,20 +227,6 @@ export function DecisionQuestions({
           >
             <ChevronLeft size={14} />
           </IconButton>
-        )}
-        {!q.freeText && q.allowOther !== false ? (
-          <textarea
-            rows={1}
-            placeholder={
-              q.otherPlaceholder ??
-              t("补充说明或输入其他回答…", "Add a note or another answer…")
-            }
-            aria-label={t("补充回答", "Additional answer")}
-            value={notes}
-            onChange={(e) => set(selected, e.target.value)}
-          />
-        ) : (
-          <span style={{ flex: 1 }} />
         )}
         {q.skippable !== false && (
           <Button variant="quiet" onClick={() => forward(true)}>

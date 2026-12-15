@@ -129,7 +129,7 @@ export function DecisionSurface({
           <strong>{title}</strong>
           {pages}
           <span className="yomni-decision-wave">
-            <Tide live={!parked} />
+            <Tide duotone live={!parked} />
           </span>
           {available && (
             <Tooltip content={positionLabel}>

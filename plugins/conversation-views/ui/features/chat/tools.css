@@ -48,11 +48,6 @@
 .message-row.tool-turn {
   margin-bottom: 12px;
 }
-.approval-scope {
-  color: var(--text-secondary, #8590a1);
-  font-size: 12px;
-  line-height: 1.6;
-}
 .tool-approval-file-changes {
   min-width: 0;
   max-height: min(320px, 38vh);

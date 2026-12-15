@@ -1,6 +1,5 @@
 "use client";
 import { useState } from "react";
-import { ChevronDown } from "./icons.js";
 import { AgentDiffResult } from "./agent-tool-results.js";
 import { PierreFileIcon as FileTypeIcon } from "./pierre-file-icon.js";
 export interface AgentFileChangeData {
@@ -29,7 +28,6 @@ export function AgentFileChange({
 }) {
   const t = (zh: string, en: string) => (locale === "zh" ? zh : en);
   const [active, setActive] = useState<number | null>(0);
-  const multiple = value.approval && (value.files?.length ?? 0) > 1;
   const applied = value.status === "applied";
   const hasReview = (value.files ?? [value]).some(
     (file) => typeof file.before === "string" && typeof file.after === "string",
@@ -55,22 +53,12 @@ export function AgentFileChange({
           key={`${file.path}:${index}`}
           data-file-change-index={index}
         >
-          {multiple && file.path ? (
-            <button
-              type="button"
-              className="yomni-review-file"
-              aria-expanded={active === index}
-              onClick={() => setActive(active === index ? null : index)}
-            >
-              <FileTypeIcon path={file.path} />
-              <span>
-                {file.path}
-                {file.movePath ? ` → ${file.movePath}` : ""}
-              </span>
-              <ChevronDown size={14} />
-            </button>
-          ) : (
-            file.path && (
+          {file.path &&
+            (!value.approval ||
+              !(
+                file.patch ||
+                (file.before !== undefined && file.after !== undefined)
+              )) && (
               <div
                 className="yomni-filesystem-change-path"
                 data-applied={applied}
@@ -81,23 +69,38 @@ export function AgentFileChange({
                   {file.movePath ? ` → ${file.movePath}` : ""}
                 </span>
               </div>
-            )
-          )}
-          {(!multiple || !file.path || active === index) &&
-            (file.patch ||
-              (typeof file.before === "string" &&
-                typeof file.after === "string")) && (
-              <AgentDiffResult
-                before={file.before}
-                after={file.after}
-                patch={file.patch}
-                truncated={!!file.reviewIsExcerpt}
-                startLine={file.startLine}
-                paginate={paginate}
-                reveal={reveal?.fileIndex === index ? reveal : undefined}
-              />
             )}
-          {(!multiple || !file.path || active === index) &&
+          {(file.patch ||
+            (typeof file.before === "string" &&
+              typeof file.after === "string")) && (
+            <AgentDiffResult
+              {...(value.approval && file.path
+                ? {
+                    review: {
+                      open: active === index,
+                      toggle: () => setActive(active === index ? null : index),
+                      label: (
+                        <>
+                          <FileTypeIcon path={file.path} />
+                          <span>
+                            {file.path}
+                            {file.movePath ? " → " + file.movePath : ""}
+                          </span>
+                        </>
+                      ),
+                    },
+                  }
+                : {})}
+              before={file.before}
+              after={file.after}
+              patch={file.patch}
+              truncated={!!file.reviewIsExcerpt}
+              startLine={file.startLine}
+              paginate={paginate}
+              reveal={reveal?.fileIndex === index ? reveal : undefined}
+            />
+          )}
+          {(!value.approval || !file.path || active === index) &&
             file.reviewIsExcerpt && (
               <small>
                 {t(

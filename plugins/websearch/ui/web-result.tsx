@@ -1,5 +1,4 @@
 import React from "react";
-import { Search } from "@yomni/ui/icons";
 import {
   AgentDocumentResult,
   AgentResultLink,
@@ -72,24 +71,11 @@ export default function WebResult({
           )}
           {value.kind === "search" && (
             <>
-              <div className="yomni-agent-result-meta">
-                <span>
-                  <Search size={11} />
-                  <em>{t("查询", "Query")}</em>
-                  <code>{value.query}</code>
-                </span>
-              </div>
-              {(value.engine || value.limit !== undefined) && (
-                <div className="yomni-web-search-parameters">
-                  {value.engine && <span>{value.engine}</span>}
-                  {value.limit !== undefined && (
-                    <span>
-                      {t("结果上限", "Result limit")}: {value.limit}
-                    </span>
-                  )}
-                </div>
-              )}
               <AgentWebResults
+                {...(value.engine ? { engine: value.engine } : {})}
+                {...(value.limit !== undefined
+                  ? { maxResults: value.limit }
+                  : {})}
                 items={value.results ?? []}
                 queryLabel={t("查询", "Query")}
                 countLabel={t("条结果", "results")}

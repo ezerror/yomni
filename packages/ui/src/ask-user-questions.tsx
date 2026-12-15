@@ -79,8 +79,9 @@ export const AskUserQuestions = forwardRef<
       return [id, { ...answer, ...(attachments?.length ? {attachments} : {}) }];
     }),
   );
+  const compactPicker = !!props.decision && !files?.length && pickError !== key;
   const supplement = files?.length || (pickAttachments && question?.attachmentDraftId) ? (
-    <QuestionAttachments files={files ?? []} error={pickError === key}
+    <QuestionAttachments compact={compactPicker} files={files ?? []} error={pickError === key}
       onPick={!pickAttachments || !question?.attachmentDraftId ? undefined : async () => {
         setPicking(true);
         setPickError(undefined);
@@ -110,7 +111,7 @@ export const AskUserQuestions = forwardRef<
         freeTextPlaceholder: "输入你的回答…",
       }
     : undefined;
-  if(props.decision) return <DecisionQuestions key={key} questions={props.questions} index={index} answers={answers} inert={!!props.inert||picking} onChange={setAnswers} onIndex={next=>{setPage(next);props.onCurrentIndexChange?.(next)}} complete={values=>onComplete?.(mergeFiles(values))} supplement={supplement} {...(onSkip?{onSkip}:{})}/>;
+  if(props.decision) return <DecisionQuestions key={key} questions={props.questions} index={index} answers={answers} inert={!!props.inert||picking} onChange={setAnswers} onIndex={next=>{setPage(next);props.onCurrentIndexChange?.(next)}} complete={values=>onComplete?.(mergeFiles(values))} supplement={compactPicker ? null : supplement} attachmentAction={compactPicker ? supplement : null} {...(onSkip?{onSkip}:{})}/>;
   return (
     <div className={`yomni-reference-ask ${theme}`}>
       <Original

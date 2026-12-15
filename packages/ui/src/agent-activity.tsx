@@ -207,12 +207,13 @@ export function AgentApproval({ title, description, onApprove, onDeny, status = 
   if (status !== "pending") return null;
   return <section className="yomni-agent-approval" data-variant={style} role="group" aria-label={title}><div className="yomni-agent-approval-head"><ShieldCheck size={18} /><strong>{title}</strong></div><p>{description}</p><div className="yomni-agent-approval-actions"><Button variant="secondary" onClick={onDeny}>{t("拒绝", "Deny")}</Button><Button onClick={onApprove}>{t("允许执行", "Allow")}</Button></div></section>;
 }
-export function AgentToolApproval({ title, warning, tool, arguments: args, onApprove, onDeny, status = "pending", variant, children, busy, onAlwaysApprove, alwaysLabel, regionRef }: { title: string; warning: string; tool: string; arguments?: unknown; onApprove: () => void; onDeny: () => void; status?: "pending" | "approved" | "denied"; variant?: ExecutionStyle; children?: ReactNode; busy?: boolean; onAlwaysApprove?: () => void; alwaysLabel?: string; regionRef?: Ref<HTMLElement> }) {
+export function AgentToolApproval({ title, warning, tool, arguments: args, onApprove, onDeny, status = "pending", variant, children, busy, onAlwaysApprove, alwaysLabel, rememberHint, contextLabel, regionRef }: { title: string; warning: string; tool: string; arguments?: unknown; onApprove: () => void; onDeny: () => void; status?: "pending" | "approved" | "denied"; variant?: ExecutionStyle; children?: ReactNode; busy?: boolean; onAlwaysApprove?: () => void; alwaysLabel?: string; rememberHint?: string; contextLabel?: string; regionRef?: Ref<HTMLElement> }) {
   useActivityInteraction(status === "pending");
   const style = useExecutionStyle(variant);
   const t = useLabel();
   if (status !== "pending") return null;
-  return <DecisionSurface kind="approval" title={title} summary={tool}>
+  const alwaysButton = <Button disabled={busy} variant="outline" onClick={onAlwaysApprove}>{alwaysLabel??t("确认始终允许","Always allow")}</Button>;
+  return <DecisionSurface kind="approval" title={title} summary={tool} pages={contextLabel && <span className="yomni-decision-context">{contextLabel}</span>}>
     <section ref={regionRef} className="yomni-agent-tool-approval" data-variant={style} role="region" aria-label={title}>
       <div className="yomni-agent-tool-approval-body yomni-decision-scroll">
         <h3>{tool}</h3>
@@ -223,7 +224,7 @@ export function AgentToolApproval({ title, warning, tool, arguments: args, onApp
       <footer>
        <Button disabled={busy} variant="quiet" onClick={onDeny}>{t("拒绝","Deny")}</Button>
        <span style={{flex:1}}/>
-       {onAlwaysApprove&&<Button disabled={busy} variant="outline" onClick={onAlwaysApprove}>{alwaysLabel??t("确认始终允许","Always allow")}</Button>}
+       {onAlwaysApprove && (rememberHint ? <Tooltip content={rememberHint}>{alwaysButton}</Tooltip> : alwaysButton)}
        <Button variant="primary" disabled={busy} onClick={onApprove}>{t("允许一次","Allow once")}</Button>
       </footer>
     </section>

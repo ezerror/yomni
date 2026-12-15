@@ -189,7 +189,8 @@ test("narrow approval reviews files independently and keeps the selected preview
   await page.goto("/question-interaction.html?approvals");
   await page.getByRole("button",{name:"Review",exact:true}).click();
   await expect(page.locator(".yomni-step-preview p")).toHaveText("Check both changes");
-  await expect(page.locator(".yomni-agent-diff")).toHaveCount(1);
+  await expect(page.locator(".yomni-review-file")).toHaveCount(2);
+  await expect(page.locator(".yomni-agent-diff-lines")).toHaveCount(1);
   await page.getByRole("button",{name:/search.ts/}).click();
   await page.getByRole("button",{name:"After",exact:true}).click();
   await expect(page.locator(".yomni-diff-after")).toHaveText("find(title, content)");

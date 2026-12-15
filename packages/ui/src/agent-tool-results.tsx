@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useLayoutEffect, useRef, useMemo, useState, type ReactNode } from "react";
-import { ArrowUpRight, Check, CheckCircle2, ChevronLeft, ChevronRight, Circle, CircleDot, Code2, Cookie, Copy, ExternalLink, FileText, Folder, Globe2, LoaderCircle, Monitor, Search, Send, Terminal } from "./icons.js";
+import { ArrowUpRight, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Circle, CircleDot, Code2, Cookie, Copy, ExternalLink, FileText, Folder, Globe2, LoaderCircle, Monitor, Search, Send, Terminal } from "./icons.js";
 import { AgentTerminalControlResult } from "./agent-terminal-control.js";
 export { AgentTerminalControlResult } from "./agent-terminal-control.js";
 import { AgentExtensionResult } from "./agent-extension-result.js";
@@ -74,7 +74,8 @@ export function AgentDocumentResult({ label, meta, value, preview }: { label: st
   return <section className={`yomni-agent-document${long ? " expandable" : ""}${expanded ? " expanded" : ""}`}><header><span><FileTypeIcon path={label} />{label}</span><span className="yomni-agent-document-actions">{meta && <small>{meta}</small>}<button type="button" aria-label={t("复制", "Copy")} onClick={() => void copy()}>{copied ? <Check size={14} /> : <Copy size={14} />}</button></span></header><div className="yomni-agent-document-body">{expanded ? value : excerpt}</div>{long && <footer><button type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>{expanded ? t("收起", "Collapse") : t("展开", "Expand")}</button></footer>}{error && <small role="status">{t("复制失败，请手动选择文本复制。", "Copy failed. Select the text to copy manually.")}</small>}</section>;
 }
 
-export function AgentDiffResult({ before = "", after = "", patch, startLine = 1, truncated = false, paginate = false, reveal }: {
+export function AgentDiffResult({ before = "", after = "", patch, startLine = 1, truncated = false, paginate = false, reveal, review }: {
+  review?: {open:boolean; toggle():void; label:ReactNode};
   before?: string;
   after?: string;
   patch?: string;
@@ -86,7 +87,8 @@ export function AgentDiffResult({ before = "", after = "", patch, startLine = 1,
   const container = useRef<HTMLElement>(null);
   const scrollArea = useRef<HTMLDivElement>(null);
   const [showAfter,setShowAfter] = useState(false);
-  const [unified, setUnified] = useState(true);
+  const [narrow, setUnified] = useState(true);
+  const unified = !!review || narrow;
   const source = useMemo(() => ({ before, after, patch, startLine }), [before, after, patch, startLine]);
   const [selection, setSelection] = useState<{ source: typeof source; page: number }>();
   const canPage = paginate && (patch !== undefined || !before || !after);
@@ -129,15 +131,24 @@ export function AgentDiffResult({ before = "", after = "", patch, startLine = 1,
     flush();
     return result;
   }, [diff]);
+  const viewSwitch = patch===undefined&&<div className="yomni-diff-switch"><button type="button" aria-pressed={!showAfter} onClick={()=>setShowAfter(false)}>{t("差异","Diff")}</button><button type="button" aria-pressed={showAfter} onClick={()=>setShowAfter(true)}>{t("修改后","After")}</button></div>;
   const rows = unified ? unifiedRows : diff.rows;
   return (
     <section ref={container} className="yomni-agent-diff" data-diff-mode={unified ? "unified" : "split"} data-diff-page={page}>
+      {review && <div className="yomni-review-heading">
+        <button type="button" className="yomni-review-file" aria-expanded={review.open} onClick={review.toggle}>
+          {review.label}
+          <span className="yomni-review-counts"><span>+{diff.added}</span><span>−{diff.removed}</span></span>
+          <ChevronDown size={14} />
+        </button>
+        {review.open && viewSwitch}
+      </div>}
+      {(!review || review.open) && <>
       <div className="yomni-agent-diff-stats">
-        <span>+{diff.added}</span>
-        <span>−{diff.removed}</span>
+        {!review && <><span>+{diff.added}</span><span>−{diff.removed}</span></>}
         {(truncated || (diff.truncated && !canPage)) && <small>{t("仅展示节选", "Excerpt")}</small>}
         {diff.newlineChanged && <small>{t("换行符已变更", "Newline changed")}</small>}
-        {patch===undefined&&<div className="yomni-diff-switch"><button type="button" aria-pressed={!showAfter} onClick={()=>setShowAfter(false)}>{t("差异","Diff")}</button><button type="button" aria-pressed={showAfter} onClick={()=>setShowAfter(true)}>{t("修改后","After")}</button></div>}
+        {!review && viewSwitch}
         {!showAfter&&canPage && pages > 1 && (
           <div className="yomni-agent-diff-pages">
             <CapsuleButton title={t("上一页差异", "Previous diff page")} disabled={page === 0} onClick={() => setSelection({ source, page: page - 1 })}>
@@ -174,6 +185,7 @@ export function AgentDiffResult({ before = "", after = "", patch, startLine = 1,
           );
         })}
       </div>}
+      </>}
     </section>
   );
 }

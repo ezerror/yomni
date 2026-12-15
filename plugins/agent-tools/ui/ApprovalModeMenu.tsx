@@ -20,9 +20,7 @@ import {
   observeServiceEvents,
 } from "@yomni/plugin-sdk/application-clients";
 import type { ProjectAccess } from "@yomni/contracts/agent-tools";
-import { ProjectAccessPicker, useProjectAccessOptions } from "@yomni/ui";
-import { Dialog, DialogNotice } from "@yomni/ui/dialog";
-import { Button } from "@yomni/ui/primitives";
+import { ProjectAccessPanel, useProjectAccessOptions } from "@yomni/ui";
 
 export function ApprovalModeMenu({
   launchApprovalMode,
@@ -50,7 +48,8 @@ function ProjectMenu({
   projectId: string;
   running: boolean;
 }) {
-  const { tools } = useApplicationServices();
+  const { tools, projects } = useApplicationServices();
+  const [project, setProject] = useState("");
   const { i18n } = useTranslation();
   const zh = i18n.language.startsWith("zh");
   const options = useProjectAccessOptions();
@@ -106,6 +105,24 @@ function ProjectMenu({
     observer.observe(el);
     return () => observer.disconnect();
   }, [ready, access, running, projectId]);
+  useEffect(() => {
+    if (!open) return;
+    let active = true;
+    void projects
+      .list()
+      .then(({ items }) => {
+        if (active)
+          setProject(items.find((item) => item.id === projectId)?.name ?? "");
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [open, projectId, projects]);
+  // Sending from the composer uses the saved permission, never an unconfirmed draft.
+  useEffect(() => {
+    if (running) setOpen(false);
+  }, [running]);
   const current = options.find((o) => o.id === access);
   const Icon = current?.icon ?? ShieldCheck;
   const save = async () => {
@@ -143,9 +160,9 @@ function ProjectMenu({
         className="approval-mode-readonly approval-project-trigger"
         onClick={() => {
           setValue(access ?? "edit");
-          setOpen(true);
+          setOpen(!open);
         }}
-        aria-haspopup="dialog"
+        disabled={busy}
         aria-expanded={open}
       >
         <Icon size={14} />
@@ -153,57 +170,29 @@ function ProjectMenu({
         <ChevronDown size={13} />
       </button>
       {open && (
-        <Dialog
-          open
-          size="form"
-          icon={<ShieldCheck size={17} />}
-          className="yomni-dialog-studio project-access-dialog"
-          title={
-            zh
-              ? "允许 Yomni 在这个项目中做什么？"
-              : "What can Yomni do in this project?"
+        <ProjectAccessPanel
+          trigger={trigger}
+          project={project}
+          value={value}
+          disabled={busy}
+          onChange={setValue}
+          onCancel={() => setOpen(false)}
+          onSave={() => void save()}
+          cancelLabel={
+            access
+              ? zh
+                ? "取消"
+                : "Cancel"
+              : (zh ? "本次沿用默认 · " : "Use default · ") + label
           }
-          onOpenChange={(next) => {
-            if (!busy) setOpen(next);
-          }}
-          footer={
-            <>
-              <Button
-                variant="secondary"
-                disabled={busy}
-                onClick={() => setOpen(false)}
-              >
-                {access
-                  ? zh
-                    ? "取消"
-                    : "Cancel"
-                  : zh
-                    ? "本次沿用默认 · " + label
-                    : "Use default · " + label}
-              </Button>
-              <Button
-                variant="primary"
-                disabled={busy}
-                onClick={() => void save()}
-              >
-                {zh ? "确认并继续" : "Confirm and continue"}
-              </Button>
-            </>
-          }
-        >
-          <ProjectAccessPicker
-            disabled={busy}
-            value={value}
-            onChange={setValue}
-          />
-          {failed && (
-            <DialogNotice tone="error">
-              {zh
+          error={
+            failed
+              ? zh
                 ? "无法保存项目权限，请检查工具插件后重试。"
-                : "Check the tools plugin and try saving again."}
-            </DialogNotice>
-          )}
-        </Dialog>
+                : "Check the tools plugin and try saving again."
+              : undefined
+          }
+        />
       )}
     </>
   );

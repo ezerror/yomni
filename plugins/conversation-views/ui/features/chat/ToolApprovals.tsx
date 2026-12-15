@@ -76,6 +76,23 @@ function ToolApprovalList({
     projectField(preview, "kind") === "content-version" &&
     typeof versionName === "string" &&
     typeof versionSource === "string";
+  const projectEdit = current?.rememberKind === "workspace";
+  const changes =
+    projectField(preview, "files") ?? projectField(preview, "changes");
+  const fileCount =
+    files.length || (Array.isArray(changes) ? changes.length : 0);
+  const fileTitle =
+    fileCount <= 1 && projectField(preview, "beforeHash") === null
+      ? locale === "zh"
+        ? "允许创建这个文件吗？"
+        : "Allow creating this file?"
+      : fileCount > 1
+        ? locale === "zh"
+          ? "允许修改这 " + fileCount + " 个文件吗？"
+          : "Allow changes to " + fileCount + " files?"
+        : locale === "zh"
+          ? "允许修改这个文件吗？"
+          : "Allow changes to this file?";
   const otherCount = requests.filter(
     (request) => request.sessionId !== sessionId,
   ).length;
@@ -94,22 +111,62 @@ function ToolApprovalList({
         <AgentToolApproval
           key={current.id}
           regionRef={region}
-          title={t("tools.approval")}
+          title={locale === "zh" ? "请求权限" : "Permission request"}
+          {...(projectEdit || patchRequest
+            ? {
+                contextLabel: [
+                  projectEdit &&
+                    (locale === "zh" ? "当前项目" : "Current project"),
+                  (patchRequest
+                    ? cliToolPresentation(current.call.name, locale === "zh")
+                        ?.label
+                    : undefined) ?? label(current.call.name, current.title),
+                ]
+                  .filter(Boolean)
+                  .join(" · "),
+              }
+            : {})}
           warning={
             preview || patchRequest || command?.command || !hasArgs
               ? ""
               : t("tools.inlineWarning")
           }
           tool={
-            (command?.command || patchRequest
-              ? cliToolPresentation(current.call.name, locale === "zh")?.label
-              : undefined) ?? label(current.call.name, current.title)
+            projectEdit || (patchRequest && files.length)
+              ? fileTitle
+              : ((command?.command || patchRequest
+                  ? cliToolPresentation(current.call.name, locale === "zh")
+                      ?.label
+                  : undefined) ?? label(current.call.name, current.title))
           }
           busy={busy}
           onApprove={() => void resolve(current, true)}
           onDeny={() => void resolve(current, false)}
           {...(current.rememberScope
             ? {
+                rememberHint: current.rememberVersion
+                  ? locale === "zh"
+                    ? "仅记住当前内容版本。"
+                    : "Remember only this version."
+                  : current.rememberKind === "workspace"
+                    ? locale === "zh"
+                      ? "始终允许仅限此项目内的普通文件编辑。"
+                      : "Always allow covers ordinary file edits with this tool in this project."
+                    : current.rememberKind === "command"
+                      ? locale === "zh"
+                        ? "仅记住相同目录中的这条命令。"
+                        : "Remember only this command in this directory."
+                      : current.rememberKind === "origin"
+                        ? (locale === "zh"
+                            ? "仅记住此站点"
+                            : "Remember this origin only") +
+                          " · " +
+                          current.rememberTarget
+                        : current.rememberKind === "exact"
+                          ? locale === "zh"
+                            ? "仅记住参数相同的请求。"
+                            : "Remember only requests with the same arguments."
+                          : t(`tools.remember.${current.rememberScope}`),
                 onAlwaysApprove: () => void resolve(current, true, true),
                 alwaysLabel: current.rememberVersion
                   ? t("tools.allowVersion")
@@ -173,33 +230,6 @@ function ToolApprovalList({
             }
           />
           {error && <p role="alert">{error}</p>}
-          {current.rememberScope && (
-            <p className="approval-scope">
-              {current.rememberVersion
-                ? locale === "zh"
-                  ? "仅记住当前内容版本。"
-                  : "Remember only this version."
-                : current.rememberKind === "workspace"
-                  ? locale === "zh"
-                    ? "始终允许仅限此项目内的普通文件编辑。"
-                    : "Always allow covers ordinary file edits with this tool in this project."
-                  : current.rememberKind === "command"
-                    ? locale === "zh"
-                      ? "仅记住相同目录中的这条命令。"
-                      : "Remember only this command in this directory."
-                    : current.rememberKind === "origin"
-                      ? (locale === "zh"
-                          ? "仅记住此站点"
-                          : "Remember this origin only") +
-                        " · " +
-                        current.rememberTarget
-                      : current.rememberKind === "exact"
-                        ? locale === "zh"
-                          ? "仅记住参数相同的请求。"
-                          : "Remember only requests with the same arguments."
-                        : t(`tools.remember.${current.rememberScope}`)}
-            </p>
-          )}
         </AgentToolApproval>
       )}
       {!!otherCount && (

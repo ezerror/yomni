@@ -808,6 +808,12 @@ body:has(.native-workbench) {
   overflow: visible;
   padding-block: clamp(16px, calc(25vh - 152px), 72px) 16px;
 }
+/* The permission card replaces only the default greeting. Contributed
+   welcome content and actions stay mounted and usable. */
+.composer-with-accessory > [data-project-access]:not(:empty) ~ .empty-state > :is(.yomni-workspace-identity,h2),
+.composer-with-accessory > [data-project-access]:not(:empty) ~ .empty-state:not(:has(> :not(.yomni-workspace-identity,h2))) {
+  display: none;
+}
 .workspace.new-conversation .empty-state {
   min-height: 0;
   margin: 0 0 28px;

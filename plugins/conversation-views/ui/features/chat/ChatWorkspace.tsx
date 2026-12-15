@@ -3500,7 +3500,12 @@ export function ChatWorkspace({
             data-stage-themed={immersive && stageDescriptor?.stage?.composerTheme ? "" : undefined}
             ref={mountComposerDock}
           >
-            {!activeComposerDraft && !immersive && !workbenchView && <div data-decision-dock="" />}
+            {!activeComposerDraft && !immersive && !workbenchView && (
+              <>
+                <div className="yomni-decision-mount" data-project-access="" />
+                <div data-decision-dock="" />
+              </>
+            )}
             {immersive && (
               <div className="stage-composer-handle">
                 <Button size="small" variant="quiet"

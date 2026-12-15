@@ -201,21 +201,30 @@ try {
   }
   const appearance = (mode) =>
     nativeServiceCall(page, "appearance", "setMode", { mode });
-  await appearance("light");
-  await resizeNativeWorkbench(app, page, 1150, 820);
+  await appearance("dark");
+  await resizeNativeWorkbench(app, page, 1280, 835);
   async function inspect(spec, openScreenshot, collapsedScreenshot) {
     if (spec === specs[0]) {
       const dialog = page.locator(".project-access-dialog:visible").first();
       await expect(dialog).toBeVisible({ timeout: 15000 });
+      await expect(
+        page.locator("[data-project-access] .project-access-dialog"),
+      ).toBeVisible();
+      await expect(dialog.locator(".yomni-decision-context")).toContainText(
+        project.name,
+      );
+      await expect(
+        page.locator(
+          ".composer-with-accessory:has(.project-access-dialog) .yomni-workspace-identity",
+        ),
+      ).toBeHidden();
       await capture("first-access.png");
+      await appearance("light");
       await dialog
         .locator(".yomni-project-access [role=group] button")
         .first()
         .click();
-      await dialog
-        .locator(".yomni-dialog-footer .yomni-button-primary")
-        .last()
-        .click();
+      await dialog.locator("footer .yomni-button-primary").last().click();
       await expect(dialog).not.toBeVisible();
     }
     await page
@@ -337,7 +346,7 @@ try {
           reasoningEffort: "none",
         }),
       );
-      localStorage.setItem("yomni.locale", "en");
+      localStorage.setItem("yomni.locale", "zh-CN");
     },
     {
       key: `yomni.conversation.model.v1:${encodeURIComponent(project.id)}:${encodeURIComponent(specs[0].id)}`,
@@ -408,6 +417,8 @@ try {
   const input = yomni
     .locator(".composer :is(textarea,.composer-rich-input):visible")
     .last();
+  await appearance("dark");
+  await resizeNativeWorkbench(app, page, 1280, 835);
   await input.fill("Transcript plugin check");
   await input.press("Enter");
   const current = yomni.locator(".conversation-turn").last();
@@ -426,7 +437,20 @@ try {
     "Plugin rendering evidence",
   );
   await approval.getByRole("button", { name: /^Diff$|^差异$/ }).click();
+  await expect(approval.locator(".yomni-review-file")).toContainText(
+    "review.txt",
+  );
+  await expect(approval.locator(".yomni-review-counts")).toContainText("+1");
   await capture("yomni-approval.png");
+  const remember = approval.getByRole("button", {
+    name: /Always allow|确认始终允许/i,
+  });
+  await remember.hover();
+  await expect(
+    page.getByText(/始终允许仅限此项目|Always allow covers ordinary/).last(),
+  ).toBeVisible();
+  await capture("approval-scope.png");
+  await page.mouse.move(10, 10);
   await expect(
     approval.getByRole("button", { name: /Always allow|确认始终允许/i }),
   ).toBeVisible();
@@ -467,6 +491,7 @@ try {
   ).toContainText(/Allowed once|已允许本次/);
   await capture("yomni-plugin-diff.png");
   console.log("Yomni local tool, approval, file and plugin diff passed");
+  await resizeNativeWorkbench(app, page, 1376, 888);
   await input.fill("Transcript question check");
   await input.press("Enter");
   const question = yomni.locator(
@@ -478,8 +503,19 @@ try {
     0,
   );
   await expect(question.locator(".yomni-question-prompt")).toBeHidden();
+  await question
+    .getByRole("radio")
+    .filter({ hasText: "标题和命中片段" })
+    .click();
+  await expect(
+    question
+      .locator("footer")
+      .getByRole("button", { name: /添加附件|Attach files/ }),
+  ).toBeVisible();
   await capture("yomni-question.png");
-  await question.getByRole("radio").filter({ hasText: "Keep changes" }).click();
+  await resizeNativeWorkbench(app, page, 760, 720);
+  await capture("question-narrow.png");
+  await resizeNativeWorkbench(app, page, 1376, 888);
   await yomni
     .getByRole("button", { name: /Show in conversation|放在对话中/ })
     .click();
@@ -497,6 +533,8 @@ try {
     "aria-checked",
     "true",
   );
+  await question.getByRole("button", { name: /Next|下一题/ }).click();
+  await question.getByRole("radio").filter({ hasText: "Keep changes" }).click();
   await question
     .getByRole("button", { name: /Submit answers|提交回答/ })
     .click();
@@ -544,9 +582,14 @@ try {
   await yomni.locator(".approval-project-trigger:visible").last().click();
   const access = page.locator(".project-access-dialog:visible").first();
   const choices = access.locator(".yomni-project-access [role=group] button");
+  await appearance("light");
+  await capture("access-light.png");
+  await choices.first().press("Escape");
+  await expect(access).toBeHidden();
+  await yomni.locator(".approval-project-trigger:visible").last().click();
   await choices.last().click();
-  const full = page
-    .getByRole("dialog")
+  await access.locator("footer .yomni-button-primary").click();
+  const full = access
     .filter({ hasText: /Enable full access\?|确认开启完全访问/ })
     .last();
   await expect(full).toBeVisible();
@@ -554,10 +597,7 @@ try {
   await full.getByRole("button", { name: /^Back$|^返回$/ }).click();
   await expect(choices.first()).toHaveAttribute("aria-pressed", "true");
   await choices.nth(1).click();
-  await access
-    .locator(".yomni-dialog-footer .yomni-button-primary")
-    .last()
-    .click();
+  await access.locator("footer .yomni-button-primary").last().click();
   await expect(access).toBeHidden();
   await input.fill("Transcript plugin check automatically");
   await input.press("Enter");
@@ -569,9 +609,15 @@ try {
     )
     .toContain("Plugin rendering evidence");
   await expect(approval).toBeHidden();
-  await expect(
-    current.getByText("Local file ready.", { exact: true }),
-  ).toBeVisible();
+  // Wait for the final transcript to replace the streaming preview.
+  await expect(current.locator(".yomni-agent-activity")).toHaveAttribute(
+    "data-status",
+    "complete",
+    { timeout: 16000 },
+  );
+  const ready = current.getByText("Local file ready.", { exact: true });
+  await expect(ready).toHaveCount(1);
+  await expect(ready).toBeVisible();
   console.log(
     "Project edit mode applied the verified file change without a prompt",
   );
@@ -807,6 +853,13 @@ async function respond(request, response) {
           name: ask.function.name,
           arguments: JSON.stringify({
             questions: [
+              {
+                id: "search",
+                title: "搜索结果里，你想看到什么？",
+                options: ["标题和命中片段", "只显示标题", "按项目分组"],
+                allowOther: true,
+                skippable: false,
+              },
               {
                 id: "review",
                 title: "How should we proceed?",
