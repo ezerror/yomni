@@ -1,7 +1,14 @@
 import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
 
 import { useState, useEffect } from "react";
-import { ArrowLeft, Wrench } from "@yomni/ui/icons";
+import {
+  ArrowLeft,
+  Wrench,
+  RefreshCw,
+  Settings2,
+  Trash2,
+  RotateCcw,
+} from "@yomni/ui/icons";
 import { useTranslation } from "react-i18next";
 import type { McpServerStatus, ConfigurationScope } from "@yomni/contracts";
 import { Button, Input, Select, Textarea, Switch } from "@yomni/ui/primitives";
@@ -142,6 +149,20 @@ export function McpDetail({
       {t("mcp.import")}
     </Button>
   );
+  const enableSwitch = item && (
+    <Switch
+      checked={item.enabled ?? false}
+      disabled={busy}
+      label={item.name}
+      onCheckedChange={(enabled) =>
+        void perform(() =>
+          enabled
+            ? services.mcp.connect(item.id, scope)
+            : services.mcp.disconnect(item.id, scope),
+        )
+      }
+    />
+  );
   const heading = connectorMode ? (
     <ConnectionHeader
       title={item?.name ?? (zh ? "添加自定义连接器" : "Add custom connector")}
@@ -159,20 +180,7 @@ export function McpDetail({
     >
       {importAction}
       {item && <span>{zh ? "启用连接" : "Enable connection"}</span>}
-      {item && (
-        <Switch
-          checked={item.enabled ?? false}
-          disabled={busy}
-          label={item.name}
-          onCheckedChange={(enabled) =>
-            void perform(() =>
-              enabled
-                ? services.mcp.connect(item.id, scope)
-                : services.mcp.disconnect(item.id, scope),
-            )
-          }
-        />
-      )}
+      {enableSwitch}
     </ConnectionHeader>
   ) : (
     <header className="extension-detail-heading">
@@ -180,20 +188,7 @@ export function McpDetail({
         <h1>{item?.name ?? t("extensions.addMcp")}</h1>
         <p>{t("extensions.mcpScope")}</p>
       </div>
-      {item && (
-        <Switch
-          checked={item.enabled ?? false}
-          disabled={busy}
-          label={item.name}
-          onCheckedChange={(enabled) =>
-            void perform(() =>
-              enabled
-                ? services.mcp.connect(item.id, scope)
-                : services.mcp.disconnect(item.id, scope),
-            )
-          }
-        />
-      )}
+      {enableSwitch}
     </header>
   );
   const actions = (
@@ -211,6 +206,7 @@ export function McpDetail({
             )
           }
         >
+          <RefreshCw size={14} />
           {t(item.enabled ? "mcp.testConnection" : "mcp.retry")}
         </Button>
       )}
@@ -277,6 +273,7 @@ export function McpDetail({
             void perform(() => services.mcp.setEnabled(item.id, null, scope))
           }
         >
+          <RotateCcw size={14} />
           {t("plugins.inherit")}
         </Button>
       )}
@@ -286,6 +283,7 @@ export function McpDetail({
         !readOnlyConfiguration &&
         onEditGlobal && (
           <Button variant="outline" disabled={busy} onClick={onEditGlobal}>
+            <Settings2 size={14} />
             {zh ? "编辑共享配置" : "Edit shared settings"}
           </Button>
         )}
@@ -546,6 +544,7 @@ export function McpDetail({
       className="extension-danger"
       onClick={() => setRemoveOpen(true)}
     >
+      <Trash2 size={14} />
       {t("plugins.remove")}
     </Button>
   );
@@ -605,7 +604,7 @@ export function McpDetail({
         </Button>
       )}
       {!connectorMode && <ExtensionIcon kind="mcp" large />}
-      {heading}{" "}
+      {heading}
       {!importOpen && formError && (
         <DialogNotice tone="error">{formError}</DialogNotice>
       )}

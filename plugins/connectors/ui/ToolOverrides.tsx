@@ -99,18 +99,24 @@ export function ToolOverrides({
   };
   const zh = i18n.language.startsWith("zh");
   const searchable = tools.length > 5;
+  const displayTitle = (tool: (typeof tools)[number]) => {
+    const title = localizeMetadata(tool.definition, i18n.language).title;
+    // Drop a redundant MCP server prefix only when the suffix is a declared tool.
+    const separator = title.indexOf(" / ");
+    const suffix = title.slice(separator + 3);
+    return separator >= 0 && fallbackTools?.includes(suffix) ? suffix : title;
+  };
   const visible = tools.filter(
     (tool) =>
       !searchable ||
-      localizeMetadata(tool.definition, i18n.language)
-        .title.toLowerCase()
-        .includes(query.trim().toLowerCase()),
+      displayTitle(tool).toLowerCase().includes(query.trim().toLowerCase()),
   );
   return (
     <section className="extension-tools">
       {showHeading && <h2>{t("plugins.toolPreferences")}</h2>}
       {searchable && (
         <Input
+          className="connector-tool-search"
           label={zh ? "搜索工具" : "Search tools"}
           placeholder={zh ? "搜索工具" : "Search tools"}
           hideLabel
@@ -141,7 +147,7 @@ export function ToolOverrides({
             iconBare
             icon={null}
             density="compact"
-            title={localizeMetadata(tool.definition, i18n.language).title}
+            title={displayTitle(tool)}
             metadata={t(
               tool.source === "project"
                 ? scope.projectId === "independent"
@@ -154,7 +160,7 @@ export function ToolOverrides({
             disabled={disabled || busy}
             actions={
               <ToolLoadingSelect
-                label={localizeMetadata(tool.definition, i18n.language).title}
+                label={displayTitle(tool)}
                 value={tool.loadingMode ?? (tool.enabled ? "on-demand" : "off")}
                 disabled={disabled || busy}
                 onChange={(mode) => void change(tool.definition.id, mode)}
