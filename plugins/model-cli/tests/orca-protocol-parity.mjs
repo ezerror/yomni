@@ -22,12 +22,18 @@ assert(source, "Usage: node tests/orca-protocol-parity.mjs <local-orca-root>");
 const canonical = path => path.replaceAll("\\", "/");
 const root = canonical(await realpath(source));
 const local = canonical(fileURLToPath(new URL("../src/transport/acp/", import.meta.url)));
+const protocol = name => canonical(fileURLToPath(new URL("../src/protocols/" + name + ".ts", import.meta.url)));
 const reference = [
   {
     test: "src/main/claude/structured/startup/claude-structured-init-proof.test.ts",
     imports: ["./claude-structured-init-proof"],
-    target: canonical(fileURLToPath(new URL("../src/protocols/claude-startup.ts", import.meta.url))),
+    target: protocol("claude-startup"),
   },
+  ...["", "-deadline"].map(suffix => ({
+    test: "src/main/claude/transcripts/claude-tool-return-without-request" + suffix + ".test.ts",
+    imports: ["./claude-tool-return-without-request"],
+    target: protocol("claude-tool-return-without-request"),
+  })),
   {
     test: "src/main/acp/transport/acp-json-rpc-peer.test.ts",
     imports: ["./acp-json-rpc-peer", "./acp-errors"],
@@ -38,6 +44,10 @@ const reference = [
   },
 ];
 const redirect = new Map();
+// The deadline test replaces the file reader with a hung read. Resolve that
+// mock against the loader used by the implementation under test as well.
+redirect.set(root + "/src/main/claude/transcripts/claude-tool-return-without-request-deadline.test.ts::./claude-transcript-tail-text",
+  protocol("claude-transcript-tail-text"));
 for (const { test, imports, target } of reference) {
   for (const id of imports) {
     redirect.set(root + "/" + test + "::" + id, target ?? local + id.split("/").at(-1) + ".ts");

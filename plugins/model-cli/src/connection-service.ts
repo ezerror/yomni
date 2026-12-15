@@ -36,6 +36,7 @@ import { codexApproval } from "./adapters/codex-permissions";
 import type { ServiceCallContext } from "@yomni/contracts/plugin";
 
 export class ConnectionService {
+  diagnostic?: RuntimePorts["diagnostic"];
   approvalMode: () => import("@yomni/contracts").ApprovalMode = () => "ask";
   codexSandbox?: CodexSandboxSetup;
   codexWindowsSandbox: NonNullable<RuntimePorts["codexWindowsSandbox"]> = async () => undefined;
@@ -455,6 +456,7 @@ export class ConnectionService {
       input,
       {
         ...(historyInputBudget === undefined ? {} : { historyInputBudget }),
+        ...(this.diagnostic ? { diagnostic: this.diagnostic } : {}),
         ...(apiRoute ? { apiRoute } : {}),
         ...(hostTools ? { hostTools } : {}),
         ...(this.image ? { image: this.image } : {}),

@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { expect, it, vi } from "vitest";
 import type { ModelRequest, SessionId, RunId } from "@yomni/contracts";
 import { CodexRpc } from "../src/adapters/codex-rpc";
+import { claudeTranscriptPath } from "../src/protocols/claude-tool-wait";
 import { ConnectionService } from "../src/connection-service";
 import { ConnectionStore } from "../src/connection-store";
 
@@ -297,6 +298,7 @@ for (const adapter of ["claude", "codex"] as const) {
             const transcript = async (id: string) => {
               const relative = files.find(path => path.endsWith(id + ".jsonl"));
               expect(relative).toBeTruthy();
+              expect(join(home, "projects", relative!)).toBe(claudeTranscriptPath(home, storage, id));
               return readFile(join(home, "projects", relative!), "utf8");
             };
             const source = await transcript(initial!);

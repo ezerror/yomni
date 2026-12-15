@@ -1,10 +1,14 @@
 import { EventEmitter } from "node:events";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { PassThrough, Writable } from "node:stream";
 import type { ChildProcessWithoutNullStreams } from "node:child_process";
 import { expect, it, vi } from "vitest";
 import type { ModelRequest } from "@yomni/contracts";
 import { ClaudeRuntime } from "../src/protocols/claude-runtime";
 import { ClaudeChannel } from "../src/protocols/claude-channel";
+import { readClaudeToolReturnWithoutRequest } from "../src/protocols/claude-tool-return-without-request";
 import type { ThreadBinding } from "../src/adapter";
 import { harnessTurnInput } from "../src/protocols/session-input";
 function fixture(
@@ -22,12 +26,14 @@ function fixture(
   const invocations: Array<{ args: readonly string[]; message: any }> = [];
   const decisions: any[] = [];
   let kills = 0;
+  let sendFrame: (frame: unknown) => void = () => { throw new Error("not started"); };
   const spawn = (_: string, args: readonly string[]) => {
     const child = new EventEmitter() as ChildProcessWithoutNullStreams;
     child.stdout = new PassThrough();
     child.stderr = new PassThrough();
     const emit = (event: unknown) =>
       (child.stdout as PassThrough).write(JSON.stringify(event) + "\n");
+    sendFrame = emit;
     let activeSession: string | undefined;
     const finish = () => {
       if (process) {
@@ -153,7 +159,7 @@ function fixture(
     };
     return child;
   };
-  return { spawn, invocations, decisions, kills: () => kills };
+  return { spawn, invocations, decisions, kills: () => kills, emit: (frame: unknown) => sendFrame(frame) };
 }
 const input = {
   sessionId: "chat",
@@ -162,6 +168,68 @@ const input = {
   tools: [],
   messages: [{ id: "1", role: "user", content: "hello", createdAt: "" }],
 } as unknown as ModelRequest;
+
+it.each(["quiet", "stream", "next", "wrong-tool", "no-recorder", "sibling", "compaction"])(
+  "checks Claude post-tool silence against only the active native transcript (%s)", async scenario => {
+    const root = await mkdtemp(join(tmpdir(), "yomni-claude-wait-"));
+    const f = fixture(false, false, [], "wait");
+    const diagnostic = vi.fn();
+    const save = vi.fn();
+    const runtime = new ClaudeRuntime("fixture", {
+      load: async () => undefined, save, approve: async () => false, diagnostic,
+      apiRoute: { home: root, baseUrl: "http://127.0.0.1", model: "fixture", apiKey: "private-marker" },
+    }, { profileId: "p", model: "fixture", reasoningEffort: "none" }, f.spawn);
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+    const run = runtime.run({ ...input, workspacePath: root })[Symbol.asyncIterator]();
+    try {
+      await run.next();
+      const id = f.invocations.find(row => row.message.type === "user")!.message.session_id;
+      const dir = join(root, "projects", root.replace(/[^a-z0-9]/gi, "-"));
+      await mkdir(dir, { recursive: true });
+      const tool = { type: "tool_use", id: "private-tool", name: "Read" };
+      const result = { type: "tool_result", tool_use_id: tool.id, content: "private-result" };
+      const rows = [
+        ...(scenario === "no-recorder" ? [] : [{ type: "api-request" }]),
+        { type: "assistant", message: { id: "msg", stop_reason: "tool_use", content: [
+          tool, ...(scenario === "sibling" ? [{ ...tool, id: "other" }] : []),
+        ] } },
+        { type: "user", timestamp: new Date().toISOString(), message: { content: [result] } },
+        ...(scenario === "next" ? [{ type: "api-request" }] : []),
+      ];
+      await writeFile(join(dir, id + ".jsonl"), rows.map(row => JSON.stringify(row)).join("\n") + "\n");
+      f.emit({ type: "user", session_id: id, message: { content: [
+        { ...result, ...(scenario === "wrong-tool" ? { tool_use_id: "other" } : {}) },
+      ] } });
+      expect((await run.next()).value).toMatchObject({ type: "external-tool", status: "completed" });
+      await vi.advanceTimersByTimeAsync(599_999);
+      expect(diagnostic).not.toHaveBeenCalled();
+      if (scenario === "stream") f.emit({ type: "stream_event", session_id: id, event: { type: "message_start" } });
+      if (scenario === "compaction") f.emit({ type: "system", subtype: "status", status: "compacting", session_id: id });
+      await vi.advanceTimersByTimeAsync(2_001);
+      // Wait behind any in-flight probe before ending the run. Otherwise a
+      // false positive might be hidden by the cancellation on completion.
+      await readClaudeToolReturnWithoutRequest({ transcriptPath: "", quietMs: 0, stillWanted: () => false });
+      if (scenario === "quiet") {
+        await vi.waitFor(() => expect(diagnostic).toHaveBeenCalledOnce(), { interval: 10, timeout: 400 });
+        expect(diagnostic.mock.calls[0]).toEqual([{
+          operation: "cli.claude.tool-return-no-request", level: "warn", durationMs: expect.any(Number),
+        }, input.sessionId]);
+        expect(diagnostic.mock.calls[0]![0].durationMs).toBeGreaterThanOrEqual(600_000);
+      }
+      f.emit({ type: "result", session_id: id, subtype: "success" });
+      expect((await run.next()).value).toMatchObject({ type: "completed" });
+      expect((await run.next()).done).toBe(true);
+      expect(save).toHaveBeenCalledTimes(2);
+      expect(f.invocations.filter(row => row.message.type === "user")).toHaveLength(1);
+      await vi.advanceTimersByTimeAsync(600_000);
+      expect(diagnostic).toHaveBeenCalledTimes(scenario === "quiet" ? 1 : 0);
+    } finally {
+      await run.return?.();
+      vi.useRealTimers();
+      await rm(root, { recursive: true, force: true });
+    }
+  },
+);
 it("preserves the prior Claude session if stopped while saving an unsent replacement", async () => {
   const f = fixture();
   const controller = new AbortController();

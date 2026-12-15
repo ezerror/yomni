@@ -8,7 +8,7 @@ import {
   modelInferenceFailure,
   streamModelInference,
 } from "@yomni/model-transport";
-import { assertServiceCallPermissions } from "@yomni/plugin-sdk";
+import { assertServiceCallPermissions, DiagnosticsClient } from "@yomni/plugin-sdk";
 import { AGENT_RUNTIME_CONTRACT, type AgentRunInvocation } from "@yomni/contracts";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash, randomUUID } from "node:crypto";
@@ -126,6 +126,10 @@ export class ModelCliOwner {
       (binding) => Boolean(this.localTerminalProvider(binding)) || terminalProviderAvailable(host, binding),
     );
     this.connections.approvalMode = () => this.current().mode;
+    if (host.services?.diagnostics) {
+      const diagnostics = new DiagnosticsClient(host.services.diagnostics);
+      this.connections.diagnostic = (event, sessionId) => void diagnostics.record(event, sessionId);
+    }
     this.connections.codexWindowsSandbox = () => this.launcher.codexWindowsSandbox();
     this.connections.codexSandbox = new CodexSandboxSetup(async (scope) => {
       const dialog = host.public?.({

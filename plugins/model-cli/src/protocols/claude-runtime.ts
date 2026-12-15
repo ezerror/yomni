@@ -3,6 +3,7 @@ import { ClaudeChannel } from "./claude-channel";
 import { ClaudeDispatch } from "./claude-dispatch";
 import { claudeEditBase, claudeEntryId, claudeReplacement } from "./claude-edit";
 import { ClaudeStartup, MissingClaudeSession, missingSession } from "./claude-startup";
+import { claudeToolWait } from "./claude-tool-wait";
 import type {
   AgentEvent,
   AgentRuntime,
@@ -150,6 +151,7 @@ export class ClaudeRuntime implements AgentRuntime {
     }
     const dispatch = new ClaudeDispatch(threadId, randomUUID());
     const startup = new ClaudeStartup(threadId, !!binding, fork?.entryId);
+    const wait = claudeToolWait(request, threadId, this.ports);
     const channel = new ClaudeChannel(
       this.executable,
       args,
@@ -159,6 +161,7 @@ export class ClaudeRuntime implements AgentRuntime {
       message => {
         startup.observe(message);
         dispatch.observe(message);
+        if (startup.sent) wait?.observe(message);
       },
     );
     const gatewayCalls = new Set<string>();
@@ -356,6 +359,7 @@ export class ClaudeRuntime implements AgentRuntime {
         }
       }
     } finally {
+      wait?.cancel();
       clearTimeout(timer);
       request.signal.removeEventListener("abort", abort);
       try {

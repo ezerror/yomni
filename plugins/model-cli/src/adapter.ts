@@ -42,6 +42,7 @@ export interface ThreadBinding {
   codexApproval?: import("./adapters/codex-permissions").CodexApproval;
 }
 export interface RuntimePorts {
+  diagnostic?(event: import("@yomni/contracts").DiagnosticEvent, sessionId: string): void;
   historyInputBudget?: number;
   apiRoute?: import("./api-harness").ApiCliRoute;
   hostTools?: import("./protocols/host-tool-gateway").HostToolEndpoint;
