@@ -7,6 +7,7 @@ import type {
   ToolContribution,
   PluginCommandContribution,
 } from "@yomni/contracts";
+import { declaredTools } from "@yomni/plugin-sdk/agent";
 import manifest from "../yomni-manifest.json";
 import { AgentStore } from "./store.ts";
 import { settingsCommands } from "./ui.ts";
@@ -77,13 +78,8 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
         },
       });
     }
-    const tools: ToolContribution[] = manifest.tools.map((definition) => ({
-      definition: {
-        ...definition,
-        approvalReadOnly: definition.approvalReadOnly === true ? true : undefined,
-        contextCategory: "agents",
-        requiredPermissions: definition.requiredPermissions,
-      },
+    const tools: ToolContribution[] = declaredTools(manifest).map((definition) => ({
+      definition,
       async execute(input, context) {
         if (definition.id === "agent_worker_event") {
           if (!context.toolCallId)

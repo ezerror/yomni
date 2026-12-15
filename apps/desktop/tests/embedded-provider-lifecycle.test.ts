@@ -217,6 +217,42 @@ it("registers and removes tool presentation slots through the real tool owner's 
   }
 });
 
+it("activates the agents provider against its published tool catalog", async () => {
+  const root = await mkdtemp(join(tmpdir(), "yomni-agents-catalog-"));
+  const source = await builtSource("agents");
+  const { manifest } = source;
+  const { signal } = new AbortController();
+  const lifetime = new ResourceLifetime(signal);
+  try {
+    const plugin = await (await source.load()).activate({
+      pluginId: manifest.id,
+      storagePath: root,
+      signal,
+      lifetime,
+      withCallPolicy: (_, operation) => operation(),
+      grantedPermissions: new Set(manifest.permissions),
+      catalog: {
+        list: () => [{
+          manifest,
+          generation: 1,
+          enabled: true,
+          available: false,
+          demandable: true,
+          state: "inactive",
+          grantedPermissions: manifest.permissions,
+        }],
+        async *changes() {},
+      },
+    });
+    expect(Object.values(plugin?.services ?? {}).some(
+      (service) => service.contract === "yomni.tools.provider",
+    )).toBe(true);
+  } finally {
+    await lifetime.dispose();
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 it("rejects access metadata that advertises a nonexistent service event", async () => {
   const source = await builtSource("conversation-views");
   const controller = new AbortController();
