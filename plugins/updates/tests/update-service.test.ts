@@ -7,6 +7,8 @@ import { AppUpdateService } from "../src/update-service";
 import {
   APP_REPOSITORY,
   APP_UPDATE_FEED,
+  CNB_UPDATE_FEED,
+  CNB_RELEASES,
   compareAppVersions,
   parseAppRelease,
 } from "../src/release";
@@ -40,9 +42,11 @@ async function fixture() {
     ],
   };
   const request = vi.fn(
-    async (input: RequestInfo | URL) =>
+    async (input: RequestInfo | URL, _init?: RequestInit) =>
       new Response(
-        String(input) === APP_UPDATE_FEED ? JSON.stringify(release) : bytes,
+        [APP_UPDATE_FEED, CNB_UPDATE_FEED].includes(String(input))
+          ? JSON.stringify(release)
+          : bytes,
       ),
   );
   const install = vi.fn(async () => {});
@@ -174,7 +178,7 @@ describe("application updates", () => {
     request.mockImplementation(
       async (input) =>
         new Response(
-          String(input) === APP_UPDATE_FEED
+          [APP_UPDATE_FEED, CNB_UPDATE_FEED].includes(String(input))
             ? JSON.stringify((await fixture()).release)
             : Buffer.alloc(bytes.length, 0),
         ),
@@ -187,7 +191,7 @@ describe("application updates", () => {
     expect(install).not.toHaveBeenCalled();
     await expect(readFile(join(directory, "ready.json"))).rejects.toThrow();
   });
-  it("rejects redirects to non-GitHub endpoints", async () => {
+  it("rejects redirects to untrusted endpoints", async () => {
     const { service, request } = await fixture();
     request.mockImplementation(
       async () =>
@@ -293,7 +297,7 @@ it("keeps the interface responsive and cancels a streamed download", async () =>
   const { directory, release, bytes, install } = await fixture();
   let sent = false;
   const request: typeof fetch = async (input, init) => {
-    if (String(input) === APP_UPDATE_FEED)
+    if ([APP_UPDATE_FEED, CNB_UPDATE_FEED].includes(String(input)))
       return new Response(JSON.stringify(release));
     const signal = init?.signal;
     return new Response(
@@ -326,4 +330,155 @@ it("keeps the interface responsive and cancels a streamed download", async () =>
   service.cancel();
   await expect.poll(() => service.snapshot().phase).toBe("available");
   expect(install).not.toHaveBeenCalled();
+});
+
+it("checks, downloads and revalidates through the public mirror when GitHub is blocked", async () => {
+  const { service, request, release, bytes, install } = await fixture();
+  const url = CNB_RELEASES + "/download/v0.1.1/" + release.assets[0]!.filename;
+  request.mockImplementation(async (input) => {
+    if (input === CNB_UPDATE_FEED) return Response.json(release);
+    if (input === url)
+      return Response.redirect("https://asset.cnb.cool/installer");
+    if (input === "https://asset.cnb.cool/installer")
+      return new Response(bytes);
+    throw new Error("GitHub blocked");
+  });
+  await ready(service);
+  await service.install();
+  expect(install).toHaveBeenCalledOnce();
+  expect(
+    request.mock.calls.filter(([url]) => url === CNB_UPDATE_FEED),
+  ).toHaveLength(3);
+});
+
+it("uses the newer version and refuses conflicting installer identities", async () => {
+  const { service, request, release } = await fixture();
+  const newer = JSON.parse(
+    JSON.stringify(release).replaceAll("0.1.1", "0.1.10"),
+  );
+  request.mockImplementation(async (input) =>
+    Response.json(input === CNB_UPDATE_FEED ? newer : release),
+  );
+  expect((await service.check()).release?.version).toBe("0.1.10");
+  request.mockImplementation(async (input) =>
+    Response.json(
+      input === CNB_UPDATE_FEED
+        ? {
+            ...release,
+            assets: [{ ...release.assets[0], sha256: "0".repeat(64) }],
+          }
+        : release,
+    ),
+  );
+  expect((await service.check()).error).toMatch(/disagree/);
+});
+
+it("does not wait for a hung source or treat a single 404 as two empty feeds", async () => {
+  const { service, request, release } = await fixture();
+  request.mockImplementation(
+    async (input) =>
+      new Response(null, { status: input === APP_UPDATE_FEED ? 404 : 503 }),
+  );
+  expect((await service.check()).error).toMatch(/503/);
+  let stopped = false;
+  request.mockImplementation(async (input, init) =>
+    input === CNB_UPDATE_FEED
+      ? Response.json(release)
+      : new Promise<Response>((_, reject) => {
+          init?.signal?.addEventListener("abort", () => {
+            stopped = true;
+            reject(new Error("stopped"));
+          });
+        }),
+  );
+  expect((await service.check()).phase).toBe("available");
+  expect(stopped).toBe(true);
+});
+
+it.each(["resume", "restart", "repair", "invalid range", "416"])(
+  "switches sources after a truncated body and handles %s",
+  async (mode) => {
+    const { service, request, release, bytes } = await fixture();
+    const attempts: string[] = [];
+    request.mockImplementation(async (input, init) => {
+      if (input === APP_UPDATE_FEED) return Response.json(release);
+      if (input === CNB_UPDATE_FEED) throw Error("unavailable");
+      const range = new Headers(init?.headers).get("range");
+      attempts.push(new URL(String(input)).hostname + " " + range);
+      if (input === release.assets[0]!.url)
+        return new Response(
+          mode === "repair" ? Buffer.alloc(8) : bytes.subarray(0, 8),
+        );
+      if (String(input).startsWith(CNB_RELEASES))
+        return Response.redirect("https://asset.cnb.cool/setup");
+      if (range && mode === "416") return new Response(null, { status: 416 });
+      if (range && mode === "invalid range")
+        return new Response(bytes.subarray(1), {
+          status: 206,
+          headers: {
+            "Content-Range": `bytes 1-${bytes.length - 1}/${bytes.length}`,
+          },
+        });
+      if (mode === "restart" || !range) return new Response(bytes);
+      return new Response(bytes.subarray(8), {
+        status: 206,
+        headers: {
+          "Content-Range": `bytes 8-${bytes.length - 1}/${bytes.length}`,
+        },
+      });
+    });
+    await ready(service);
+    expect(attempts.slice(0, 3)).toEqual([
+      "github.com null",
+      "cnb.cool bytes=8-",
+      "asset.cnb.cool bytes=8-",
+    ]);
+    if (mode === "repair") expect(attempts.at(-1)).toBe("asset.cnb.cool null");
+  },
+);
+
+it("resumes from the saved file size across cancellation and process restart", async () => {
+  const { service, request, release, directory, bytes } = await fixture();
+  request.mockImplementation(async (input, init) => {
+    if (input === APP_UPDATE_FEED || input === CNB_UPDATE_FEED)
+      return Response.json(release);
+    return new Response(
+      new ReadableStream({
+        start(controller) {
+          controller.enqueue(bytes.subarray(0, 8));
+          init?.signal?.addEventListener("abort", () =>
+            controller.error(new Error("cancelled")),
+          );
+        },
+      }),
+    );
+  });
+  service.onChanged((s) => {
+    if (s.received === 8) service.cancel();
+  });
+  await service.check();
+  await service.download();
+  await service.settled();
+  expect(service.snapshot().phase).toBe("available");
+  const next = new AppUpdateService({
+    directory,
+    currentVersion: "0.1.0",
+    automatic: false,
+    canInstall: false,
+    request,
+  });
+  request.mockImplementation(async (input, init) => {
+    if (input === APP_UPDATE_FEED || input === CNB_UPDATE_FEED)
+      return Response.json(release);
+    expect(new Headers(init?.headers).get("range")).toBe("bytes=8-");
+    return new Response(bytes.subarray(8), {
+      status: 206,
+      headers: {
+        "Content-Range": `bytes 8-${bytes.length - 1}/${bytes.length}`,
+      },
+    });
+  });
+  await next.initialize();
+  expect(next.snapshot().phase).toBe("idle");
+  await ready(next);
 });

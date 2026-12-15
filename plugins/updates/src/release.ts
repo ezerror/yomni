@@ -2,6 +2,9 @@ import { z } from "zod";
 import type { AppRelease } from "@yomni/contracts/updates";
 export const APP_REPOSITORY = "ezerror/yomni";
 export const APP_UPDATE_FEED = `https://github.com/${APP_REPOSITORY}/releases/latest/download/app-release-yomni.json`;
+export const CNB_REPOSITORY = "yomni-releases/yomni";
+export const CNB_RELEASES = `https://cnb.cool/${CNB_REPOSITORY}/-/releases`;
+export const CNB_UPDATE_FEED = `${CNB_RELEASES}/latest/download/app-release-yomni.json`;
 export const APP_RELEASE_NOTES_MAX_LENGTH = 50_000;
 const version = z.string().regex(/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/);
 const releaseNote = z.string().max(APP_RELEASE_NOTES_MAX_LENGTH);
@@ -78,18 +81,23 @@ export function compareAppVersions(a: string, b: string): number {
   for (let i = 0; i < 3; i++) if (aa[i] !== bb[i]) return aa[i]! - bb[i]!;
   return 0;
 }
-export function trustedUpdateUrl(url: string): void {
+export function trustedUpdateUrl(url: string, source = APP_UPDATE_FEED): void {
   const value = new URL(url);
   if (
     value.protocol !== "https:" ||
     value.username ||
     value.password ||
     value.port ||
-    ![
-      "github.com",
-      "release-assets.githubusercontent.com",
-      "objects.githubusercontent.com",
-    ].includes(value.hostname)
+    (source === CNB_UPDATE_FEED
+      ? !(
+          value.href.startsWith(CNB_RELEASES + "/") ||
+          value.hostname === "asset.cnb.cool"
+        )
+      : ![
+          "github.com",
+          "release-assets.githubusercontent.com",
+          "objects.githubusercontent.com",
+        ].includes(value.hostname))
   )
     throw new Error("Untrusted update download address");
 }

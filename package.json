@@ -23,6 +23,7 @@
     "test:plugins": "node tools/plugins.mjs test",
     "test:tools": "npm --workspace @yomni/desktop run test:all-tools",
     "dev:bridge": "node tools/dev-session.mjs",
+    "release:cnb-login": "cnb login --host cnb.cool",
     "release:app": "node tools/app-release.mjs",
     "check:release": "npm --prefix apps/desktop run boundary && npm --prefix apps/desktop run typecheck && npm --prefix apps/desktop test",
     "dev:all": "node tools/workspace.mjs dev --plugin all",
@@ -42,6 +43,7 @@
     "url": "https://github.com/ezerror/yomni.git"
   },
   "devDependencies": {
+    "@cnbcool/cnb-cli": "1.25.45",
     "patch-package": "8.0.1",
     "proper-lockfile": "4.1.2"
   }

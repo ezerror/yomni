@@ -11,29 +11,8 @@ import {
 } from "node:fs/promises";
 import { join } from "node:path";
 import type { AppRelease, AppUpdateState } from "@yomni/contracts/updates";
-import {
-  APP_UPDATE_FEED,
-  compareAppVersions,
-  parseAppRelease,
-  trustedUpdateUrl,
-} from "./release";
-async function* responseChunks(body: ReadableStream<Uint8Array>) {
-  const reader = body.getReader();
-  let finished = false;
-  try {
-    while (true) {
-      const item = await reader.read();
-      if (item.done) {
-        finished = true;
-        break;
-      }
-      yield item.value;
-    }
-  } finally {
-    if (!finished) await reader.cancel().catch(() => {});
-    reader.releaseLock();
-  }
-}
+import { compareAppVersions, parseAppRelease } from "./release";
+import { UpdateSources, responseChunks, sameInstaller } from "./update-sources";
 export interface AppUpdateOptions {
   signal?: AbortSignal | undefined;
   currentVersion: string;
@@ -52,6 +31,7 @@ export interface AppUpdateOptions {
 }
 export class AppUpdateService {
   private state: AppUpdateState;
+  private readonly sources: UpdateSources;
   private listeners = new Set<(state: AppUpdateState) => void>();
   private checking?: Promise<AppUpdateState> | undefined;
   private downloading?: Promise<void> | undefined;
@@ -59,6 +39,7 @@ export class AppUpdateService {
   private timer?: ReturnType<typeof setInterval> | undefined;
   private startup?: ReturnType<typeof setTimeout> | undefined;
   constructor(private options: AppUpdateOptions) {
+    this.sources = new UpdateSources(options.request);
     this.state = {
       phase: "idle",
       currentVersion: options.currentVersion,
@@ -108,55 +89,6 @@ export class AppUpdateService {
     await this.settled();
     this.listeners.clear();
   }
-  private async response(url: string, signal: AbortSignal) {
-    for (let i = 0; i < 6; i++) {
-      trustedUpdateUrl(url);
-      const response = await this.options.request(url, {
-        redirect: "manual",
-        signal: this.options.signal
-          ? AbortSignal.any([signal, this.options.signal])
-          : signal,
-        headers: { "Cache-Control": "no-cache" },
-      });
-      if ([301, 302, 303, 307, 308].includes(response.status)) {
-        const location = response.headers.get("location");
-        await response.body?.cancel();
-        if (!location) throw new Error("Update redirect has no location");
-        url = new URL(location, url).href;
-        continue;
-      }
-      if (!response.ok || !response.body) {
-        await response.body?.cancel();
-        const error = new Error(
-          `Update request failed: HTTP ${response.status}`,
-        ) as Error & { status: number };
-        error.status = response.status;
-        throw error;
-      }
-      return response;
-    }
-    throw new Error("Too many update redirects");
-  }
-  private async latest(): Promise<AppRelease> {
-    const response = await this.response(
-      APP_UPDATE_FEED,
-      AbortSignal.timeout(20000),
-    );
-    const chunks: Uint8Array[] = [];
-    let size = 0;
-    try {
-      for await (const chunk of responseChunks(response.body!)) {
-        size += chunk.byteLength;
-        if (size > 256000)
-          throw new Error("Update metadata exceeds size limit");
-        chunks.push(chunk);
-      }
-    } catch (error) {
-      await response.body?.cancel().catch(() => {});
-      throw error;
-    }
-    return parseAppRelease(JSON.parse(Buffer.concat(chunks).toString("utf8")));
-  }
   check(quiet = false): Promise<AppUpdateState> {
     if (this.checking) return this.checking;
     if (["downloading", "verifying", "installing"].includes(this.state.phase))
@@ -165,13 +97,13 @@ export class AppUpdateService {
     this.emit({ phase: "checking", error: undefined });
     this.checking = (async () => {
       try {
-        const release = await this.latest();
+        const { release } = await this.sources.latest(this.options.signal);
         const newer =
           compareAppVersions(release.version, this.state.currentVersion) > 0;
         const sameReady =
           previous.phase === "ready" &&
-          previous.release?.assets[0]?.sha256 === release.assets[0]?.sha256 &&
-          previous.release?.version === release.version;
+          !!previous.release &&
+          sameInstaller(previous.release, release);
         this.emit({
           phase: newer ? (sameReady ? "ready" : "available") : "current",
           release: newer ? release : undefined,
@@ -284,35 +216,46 @@ export class AppUpdateService {
       progress: 0,
       error: undefined,
     });
-    this.downloading = this.transfer(release, this.abort.signal).finally(() => {
+    this.downloading = this.transfer(
+      release,
+      this.options.signal
+        ? AbortSignal.any([this.abort.signal, this.options.signal])
+        : this.abort.signal,
+    ).finally(() => {
       this.downloading = undefined;
       this.abort = undefined;
     });
     void this.downloading;
   }
-  private async transfer(release: AppRelease, signal: AbortSignal) {
-    const asset = release.assets[0]!,
-      destination = this.file(asset),
-      partial = destination + ".part";
+  private async receive(
+    feed: string,
+    release: AppRelease,
+    partial: string,
+    offset: number,
+    signal: AbortSignal,
+  ) {
+    const asset = release.assets[0]!;
+    const idle = new AbortController();
+    const timeout = setTimeout(() => idle.abort(), 20000);
+    const attempt = AbortSignal.any([
+      idle.signal,
+      signal,
+      AbortSignal.timeout(30 * 60 * 1000),
+    ]);
     try {
-      const latest = await this.latest();
-      if (
-        latest.version !== release.version ||
-        latest.assets[0]?.sha256 !== asset.sha256
-      )
-        throw new Error(
-          "The selected version was replaced or withdrawn; check again",
-        );
-      await mkdir(this.options.directory, { recursive: true });
-      const response = await this.response(
-        asset.url,
-        AbortSignal.any([signal, AbortSignal.timeout(30 * 60 * 1000)]),
+      const { body, append } = await this.sources.installer(
+        feed,
+        release,
+        offset,
+        attempt,
       );
-      const handle = await open(partial, "w");
-      let received = 0,
+      let received = append ? offset : 0,
         emitted = 0;
+      const handle = await open(partial, append ? "a" : "w");
       try {
-        for await (const chunk of responseChunks(response.body!)) {
+        for await (const chunk of responseChunks(body)) {
+          attempt.throwIfAborted();
+          timeout.refresh();
           received += chunk.byteLength;
           if (received > asset.bytes)
             throw new Error("Update download exceeds declared size");
@@ -331,9 +274,79 @@ export class AppUpdateService {
       } finally {
         await handle.close();
       }
+      if (received !== asset.bytes)
+        throw new Error("Update installer size mismatch");
+    } finally {
+      clearTimeout(timeout);
+      idle.abort();
+    }
+  }
+
+  private async fetchInstaller(
+    release: AppRelease,
+    sources: string[],
+    partial: string,
+    signal: AbortSignal,
+  ) {
+    const asset = release.assets[0]!;
+    let failure: unknown;
+    for (const feed of sources) {
+      // A stale or corrupt prefix must not prevent a clean retry on this source.
+      let offset = await stat(partial).then(
+        (s) => s.size,
+        (error: NodeJS.ErrnoException) => {
+          if (error.code === "ENOENT") return 0;
+          throw error;
+        },
+      );
+      if (offset > asset.bytes) offset = 0;
+      for (;;) {
+        signal.throwIfAborted();
+        this.emit({
+          phase: "downloading",
+          received: offset,
+          progress: Math.min(99, Math.floor((offset / asset.bytes) * 100)),
+        });
+        try {
+          if (offset !== asset.bytes)
+            await this.receive(feed, release, partial, offset, signal);
+        } catch (error) {
+          failure = error;
+          if (offset && (error as { status?: number }).status === 416) {
+            offset = 0;
+            continue;
+          }
+          break;
+        }
+        signal.throwIfAborted();
+        this.emit({ phase: "verifying", received: asset.bytes, progress: 99 });
+        try {
+          await this.verify(partial, asset);
+          return;
+        } catch (error) {
+          failure = error;
+          await rm(partial, { force: true });
+          if (!offset) break;
+          offset = 0;
+        }
+      }
+    }
+    throw failure;
+  }
+
+  private async transfer(release: AppRelease, signal: AbortSignal) {
+    const asset = release.assets[0]!,
+      destination = this.file(asset),
+      partial = destination + ".part";
+    try {
+      const { release: latest, sources } = await this.sources.latest(signal);
+      if (!sameInstaller(latest, release))
+        throw new Error(
+          "The selected version was replaced or withdrawn; check again",
+        );
+      await mkdir(this.options.directory, { recursive: true });
+      await this.fetchInstaller(release, sources, partial, signal);
       signal.throwIfAborted();
-      this.emit({ phase: "verifying", received, progress: 99 });
-      await this.verify(partial, asset);
       await rename(partial, destination);
       await writeFile(
         join(this.options.directory, "ready.json"),
@@ -341,7 +354,6 @@ export class AppUpdateService {
       );
       this.emit({ phase: "ready", received: asset.bytes, progress: 100 });
     } catch (error) {
-      await rm(partial, { force: true }).catch(() => {});
       this.emit({
         phase: signal.aborted ? "available" : "error",
         error: signal.aborted
@@ -372,12 +384,11 @@ export class AppUpdateService {
         throw new Error(
           "Tasks are still running; finish them before restarting",
         );
-      const latest = await this.latest(),
+      const { release: latest } = await this.sources.latest(
+          this.options.signal,
+        ),
         asset = this.state.release.assets[0]!;
-      if (
-        latest.version !== this.state.release.version ||
-        latest.assets[0]?.sha256 !== asset.sha256
-      )
+      if (!sameInstaller(latest, this.state.release))
         throw new Error(
           "The downloaded version is no longer the published version; check again",
         );

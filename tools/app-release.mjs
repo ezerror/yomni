@@ -1,3 +1,11 @@
+import {
+  cnbCommand,
+  describeAsset,
+  mirrorRelease,
+  preflightCnb,
+  recoverRelease,
+  verifyGithubAssets,
+} from "./cnb-release.mjs";
 import { inspectInstaller } from "../apps/desktop/tools/distribution/installer-inventory.mjs";
 import {
   assertBundledSubset,
@@ -278,7 +286,15 @@ export async function releaseApplication(args = process.argv.slice(2)) {
     return args[at + 1];
   };
   for (const arg of args.filter((a) => a.startsWith("--")))
-    if (!["--publish", "--installer", "--notes", "--skip-checks"].includes(arg))
+    if (
+      ![
+        "--publish",
+        "--installer",
+        "--notes",
+        "--skip-checks",
+        "--sync-cnb",
+      ].includes(arg)
+    )
       throw new Error(`Unknown release option: ${arg}`);
   if (process.platform !== "win32" || process.arch !== "x64")
     throw new Error("The desktop release command currently builds Windows x64");
@@ -287,6 +303,27 @@ export async function releaseApplication(args = process.argv.slice(2)) {
   );
   const api = await releaseApi();
   api.compareAppVersions(version, version);
+  const gh = process.env.YOMNI_GH_COMMAND || "gh";
+  const cnb = cnbCommand(api);
+  const sync = value("--sync-cnb");
+  if (sync) {
+    if (args.length !== 2)
+      throw new Error(
+        "--sync-cnb requires only the preserved release directory",
+      );
+    const output = resolve(sync);
+    const latest = JSON.parse(
+      (
+        await exec(gh, ["api", "repos/ezerror/yomni/releases/latest"], {
+          windowsHide: true,
+        })
+      ).stdout,
+    );
+    const recovered = await recoverRelease(api, output, latest);
+    await mirrorRelease(api, { ...recovered, directory: output }, cnb);
+    console.log(`Verified CNB mirror for v${recovered.metadata.version}`);
+    return { output, metadata: recovered.metadata, published: true };
+  }
   const noteFile = value("--notes");
   const notes = noteFile
     ? await readFile(resolve(noteFile), "utf8")
@@ -317,7 +354,6 @@ export async function releaseApplication(args = process.argv.slice(2)) {
       windowsHide: true,
     })
   ).stdout.trim();
-  const gh = process.env.YOMNI_GH_COMMAND || "gh";
   const distributionTarget = source;
   if (publish) {
     if (dirty)
@@ -373,6 +409,7 @@ export async function releaseApplication(args = process.argv.slice(2)) {
     ).object.sha;
     if (source !== remote)
       throw new Error("Push the reviewed source commit before publishing");
+    await preflightCnb(api, version, cnb);
   }
   let installer = value("--installer");
   let expectedLock;
@@ -439,6 +476,7 @@ export async function releaseApplication(args = process.argv.slice(2)) {
     ),
   );
   if (publish) {
+    releaseAssets.push(await describeAsset(output, "provenance.json"));
     const finalSource = (
       await exec("git", ["rev-parse", "HEAD"], { cwd: root, windowsHide: true })
     ).stdout.trim();
@@ -459,7 +497,6 @@ export async function releaseApplication(args = process.argv.slice(2)) {
         "create",
         `v${version}`,
         ...releaseAssets.map((asset) => asset.file),
-        join(output, "provenance.json"),
         "--repo",
         "ezerror/yomni",
         "--target",
@@ -484,19 +521,7 @@ export async function releaseApplication(args = process.argv.slice(2)) {
       `v${version}`,
       distributionTarget,
     );
-    for (const expected of releaseAssets) {
-      const asset = published.assets.find(
-        (item) => item.name === expected.name,
-      );
-      if (
-        !asset ||
-        asset.size !== expected.bytes ||
-        asset.digest !== `sha256:${expected.sha256}`
-      )
-        throw new Error(
-          "Draft release upload verification failed; draft was preserved",
-        );
-    }
+    verifyGithubAssets(published, releaseAssets);
     await exec(
       gh,
       [
@@ -510,6 +535,18 @@ export async function releaseApplication(args = process.argv.slice(2)) {
       ],
       { windowsHide: true },
     );
+    try {
+      await mirrorRelease(
+        api,
+        { metadata, assets: releaseAssets, directory: output },
+        cnb,
+      );
+    } catch (error) {
+      throw new Error(
+        `GitHub v${version} is public. CNB sync or verification failed. Retry with npm run release:app -- --sync-cnb "${output}"`,
+        { cause: error },
+      );
+    }
   }
   console.log(`${publish ? "Published" : "Local release prepared"}: ${output}`);
   return { output, metadata, published: publish };
