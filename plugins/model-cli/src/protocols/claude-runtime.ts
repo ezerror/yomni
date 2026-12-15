@@ -185,6 +185,12 @@ export class ClaudeRuntime implements AgentRuntime {
       });
       while (true) {
         const message = await channel.events.take(request.signal);
+        if (message.type === "system" && message.subtype === "session_title_changed" &&
+            !message.parent_tool_use_id && message.session_id === threadId &&
+            typeof message.title === "string" && message.title.trim()) {
+          yield { type: "session-title", title: message.title };
+          continue;
+        }
         if (
           ["stream_event", "assistant", "control_request", "user"].includes(
             message.type,

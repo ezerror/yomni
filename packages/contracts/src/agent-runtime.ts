@@ -132,6 +132,8 @@ export interface AgentRuntimeDependencies {
 }
 
 export type AgentEvent =
+  /** Suggested display title for the current conversation, never message content. */
+  | { readonly type: "session-title"; readonly title: string }
   | {
       readonly type: "activity-message";
       readonly id: string;

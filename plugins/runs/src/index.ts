@@ -1,4 +1,6 @@
 import { DiagnosticsClient } from "@yomni/plugin-sdk";
+import { BackgroundModelsClient } from "@yomni/plugin-sdk/background-models";
+import { ConversationNaming } from "./conversation-naming";
 import { workspaceServices } from "@yomni/plugin-sdk/workspace-services";
 import { AsyncLocalStorage, AsyncResource } from "node:async_hooks";
 import { join } from "node:path";
@@ -555,6 +557,15 @@ export const activate: PluginModule["activate"] = async (host) => {
       return (await client.approvals(runId)).pending.some(item => item.sessionId === target.sessionId && item.runId === runId);
     },
     (cause) => void diagnostics?.failure("run.queue.journal", cause),
+    new ConversationNaming({
+      signal: host.signal,
+      profiles: () => models.list(),
+      complete: (request, signal) => new BackgroundModelsClient({
+        inference: service("backgroundInference"),
+      }).complete(request, signal),
+      apply: (...args) => workflow.applyRunTitle(...args),
+      track: (task) => track(calls, task),
+    }),
   );
   run.delegation.backgroundTasks = async (child) => {
     if (!host.services?.taskCatalog || !child.run) return undefined;

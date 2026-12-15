@@ -112,6 +112,12 @@ await writeFile(
     const bytes = Buffer.from(await request.arrayBuffer());
     const encoding = request.headers.get("content-encoding");
     const body = (encoding === "zstd" ? zstdDecompressSync(bytes) : encoding === "gzip" ? gunzipSync(bytes) : bytes).toString();
+    if (body.includes("Give this conversation a brief")) {
+      if (!body.includes("First native turn") || JSON.parse(body).tools?.length)
+        throw new Error("Expected a title request containing only the first prompt and no tools");
+      return new Response(${JSON.stringify(stream.replaceAll("Yomni fixture reply", "Native launch review"))},
+        { headers: { "content-type": "text/event-stream" } });
+    }
     writeFileSync(${JSON.stringify(flags)}, JSON.stringify({
       model: JSON.parse(body).model, history: body.includes("native answer"),
       authenticated: request.headers.get("authorization") === ${JSON.stringify("Bearer " + token)}
@@ -188,10 +194,12 @@ try {
   const codexRow = page.locator(".agent-launch-list-row").filter({ hasText: "Codex CLI" }).first();
   await codexRow.locator(".agent-launch-models").click();
   const providerSearch = page.getByPlaceholder("Search providers");
-  const details = page.locator(".model-connection-detail");
+  const details = page.locator(".model-connections-v2");
+  await page.getByRole("button", { name: "Search and filter providers" }).click();
   await expect(details).toContainText(model);
   await providerSearch.fill("codex");
-  await page.getByRole("group", { name: "Model purpose" }).getByRole("button", { name: "Chat" }).click();
+  const chat = page.getByRole("tablist", { name: "Type" }).getByRole("tab", { name: "Chat" });
+  await chat.click();
   await expect(details).toContainText(model);
   await page.waitForTimeout(300);
   await page.screenshot({ path: join(artifacts, "subscription.png"), animations: "disabled" });
@@ -201,7 +209,7 @@ try {
   await page.screenshot({ path: join(artifacts, "execution-engines.png"), animations: "disabled" });
   await page.getByRole("button", { name: "Back to models" }).click();
   await expect(providerSearch).toHaveValue("codex");
-  await expect(page.getByRole("group", { name: "Model purpose" }).getByRole("button", { name: "Chat" })).toHaveAttribute("aria-pressed", "true");
+  await expect(chat).toHaveAttribute("aria-selected", "true");
   await expect(details).toContainText(model);
   const second = await call("connectionOperations", "save", {
     name: "Codex Work",
@@ -221,9 +229,9 @@ try {
   await page.screenshot({ path: join(artifacts, "choose-connection.png"), animations: "disabled" });
   await work.click();
   await expect(details.locator("h2").first()).toHaveText("Codex Work");
-  await expect(providerSearch).toHaveValue("");
+  await expect(page.getByRole("button", { name: "Search and filter providers" })).toHaveAttribute("aria-expanded", "false");
   await call("connectionOperations", "remove", { id: second.id });
-  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await page.getByRole("button", { name: "Back to workspace", exact: true }).click();
   await call("modelOperations", "setDefault", {
     selection: { profileId: native.id, model, reasoningEffort: "none" },
   });
@@ -231,7 +239,7 @@ try {
   await page.reload();
   const trigger = page.locator(".composer .yomni-model-trigger").last();
   const card = page.locator(".yomni-model-selector-card");
-  const editor = page.locator(".composer textarea").last();
+  const editor = page.locator(".composer :is(textarea,.composer-rich-input):visible").last();
   async function engine(choice, image) {
     await trigger.click();
     const control = card.getByRole("button", { name: /^(Runtime|运行引擎)$/ });
@@ -259,6 +267,8 @@ try {
   await resizeNativeWorkbench(app, page, 1100, 800);
   await engine("Codex CLI", "native-engine.png");
   await send("First native turn", "native answer");
+  await expect(page.locator(".app-sidebar [data-sidebar-session]:visible")
+    .filter({ hasText: "Native launch review" }).first()).toBeVisible({ timeout: 15000 });
   await engine("Yomni", "switch-to-yomni.png");
   await editor.fill("Continue with Yomni");
   await editor.press("Enter");

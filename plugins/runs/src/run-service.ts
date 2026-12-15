@@ -888,6 +888,7 @@ export class RunService {
       operation(),
     approvalPending?: (target: import("./domain").ScheduledRunTarget, runId: string) => Promise<boolean>,
     onQueueJournalFailure?: (cause: unknown) => void,
+    naming?: import("./conversation-naming").ConversationNaming,
   ) {
     this.delegation = new DelegationService(
       conversations,
@@ -984,6 +985,7 @@ export class RunService {
       Boolean(observeRun),
       beginChanges,
       this.delegation,
+      naming,
     );
   }
 

@@ -61,6 +61,7 @@ export type ConversationWorkflowSnapshot = Omit<
   readonly scheduledSource?: ConversationWorkflowScheduledSource;
   readonly modelSelection?: ModelSelection;
   readonly recordRevision?: number;
+  readonly titleOrigin?: "first-message" | "generated" | "agent" | "manual";
   readonly runRevision?: number;
   readonly inputHistory?: ConversationRecordHistoryBase;
   readonly inputClosed?: boolean;
@@ -307,6 +308,13 @@ export interface ConversationWorkflowOperations {
     expectedWorkspaceResourceId?: string | null,
     executionBinding?: import("@yomni/contracts").ConversationExecutionBinding,
   ): Promise<ConversationWorkflowSnapshot>;
+  /** Only replaces the automatic title belonging to this exact first message. */
+  applyRunTitle(
+    id: SessionId,
+    firstMessageId: string,
+    title: string,
+    source: "agent" | "generated",
+  ): Promise<boolean>;
   updateRun(
     id: SessionId,
     runId: RunId,
@@ -470,6 +478,7 @@ export const CONVERSATION_WORKFLOW_EXECUTION_METHODS = [
   "closeInput",
   "interruptActiveRuns",
   "beginRun",
+  "applyRunTitle",
   "updateRun",
   "reconcileUnstartedRun",
   "updateRunDraft",

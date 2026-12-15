@@ -135,6 +135,27 @@ const input = {
   tools: [],
   messages: [{ id: "1", role: "user", content: "hello", createdAt: "" }],
 } as unknown as ModelRequest;
+it("accepts only root Claude title changes for the bound session", async () => {
+  const event = { type: "system", subtype: "session_title_changed", session_id: "claude-session" };
+  const f = fixture(false, false, [
+    { ...event, title: "Nested", parent_tool_use_id: "child" },
+    { ...event, title: "Other", session_id: "different" },
+    { ...event, title: "Plan migration" },
+  ]);
+  const runtime = new ClaudeRuntime("claude", {
+    load: async () => ({ threadId: "claude-session", lastMessageId: "prior" }),
+    save: async () => {},
+    approve: async () => false,
+  }, { profileId: "profile", model: "sonnet", reasoningEffort: "none" }, f.spawn);
+  const events = [];
+  for await (const item of runtime.run({
+    ...input, messages: [{ ...input.messages[0]!, id: "prior" }, ...input.messages],
+  })) events.push(item);
+  expect(events.filter(item => item.type === "session-title")).toEqual([
+    { type: "session-title", title: "Plan migration" },
+  ]);
+});
+
 it("discovers CLI-native models and effort levels without submitting a user prompt", async () => {
   const f = fixture();
   const channel = new ClaudeChannel("fixture", [], undefined, f.spawn);

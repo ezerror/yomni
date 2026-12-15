@@ -88,6 +88,19 @@ export interface ConversationWorkflowPorts {
   readonly cleanupOwners?: () => readonly string[];
 }
 
+function firstMessageTitle(current: Conversation, message: ChatMessage) {
+  if (
+    current.titleOrigin === "manual" || current.delegationSource || current.delegateExecution ||
+    current.scheduledSource || current.branchedFrom ||
+    (current.title && current.title !== "新对话") ||
+    (current.messages.length && !current.sideConversation)
+  ) return {};
+  const title = displayMessageContent(message).trim().slice(0, 32);
+  if (current.sideConversation) return current.title ? {} : { title };
+  if (message.role !== "user") return {};
+  return { title: title || current.title, titleOrigin: "first-message" as const };
+}
+
 function messageLinkFingerprint(content: string, attachments: readonly string[]) {
   return createHash("sha256")
     .update(JSON.stringify([content.trim(), [...attachments].sort()]))
@@ -766,7 +779,10 @@ export class ConversationWorkflow implements ConversationWorkflowOperations {
       const first = recalled?.messages[0];
       const resetTitle = recalled && first && !recalled.sideConversation &&
         !recalled.delegationSource && !recalled.delegateExecution &&
-        recalled.title === displayMessageContent(first).trim().slice(0, 32);
+        (recalled.titleOrigin
+          ? recalled.titleOrigin !== "manual"
+          : recalled.title === displayMessageContent(first).trim().slice(0, 32));
+      const { titleOrigin: _origin, ...withoutTitle } = workflow;
       await this.attachments.change(
         id,
         record.attachmentRefs,
@@ -786,7 +802,7 @@ export class ConversationWorkflow implements ConversationWorkflowOperations {
                 ...record.preferences,
                 presentation: {
                   ...presentation,
-                  workflow: { ...workflow, bookmarkedMessageIds: bookmarks },
+                  workflow: { ...(resetTitle ? withoutTitle : workflow), bookmarkedMessageIds: bookmarks },
                 },
                 ...(intent.messageLinkReplacement === undefined ? {} : {
                   references: {
@@ -1383,8 +1399,7 @@ export class ConversationWorkflow implements ConversationWorkflowOperations {
         throw new Error("对话已改变，请重新创建对话后发送");
       const next: Conversation = {
         ...stored,
-        title:
-          displayMessageContent(message).trim().slice(0, 32) || stored.title,
+        ...firstMessageTitle(stored, message),
         messages: [message],
         updatedAt: message.createdAt,
       };
@@ -1680,15 +1695,7 @@ export class ConversationWorkflow implements ConversationWorkflowOperations {
               current.goal?.status === "active"
             ? { goal: { ...current.goal, status: "paused" as const } }
             : {}),
-        title:
-          current.sideConversation && !current.title
-            ? displayMessageContent(message).trim().slice(0, 32)
-            : current.delegationSource || current.delegateExecution
-            ? current.title
-            : current.messages.length
-              ? current.title
-              : displayMessageContent(message).trim().slice(0, 32) ||
-                current.title,
+        ...firstMessageTitle(current, message),
         run: { ...run, startMessageId: run.startMessageId ?? message.id },
         updatedAt: message.createdAt,
         messages,
@@ -1979,6 +1986,28 @@ export class ConversationWorkflow implements ConversationWorkflowOperations {
     });
   }
 
+  applyRunTitle(
+    id: SessionId,
+    firstMessageId: string,
+    title: string,
+    source: "agent" | "generated",
+  ): Promise<boolean> {
+    return this.serialize(id, async () => {
+      const current = await this.get(id);
+      if (
+        !current || current.deletedAt || current.scheduledSource || current.delegationSource ||
+        current.delegateExecution || current.branchedFrom || current.sideConversation ||
+        !firstMessageId || current.messages[0]?.id !== firstMessageId ||
+        (source !== "agent" && source !== "generated") ||
+        (current.titleOrigin !== "first-message" &&
+          !(current.titleOrigin === "generated" && source === "agent")) ||
+        typeof title !== "string" || !title.trim() || title.length > 120
+      ) return false;
+      await this.writeRecord({ ...current, title: title.trim(), titleOrigin: source }, "unchanged");
+      return true;
+    });
+  }
+
   update(id: SessionId, patch: ConversationPatch): Promise<Conversation> {
     return this.serialize(id, async () => {
       const current = await this.get(id);
@@ -2033,6 +2062,7 @@ export class ConversationWorkflow implements ConversationWorkflowOperations {
         ...rest,
         ...fields,
         title: title ?? current.title,
+        ...(title !== undefined ? { titleOrigin: "manual" as const } : {}),
         ...(goal ? { goal } : {}),
       };
       await this.writeRecord(value, "unchanged");
@@ -2419,13 +2449,9 @@ export class ConversationWorkflow implements ConversationWorkflowOperations {
         };
       if (projectId !== undefined && current.projectId !== projectId)
         throw new Error("对话不属于该项目");
-      const title =
-        current.messages.length === 0 && message.role === "user"
-          ? displayMessageContent(message).trim().slice(0, 32) || current.title
-          : current.title;
       const conversation: Conversation = {
         ...current,
-        title,
+        ...firstMessageTitle(current, message),
         updatedAt: message.createdAt,
         messages: [...current.messages, message],
       };

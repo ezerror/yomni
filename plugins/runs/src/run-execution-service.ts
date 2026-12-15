@@ -20,6 +20,7 @@ import type { RunRegistry } from "./run-registry";
 import { RunStreamProjector } from "./run-stream-projector";
 import { cancellationReceiptId, selectRunContext } from "./run-context";
 import { goalCompletionSignal } from "./execution-mode";
+import type { ConversationNaming } from "./conversation-naming";
 import type { RunTerminalCommitter } from "./run-terminal-committer";
 import type { SessionInputQueue } from "./session-input-queue";
 import { isWorkspaceDisconnected } from "./workspace-availability";
@@ -98,6 +99,7 @@ export class RunExecutionService {
     private readonly observeRunEnabled: boolean,
     private readonly beginChanges?: import("./domain").BeginRunChanges,
     private readonly delegation?: import("./delegation-service").DelegationService,
+    private readonly naming?: ConversationNaming,
   ) {}
 
   async execute(
@@ -110,6 +112,7 @@ export class RunExecutionService {
     recovery?: RunToolWaitRecovery,
   ): Promise<void> {
     const executionAt = performance.now();
+    let naming: ReturnType<ConversationNaming["start"]>;
     recordRunStartTiming({
       phase: "execution.enter",
       sessionId: input.sessionId,
@@ -299,6 +302,8 @@ export class RunExecutionService {
           : undefined,
       );
       const checkpoint = conversation?.contextCheckpoint;
+      if (!recovery && conversation)
+        naming = this.naming?.start(conversation, input, profile, controller.signal);
       let streamCompleted = false;
       for await (const event of loop.run({
         reportToolProgress: async (toolCallId, message) => {
@@ -328,6 +333,10 @@ export class RunExecutionService {
         ...(workspacePath ? { workspacePath } : {}),
         signal: controller.signal,
       })) {
+        if (event.type === "session-title") {
+          naming?.accept(event.title);
+          continue;
+        }
         if (await projection.accept(event)) {
           streamCompleted = true;
           break;
@@ -369,6 +378,7 @@ export class RunExecutionService {
           });
         }
       }
+      if (streamCompleted) naming?.finish();
       await projection.finishActivity();
       if (controller.signal.aborted)
         throw new DOMException("Aborted", "AbortError");
@@ -565,6 +575,7 @@ export class RunExecutionService {
           .update(input.sessionId, { goalAction: "pause" })
           .catch((error) => console.warn("[Goal pause]", error));
     } finally {
+      naming?.dispose();
       captureController.abort();
       this.delegation?.finishParent(runId);
       this.delegation?.settled(input.sessionId);

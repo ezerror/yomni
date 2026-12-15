@@ -28,6 +28,7 @@ export function recordFields(
   previous: Pick<ConversationRecordSnapshot, "preferences">,
 ): ConversationRecordPatch {
   const presentation = json({
+    titleOrigin: value.titleOrigin,
     hidden: value.hidden,
     pinScope: value.pinScope,
     bookmarkedMessageIds: value.bookmarkedMessageIds,
@@ -76,6 +77,7 @@ export function composeRecordHeader(
     typeof agent.startedAt === "string" && Number.isFinite(Date.parse(agent.startedAt))
     ? { name: agent.name, startedAt: agent.startedAt } : undefined;
   const presentation = selected(preferences.presentation?.workflow, [
+    "titleOrigin",
     "hidden",
     "pinScope",
     "bookmarkedMessageIds",

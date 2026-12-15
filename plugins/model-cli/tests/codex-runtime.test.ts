@@ -426,6 +426,24 @@ it.each([
 });
 
 describe("Codex external runtime", () => {
+  it("only publishes title notifications for the current Codex thread", async () => {
+    const rpc = new FixtureRpc();
+    const complete = rpc.complete.bind(rpc);
+    rpc.complete = () => {
+      for (const threadId of ["another", "thread-1"])
+        rpc.emit({ method: "thread/name/updated", params: { threadId, threadName: threadId + " name" } });
+      complete();
+    };
+    const events = await collect(new CodexRuntime({
+      connect: async () => rpc,
+      load: async () => undefined,
+      save: async () => {},
+      approve: async () => false,
+    }, selection));
+    expect(events.filter(event => event.type === "session-title")).toEqual([
+      { type: "session-title", title: "thread-1 name" },
+    ]);
+  });
   it("surfaces terminal CLI errors immediately instead of waiting for the image timeout", async () => {
     const rpc = new FixtureRpc();
     rpc.mode = "error";

@@ -136,6 +136,8 @@ export class CodexRuntime implements AgentRuntime {
       }
       thread ??= await rpc.request<any>("thread/start", threadParams);
       threadId = thread.thread.id;
+      if (!this.ports.imageTask && typeof thread.thread.name === "string" && thread.thread.name.trim())
+        yield { type: "session-title", title: thread.thread.name };
       await this.ports.imageTask?.progress?.("thread-created", threadId, "");
       const text =
         (await this.ports.apiRoute?.history?.text(input, request)) ??
@@ -220,6 +222,11 @@ export class CodexRuntime implements AgentRuntime {
         if (message.method === "connection/closed")
           throw new Error(String(params.message));
         if (params.threadId && params.threadId !== threadId) continue;
+        if (message.method === "thread/name/updated" && params.threadId === threadId) {
+          if (!this.ports.imageTask && typeof params.threadName === "string" && params.threadName.trim())
+            yield { type: "session-title", title: params.threadName };
+          continue;
+        }
         if (params.turnId && params.turnId !== turnId) continue;
         if (message.method === "error") {
           const detail = String(

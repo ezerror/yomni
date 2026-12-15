@@ -276,6 +276,40 @@ const run = (): RunLifecycle => ({
   updatedAt: new Date().toISOString(),
 });
 
+it("notifies lists and preserves the preferred first-turn title across restart", async () => {
+  const { workflow, root, runtime } = await harness();
+  const { id } = await workflow.create(undefined);
+  const first = message("first", "user", "帮我检查一下设置页面的黑暗模式");
+  const execution = run();
+  await workflow.beginRun(id, undefined, first, execution);
+  expect(await workflow.get(id)).toMatchObject({ title: first.content, titleOrigin: "first-message" });
+  const changed = vi.fn();
+  const stop = workflow.onChanged(changed);
+  expect(await workflow.applyRunTitle(id, "wrong", "Wrong chat", "generated")).toBe(false);
+  expect(await workflow.applyRunTitle(id, first.id, "设置深色模式", "generated")).toBe(true);
+  await vi.waitFor(() => expect(changed).toHaveBeenCalledWith(expect.objectContaining({ sessionId: id })));
+  expect((await workflow.list()).find(item => item.id === id)?.title).toBe("设置深色模式");
+  expect(await workflow.applyRunTitle(id, first.id, "设置页深色模式检查", "agent")).toBe(true);
+  expect(await workflow.applyRunTitle(id, first.id, "Too late", "generated")).toBe(false);
+  await workflow.finishRun(id, undefined, execution.runId, "completed");
+  stop();
+  await runtime.close();
+  const reopened = (await harness(root)).workflow;
+  expect(await reopened.get(id)).toMatchObject({
+    title: "设置页深色模式检查", titleOrigin: "agent", messages: [expect.objectContaining({ id: first.id })],
+  });
+});
+
+it("protects even a manual title identical to the seed from delayed automatic writes", async () => {
+  const { workflow } = await harness();
+  const { id } = await workflow.create(undefined);
+  await workflow.beginRun(id, undefined, message("first"), run());
+  await workflow.update(id, { title: "first" });
+  expect(await workflow.applyRunTitle(id, "first", "Late", "generated")).toBe(false);
+  expect(await workflow.applyRunTitle(id, "first", "Later", "agent")).toBe(false);
+  expect(await workflow.get(id)).toMatchObject({ title: "first", titleOrigin: "manual" });
+});
+
 it("projects the most recent chat or terminal agent without replacing other preferences", async () => {
   const { records, workflow } = await harness();
   const modelSelection = { profileId: "native-codex", model: "gpt-6.2-sol", reasoningEffort: "default" };
@@ -1308,16 +1342,21 @@ it("retains the original user link after edit, resend and reopening the conversa
   expect(saved).not.toHaveProperty("pendingMessageLinkReplacement");
 });
 
-it.each([false, true])("clears only the automatic title on first recall (renamed: %s)", async (renamed) => {
+it.each(["seed", "generated", "manual"])("clears only the automatic title on first recall (%s)", async (source) => {
   const { workflow } = await harness();
   const draft = await workflow.create(undefined);
   const active = run();
   const question = { ...message("first"), content: "A cancelled question with a title longer than 32 characters" };
   await workflow.beginRun(draft.id, undefined, question, active);
+  if (source !== "seed")
+    expect(await workflow.applyRunTitle(draft.id, question.id, "Cancelled question", "generated")).toBe(true);
   await workflow.finishRun(draft.id, undefined, active.runId, "cancelled");
-  if (renamed) await workflow.update(draft.id, { title: "Custom title" });
+  if (source === "manual") await workflow.update(draft.id, { title: "Custom title" });
   expect(await workflow.retractCancelledInput(draft.id, undefined, active.runId, "first")).toBe(true);
-  expect((await workflow.get(draft.id))?.title).toBe(renamed ? "Custom title" : "");
+  expect((await workflow.get(draft.id))?.title).toBe(source === "manual" ? "Custom title" : "");
+  await workflow.beginRun(draft.id, undefined, message("replacement"), run());
+  expect(await workflow.applyRunTitle(draft.id, question.id, "Stale name", "agent")).toBe(false);
+  expect((await workflow.get(draft.id))?.title).toBe(source === "manual" ? "Custom title" : "replacement");
 });
 
 it("recalls a cancelled suffix and retains earlier pending observations across restart", async () => {

@@ -54,7 +54,10 @@ export class AcpRuntime implements AgentRuntime {
         queue.fail(new Error(String(message.params?.message)));
       else if (message.id !== undefined && message.method && !streaming)
         rpc.reject(message.id, "Session setup cannot request client actions");
-      else if (streaming) queue.push(message);
+      else if (streaming || (
+        message.method === "session/update" &&
+        message.params?.update?.sessionUpdate === "session_info_update"
+      )) queue.push(message);
     });
     const abort = () => {
       if (sessionId) rpc.notify("session/cancel", { sessionId });
@@ -184,6 +187,11 @@ export class AcpRuntime implements AgentRuntime {
         }
         if (message.method === "session/update") {
           const update = params.update;
+          if (update?.sessionUpdate === "session_info_update" &&
+              params.sessionId === sessionId && typeof update.title === "string" && update.title.trim()) {
+            yield { type: "session-title", title: update.title };
+            continue;
+          }
           const tool = update ? acpTool(update) : undefined;
           if (tool) yield tool;
           if (update?.content?.type === "text") {

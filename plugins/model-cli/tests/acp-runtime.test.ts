@@ -113,6 +113,24 @@ async function collect(runtime: AcpRuntime, input = request()) {
   return events;
 }
 describe("ACP adapter lifecycle", () => {
+  it("keeps the matching session title announced during setup out of the answer", async () => {
+    const rpc = new AcpFixture();
+    const requestRpc = rpc.request.bind(rpc);
+    rpc.request = async (method, params) => {
+      if (method === "session/new") {
+        for (const sessionId of ["wrong", "remote-session"])
+          rpc.emit({ method: "session/update", params: {
+            sessionId, update: { sessionUpdate: "session_info_update", title: sessionId + " title" },
+          } });
+      }
+      return requestRpc(method, params);
+    };
+    expect(await collect(setup(rpc).runtime)).toEqual([
+      { type: "session-title", title: "remote-session title" },
+      { type: "text-delta", text: "new answer" },
+      { type: "completed" },
+    ]);
+  });
   it("resolves connector servers using the current run's scope", async () => {
     const rpc = new AcpFixture();
     let received: unknown;

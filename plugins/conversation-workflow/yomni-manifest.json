@@ -787,6 +787,26 @@
           }
         },
         {
+          "id": "yomni.conversation-workflow.apply-run-title",
+          "group": {
+            "id": "yomni.conversation-workflow",
+            "title": "Conversation workflow",
+            "locales": { "zh": { "title": "会话工作流" } }
+          },
+          "title": "Apply conversation title",
+          "description": "Apply an automatic title to the first turn",
+          "locales": {
+            "zh": { "title": "应用会话标题", "description": "为首轮对话应用自动标题" }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.workflow.runs",
+            "operation": "applyRunTitle"
+          }
+        },
+        {
           "id": "yomni.conversation-workflow.update-run",
           "group": {
             "id": "yomni.conversation-workflow",

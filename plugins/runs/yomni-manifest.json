@@ -96,6 +96,13 @@
       "apiVersion": 1,
       "autoBind": true
     },
+    "backgroundInference": {
+      "contract": "yomni.background-models.inference",
+      "apiVersion": 1,
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
     "modelInference": {
       "contract": "yomni.models.inference",
       "apiVersion": 1,
