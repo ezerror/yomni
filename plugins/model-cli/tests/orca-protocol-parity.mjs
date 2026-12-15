@@ -14,7 +14,6 @@ import { compareCodexChildren } from "./orca-codex-children.mjs";
 import { replayCodexLineage } from "./orca-codex-lineage.mjs";
 import { replayAcpWorker } from "./orca-acp-workers.mjs";
 import { compareSharedInputs } from "./orca-shared-inputs.mjs";
-import { openCodeActivity } from "../src/protocols/opencode-activity.ts";
 import { openCodeToolFormat } from "../src/protocols/acp-tool-format.ts";
 import { ClaudeDispatch } from "../src/protocols/claude-dispatch.ts";
 import { ClaudeUsageLimits } from "../src/protocols/claude-usage-limits.ts";
@@ -35,6 +34,11 @@ const orcaRequire = createRequire(join(resolve(dependencies), "package.json"));
 const local = canonical(fileURLToPath(new URL("../src/transport/acp/", import.meta.url)));
 const protocol = name => canonical(fileURLToPath(new URL("../src/protocols/" + name + ".ts", import.meta.url)));
 const reference = [
+  {
+    test: "src/main/acp/timeline/acp-child-sessions.test.ts",
+    imports: ["../acp-dialects/opencode-dialect","./acp-timeline-translator"],
+    target: canonical(fileURLToPath(new URL("./orca-opencode-children.mjs", import.meta.url))),
+  },
   {
     test: "src/main/ai-vault/transcripts/local-log-tail-reader.test.ts",
     imports: ["./local-log-tail-reader"],
@@ -221,7 +225,7 @@ async function replayMenus() {
 
 // Limit replay to the prompt lifetime, the same as AcpRuntime. A child may
 // actually finish later. A background launch is not proof of its result.
-async function replayOpenCode(acpTool) {
+async function replayOpenCode(acpTool, openCodeActivity) {
   const samples = [];
   for (const [name, expected] of Object.entries({
     foreground: ["DONE"], rerun: ["FIRST", "SECOND"], background: [], close: [], stop: [],
@@ -234,15 +238,23 @@ async function replayOpenCode(acpTool) {
     const sessionId = prompt.params.sessionId;
     const activity = openCodeActivity.open(sessionId);
     const replies = [];
+    const rows = [];
+    let trailing = 0;
     let stopReason, parentCount = 0, childCount = 0;
     for (const { method, params, result, id } of messages.slice(messages.indexOf(prompt) + 1)) {
       if (id === prompt.id && result?.stopReason) {
         stopReason = result.stopReason;
-        break;
+        assert.equal(activity.children.finish(stopReason),["background","close"].includes(name),file);
+        rows.push(...activity.children.drain());
+        continue;
       }
       if (!method || !params || id !== undefined) continue;
-      if (method.endsWith("opencode/session/child_update")) childCount++;
+      if (method.endsWith("opencode/session/child_update")) {
+        childCount++;
+        if (stopReason) trailing++;
+      }
       activity.observe(method, params);
+      rows.push(...activity.children.drain());
       if (method !== "session/update" || params.sessionId !== sessionId) continue;
       const update = params.update;
       if (!update.rawOutput?.metadata?.sessionID) continue;
@@ -257,7 +269,21 @@ async function replayOpenCode(acpTool) {
     assert.equal(parentCount, Math.max(1, expected.length));
     assert.equal(stopReason, name === "stop" ? "cancelled" : "end_turn");
     assert.deepEqual(replies, expected, file);
-    samples.push({ file, childCount, parentCount, replies: replies.length, stopReason });
+    assert.equal(activity.children.waiting,false,file);
+    if (name==="foreground") {
+      assert(rows.some(e=>e.name==="shell" && e.status==="running"),file);
+      assert(rows.some(e=>e.status==="completed"),file);
+    }
+    if (name==="background" || name==="close") {
+      assert(trailing>0,file);
+      const task=rows.filter(e=>e.name==="subAgent");
+      assert.deepEqual(task.map(e=>e.status),["running",name==="background"?"completed":"failed"]);
+      assert.equal(task[0].id,task[1].id);
+      assert.equal(task[1].output,name==="background"?"DONE":"");
+      assert(rows.some(e=>e.name==="shell"),file);
+      assert(!rows.some(e=>e.name.startsWith("Run sleep command: ")),file);
+    }
+    samples.push({ file, childCount, parentCount, replies: replies.length, stopReason, trailing, childRows:rows.length });
   }
   return samples;
 }
@@ -390,7 +416,8 @@ async function replayCatalogs(temp) {
         m.reasoningOptions.map(o => [o.id, o.label])]), expected);
     }
     return { kiro: { samples: samples.length, labels: ids.length }, opencodeListing: listings.length,
-      childSessions:await replayOpenCode((await local.import("/src/protocols/tool-events.ts")).acpTool),
+      childSessions:await replayOpenCode((await local.import("/src/protocols/tool-events.ts")).acpTool,
+        (await local.import("/src/protocols/opencode-activity.ts")).openCodeActivity),
       cursor:await compareCursor(upstream,local),
       vendors:await compareVendorAcp(upstream,local),
       codexChildren:await compareCodexChildren(upstream,local),
@@ -480,7 +507,8 @@ async function run(target, temp, suites = reference) {
   }
   assert.equal(result.testResults.length, suites.length);
   if (target === "yomni") {
-    for (const module of ["transcript-range", "transcript-lines", "session-history", "session-history-service", "cursor-history", "protocols/droid-activity"])
+    for (const module of ["transcript-range", "transcript-lines", "session-history", "session-history-service", "cursor-history",
+      "protocols/droid-activity","protocols/opencode-children"])
       assert(transformed.has(canonical(fileURLToPath(new URL("../src/" + module + ".ts", import.meta.url)))));
   }
   assert.equal(result.numTotalTests, names.length);

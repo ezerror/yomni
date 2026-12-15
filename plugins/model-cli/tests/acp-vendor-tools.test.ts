@@ -25,7 +25,7 @@ const updates = [
   } },
   { toolCallId: "null", status: "completed", rawOutput: { output: "top", metadata: { output: "fallback", exit: null } } },
 ];
-async function runVendor(adapterId: string, frames: unknown[] = []) {
+async function runVendor(adapterId: string, frames: unknown[] = [], trailing:unknown[] = []) {
   const root = await mkdtemp(join(tmpdir(), "yomni-acp-vendor-"));
   const executable = join(root, "peer.cjs");
   try {
@@ -47,7 +47,8 @@ async function runVendor(adapterId: string, frames: unknown[] = []) {
           for (const update of ${JSON.stringify(frames.length ? [] : updates)}) {
             send({method:"session/update",params:{sessionId:"current",update:{sessionUpdate:"tool_call_update",...update}}});
           }
-          return send({id,result:{stopReason:"end_turn"}});
+          send({id,result:{stopReason:"end_turn"}});
+          return setTimeout(()=>{for(const frame of ${JSON.stringify(trailing)})send(frame);},25);
         }
         send({id,result:{}});
       });
@@ -105,6 +106,30 @@ const childTool = child({ type: "update", update: { sessionUpdate: "tool_call", 
 const parent = (toolCallId: string, result = "completed") => sessionUpdate({
   sessionUpdate: "tool_call_update", toolCallId, status: result,
   rawOutput: { metadata: { sessionID: "child", status: result } },
+});
+
+it.each([true,false])("keeps confirmed background work over a real ACP pipe (early run %s)",async early=>{
+  const launch=sessionUpdate({sessionUpdate:"tool_call_update",toolCallId:"spawn",status:"completed",
+    rawOutput:{metadata:{sessionID:"child",status:"running"}}});
+  const {events,tools}=await runVendor("opencode",[status("created"),launch,...(early?[status("running")]:[])],[
+    ...(!early?[status("running")]:[]),says("b","后台结果"),status("completed"),
+  ]);
+  expect(events.at(-1)?.type).toBe("completed");
+  expect(tools.at(-1)).toMatchObject({status:"completed",name:"subAgent",output:"后台结果"});
+  expect(events.some(e=>e.type==="text-delta")).toBe(false);
+});
+
+it("projects a foreground child's own command and a sparse result on the same row",async()=>{
+  const report=(update:object)=>child({type:"update",title:"Check",update});
+  const {tools}=await runVendor("opencode",[status("running"),
+    report({sessionUpdate:"tool_call",toolCallId:"child:private",title:"Check: shell",rawInput:{command:"test"}}),
+    report({sessionUpdate:"tool_call_update",toolCallId:"child:private",status:"completed",content:[block("ok")]}),
+    says("final","finished"),status("completed"),parent("one")]);
+  expect(tools).toHaveLength(3);
+  expect(tools[0]?.id).toBe(tools[1]?.id);
+  expect(tools[1]).toMatchObject({name:"shell",status:"completed",input:{command:"test"},output:"ok"});
+  expect(tools.at(-1)?.output).toBe("finished");
+  expect(JSON.stringify(tools)).not.toContain("child:private");
 });
 
 it("updates one OpenCode retry per burst without echoing it into the final answer", async () => {

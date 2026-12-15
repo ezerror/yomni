@@ -70,7 +70,13 @@ export interface AcpActivityProvider {
   open(sessionId: string): {
     observe(method: string, params: Record<string, any>): Extract<AgentEvent, { type: "activity-message" }> | undefined;
     tool(event: Tool, update: Record<string, any>, params: Record<string, any>): Tool | undefined;
-    children?: { finish(reason: string): boolean; readonly waiting: boolean };
+    children?: {
+      finish(reason: string): boolean;
+      readonly waiting: boolean;
+      accepts?(method:string):boolean;
+      drain?():Tool[];
+      live?():string[];
+    };
   };
 }
 
@@ -118,6 +124,9 @@ export class AcpRuntime implements AgentRuntime {
     const queue = new EventQueue<RpcMessage>();
     let sessionId = "";
     let streaming = false;
+    let parentEnded = false;
+    let stopChildren: (() => Promise<unknown>) | undefined;
+    let closing: Promise<unknown> | undefined;
     let childTimer: ReturnType<typeof setTimeout> | undefined;
     let prompt: Promise<{ stopReason: string }> | undefined;
     let checkpoint: ThreadBinding | undefined;
@@ -149,7 +158,8 @@ export class AcpRuntime implements AgentRuntime {
       }
     });
     const abort = () => {
-      if (streaming) rpc.notify("session/cancel", { sessionId });
+      if (parentEnded) closing = stopChildren?.();
+      else if (streaming) rpc.notify("session/cancel", { sessionId });
       else rpc.close();
     };
     request.signal.addEventListener("abort", abort, { once: true });
@@ -243,6 +253,10 @@ export class AcpRuntime implements AgentRuntime {
       if (request.signal.aborted)
         await cancelUnsent(this.ports, request, pending, stored);
       const activity = this.dialect.activity?.open(sessionId);
+      const children = activity?.children;
+      if (handshake.agentCapabilities?.sessionCapabilities?.close && children?.live)
+        stopChildren = () => Promise.allSettled((children.live?.() ?? []).map(id =>
+          rpc.request("session/close", {sessionId:id}, 1500)));
       const title = titles.get(sessionId);
       if (title) queue.push({ method: "session/update", params: {
         sessionId, update: { sessionUpdate: "session_info_update", title },
@@ -302,6 +316,16 @@ export class AcpRuntime implements AgentRuntime {
             rpc.reject(message.id, "The prompt has already ended");
             continue;
           }
+          if (children?.accepts?.(message.method ?? "")) {
+            activity.observe(message.method ?? "",params);
+            yield* children.drain?.() ?? [];
+            if (!children.waiting) {
+              yield {type:"completed"};
+              return;
+            }
+            continue;
+          }
+          if (children?.accepts) continue;
           if (message.method !== "session/update" || params.sessionId !== sessionId ||
               params.update?.sessionUpdate !== "tool_call_update") continue;
         }
@@ -359,6 +383,7 @@ export class AcpRuntime implements AgentRuntime {
         }
         const notice = activity?.observe(message.method ?? "", params);
         if (notice) yield notice;
+        yield* children?.drain?.() ?? [];
         if (message.method === "session/update") {
           const update = params.update;
           if (update?.sessionUpdate === "config_option_update" && Array.isArray(update.configOptions)) {
@@ -406,6 +431,7 @@ export class AcpRuntime implements AgentRuntime {
           }
         }
         if (message.method === "yomni/completed") {
+          parentEnded = true;
           const waiting = activity?.children?.finish(params.stopReason);
           if (failure) {
             // The provider can report an error as text and still end the
@@ -416,6 +442,7 @@ export class AcpRuntime implements AgentRuntime {
           if (params.stopReason !== "end_turn")
             throw new Error(`ACP turn ended: ${params.stopReason}`);
           await this.ports.save(request.sessionId, checkpoint);
+          yield* children?.drain?.() ?? [];
           if (waiting) {
             childTimer = setTimeout(() => queue.fail(new Error("Timed out waiting for CLI child tasks")), promptTimeoutMs);
             continue;
@@ -438,6 +465,7 @@ export class AcpRuntime implements AgentRuntime {
       // confirm cancellation. A timeout or disconnect leaves pending intact.
       let timer: ReturnType<typeof setTimeout> | undefined;
       try {
+        if (closing) await closing;
         if (request.signal.aborted && prompt && checkpoint) {
           const result = await Promise.race([
             prompt.catch(() => undefined),
