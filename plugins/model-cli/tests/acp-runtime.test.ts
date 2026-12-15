@@ -630,6 +630,54 @@ describe("ACP adapter lifecycle", () => {
     expect(saved.at(-1)?.pending).toBe(true);
     expect(rpc.closed).toBe(true);
   });
+  it.each(["sessionId", "promptId", "requestId", "matching"])(
+    "validates an identity-bearing ACP cancellation (%s)", async field => {
+      const rpc = new AcpFixture();
+      const saved: ThreadBinding[] = [];
+      const original = rpc.request.bind(rpc);
+      rpc.request = async <T>(method: string, params: any): Promise<T> => {
+        if (method !== "session/prompt") return original<T>(method, params);
+        const meta = { ...params._meta, sessionId: params.sessionId };
+        if (field !== "matching") meta[field] = "foreign";
+        return { stopReason: "cancelled", _meta: meta } as T;
+      };
+      const runtime = new AcpRuntime(() => rpc, {
+        load: async () => undefined, save: async (_, value) => { saved.push(value); },
+        approve: async () => false,
+      }, selection, { extensions: { promptIdentity: true } });
+      await expect(collect(runtime)).rejects.toThrow(field === "matching" ? "cancelled" : "different");
+      expect(!!saved.at(-1)?.pending).toBe(field !== "matching");
+    },
+  );
+  it.each(["follow-up", "edit", "repeat"])("settles a CLI-initiated cancellation before %s", async action => {
+    const rpc = new AcpFixture();
+    rpc.permission = true;
+    rpc.reply = (id, result) => {
+      rpc.replies.push({ id, result });
+      rpc.finish?.({ stopReason: "cancelled", sessionId: "remote-session" });
+    };
+    const { runtime, saved } = setup(rpc);
+    await expect(collect(runtime)).rejects.toThrow("cancelled");
+    expect(rpc.replies).toEqual([{ id: 9, result: { outcome: { outcome: "selected", optionId: "no" } } }]);
+    const next = new AcpFixture();
+    const input = request();
+    const updated = { ...input.messages[1]!, id: "third", content: "replacement" };
+    const messages = action === "edit" ? [input.messages[0]!, { ...updated, previousLinkIds: ["new"] }]
+      : action === "follow-up" ? [...input.messages, updated] : input.messages;
+    const result = collect(setup(next, saved.at(-1)).runtime, { ...input, messages });
+    if (action === "repeat") {
+      await expect(result).rejects.toThrow("already been delivered");
+      expect(next.calls.map(c => c.method)).toEqual(["initialize"]);
+    } else {
+      await result;
+      expect(next.calls.map(c => c.method)).toEqual(["initialize",
+        action === "edit" ? "session/new" : "session/load", "session/prompt"]);
+      const body = next.calls.at(-1)?.params.prompt[0].text;
+      expect(body).toContain("replacement");
+      expect(body).not.toContain("new question");
+      if (action === "follow-up") expect(body).toBe("replacement");
+    }
+  });
   it.each(["cancelled", "end_turn", "unavailable", "foreign"])(
     "only allows an edit after a confirmed ACP stop (%s)",
     async (stopReason) => {

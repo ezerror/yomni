@@ -283,7 +283,11 @@ export class AcpRuntime implements AgentRuntime {
       streaming = true;
       const promptId = extensions?.promptIdentity ? randomUUID() : undefined;
       prompt = rpc
-        .request<{ stopReason: string; sessionId?: string }>(
+        .request<{
+          stopReason: string;
+          sessionId?: string;
+          _meta?: { sessionId?: string; promptId?: string; requestId?: string };
+        }>(
           "session/prompt",
           {
             sessionId,
@@ -315,6 +319,13 @@ export class AcpRuntime implements AgentRuntime {
           // event loop or the cancellation path can accept its stop reason.
           if (result.sessionId !== undefined && result.sessionId !== sessionId)
             throw new Error("The agent returned a result for a different session.");
+          if (promptId && result._meta) {
+            const meta = result._meta;
+            if (meta.sessionId !== undefined && meta.sessionId !== sessionId ||
+                meta.promptId !== undefined && meta.promptId !== promptId ||
+                meta.requestId !== undefined && meta.requestId !== promptId)
+              throw new Error("The agent returned a result for a different prompt.");
+          }
           return result;
         });
       void prompt.then(
@@ -468,15 +479,13 @@ export class AcpRuntime implements AgentRuntime {
         if (message.method === "yomni/completed") {
           parentEnded = true;
           const waiting = activity?.children?.finish(params.stopReason);
-          if (failure) {
-            // The provider can report an error as text and still end the
-            // prompt normally. Only its validated receipt settles the input.
-            if (params.stopReason === "end_turn") await this.ports.save(request.sessionId, checkpoint);
-            throw new Error(failure.code);
-          }
+          // A denied permission can also end the prompt with "cancelled",
+          // without a user stop. Settle delivery but preserve the interruption.
+          if (params.stopReason === "end_turn" || params.stopReason === "cancelled")
+            await this.ports.save(request.sessionId, checkpoint);
+          if (failure) throw new Error(failure.code);
           if (params.stopReason !== "end_turn")
             throw new Error(`ACP turn ended: ${params.stopReason}`);
-          await this.ports.save(request.sessionId, checkpoint);
           yield* children?.drain?.() ?? [];
           if (waiting) {
             childTimer = setTimeout(() => queue.fail(new Error("Timed out waiting for CLI child tasks")), promptTimeoutMs);
@@ -502,7 +511,7 @@ export class AcpRuntime implements AgentRuntime {
       let timer: ReturnType<typeof setTimeout> | undefined;
       try {
         if (closing) await closing;
-        if (request.signal.aborted && prompt && checkpoint) {
+        if (!parentEnded && request.signal.aborted && prompt && checkpoint) {
           const result = await Promise.race([
             prompt.catch(() => undefined),
             new Promise<undefined>((resolve) => {
