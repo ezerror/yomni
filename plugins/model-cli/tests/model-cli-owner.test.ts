@@ -929,8 +929,9 @@ describe("native CLI owner", () => {
   });
   async function runWithHostTool(
     f: Awaited<ReturnType<typeof fixture>>,
-    { selection, request }: Awaited<ReturnType<typeof f.open>>,
+    { selection, request }: { selection: StartRunInput["selection"]; request: ModelRequest },
     execute: () => Promise<string>,
+    tool = "web_search",
   ) {
     const selected = await f.models.resolveSelection(selection);
     expect(selected.provider.agentRuntime).toMatchObject(AGENT_RUNTIME_CONTRACT);
@@ -952,7 +953,7 @@ describe("native CLI owner", () => {
         model: { stream() { throw new Error("Native CLI owns inference"); } },
         executor: {
           definitions: () => [{
-            id: "web_search", title: "Web search", description: "Search", inputSchema: { type: "object" }, requiredPermissions: [],
+            id: tool, title: tool, description: "Tool", inputSchema: { type: "object" }, requiredPermissions: [],
           }],
           execute,
           title: (name) => name,
@@ -961,6 +962,67 @@ describe("native CLI owner", () => {
       },
     } satisfies AgentRunInvocation, scope));
   }
+  it.each(["valid", "cancel", "unavailable"])("persists one native ACP form and only returns actual user answers (%s)", async scenario => {
+    const f = await fixture();
+    const executable = join(f.root, "form.cjs");
+    await writeFile(executable, `
+      const send = data => console.log(JSON.stringify({ jsonrpc: "2.0", ...data }));
+      let prompt, forms;
+      require("node:readline").createInterface({input:process.stdin}).on("line", line => {
+        const { id, method, params, result, error } = JSON.parse(line);
+        if (method === "initialize") {
+          forms = !!params.clientCapabilities.elicitation?.form;
+          send({ id, result: { protocolVersion: 1, agentCapabilities: {} } });
+        } else if (method === "session/new") {
+          send({ id, result: { sessionId:"test", models:{currentModelId:"fixture",
+            availableModels:[{modelId:"fixture", name:"Fixture"}]} } });
+        } else if (method === "session/prompt") {
+          prompt = id;
+          for (let i = 0; i < 2; i++) send({ id:"request", method:"elicitation/create", params:{
+            mode:"form", sessionId:"test", message:"Deploy", requestedSchema:{
+              properties:{region:{type:"string",enum:["eu","us"]}}, required:["region"]
+            }
+          } });
+        } else if (id === "request") {
+          if (!global.first) { global.first = result || error; return; }
+          if (JSON.stringify(global.first) !== JSON.stringify(result || error)) process.exit(2);
+          send({ method:"session/update", params:{sessionId:"test", update:{
+            sessionUpdate:"agent_message_chunk", content:{type:"text",text:JSON.stringify({forms,result,denied:!!error})}
+          }} });
+          send({ id:prompt, result:{ stopReason:"end_turn" } });
+        } else send({id,result:{}});
+      });
+    `);
+    const connection = await f.client.save({
+      name: "Form CLI", adapterId: "opencode", executable, authentication: "cli", enabled: true, models: ["fixture"],
+    });
+    const selection = { profileId: connection.id, model: "fixture", reasoningEffort: "none" as const };
+    const request: ModelRequest = {
+      sessionId: randomUUID() as SessionId, runId: randomUUID() as RunId, projectId: "project",
+      signal: AbortSignal.timeout(8000), workspacePath: f.root, tools: [],
+      messages: [{ role: "user", id: randomUUID(), createdAt: "", content: "configure" }],
+    };
+    const execute = vi.fn(async () => JSON.stringify({
+      answered: scenario === "valid", cancelled: scenario !== "valid",
+      responses: [{ questionId: "q1", selectedIds: ["o2"], otherText: "", skipped: false }],
+    }));
+    const events = await runWithHostTool(f, { request, selection }, execute,
+      scenario === "unavailable" ? "web_search" : "ask_user_question");
+    expect(execute).toHaveBeenCalledTimes(scenario === "unavailable" ? 0 : 1);
+    if (scenario !== "unavailable") {
+      expect(events).toContainEqual(expect.objectContaining({
+        type: "tool-started", call: expect.objectContaining({ name: "ask_user_question", input: {
+          questions: [expect.objectContaining({ id: "q1", skippable: false, allowOther: false,
+            options: [{id:"o1", title:"eu"}, {id:"o2", title:"us"}] })],
+        } }),
+      }));
+      expect(events.filter(event => (event as {type:string}).type === "tool-finished")).toHaveLength(1);
+    }
+    const text = JSON.stringify(scenario === "unavailable" ? { forms:false, denied:true } :
+      { forms:true, result:scenario === "valid" ? { action:"accept", content:{region:"us"} } : {action:"cancel"}, denied:false });
+    expect(events).toContainEqual(expect.objectContaining({ type: "text-delta", text }));
+    expect(events.at(-1)).toMatchObject({ type: "completed" });
+  });
   it("opens the same host tools for a standalone native profile", async () => {
     const f = await fixture();
     const connection = await f.save("mcp");

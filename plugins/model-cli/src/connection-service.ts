@@ -345,6 +345,7 @@ export class ConnectionService {
     input: StartRunInput,
     hostTools?: RuntimePorts["hostTools"],
     historyInputBudget?: number,
+    ask?: RuntimePorts["ask"],
   ): Promise<AgentRuntime> {
     const connection = await this.store.get(id);
     if (
@@ -363,7 +364,7 @@ export class ConnectionService {
       );
     }
     return this.boundRuntime(
-      id, connection, input, undefined, hostTools, historyInputBudget,
+      id, connection, input, undefined, hostTools, historyInputBudget, ask,
     );
   }
   private async remoteConnection(connection: AgentConnection, workspace: string) {
@@ -386,6 +387,7 @@ export class ConnectionService {
     compatibility = false,
     subscription = false,
     hostTools?: RuntimePorts["hostTools"],
+    ask?: RuntimePorts["ask"],
   ): Promise<AgentRuntime> {
     if (isRemotePath(input.workspacePath))
       throw new Error("Choose Yomni or Pi for a remote workspace");
@@ -430,6 +432,8 @@ export class ConnectionService {
         home,
       },
       hostTools,
+      undefined,
+      ask,
     );
   }
   apiHome(adapter: ApiHarnessId, executable: string, profileId: string, endpointIdentity: string, model: string, workspace?: string) {
@@ -445,6 +449,7 @@ export class ConnectionService {
     apiRoute?: ApiCliRoute,
     hostTools?: RuntimePorts["hostTools"],
     historyInputBudget?: number,
+    ask?: RuntimePorts["ask"],
   ): AgentRuntime {
     const workspace = input.workspacePath;
     const remoteWorkspace = isRemotePath(workspace) ? workspace : undefined;
@@ -459,6 +464,7 @@ export class ConnectionService {
         ...(this.diagnostic ? { diagnostic: this.diagnostic } : {}),
         ...(apiRoute ? { apiRoute } : {}),
         ...(hostTools ? { hostTools } : {}),
+        ...(ask ? { ask } : {}),
         ...(this.image ? { image: this.image } : {}),
         ...(this.file ? { file: this.file } : {}),
         ...(this.mcpServers ? { mcpServers: this.mcpServers } : {}),

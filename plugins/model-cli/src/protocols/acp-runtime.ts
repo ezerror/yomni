@@ -11,6 +11,7 @@ import type {
 } from "@yomni/contracts";
 import type { RuntimePorts, ThreadBinding } from "../adapter";
 import type { AgentRpc, RpcMessage } from "../transport/stdio-rpc";
+import { acpFormElicitationPresentation } from "./native-questions";
 import { EventQueue } from "../transport/event-queue";
 import {
   AcpOptionUpdates,
@@ -120,7 +121,7 @@ export class AcpRuntime implements AgentRuntime {
     };
     request.signal.addEventListener("abort", abort, { once: true });
     try {
-      const handshake = await initializeAcp(rpc, true, this.dialect.activity?.clientMeta);
+      const handshake = await initializeAcp(rpc, true, this.dialect.activity?.clientMeta, !!this.ports.ask);
       const stored = await this.ports.load(request.sessionId);
       const resumable = handshake.agentCapabilities?.loadSession ||
         handshake.agentCapabilities?.sessionCapabilities?.resume;
@@ -249,7 +250,18 @@ export class AcpRuntime implements AgentRuntime {
             void client.handle(rpc, message, sessionId, movedTo);
             continue;
           }
-          if (message.method === "session/request_permission") {
+          if (message.method === "elicitation/create" && this.ports.ask && params.mode === "form") {
+            let form;
+            try { form = acpFormElicitationPresentation(params); } catch {
+              rpc.reject(message.id, "Unsupported ACP form");
+              continue;
+            }
+            const reply = await this.ports.ask("acp:" + JSON.stringify(message.id), form.body.questions);
+            request.signal.throwIfAborted();
+            let result;
+            try { result = form.reply(reply); } catch { result = { action: "cancel" }; }
+            rpc.reply(message.id, result);
+          } else if (message.method === "session/request_permission") {
             const options: Array<{ optionId: string; kind: string }> =
               params.options ?? [];
             const allowed =

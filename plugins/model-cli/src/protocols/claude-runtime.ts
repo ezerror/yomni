@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { ClaudeChannel } from "./claude-channel";
+import { claudeQuestionReply } from "./native-questions";
 import { ClaudeDispatch } from "./claude-dispatch";
 import { claudeEditBase, claudeEntryId, claudeReplacement } from "./claude-edit";
 import { ClaudeStartup, MissingClaudeSession, missingSession } from "./claude-startup";
@@ -263,6 +264,12 @@ export class ClaudeRuntime implements AgentRuntime {
           beganWork = true;
         if (message.type === "control_request") {
           if (message.request?.subtype === "can_use_tool") {
+            if (message.request.tool_name === "AskUserQuestion") {
+              const response = await claudeQuestionReply(message.request, message.request_id, this.ports.ask);
+              request.signal.throwIfAborted();
+              channel.reply(message.request_id, response);
+              continue;
+            }
             const allowed =
               isGatewayTool(message.request.tool_name) ||
               request.workspaceGuard === "allow" ||

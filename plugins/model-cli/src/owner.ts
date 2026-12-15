@@ -1067,8 +1067,8 @@ export class ModelCliOwner {
       { ...connection, profileId, request },
       { ...context, signal: AbortSignal.any([context.signal, request.signal]) },
       undefined,
-      executor && supportsHandoff
-        ? { executor, maxResultTokens: dependencies.context?.maxToolResultTokens }
+      executor
+        ? { executor, maxResultTokens: dependencies.context?.maxToolResultTokens, questionsOnly: !supportsHandoff }
         : undefined,
       supportsHandoff ? (dependencies.context?.inputBudget ?? 48_000) : undefined,
     );
@@ -1088,7 +1088,7 @@ export class ModelCliOwner {
       subscription?: boolean;
       history?: import("./protocols/handoff-files").HandoffFiles;
     },
-    tools?: { executor: AgentToolExecutor; maxResultTokens: number | undefined },
+    tools?: { executor: AgentToolExecutor; maxResultTokens: number | undefined; questionsOnly?: boolean },
     historyInputBudget?: number,
   ): AsyncIterable<ModelCliEvent> {
     if (
@@ -1160,7 +1160,9 @@ export class ModelCliOwner {
       if (tools && !isRemotePath(request.workspacePath))
         gateway = new HostToolGateway(request, tools.executor, tools.maxResultTokens,
           id => within(() => this.attachments().image(id)));
-      const endpoint = await gateway?.open();
+      const ask = within(() => gateway?.questionHandler());
+      // ACP only receives the form handler. No MCP server or other host tools are exposed.
+      const endpoint = tools?.questionsOnly ? undefined : await gateway?.open();
       const runtime = await within(() =>
         api
           ? this.connections.apiRuntime(
@@ -1173,9 +1175,10 @@ export class ModelCliOwner {
               api.compatibility,
               api.subscription,
               endpoint,
+              ask,
             )
           : this.connections.runtime(
-              input.profileId, start, endpoint, historyInputBudget,
+              input.profileId, start, endpoint, historyInputBudget, ask,
             ),
       );
       iterator = runtime.run(request)[Symbol.asyncIterator]();

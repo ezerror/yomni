@@ -152,11 +152,13 @@ export async function initializeAcp(
   rpc: AgentRpc,
   clientActions = false,
   clientMeta?: Record<string, boolean>,
+  forms = false,
 ): Promise<AcpHandshake> {
   const result = await rpc.request<AcpHandshake>("initialize", {
     protocolVersion: 1,
     clientInfo: { name: "yomni", version: "0.1.0" },
     clientCapabilities: {
+      ...(forms && { elicitation: { form: {} } }),
       ...(clientMeta ? { _meta: clientMeta } : {}),
       fs: { readTextFile: clientActions, writeTextFile: clientActions },
       terminal: clientActions,

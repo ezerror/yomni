@@ -11,6 +11,7 @@ class AcpFixture implements AgentRpc {
   closed = false;
   resume = true;
   permission = false;
+  form?: Record<string, unknown>;
   wait = false;
   finish: ((result: any) => void) | undefined;
   emit(message: RpcMessage) {
@@ -26,9 +27,10 @@ class AcpFixture implements AgentRpc {
     if (method === "session/new") return { sessionId: "remote-session" } as T;
     if (method === "session/load") this.chunk("old replay");
     if (method === "session/prompt") {
-      if (this.permission || this.wait)
+      if (this.permission || this.wait || this.form)
         return new Promise((resolve) => {
           this.finish = resolve;
+          if (this.form) this.emit({ id: 8, method: "elicitation/create", params: this.form });
           if (this.permission)
             this.emit({
               id: 9,
@@ -113,6 +115,25 @@ async function collect(runtime: AcpRuntime, input = request()) {
   return events;
 }
 describe("ACP adapter lifecycle", () => {
+  it.each(["valid", "skip-required", "cancel"])("answers ACP forms using the active session (%s)", async scenario => {
+    const rpc = new AcpFixture();
+    rpc.form = { mode: "form", message: "Configure", sessionId: "remote-session", requestedSchema: {
+      properties: { region: { type: "string", enum: ["us", "eu"] }, features: { type: "array", items: { enum: ["a", "b"] } } },
+      required: ["features"],
+    } };
+    rpc.reject = () => { rpc.finish?.({ stopReason: "end_turn" }); };
+    const runtime = new AcpRuntime(() => rpc, {
+      load: async () => undefined, save: async () => {}, approve: async () => { throw new Error("unexpected approval"); },
+      ask: async () => scenario === "cancel" ? null : { kind: "answers", answers: [
+        { questionId: "q1", optionIds: [] },
+        { questionId: "q2", optionIds: scenario === "valid" ? ["o2"] : [] },
+      ] },
+    }, selection);
+    await collect(runtime);
+    expect(rpc.calls[0]?.params.clientCapabilities.elicitation).toEqual({ form: {} });
+    expect(rpc.replies).toEqual([{ id: 8, result: scenario === "valid"
+      ? { action: "accept", content: { features: ["b"] } } : { action: "cancel" } }]);
+  });
   it.each([true, false])("blocks duplicate submission after reopening (load supported %s)", async enabled => {
     const initial = setup(new AcpFixture());
     await collect(initial.runtime);

@@ -16,6 +16,7 @@ import type {
 import { isToolSetupRequiredResult } from "@yomni/contracts/tool-provider";
 import { toolResultImages } from "./tool-result-images";
 import { EventQueue } from "../transport/event-queue";
+import { readAnswers, toolQuestions, type AskNative } from "./native-questions";
 
 export const hostToolServerName = "yomni";
 export const hostToolTokenEnv = "YOMNI_HOST_TOOL_TOKEN";
@@ -176,16 +177,7 @@ export class HostToolGateway {
     mcp.setRequestHandler(
       CallToolRequestSchema,
       ({ params }, { requestId }) => {
-        const key = JSON.stringify([requestId, params.name, params.arguments]);
-        const receipt = this.receipts.get(key);
-        if (receipt) return receipt;
-        // Commit one tool round at a time, even when the CLI sends parallel calls.
-        const result = this.pending.then(() =>
-          this.call(params.name, params.arguments ?? {}),
-        );
-        this.pending = result.catch(() => undefined);
-        this.receipts.set(key, result);
-        return result;
+        return this.enqueue(requestId, params.name, params.arguments ?? {});
       },
     );
     try {
@@ -211,6 +203,28 @@ export class HostToolGateway {
   private availableTools(): readonly ToolDefinition[] {
     this.context.signal.throwIfAborted();
     return this.executor.definitions(this.context);
+  }
+
+  /** Native prompts share the run's authorization, receipt and persistence path with MCP tools. */
+  questionHandler(): AskNative | undefined {
+    const name = "ask_user_question";
+    if (!this.availableTools().some(tool => tool.id === name)) return;
+    return async (key, questions) => {
+      const result = await this.enqueue(key, name, toolQuestions(questions), "native");
+      const first = result.content[0];
+      return !result.isError && first?.type === "text" ? readAnswers(first.text) : null;
+    };
+  }
+
+  private enqueue(id: string | number, name: string, input: Record<string, unknown>, source = "mcp") {
+    const key = JSON.stringify([source, id, name, input]);
+    const receipt = this.receipts.get(key);
+    if (receipt) return receipt;
+    // Commit one tool round at a time, even when the CLI sends parallel calls.
+    const result = this.pending.then(() => this.call(name, input));
+    this.pending = result.catch(() => undefined);
+    this.receipts.set(key, result);
+    return result;
   }
 
   private async checkpoint(checkpoint: AgentEvent): Promise<void> {

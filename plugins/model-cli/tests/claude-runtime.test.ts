@@ -12,7 +12,7 @@ import { readClaudeToolReturnWithoutRequest } from "../src/protocols/claude-tool
 import type { ThreadBinding } from "../src/adapter";
 import { harnessTurnInput } from "../src/protocols/session-input";
 function fixture(
-  permission = false,
+  permission: boolean | Record<string, unknown> = false,
   process = false,
   reply: readonly unknown[] = [
     {
@@ -141,6 +141,7 @@ function fixture(
                   subtype: "can_use_tool",
                   tool_name: "Write",
                   input: { path: "a.txt" },
+                  ...(typeof permission === "object" ? permission : {}),
                 },
               });
             else finish();
@@ -168,6 +169,36 @@ const input = {
   tools: [],
   messages: [{ id: "1", role: "user", content: "hello", createdAt: "" }],
 } as unknown as ModelRequest;
+
+it.each(["partial", "empty", "cancel", "unavailable", "multi"])(
+  "routes Claude user questions outside approval decisions (%s)", async scenario => {
+    const questions = ["Database?", "Features?", "Region?"].map((question, index) => ({
+      question, header: question.slice(0, -1), multiSelect: index === 1,
+      options: (index === 0 ? ["Postgres", "SQLite"] : index === 1 ? ["Auth", "Billing"] : ["US", "EU"])
+        .map(label => ({ label })),
+    }));
+    const f = fixture({ tool_name: "AskUserQuestion", input: { questions }, tool_use_id: "t1" });
+    const approve = vi.fn(async () => true);
+    const ask = vi.fn(async () => scenario === "cancel" ? null : {
+      kind: "answers" as const, answers: [
+        { questionId: "q1", optionIds: scenario === "partial" ? ["o2"] : [] },
+        { questionId: "q2", optionIds: scenario === "multi" ? ["o1", "o2"] : [] },
+        { questionId: "q3", optionIds: [], ...(scenario === "partial" && { other: "Asia" }) },
+      ],
+    });
+    const runtime = new ClaudeRuntime("fixture", {
+      load: async () => undefined, save: async () => {}, approve,
+      ...(scenario !== "unavailable" && { ask }),
+    }, { profileId: "p", model: "sonnet", reasoningEffort: "none" }, f.spawn);
+    for await (const _ of runtime.run({ ...input, workspaceGuard: "allow" })) { /* consume */ }
+    expect(approve).not.toHaveBeenCalled();
+    expect(ask).toHaveBeenCalledTimes(scenario === "unavailable" ? 0 : 1);
+    if (scenario === "partial" || scenario === "multi") {
+      const answers = scenario === "partial" ? { "Database?": "SQLite", "Region?": "Asia" } :
+        { "Features?": ["Auth", "Billing"] };
+      expect(f.decisions).toEqual([{ behavior: "allow", updatedInput: { questions, answers }, toolUseID: "t1" }]);
+    } else expect(f.decisions).toEqual([expect.objectContaining({ behavior: "deny" })]);
+  });
 
 it.each(["quiet", "stream", "next", "wrong-tool", "no-recorder", "sibling", "compaction"])(
   "checks Claude post-tool silence against only the active native transcript (%s)", async scenario => {
