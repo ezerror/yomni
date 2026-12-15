@@ -1,0 +1,643 @@
+import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import { randomUUID } from "node:crypto";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { delimiter, join } from "node:path";
+import { _electron as electron, expect } from "@playwright/test";
+import { parse, stringify } from "yaml";
+import {
+  nativeContributionCall,
+  nativeServiceCall,
+  workbenchPage,
+} from "./native-services.mjs";
+import { resizeNativeWorkbench } from "./native-window.mjs";
+import { prepareBundledPlugins } from "../../../../tools/bundled-plugins.mjs";
+
+const host = process.cwd();
+const artifacts = join(
+  host,
+  "artifacts/desktop",
+  `unified-transcript-${Date.now()}`,
+);
+const profile = join(artifacts, "profile");
+const workspace = join(artifacts, "workspace");
+await mkdir(profile, { recursive: true });
+await mkdir(workspace);
+const configPath = join(artifacts, "config.yml");
+const config = parse(await readFile(join(host, "config/default.yml"), "utf8"));
+config.profiles.default.plugins["yomni.user-accounts"].enabled = false;
+await writeFile(configPath, stringify(config));
+const plugins = await prepareBundledPlugins();
+const fixture = await readFile(
+  join(host, "../../plugins/model-cli/tests/fixtures/mock-codex.cjs"),
+  "utf8",
+);
+await writeFile(
+  join(artifacts, "codex.cjs"),
+  'if (process.argv.includes("--version")) { console.log("codex-cli 1.0.0"); process.exit(0); }\n' +
+    fixture
+      .replace("function complete() {", "async function complete() {")
+      .replace(
+        '  notify("item/completed", {',
+        '  await new Promise(resolve => setTimeout(resolve, 4500));\n  notify("item/completed", {',
+      ),
+);
+await writeFile(
+  join(artifacts, "codex.cmd"),
+  '@node "%~dp0\\codex.cjs" %*\r\n',
+);
+const pathKey = Object.keys(process.env).find((key) => /^path$/i.test(key));
+console.log(artifacts);
+const app = await electron.launch({
+  args: ["--disable-gpu", join(host, "tests/desktop/bootstrap.mjs")],
+  cwd: host,
+  env: {
+    ...process.env,
+    [pathKey]: [artifacts, process.env[pathKey]].join(delimiter),
+    YOMNI_TEST_DATA: profile,
+    YOMNI_DATA_DIR: profile,
+    YOMNI_DEFAULT_CONFIG: configPath,
+    YOMNI_PLUGINS_DIR: plugins,
+    YOMNI_TRUSTED_CORE_PLUGINS_DIR: plugins,
+    ELECTRON_RENDERER_URL: "",
+  },
+  timeout: 45000,
+});
+const server = createServer(respond);
+let page;
+try {
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  page = await workbenchPage(app);
+  page.setDefaultTimeout(12000);
+  const rendererErrors = [];
+  page.on("pageerror", (error) => rendererErrors.push(error.message));
+  const capture = async (file) => {
+    // The disclosure height is animated by Motion outside CSS transitions.
+    await page.waitForTimeout(550);
+    await page.screenshot({
+      path: join(artifacts, file),
+      animations: "disabled",
+    });
+  };
+  const call = (alias, method, input = {}) =>
+    nativeContributionCall(
+      page,
+      ["yomni.app-shell.workspace"],
+      alias,
+      method,
+      input,
+    );
+  const write = (method, ...args) => call("workflowWrite", method, { args });
+  await expect(
+    page.locator(".composer :is(textarea,.composer-rich-input):visible").last(),
+  ).toBeVisible({ timeout: 30000 });
+  const model = "review-fixture";
+  const connection = await call("modelOperations", "save", {
+    name: "Transcript QA",
+    protocol: "openai-chat",
+    baseUrl: "http://127.0.0.1:" + server.address().port + "/v1",
+    apiKey: "isolated-fixture",
+    models: [model],
+    defaultModel: model,
+    enabled: true,
+  });
+  await call("projectOperations", "importDirectory", {
+    path: workspace,
+    displayName: "Transcript QA",
+  });
+  const project = (await call("projects", "list")).items.find(
+    ({ path }) => path === workspace,
+  );
+  assert.ok(project);
+  const specs = [
+    { name: "Codex", harness: "yomni.model-cli.codex-runtime" },
+    { name: "Pi", harness: "yomni.pi-agent.runtime" },
+    { name: "Yomni", harness: "yomni.default-agent.runtime" },
+  ];
+  for (const spec of specs) {
+    const conversation = await write("create", project.id);
+    spec.id = conversation.id;
+    const toolCallId = randomUUID();
+    const failedCallId = randomUUID();
+    const messages = [
+      {
+        role: "user",
+        content: "Check the workspace and summarize what is ready.",
+      },
+      {
+        role: "assistant",
+        thinking: "Inspect the working tree first.",
+        reasoning: { tokens: 24, durationMs: 800, estimated: false },
+        content: "I’ll check the project status and verify the build output.",
+        phase: "commentary",
+      },
+      {
+        role: "assistant",
+        content: "",
+        toolCalls: [
+          {
+            id: toolCallId,
+            name: "cli.commandExecution",
+            input: { command: "git status --short", cwd: workspace },
+          },
+          {
+            id: failedCallId,
+            name: "cli.commandExecution",
+            input: { command: "npm run verify", cwd: workspace },
+          },
+        ],
+      },
+      {
+        role: "tool",
+        toolCallId,
+        content: "M  src/status.ts\nInspection marker: status output",
+        outcome: "completed",
+        commandOutcome: { exitCode: 0 },
+      },
+      {
+        role: "tool",
+        toolCallId: failedCallId,
+        content: "A previous check returned an error.",
+        outcome: "failed",
+        commandOutcome: { exitCode: 1 },
+      },
+      {
+        role: "assistant",
+        content:
+          "**Workspace status**\n\nThe status file is ready for review. The verification command returned an error that needs attention.",
+        phase: "final_answer",
+        metrics: {
+          model,
+          durationMs: 8200,
+          thinkingDurationMs: 800,
+          thinkingTokens: 24,
+          thinkingTokensEstimated: false,
+          usage: { inputTokens: 88, outputTokens: 58 },
+          usageSource: "provider",
+        },
+      },
+    ];
+    for (const message of messages)
+      await write(
+        "appendMessage",
+        spec.id,
+        { id: randomUUID(), createdAt: new Date().toISOString(), ...message },
+        project.id,
+      );
+    await write("update", spec.id, { title: `${spec.name} transcript` });
+    await page.evaluate(
+      ({ key, selection }) =>
+        localStorage.setItem(key, JSON.stringify(selection)),
+      {
+        key: `yomni.conversation.model.v1:${encodeURIComponent(project.id)}:${encodeURIComponent(spec.id)}`,
+        selection: {
+          profileId: connection.id,
+          model,
+          reasoningEffort: "none",
+          harness: spec.harness,
+        },
+      },
+    );
+  }
+  const appearance = (mode) =>
+    nativeServiceCall(page, "appearance", "setMode", { mode });
+  await appearance("light");
+  await resizeNativeWorkbench(app, page, 1150, 820);
+  async function inspect(spec, openScreenshot, collapsedScreenshot) {
+    await page
+      .locator(`.app-sidebar [data-sidebar-session="${spec.id}"]:visible`)
+      .last()
+      .click();
+    if (spec.name === "Pi") await resizeNativeWorkbench(app, page, 760, 720);
+    const pane = page.locator(
+      `.conversation-pane[data-conversation-id="${spec.id}"][data-conversation-visible=true]`,
+    );
+    const transcript = pane.locator(".conversation-turn:visible").last();
+    await expect(
+      transcript.getByText("Workspace status", { exact: true }),
+    ).toBeVisible();
+    const activity = transcript.locator(".yomni-agent-activity-toggle");
+    await expect(activity).toHaveAttribute("aria-expanded", "false");
+    if (collapsedScreenshot) await capture(collapsedScreenshot);
+    await activity.press("Enter");
+    await expect(activity).toHaveAttribute("aria-expanded", "true");
+    const thought = transcript
+      .locator(".yomni-agent-reasoning > button")
+      .first();
+    await expect(thought).toContainText("24 tokens");
+    if ((await thought.getAttribute("aria-expanded")) !== "true")
+      await thought.click();
+    await expect(
+      transcript.getByText("Inspect the working tree first."),
+    ).toBeVisible();
+    await thought.click();
+    const group = transcript.locator(".yomni-agent-tool-group-toggle");
+    await expect(group).toHaveAttribute("aria-expanded", "false");
+    await group.press("Enter");
+    await expect(transcript.locator(".yomni-agent-tool-list")).toBeVisible();
+    const command = transcript.getByRole("button", {
+      name: /git status --short/,
+    });
+    await expect(command).toBeVisible();
+    await command.press("Enter");
+    await expect(command).toHaveAttribute("aria-expanded", "true");
+    await expect(
+      transcript.getByText("Inspection marker: status output", {
+        exact: false,
+      }),
+    ).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(command).toHaveAttribute("aria-expanded", "true");
+    await expect(
+      transcript.getByText("Workspace status", { exact: true }),
+    ).toBeVisible();
+    if (openScreenshot) {
+      await expect(
+        transcript.getByText("Inspection marker: status output", {
+          exact: false,
+        }),
+      ).toBeInViewport();
+      await capture(openScreenshot);
+    }
+    assert.ok(
+      await transcript.evaluate(
+        (node) => node.scrollWidth <= node.clientWidth + 1,
+      ),
+    );
+    await command.click();
+    await expect(command).toHaveAttribute("aria-expanded", "false");
+    const filter = transcript.locator(".process-trace-filter");
+    await filter.click();
+    await expect(transcript.locator(".cli-command-toggle")).toHaveCount(1);
+    await expect(transcript.locator(".cli-command-toggle")).toContainText(
+      "npm run verify",
+    );
+    const failed = transcript.locator(".cli-command-toggle");
+    await failed.click();
+    await expect(transcript.locator(".cli-command-exit")).toContainText(
+      /(?:Exit code|退出码) 1/,
+    );
+    await filter.click();
+    await expect(command).toBeVisible();
+    await activity.click();
+    await expect(activity).toHaveAttribute("aria-expanded", "false");
+    if (spec.name === "Pi") {
+      await page
+        .getByRole("button", { name: /Find in conversation|在对话中查找/ })
+        .click();
+      const find = page.locator(".conversation-find-bar input:visible");
+      await find.fill("Inspection marker: status output");
+      await expect(activity).toHaveAttribute("aria-expanded", "true");
+      await expect(command).toHaveAttribute("aria-expanded", "true");
+      await find.press("Escape");
+      await expect(find).not.toBeVisible();
+    }
+  }
+  await inspect(
+    specs[0],
+    "codex-expanded-light.png",
+    "codex-collapsed-light.png",
+  );
+  await appearance("dark");
+  await inspect(specs[1], "pi-expanded-dark-narrow.png");
+  await appearance("light");
+  await resizeNativeWorkbench(app, page, 1150, 820);
+  await expect(page.locator(".app-sidebar:visible")).toBeVisible();
+  await inspect(specs[2], "yomni-expanded-light.png");
+  console.log("Codex, Pi and Yomni transcript fixtures passed");
+  const native = await call("connectionOperations", "save", {
+    name: "Isolated Codex protocol fixture",
+    adapterId: "codex",
+    executable: join(artifacts, "codex.cjs"),
+    authentication: "isolated-cli",
+    models: ["fixture"],
+    enabled: true,
+  });
+  await page.evaluate(
+    ({ key, profileId }) => {
+      localStorage.setItem(
+        key,
+        JSON.stringify({
+          profileId,
+          model: "fixture",
+          reasoningEffort: "none",
+        }),
+      );
+      localStorage.setItem("yomni.locale", "en");
+    },
+    {
+      key: `yomni.conversation.model.v1:${encodeURIComponent(project.id)}:${encodeURIComponent(specs[0].id)}`,
+      profileId: native.id,
+    },
+  );
+  await page.reload();
+  await page
+    .locator(`.app-sidebar [data-sidebar-session="${specs[0].id}"]:visible`)
+    .last()
+    .click();
+  const codexPane = page.locator(
+    `.conversation-pane[data-conversation-id="${specs[0].id}"][data-conversation-visible=true]`,
+  );
+  const composer = codexPane
+    .locator(".composer :is(textarea,.composer-rich-input):visible")
+    .last();
+  await composer.fill("Show a live command in the compact transcript.");
+  await composer.press("Enter");
+  const live = codexPane
+    .locator(".process-turn .yomni-agent-activity[data-status=running]")
+    .last();
+  await expect(
+    live.getByRole("button", { name: /fixture command/ }).last(),
+  ).toBeVisible({ timeout: 16000 });
+  const liveActivity = live.locator(".yomni-agent-activity-toggle");
+  const liveSummary = live.locator(".yomni-agent-activity-summary");
+  await expect(liveSummary).toBeHidden();
+  await liveActivity.press("Enter");
+  await expect(liveSummary).toBeVisible();
+  await expect(liveSummary).toHaveText("fixture command");
+  await liveActivity.press("Enter");
+  await expect(liveSummary).toBeHidden();
+  await capture("codex-running-light.png");
+  const newest = codexPane.locator(".conversation-turn").last();
+  await expect(newest.getByText("native answer", { exact: true })).toBeVisible({
+    timeout: 16000,
+  });
+  await expect(newest.locator(".yomni-agent-activity-toggle")).toHaveAttribute(
+    "aria-expanded",
+    "true",
+  );
+  await composer.fill("Check the default completion behavior in a new turn.");
+  await composer.press("Enter");
+  await expect(
+    newest.getByText("Check the default completion behavior in a new turn.", {
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(newest.getByText("native answer", { exact: true })).toBeVisible({
+    timeout: 16000,
+  });
+  await expect(newest.locator(".yomni-agent-activity-toggle")).toHaveAttribute(
+    "aria-expanded",
+    "false",
+  );
+  console.log(
+    "Live Codex protocol fixture streamed a command, preserved deliberate expansion, and collapsed new activity on completion by default",
+  );
+  const session = specs[2].id;
+  await page
+    .locator(`.app-sidebar [data-sidebar-session="${session}"]:visible`)
+    .last()
+    .click();
+  const yomni = page.locator(
+    `.conversation-pane[data-conversation-id="${session}"][data-conversation-visible=true]`,
+  );
+  const input = yomni
+    .locator(".composer :is(textarea,.composer-rich-input):visible")
+    .last();
+  await input.fill("Transcript plugin check");
+  await input.press("Enter");
+  const current = yomni.locator(".conversation-turn").last();
+  const approval = page.locator(".yomni-agent-tool-approval:visible").first();
+  await expect(approval).toBeVisible({ timeout: 16000 });
+  await expect(current.locator(".yomni-agent-activity-toggle")).toHaveAttribute(
+    "aria-expanded",
+    "true",
+  );
+  await expect(current.locator(".yomni-agent-tool-list")).toBeVisible();
+  await expect(current.locator(".yomni-agent-tool-group-toggle")).toHaveCount(
+    0,
+  );
+  await capture("yomni-approval.png");
+  await approval.getByRole("button", { name: /^(Allow|允许)$/ }).click();
+  await expect(current.locator(".yomni-agent-activity")).toHaveAttribute(
+    "data-status",
+    "complete",
+    { timeout: 16000 },
+  );
+  await expect(
+    current.getByText("Local file ready.", { exact: true }),
+  ).toHaveCount(1);
+  await expect(
+    current.getByText("Local file ready.", { exact: true }),
+  ).toBeVisible();
+  assert.equal(
+    (await readFile(join(workspace, "review.txt"), "utf8")).trim(),
+    "Plugin rendering evidence",
+  );
+  for (const selector of [
+    ".yomni-agent-activity-toggle",
+    ".yomni-agent-tool-group-toggle",
+    ".yomni-tool-execution-summary",
+  ]) {
+    const toggle = current.locator(selector).first();
+    await expect(toggle).toBeVisible();
+    if ((await toggle.getAttribute("aria-expanded")) !== "true")
+      await toggle.click();
+  }
+  const diff = current.locator(".yomni-agent-diff-lines").first();
+  await expect(diff).toContainText("Plugin rendering evidence");
+  await diff.evaluate((element) => element.scrollIntoView({ block: "center" }));
+  await expect(diff).toBeInViewport();
+  await capture("yomni-plugin-diff.png");
+  console.log("Yomni local tool, approval, file and plugin diff passed");
+  await input.fill("Transcript question check");
+  await input.press("Enter");
+  const question = current.locator(
+    ".yomni-question-interaction[data-status=waiting]",
+  );
+  await expect(question).toBeVisible({ timeout: 16000 });
+  await expect(current.locator(".yomni-agent-tool-list")).toBeVisible();
+  await expect(current.locator(".yomni-agent-tool-group-toggle")).toHaveCount(
+    0,
+  );
+  await expect(question.locator(".yomni-question-prompt")).toBeHidden();
+  await capture("yomni-question.png");
+  await question.getByRole("radio").filter({ hasText: "Keep changes" }).click();
+  await expect(
+    current.getByText("Answer recorded.", { exact: true }),
+  ).toHaveCount(1, { timeout: 16000 });
+  console.log(
+    "Interactive plugin was exposed and its answer returned to the model",
+  );
+  const parentToolCallId = randomUUID();
+  const child = await write(
+    "createDelegate",
+    project.id,
+    {
+      owner: "yomni.agents",
+      mode: "foreground",
+      parentSessionId: session,
+      parentRunId: randomUUID(),
+      parentToolCallId,
+      agentId: "reviewer",
+      agentName: "Reviewer",
+    },
+    { selection: { profileId: connection.id, model, reasoningEffort: "none" } },
+  );
+  const append = (id, message) =>
+    write(
+      "appendMessage",
+      id,
+      { id: randomUUID(), createdAt: new Date().toISOString(), ...message },
+      project.id,
+    );
+  const readId = randomUUID();
+  await append(child.id, { role: "user", content: "Review the file" });
+  await append(child.id, {
+    role: "assistant",
+    content: "",
+    toolCalls: [
+      { id: readId, name: "filesystem_read", input: { path: "review.txt" } },
+    ],
+  });
+  await append(child.id, {
+    role: "tool",
+    toolCallId: readId,
+    content: "Plugin rendering evidence",
+    outcome: "completed",
+  });
+  await append(child.id, {
+    role: "assistant",
+    content: "Review complete.",
+    phase: "final_answer",
+  });
+  await append(session, { role: "user", content: "Delegate review" });
+  await append(session, {
+    role: "assistant",
+    content: "",
+    toolCalls: [
+      {
+        id: parentToolCallId,
+        name: "agent_spawn",
+        input: { task: "Review the file" },
+      },
+    ],
+  });
+  await append(session, {
+    role: "tool",
+    toolCallId: parentToolCallId,
+    content: JSON.stringify({ child: { id: child.id } }),
+    outcome: "completed",
+  });
+  await append(session, {
+    role: "assistant",
+    content: "Review delivered.",
+    phase: "final_answer",
+  });
+  await page.reload();
+  await page
+    .locator(`.app-sidebar [data-sidebar-session="${session}"]:visible`)
+    .last()
+    .click();
+  await expect(current.getByText("Review delivered.")).toBeVisible();
+  await current.locator(".yomni-agent-activity-toggle").click();
+  await current.locator(".delegation-task-entry button").click();
+  const panel = page.locator(".child-conversation-panel:visible");
+  await expect(panel.getByText("Review complete.")).toBeVisible();
+  for (const selector of [
+    ".yomni-agent-activity-toggle",
+    ".yomni-agent-tool-group-toggle",
+  ]) {
+    const toggle = panel.locator(selector);
+    if ((await toggle.getAttribute("aria-expanded")) !== "true")
+      await toggle.click();
+  }
+  await expect(panel.locator(".yomni-tool-execution-summary")).toBeVisible();
+  await capture("child.png");
+  console.log("Child navigation and tool expansion passed");
+  assert.deepEqual(
+    rendererErrors,
+    [],
+    "Renderer errors during transcript acceptance",
+  );
+} catch (error) {
+  if (page && !page.isClosed()) {
+    await page
+      .screenshot({ path: join(artifacts, "failure.png") })
+      .catch(() => {});
+    await writeFile(
+      join(artifacts, "failure.txt"),
+      await page.locator("body").innerText(),
+    ).catch(() => {});
+  }
+  throw error;
+} finally {
+  server.close();
+  await app.close();
+}
+
+async function respond(request, response) {
+  let raw = "";
+  for await (const chunk of request) raw += chunk;
+  const body = JSON.parse(raw || "{}");
+  const write = body.tools?.find(
+    (tool) => tool.function?.name === "filesystem_create",
+  );
+  const last = body.messages?.at(-1);
+  const ask = body.tools?.find(
+    (tool) => tool.function?.name === "ask_user_question",
+  );
+  const answered =
+    last?.role === "tool" && JSON.stringify(last).includes("Keep changes");
+  const delta = {
+    role: "assistant",
+    content: answered ? "Answer recorded." : "Local file ready.",
+  };
+  if (
+    last?.role === "user" &&
+    ask &&
+    JSON.stringify(last).includes("Transcript question check")
+  ) {
+    delete delta.content;
+    delta.tool_calls = [
+      {
+        index: 0,
+        id: "call_" + randomUUID(),
+        type: "function",
+        function: {
+          name: ask.function.name,
+          arguments: JSON.stringify({
+            questions: [
+              {
+                id: "review",
+                title: "How should we proceed?",
+                options: ["Keep changes", "Review again"],
+                allowOther: false,
+              },
+            ],
+          }),
+        },
+      },
+    ];
+  }
+  if (
+    last?.role === "user" &&
+    write &&
+    JSON.stringify(last).includes("Transcript plugin check")
+  ) {
+    delete delta.content;
+    delta.tool_calls = [
+      {
+        index: 0,
+        id: "call_" + randomUUID(),
+        type: "function",
+        function: {
+          name: write.function.name,
+          arguments: JSON.stringify({
+            path: "review.txt",
+            content: "Plugin rendering evidence\n",
+          }),
+        },
+      },
+    ];
+  }
+  const id = "chatcmpl-" + randomUUID();
+  const chunk = (delta, finish_reason) =>
+    `data: ${JSON.stringify({ id, model: body.model, object: "chat.completion.chunk", choices: [{ index: 0, delta, finish_reason }] })}\n\n`;
+  response.writeHead(200, { "content-type": "text/event-stream" });
+  response.end(
+    chunk(delta, null) +
+      chunk({}, delta.tool_calls ? "tool_calls" : "stop") +
+      "data: [DONE]\n\n",
+  );
+}
