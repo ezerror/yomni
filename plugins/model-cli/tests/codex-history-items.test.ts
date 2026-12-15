@@ -37,6 +37,84 @@ async function fixture(rows: object[]) {
   }
 }
 
+const multiPatch = {
+  "/w/from.txt": { type: "update", move_path: "/w/to.txt", unified_diff: "@@ -2 +2 @@\n-x\n+y\n" },
+  "/w/b.txt": { type: "add", content: "one\r\ntwo\r\n" },
+};
+const restoredPatch = [
+  { path: "/w/b.txt", kind: { type: "add" }, diff: "one\r\ntwo\r\n" },
+  { path: "/w/from.txt", kind: { type: "update", movePath: "/w/to.txt" }, diff: "@@ -2 +2 @@\n-x\n+y\n" },
+];
+
+it.each([undefined, [], {}])("retains all started file changes when the completed rollout omits them %#", async changes => {
+  const history = await fixture([
+    event("item_started", { item: { id: "patch", type: "file_change", changes: multiPatch } }),
+    item("file_change", "patch", { changes, status: "failed" }),
+  ]);
+  const messages = history.get(turnId)!;
+  expect(messages).toHaveLength(2);
+  expect(messages[0]?.toolCalls?.[0]?.input).toEqual({ changes: restoredPatch });
+  expect(messages[1]).toMatchObject({ toolCallId: "codex:patch", outcome: "failed" });
+});
+
+it("keeps renamed paths, content aliases and empty files despite a malformed sibling", async () => {
+  const history = await fixture([item("FileChange", "patch", { changes: {
+    ...multiPatch, broken: null, empty: { type: "add", content: "" },
+    rename: { type: "update", movePath: "new", unifiedDiff: "diff" },
+    removed: { type: "delete", diff: "gone" },
+  } })]);
+  expect(history.get(turnId)?.[0]?.toolCalls?.[0]?.input).toEqual({ changes: [
+    ...restoredPatch, { path: "empty", kind: { type: "add" }, diff: "" },
+    { path: "removed", kind: { type: "delete" }, diff: "gone" },
+    { path: "rename", kind: { type: "update", movePath: "new" }, diff: "diff" },
+  ] });
+});
+
+it.each([undefined, [], {}])("fills a sparse RPC patch only from the corresponding saved tool %#", async changes => {
+  const history = await fixture([item("file_change", "patch", { changes: multiPatch })]);
+  const saved = history.get(turnId)!;
+  const patch = { type: "fileChange", id: "patch", changes, status: "completed" };
+  const messages = codexTurnMessages({ id: turnId, status: "completed", items: [patch] }, saved);
+  expect(messages[0]?.toolCalls?.[0]?.input).toEqual({ changes: restoredPatch });
+  expect(messages).toHaveLength(2);
+  expect(codexTurnMessages({ id: turnId, status: "completed", items: [patch] }, messages)).toEqual(
+    messages.map(message => ({ ...message, createdAt: expect.any(String) })),
+  );
+});
+
+it("does not substitute an older patch for a changed file, unrelated command or different turn", async () => {
+  const history = await fixture([event("user_message", { message: "old" }), item("file_change", "patch", { changes: multiPatch })]);
+  const saved = history.get(turnId)!;
+  const patch = { type: "fileChange", id: "patch", status: "completed" };
+  const current = [{ path: "current", kind: { type: "add" }, diff: "new" }];
+  const read = (items: object[]) => codexTurnMessages({ id: turnId, status: "completed", items }, saved)
+    .find(message => message.toolCalls)?.toolCalls?.[0]?.input;
+  expect(read([userItem, patch])).toEqual({});
+  const old = { ...userItem, content: [{ type: "text", text: "old" }] };
+  expect(read([old, { ...patch, changes: current }])).toEqual({ changes: current });
+  expect(read([old, { ...patch, type: "commandExecution", command: "pwd" }])).toEqual({ command: "pwd" });
+});
+
+it("repairs an imported large patch once and keeps both files across conversation serialization", async () => {
+  const content = "x\n".repeat(8000);
+  const changes = { "/w/a.txt": { type: "add", content }, "/w/b.txt": multiPatch["/w/from.txt"] };
+  const history = await fixture([
+    response("message", { id: "user", role: "user", content: [{ text: user.content }] }),
+    item("file_change", "patch", { changes }),
+  ]);
+  const sparse = codexTurnMessages({ id: turnId, status: "completed", items: [
+    userItem, { type: "fileChange", id: "patch", status: "completed" },
+  ] });
+  const repaired = repairCodexHistory("chat", sparse, history)!;
+  expect(repaired.map(row => row.id)).toEqual(sparse.map(row => row.id));
+  const restored = restoreRecordMessages(JSON.parse(JSON.stringify(recordMessages(repaired))));
+  expect(restored[1]?.toolCalls?.[0]?.input).toEqual({ changes: [
+    { path: "/w/a.txt", kind: { type: "add" }, diff: content },
+    { ...restoredPatch[1], path: "/w/b.txt" },
+  ] });
+  expect(repairCodexHistory("chat", restored, history)).toBeUndefined();
+});
+
 it("restores Codex's ordered command, image, patch and MCP records with paired results", async () => {
   const history = await fixture([
     response("message", { id: "user", role: "user", content: [{ text: user.content }] }),

@@ -64,9 +64,19 @@ function addInterruption(messages: ChatMessage[], turnId: string, createdAt: str
   });
 }
 
-function rolloutItem(item: Json, interrupted: boolean): Json {
-  const type = item.type.replace(/_([a-z])/g, (_: string, letter: string) => letter.toUpperCase())
+function rolloutType(item: Json): string {
+  return item.type.replace(/_([a-z])/g, (_: string, letter: string) => letter.toUpperCase())
     .replace(/^[A-Z]/, (letter: string) => letter.toLowerCase());
+}
+
+function restoreChanges(current: unknown, saved: unknown) {
+  const empty = (value: object) => Array.isArray(value) ? !value.length : !Object.keys(value).length;
+  return (current == null || (typeof current === "object" && empty(current))) &&
+    saved != null && typeof saved === "object" && !empty(saved);
+}
+
+function rolloutItem(item: Json, interrupted: boolean): Json {
+  const type = rolloutType(item);
   const status = interrupted && ["in_progress", "inProgress"].includes(item.status) ? "interrupted" : item.status;
   if (type === "commandExecution") {
     const duration = item.duration;
@@ -77,10 +87,15 @@ function rolloutItem(item: Json, interrupted: boolean): Json {
       durationMs: item.durationMs ?? (duration && duration.secs * 1000 + Math.floor(duration.nanos / 1e6)),
     };
   }
-  if (type === "fileChange" && item.changes && !Array.isArray(item.changes)) {
-    return { ...item, type, status, changes: Object.entries<Json>(item.changes).map(([path, change]) => ({
-      path, kind: { type: change.type, movePath: change.move_path }, diff: change.unified_diff ?? change.content ?? "",
-    })) };
+  if (type === "fileChange" && item.changes && typeof item.changes === "object" && !Array.isArray(item.changes)) {
+    const changes = Object.keys(item.changes).sort().flatMap(path => {
+      const change = item.changes[path];
+      if (!path || typeof change?.type !== "string") return [];
+      const movePath = change.move_path ?? change.movePath;
+      const diff = change.unified_diff ?? change.unifiedDiff ?? change.diff ?? change.content ?? "";
+      return [{ path, kind: { type: change.type, ...(typeof movePath === "string" ? { movePath } : {}) }, diff }];
+    });
+    return { ...item, type, status, changes };
   }
   return { ...item, type, status };
 }
@@ -144,8 +159,14 @@ export async function readCodexHistory(path: string, threadId: string, signal: A
           const item = payload.item;
           if (typeof item?.type !== "string" || typeof item.id !== "string") continue;
           const existing = turn.events.get(item.id);
-          if (!existing || payload.type === "item_completed")
-            turn.events.set(item.id, { item, at: existing?.at ?? at, date });
+          if (!existing || payload.type === "item_completed") {
+            const prior = existing?.item;
+            const inherit = prior && rolloutType(prior) === "fileChange" && rolloutType(item) === "fileChange" &&
+              restoreChanges(item.changes, prior.changes);
+            turn.events.set(item.id, {
+              item: inherit ? { ...item, changes: prior.changes } : item, at: existing?.at ?? at, date,
+            });
+          }
         }
         if (row.type === "response_item" && payload.type === "message" && ["user", "assistant"].includes(payload.role)) {
           const message = textMessage({ ...payload, id: payload.id ?? `line-${at}`,
@@ -223,36 +244,48 @@ function isText(message: ChatMessage) {
 /** Keep the original message IDs and add structured rows at matching text boundaries. */
 export function mergeCodexTools(existing: readonly ChatMessage[], saved: readonly ChatMessage[]): ChatMessage[] | undefined {
   const savedById = new Map(saved.map((message) => [message.id, message]));
+  const anchors = existing.filter(isText);
+  const source = saved.filter(isText);
+  const matchingText = anchors.length === source.length && anchors.every((message, index) =>
+    message.role === source[index]?.role && message.content.trim() === source[index]?.content.trim());
   let filled = false;
   existing = existing.map((message) => {
-    const source = savedById.get(message.id);
-    if (!source) return message;
-    const sourceActivities = new Map(source.toolCalls?.filter((call) => call.cliActivity).map((call) => [call.id, call.cliActivity!]) ?? []);
-    const calls = message.toolCalls;
-    const duration = message.turnDurationMs === undefined ? source.turnDurationMs : undefined;
-    const needsActivities = calls?.some((call) => !call.cliActivity && sourceActivities.has(call.id));
-    if (duration !== undefined || needsActivities) {
+    const previous = savedById.get(message.id);
+    if (!previous) return message;
+    const duration = message.turnDurationMs === undefined ? previous.turnDurationMs : undefined;
+    const savedCalls = new Map(previous.toolCalls?.map(call => [call.id, call]));
+    let changed = false;
+    const calls = message.toolCalls?.map(call => {
+      const prior = savedCalls.get(call.id);
+      if (!prior) return call;
+      const activity = !call.cliActivity && prior.cliActivity;
+      const changes = (prior.input as Json | undefined)?.changes;
+      const restore = matchingText && call.name === "cli.fileChange" && prior.name === call.name &&
+        restoreChanges((call.input as Json | undefined)?.changes, changes);
+      if (!activity && !restore) return call;
+      changed = true;
+      return {
+        ...call,
+        ...(activity ? { cliActivity: activity } : {}),
+        ...(restore ? { input: { ...(call.input as Json), changes } } : {}),
+      };
+    });
+    if (duration !== undefined || changed) {
       filled = true;
       return {
         ...message,
         ...(duration === undefined ? {} : { turnDurationMs: duration }),
-        ...(needsActivities && calls ? { toolCalls: calls.map((call) => {
-          const cliActivity = sourceActivities.get(call.id);
-          return cliActivity && !call.cliActivity ? { ...call, cliActivity } : call;
-        }) } : {}),
+        ...(changed && calls ? { toolCalls: calls } : {}),
       };
     }
-    if (message.role !== "tool" || source.role !== "tool" || (!source.content && !source.commandOutcome)) return message;
-    const output = !message.content && source.content;
-    const outcome = !message.commandOutcome && source.commandOutcome;
+    if (message.role !== "tool" || previous.role !== "tool" || (!previous.content && !previous.commandOutcome)) return message;
+    const output = !message.content && previous.content;
+    const outcome = !message.commandOutcome && previous.commandOutcome;
     if (!output && !outcome) return message;
     filled = true;
     return { ...message, ...(output ? { content: output } : {}), ...(outcome ? { commandOutcome: outcome } : {}) };
   });
-  const anchors = existing.filter(isText);
-  const source = saved.filter(isText);
-  if (anchors.length !== source.length || !anchors.every((message, index) =>
-    message.role === source[index]?.role && message.content.trim() === source[index]?.content.trim())) return filled ? [...existing] : undefined;
+  if (!matchingText) return filled ? [...existing] : undefined;
 
   const durations = new Map(anchors.flatMap((message, index) => {
     const duration = source[index]?.turnDurationMs;
