@@ -7,12 +7,32 @@ import { openCodeFolderRefusal } from "../protocols/acp-reopen";
 import { kiroLaunch } from "./kiro-launch";
 import { inspectOpenCodeModels, openCodeEnv } from "./opencode-launch";
 import { grokExtensions } from "../protocols/grok-acp";
+import { copilotHome, copilotToolFormat, droidToolFormat, factoryHome, qwenExtensions, qwenHome, qwenToolFormat } from "../protocols/vendor-acp";
 import { cursorConfigDir, cursorExtensions, cursorToolFormat } from "../protocols/cursor-acp";
 import { antigravityExtensions, antigravityToolFormat } from "../protocols/antigravity-acp";
 import { kimiToolFormat, kiroToolFormat, openCodeToolFormat } from "../protocols/acp-tool-format";
 
 /** Vendor differences are data; ACP lifecycle and event parsing are shared. */
 const acpDefinitions: readonly AcpDefinition[] = [
+  {
+    id: "copilot", name: "GitHub Copilot", executable: "copilot", args: ["--acp"], providerId: "custom",
+    get env() { return { COPILOT_HOME: copilotHome(), COPILOT_ALLOW_ALL: undefined }; },
+    manualCatalog: true, extensions: { nativeRoot: copilotHome }, toolFormat: copilotToolFormat,
+  },
+  {
+    id: "qwen-code", name: "Qwen Code", executable: "qwen", args: ["--acp"], providerId: "custom",
+    get env() { return { QWEN_HOME: qwenHome() }; },
+    manualCatalog: true, extensions: qwenExtensions, toolFormat: qwenToolFormat,
+  },
+  {
+    id: "droid", name: "Droid", executable: "droid", args: ["exec", "--output-format", "acp"], providerId: "custom",
+    get env() { return { FACTORY_HOME_OVERRIDE: factoryHome(), DROID_DISABLE_AUTO_UPDATE: "true", FACTORY_DROID_AUTO_UPDATE_ENABLED: "false" }; },
+    manualCatalog: true, toolFormat: droidToolFormat,
+    extensions: {
+      nativeRoot: factoryHome,
+      permissionModes: { ask: "normal", smart: "auto-medium", full: "auto-high" },
+    },
+  },
   {
     id: "custom-acp",
     name: "Custom ACP",

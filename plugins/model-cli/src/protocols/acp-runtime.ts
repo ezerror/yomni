@@ -23,6 +23,7 @@ import {
   selectAcpModel,
   selectAcpReasoning,
   selectAcpOption,
+  selectAcpPermission,
   type AcpSession,
   type AcpHandshake,
 } from "./acp-session";
@@ -75,6 +76,7 @@ export interface AcpDialect {
   extensions?: {
     clientMeta?: Record<string, boolean>;
     nativeRoot?(): string;
+    permissionModes?: Record<import("@yomni/contracts").ApprovalMode, string>;
     settle?(method: string, params: unknown): { reply: object; text?: string } | undefined;
     authenticate?(rpc: AgentRpc, handshake: AcpHandshake): Promise<void>;
     catalog?(rpc: AgentRpc, handshake: AcpHandshake): Promise<ConnectionInspection["models"]>;
@@ -220,6 +222,11 @@ export class AcpRuntime implements AgentRuntime {
       session = configurations.take(await selectAcpReasoning(
         rpc, session, choice.effort, selected,
       ));
+      if (extensions?.permissionModes) {
+        request.signal.throwIfAborted();
+        const mode = request.workspaceGuard === "allow" ? "full" : request.workspaceGuard ?? this.ports.approvalMode?.() ?? "ask";
+        session = await selectAcpPermission(rpc, session, configurations, extensions.permissionModes[mode]);
+      }
       request.signal.throwIfAborted();
       checkpoint = {
         ...(nativeRoot && { nativeRoot }),

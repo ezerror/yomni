@@ -967,7 +967,7 @@ describe("native CLI owner", () => {
     const executable = join(f.root, "form.cjs");
     await writeFile(executable, `
       const send = data => console.log(JSON.stringify({ jsonrpc: "2.0", ...data }));
-      let prompt, forms;
+      let prompt, forms, form;
       require("node:readline").createInterface({input:process.stdin}).on("line", line => {
         const { id, method, params, result, error } = JSON.parse(line);
         if (method === "initialize") {
@@ -978,13 +978,16 @@ describe("native CLI owner", () => {
             availableModels:[{modelId:"fixture", name:"Fixture"}]} } });
         } else if (method === "session/prompt") {
           prompt = id;
-          for (let i = 0; i < 2; i++) send({ id:"request", method:"elicitation/create", params:{
+          form = { id:"request", method:"elicitation/create", params:{
             mode:"form", sessionId:"test", message:"Deploy", requestedSchema:{
               properties:{region:{type:"string",enum:["eu","us"]}}, required:["region"]
             }
-          } });
+          } };
+          send(form);
         } else if (id === "request") {
-          if (!global.first) { global.first = result || error; return; }
+          // Retransmit only after the first reply. A duplicate in flight is
+          // ignored by ACP, regardless of how stdout chunks the two frames.
+          if (!global.first) { global.first = result || error; send(form); return; }
           if (JSON.stringify(global.first) !== JSON.stringify(result || error)) process.exit(2);
           send({ method:"session/update", params:{sessionId:"test", update:{
             sessionUpdate:"agent_message_chunk", content:{type:"text",text:JSON.stringify({forms,result,denied:!!error})}

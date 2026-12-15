@@ -2,6 +2,8 @@ import type { ApprovalMode } from "@yomni/contracts";
 import { piHarnessId, piTerminalService } from "./pi/identity";
 
 export const nativeAgentInstallUrls: Readonly<Record<string, string>> = {
+  copilot: "https://docs.github.com/en/copilot/how-tos/set-up/install-copilot-cli",
+  "qwen-code": "https://github.com/QwenLM/qwen-code",
   antigravity: "https://antigravity.google/docs/cli-overview",
   grok: "https://x.ai/cli",
   codex: "https://developers.openai.com/codex/cli/",
@@ -16,13 +18,6 @@ export const nativeAgentInstallUrls: Readonly<Record<string, string>> = {
 };
 
 export const terminalAgentPresets = [
-  {
-    id: "copilot",
-    name: "GitHub Copilot",
-    executable: "copilot",
-    installUrl:
-      "https://docs.github.com/en/copilot/how-tos/set-up/install-copilot-cli",
-  },
   {
     id: "gemini",
     name: "Gemini CLI",
@@ -40,12 +35,6 @@ export const terminalAgentPresets = [
       provider: "yomni.model-cli",
       service: piTerminalService,
     },
-  },
-  {
-    id: "qwen-code",
-    name: "Qwen Code",
-    executable: "qwen",
-    installUrl: "https://github.com/QwenLM/qwen-code",
   },
 ] as const;
 

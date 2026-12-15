@@ -1,0 +1,216 @@
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import type { AgentConnection, AgentEvent, ApprovalMode, ModelRequest } from "@yomni/contracts";
+import type { RuntimePorts, ThreadBinding } from "../src/adapter";
+import { createAdapters } from "../src/adapters/registry";
+import { scanSessionHistory } from "../src/session-history";
+import { SessionHistory } from "../src/session-history-service";
+import { sessionResume } from "../src/session-history-resume";
+import { ConnectionStore } from "../src/connection-store";
+import { ModelCliOwner } from "../src/owner";
+import type { PluginContext } from "@yomni/contracts/plugin";
+
+let root:string;
+beforeEach(async()=>{
+  root=await mkdtemp(join(tmpdir(),"vendor acp "));
+  for (const key of ["COPILOT_HOME","FACTORY_HOME_OVERRIDE","QWEN_HOME"])
+    vi.stubEnv(key,join(root,key));
+  vi.stubEnv("COPILOT_ALLOW_ALL","true");
+});
+afterEach(async()=>{
+  vi.unstubAllEnvs();
+  await rm(root,{recursive:true,force:true,maxRetries:4});
+});
+
+const agents = [
+  ["copilot","copilot",["--acp"]],
+  ["qwen-code","qwen",["--acp"]],
+  ["droid","droid",["exec","--output-format","acp"]],
+] as const;
+type Vendor = typeof agents[number][0];
+const modes = {
+  "qwen-code":["default","auto","yolo"],
+  droid:["normal","auto-medium","auto-high"],
+  copilot:[],
+};
+const modeNames = ["ask","smart","full"] as const;
+
+it.each(["droid","copilot"] as const)("uses the original %s home for both history destinations",async agent=>{
+  const droid=agent==="droid";
+  const key=droid?"FACTORY_HOME_OVERRIDE":"COPILOT_HOME";
+  const account=join(root,key);
+  const dir=droid?join(account,".factory","sessions"):join(account,"session-state");
+  await mkdir(dir,{recursive:true});
+  const rows=droid?[{type:"session_start",id:"original",cwd:root},{type:"message",role:"user",text:"first"}]:
+    [{type:"session.start",data:{sessionId:"original",context:{cwd:root}}},{type:"user.message",data:{content:"first"}}];
+  await writeFile(join(dir,"original.jsonl"),rows.map(row=>JSON.stringify(row)).join("\n"));
+  const store=new ConnectionStore(root);
+  await store.save({name:agent,adapterId:agent,executable:agent,authentication:"cli",enabled:true,models:["m"]});
+  const signal=new AbortController().signal;
+  const owner=new ModelCliOwner({storagePath:root,signal,pluginId:"yomni.model-cli",services:{
+    recordsQuery:{call:async()=>[]},recordsWrite:{call:async()=>{}},
+  }} as unknown as PluginContext);
+  const result=await scanSessionHistory(signal,root,process.env,new Set([agent]));
+  expect(result.records).toHaveLength(1);
+  const history=new SessionHistory(async()=>result);
+  try {
+    const context={signal,workspacePath:root,projectId:"p",workspaces:[{path:root,projectId:"p",projectName:"test"}],
+      chatSources:(await owner.historyChatSources(signal))!};
+    const page=await history.query({agents:[agent]},context);
+    expect(page.entries[0]!.actions).toEqual(expect.arrayContaining(["resume","resume-chat"]));
+    expect(sessionResume(result.records[0]!)?.env).toEqual({[key]:account});
+    vi.stubEnv(key,join(root,"other"));
+    expect(history.page({agents:[agent]},{...context,chatSources:(await owner.historyChatSources(signal))!})
+      .entries[0]!.actions).not.toContain("resume-chat");
+  } finally {history.close();}
+});
+
+async function fixture(agent:Vendor, frames:object[]=[], behavior="normal") {
+  const adapter=createAdapters(root,async()=>{}).find(a=>a.descriptor.id===agent);
+  if (!adapter) throw new Error("Missing "+agent+" adapter");
+  const executable=join(root,"cli.cjs");
+  const trace=join(root,"trace");
+  await writeFile(executable,`
+    const log=r=>require("node:fs").appendFileSync(${JSON.stringify(trace)},JSON.stringify(r)+"\\n");
+    log({args:process.argv.slice(2),allow:process.env.COPILOT_ALLOW_ALL,
+      update:process.env.DROID_DISABLE_AUTO_UPDATE,auto:process.env.FACTORY_DROID_AUTO_UPDATE_ENABLED});
+    const send=r=>console.log(JSON.stringify({jsonrpc:"2.0",...r}));
+    const frames=${JSON.stringify(frames)};
+    const modeValues=${JSON.stringify(modes[agent])};
+    const behavior=${JSON.stringify(behavior)};
+    const configOptions=[{type:"select",id:"model",category:"model",currentValue:"m",options:[{value:"m",name:"m"}]}];
+    if(modeValues.length && behavior!=="absent") configOptions.push({type:"select",id:"policy",category:"mode",currentValue:behavior==="stale"?modeValues[0]:"unknown",
+      options:modeValues.map(value=>({value,name:value}))});
+    let prompt;
+    require("node:readline").createInterface({input:process.stdin}).on("line",s=>{
+      const row=JSON.parse(s),{id,method,params}=row;log(row);
+      if(method==="initialize") return send({id,result:{protocolVersion:1,agentCapabilities:{loadSession:true}}});
+      if(method==="session/new" || method==="session/load") return send({id,result:{sessionId:"native",configOptions}});
+      if(method==="session/set_config_option"){
+        if(behavior==="stale") return send({id,result:{}});
+        if(behavior!=="ignored") configOptions.find(o=>o.id===params.configId).currentValue=params.value;
+        if(behavior==="notify"){
+          send({method:"session/update",params:{sessionId:"native",update:{sessionUpdate:"config_option_update",configOptions}}});
+          return send({id,result:{}});
+        }
+        return send({id,result:{sessionId:behavior==="foreign"?"another":"native",configOptions}});
+      }
+      if(method==="session/prompt"){
+        prompt=id;
+        frames.forEach(send);
+        if(frames.some(item=>item.id!==undefined))return;
+      }
+      if(!method || method==="session/prompt")return send({id:prompt,result:{stopReason:"end_turn"}});
+      send({id,error:{code:-32601,message:"unsupported"}});
+    });
+  `);
+  const connection:AgentConnection={id:"local",adapterId:agent,enabled:true,name:agent,executable,
+    authentication:"cli",models:["m"],updatedAt:""};
+  const sessionId="chat" as ModelRequest["sessionId"];
+  const approve=vi.fn(async()=>false);
+  const saved:ThreadBinding[]=[];
+  const events:AgentEvent[]=[];
+  const run=async(mode:ApprovalMode="ask",guard?:"ask"|"allow",ask?:RuntimePorts["ask"])=>{
+    const runtime=adapter.runtime(connection,{sessionId,projectId:"p",workspacePath:root,content:"new",
+      selection:{profileId:"local",reasoningEffort:"none",model:"m"}},
+      {load:async()=>saved.at(-1),save:async(_,b)=>{saved.push(b);},approvalMode:()=>mode,approve,...(ask&&{ask})});
+    for await (const event of runtime.run({sessionId,runId:"r" as ModelRequest["runId"],workspacePath:root,tools:[],
+      signal:AbortSignal.timeout(5000),...(guard&&{workspaceGuard:guard}),
+      messages:(saved.length?["one","two"]:["one"]).map(id=>({id,content:id,role:"user",createdAt:""}))}))
+      events.push(event);
+  };
+  return {adapter,connection,run,saved,approve,events,rows:async()=>(await readFile(trace,"utf8")).trim().split("\n").map(r=>JSON.parse(r))};
+}
+
+it.each(agents)("loads %s after restart and never creates model probe sessions",async (agent,exe,args)=>{
+  const f=await fixture(agent);
+  expect(f.adapter.descriptor).toMatchObject({executable:exe,args,capabilities:{modelDiscovery:false,manualModels:true}});
+  expect((await f.adapter.inspect(f.connection)).models.map(m=>m.id)).toEqual(["m"]);
+  expect((await f.rows()).filter(r=>r.method).map(r=>r.method)).toEqual(["initialize"]);
+  await f.run();
+  await f.run();
+  const rows=await f.rows();
+  expect(rows.filter(row=>row.args).map(row=>row.args)).toEqual([args,args,args]);
+  expect(rows.filter(row=>row.method==="session/new")).toHaveLength(1);
+  expect(rows.filter(row=>row.method==="session/load").map(row=>row.params.sessionId)).toEqual(["native"]);
+  expect(rows.filter(row=>row.method==="session/prompt")).toHaveLength(2);
+  if(agent==="copilot") expect(rows[0].allow).toBeUndefined();
+  if(agent==="droid") expect(rows[0]).toMatchObject({update:"true",auto:"false"});
+  expect(f.saved.at(-1)?.pending).toBeFalsy();
+});
+
+for (const agent of ["droid","qwen-code"] as const) {
+  it(agent+" checks the workspace override again after reloading",async()=>{
+    const f=await fixture(agent);
+    await f.run("full","ask");
+    await f.run("ask","allow");
+    expect((await f.rows()).filter(row=>row.method==="session/set_config_option").map(row=>row.params.value))
+      .toEqual([modes[agent][0],modes[agent][2]]);
+  });
+  it.each(modeNames)(agent+" verifies the selected %s mode before prompting",async mode=>{
+    const f=await fixture(agent,[],"notify");
+    await f.run(mode);
+    const rows=await f.rows();
+    const change=rows.findIndex(row=>row.method==="session/set_config_option");
+    expect(change).toBeGreaterThan(0);
+    expect(rows[change].params).toEqual({sessionId:"native",configId:"policy",value:modes[agent][modeNames.indexOf(mode)]});
+    expect(rows.findIndex(row=>row.method==="session/prompt")).toBeGreaterThan(change);
+  });
+  it.each(["foreign","ignored","absent","stale"])(agent+" never sends a prompt after an unconfirmed mode (%s)",async fault=>{
+    const f=await fixture(agent,[],fault);
+    await expect(f.run("full","ask")).rejects.toThrow();
+    expect(f.saved).toEqual([]);
+    expect((await f.rows()).some(row=>row.method==="session/prompt")).toBe(false);
+  });
+}
+
+const qwenQuestion={id:0,method:"session/request_permission",params:{sessionId:"native",
+  toolCall:{_meta:{qwenInteractionKind:"user_question",qwenQuestions:[
+    {question:"Where?",multiSelect:true,options:[{label:"EU"},{label:"US"}]},
+    {question:"Why?",options:[]},
+  ]}},options:[{kind:"allow_once",optionId:"proceed_once"}]}};
+
+it.each([true,false])("routes Qwen questions before permissions under full access (answered=%s)",async answered=>{
+  const f=await fixture("qwen-code",[qwenQuestion]);
+  await f.run("full","allow",answered?async(_,questions)=>{
+    expect(questions.map(q=>q.id)).toEqual(["0","1"]);
+    return {kind:"answers",answers:[{questionId:"0",optionIds:["o2","o1"]},{questionId:"1",optionIds:[],other:"  custom  "}]};
+  }:undefined);
+  const response=(await f.rows()).find(r=>r.id===0 && r.result);
+  expect(response.result).toEqual(answered?{outcome:{outcome:"selected",optionId:"proceed_once"},answers:{0:"US, EU",1:"custom"}}:
+    {outcome:{outcome:"cancelled"}});
+  expect(f.approve).not.toHaveBeenCalled();
+});
+
+it("keeps mid-turn messages in the host queue when Qwen asks to drain it",async()=>{
+  const f=await fixture("qwen-code",[{id:0,method:"craft/drainMidTurnQueue",params:{sessionId:"native"}}]);
+  await f.run();
+  expect((await f.rows()).find(r=>r.id===0 && r.result).result).toEqual({messages:[],hasQueuedPrompt:false});
+});
+
+it("refuses malformed Qwen questions even when full access allows the first option",async()=>{
+  const f=await fixture("qwen-code",[{...qwenQuestion,params:{...qwenQuestion.params,
+    toolCall:{_meta:{qwenInteractionKind:"user_question",qwenQuestions:[]}}}}]);
+  await f.run("full","allow");
+  expect((await f.rows()).find(r=>r.id===0 && r.error)).toBeDefined();
+  expect(f.approve).not.toHaveBeenCalled();
+});
+
+it.each([
+  ["copilot",{content:"out\n<shellId: 2 completed with exit code 3>",contents:[{type:"shell_exit",exitCode:3}]},"out",3],
+  ["droid","Error: Command failed (exit code: -3)\nout\n\n[Process exited with code -3]","out",-3],
+  ["qwen-code",{type:"shell_result",output:"out",exitCode:0},"out",0],
+  ["qwen-code",{type:"shell_result",output:"partial",exitCode:null,error:"timeout"},"partial\ntimeout",null],
+] as const)("normalizes %s output and preserves meaningful exit values",async(agent,rawOutput,output,code)=>{
+  const text=typeof rawOutput==="string"?rawOutput:"content" in rawOutput?rawOutput.content:"Command: example\nExit Code: "+code;
+  const update={toolCallId:"call",sessionUpdate:"tool_call_update",title:"Run",status:"completed",rawOutput,
+    content:[{type:"content",content:{type:"text",text}}]};
+  const f=await fixture(agent,[{method:"session/update",params:{sessionId:"native",update}}]);
+  await f.run();
+  const event=f.events.find(e=>e.type==="external-tool")!;
+  expect(event).toMatchObject({output,...(code!==null&&{commandOutcome:{exitCode:code}})});
+  if(code===null) expect(event).not.toHaveProperty("commandOutcome");
+  if(code) expect(event.status).toBe("failed");
+});

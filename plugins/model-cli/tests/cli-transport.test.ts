@@ -15,9 +15,38 @@ import { StdioRpc } from "../src/transport/stdio-rpc";
 import { workspaceUri } from "@yomni/plugin-sdk/workspace-path";
 import { installRemoteWorkspaceTransport } from "@yomni/plugin-sdk/workspace-transport";
 import { EventEmitter } from "node:events";
+import { PassThrough } from "node:stream";
+import { AcpJsonRpcPeer } from "../src/transport/acp/acp-json-rpc-peer";
 import type { ChildProcess } from "node:child_process";
 import { spawnCli, resolveLaunch } from "../src/transport/launch";
 import { discoverClis, discoveryEnvironment, findCli, withCliVersion } from "../src/discovery";
+
+it.each([true, false])("answers an in-flight duplicate ACP form once (same chunk %s)", async together => {
+  const input = new PassThrough();
+  const output = new PassThrough();
+  let answer!: () => void;
+  const result = new Promise<void>(resolve => { answer = resolve; });
+  const onRequest = vi.fn(() => result);
+  const onDiagnostic = vi.fn();
+  const peer = new AcpJsonRpcPeer(input, output, { onRequest, onDiagnostic });
+  const frame = JSON.stringify({ jsonrpc: "2.0", id: "form", method: "elicitation/create", params: {} }) + "\n";
+  try {
+    if (together) input.write(frame + frame);
+    else {
+      input.write(frame);
+      await new Promise(resolve => setImmediate(resolve));
+      input.write(frame);
+    }
+    await new Promise(resolve => setImmediate(resolve));
+    expect(onRequest).toHaveBeenCalledTimes(1);
+    expect(onDiagnostic).toHaveBeenCalledWith(expect.stringContaining("duplicate"));
+    answer();
+    await new Promise(resolve => setImmediate(resolve));
+    expect(JSON.parse(output.read().toString())).toEqual({ jsonrpc: "2.0", id: "form", result: null });
+  } finally {
+    peer.close();
+  }
+});
 
 it("ignores npm-script dependency bins when discovering an installed CLI", async () => {
   const root = await mkdtemp(join(tmpdir(), "yomni-discovery-"));

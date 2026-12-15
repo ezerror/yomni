@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import { createVitest, startVitest } from "vitest/node";
 import { compareIncrementalHistory } from "./orca-incremental-history.mjs";
 import { compareCursor } from "./orca-cursor.mjs";
+import { compareVendorAcp } from "./orca-vendor-acp.mjs";
 import { replayCodexLineage } from "./orca-codex-lineage.mjs";
 import { replayAcpWorker } from "./orca-acp-workers.mjs";
 import { compareSharedInputs } from "./orca-shared-inputs.mjs";
@@ -373,6 +374,7 @@ async function replayCatalogs(temp) {
     }
     return { kiro: { samples: samples.length, labels: ids.length }, opencodeListing: listings.length,
       cursor:await compareCursor(upstream,local),
+      vendors:await compareVendorAcp(upstream,local),
       incrementalHistory:await compareIncrementalHistory(upstream,local,join(temp,"incremental")) };
   } finally {
     await Promise.all(projects.map(project => project.close()));

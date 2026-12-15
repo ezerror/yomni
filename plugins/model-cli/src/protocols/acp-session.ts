@@ -159,6 +159,22 @@ export async function selectAcpOption(rpc: AgentRpc, session: AcpSession, id: st
     sessionId: session.sessionId, configId: id, value,
   }));
 }
+export async function selectAcpPermission(
+  rpc: AgentRpc, session: AcpSession, updates: AcpOptionUpdates, value: string,
+) {
+  const option = session.configOptions?.find(o => o.category === "mode" && o.type === "select");
+  if (!option || !choices(option).some(item => item.value === value))
+    throw new Error("This CLI does not offer the selected approval mode. Update the CLI or choose a supported mode.");
+  // Reassert the choice on every open. An empty reply cannot confirm the
+  // previous menu even if it happened to show the requested value.
+  const response = await rpc.request<Partial<AcpSession>>("session/set_config_option", {
+    sessionId: session.sessionId, configId: option.id, value,
+  });
+  const confirmed = updates.take(applyResponse({ sessionId: session.sessionId }, response));
+  if (!confirmed.configOptions?.some(item => item.id === option.id && item.currentValue === value))
+    throw new Error("The CLI did not confirm the selected approval mode. Check the CLI settings and retry.");
+  return { ...session, ...confirmed };
+}
 export async function initializeAcp(
   rpc: AgentRpc,
   clientActions = false,

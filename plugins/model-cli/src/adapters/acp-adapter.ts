@@ -28,6 +28,8 @@ export interface AcpDefinition extends AcpDialect {
   args: readonly string[];
   providerId: string;
   env?: NodeJS.ProcessEnv;
+  /** Only creating a permanent session would reveal the model catalog. */
+  manualCatalog?: boolean;
   inspectModels?(executable: string): Promise<ConnectionInspection["models"]>;
   resolveLaunch?(executable: string, signal?: AbortSignal): Promise<{
     args: readonly string[];
@@ -46,13 +48,13 @@ export class AcpAdapter implements ConnectionAdapter {
     ): AgentRpc => new AcpStdioRpc(executable, args, undefined, env),
   ) {
     const { toolFormat: _format, activity: _activity, sessionInOtherFolder: _folder,
-      extensions: _extensions, env: _env, resolveLaunch: _resolve, inspectModels: _inspect, ...descriptor } = definition;
+      extensions: _extensions, env: _env, resolveLaunch: _resolve, inspectModels: _inspect, manualCatalog, ...descriptor } = definition;
     this.descriptor = {
       ...descriptor,
       protocol: "acp",
       capabilities: {
         isolatedLogin: false,
-        modelDiscovery: true,
+        modelDiscovery: !manualCatalog,
         manualModels: true,
         resume: true,
         approvals: true,
@@ -97,6 +99,9 @@ export class AcpAdapter implements ConnectionAdapter {
       const handshake = await initializeAcp(rpc, false, this.definition.extensions?.clientMeta);
       const extensions = this.definition.extensions;
       if (extensions?.authenticate) await extensions.authenticate(rpc, handshake);
+      if (this.definition.manualCatalog) return { connected: true, account, models: connection.models.map(id => ({
+        id, name: id, reasoningEfforts: [], images: handshake.agentCapabilities?.promptCapabilities?.image === true,
+      })) };
       if (extensions?.catalog) return { connected: true, account, models: await extensions.catalog(rpc, handshake) };
       const session = configurations.take(await rpc.request<AcpSession>("session/new", {
         cwd,

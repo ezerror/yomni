@@ -36,7 +36,7 @@ export function sessionResume(record: HistoryRecord): HistoryResume | undefined 
     case "jcode": return { ...base, args: ["--resume", id] };
     case "hermes": return { ...base, args: ["--resume", id], env: { HERMES_HOME: record.database ? dirname(path) : root } };
     case "grok": return { ...base, args: ["--resume", id], env: { GROK_HOME: dirname(root) } };
-    case "droid": return { ...base, args: ["--resume", id] };
+    case "droid": return { ...base, args: ["--resume", id], env: { FACTORY_HOME_OVERRIDE: dirname(root) } };
     case "devin":
     case "openclaw": return { ...base, args: ["--resume", id] };
     case "cline": return { ...base, args: ["--id", id] };

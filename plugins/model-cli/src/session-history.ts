@@ -558,7 +558,7 @@ export async function scanSessionHistory(
     ["omp", [ompHome], ["sessions"]],
     ["prime-agent", [join(home, ".prime", "agent")], ["sessions"]],
     ["openclaw", [openclawHome, join(home, ".clawdbot")], ["agents"]],
-    ["droid", [join(home, ".factory")], ["sessions", "projects"]],
+    ["droid", [join(configured(env.FACTORY_HOME_OVERRIDE, ""), ".factory"), join(home, ".factory")], ["sessions", "projects"]],
     ["cursor", [join(home, ".cursor")], ["projects", "chats"]],
     ["kimi", [configured(env.KIMI_CODE_HOME, ".kimi-code")], ["sessions"]],
     ["muse", [configured(env.MUSE_HOME, ".local/share/muse")], ["sessions"]],
