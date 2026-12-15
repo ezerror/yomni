@@ -21,6 +21,8 @@ function dispatch(options: {
   complete?: boolean;
   resultFirst?: boolean;
   newSession?: boolean;
+  beforeInit?: Frame[];
+  afterSend?: Frame[];
   onWithdraw?: "started" | "cancelled";
   hook?: "dropped" | "echoed" | "tool" | "slash";
 } = {}) {
@@ -55,9 +57,13 @@ function dispatch(options: {
         const reply = (response: Frame) => emit({ type: "control_response", response: {
           request_id: frame.request_id, subtype: "success", response,
         } });
-        if (frame.request?.subtype === "initialize") reply({});
+        if (frame.request?.subtype === "initialize") {
+          options.beforeInit?.forEach(emit);
+          reply({});
+        }
         if (frame.type === "user") {
           user = frame;
+          options.afterSend?.forEach(emit);
           lifecycle("queued");
           if (options.started) lifecycle("started");
           if (options.foreignQueue) lifecycle("queued", "unrelated");
@@ -108,6 +114,36 @@ function dispatch(options: {
   };
   return { run, calls, saved: () => saved, restore, uuid: () => user.uuid };
 }
+
+const boot = { type: "system", session_id: "temporary-boot", subtype: "hook_started", hook_name: "SessionStart:resume" };
+
+it.each([
+  { newSession: true, frame: boot },
+  { newSession: false, frame: { ...boot, hook_name: "SessionStart:startup" } },
+  { newSession: true, frame: { ...boot, subtype: "init" } },
+  { newSession: false, frame: { ...boot, subtype: "init" } },
+  { newSession: false, frame: { type: "system", subtype: "init" } },
+])("does not send a prompt after conflicting startup evidence %#", async ({ newSession, frame }) => {
+  const f = dispatch({ newSession, beforeInit: [frame], complete: true });
+  await expect(f.run()).rejects.toThrow(/session/i);
+  expect(f.calls.some(call => call.type === "user")).toBe(false);
+  expect(f.saved()).toEqual(newSession ? undefined : prior);
+});
+
+it("tolerates a temporary resume hook id until the actual session initializes", async () => {
+  const f = dispatch({ complete: true, beforeInit: [boot, { ...boot, subtype: "hook_response" },
+    { ...boot, subtype: "status" }] });
+  await f.run();
+  expect(f.saved()).toMatchObject({ threadId: session, lastMessageId: "two" });
+  expect(f.saved()?.pending).toBeUndefined();
+});
+
+it("retains uncertainty if a different session announces itself after the send", async () => {
+  const f = dispatch({ complete: true, afterSend: [{ ...boot, subtype: "init" }] });
+  await expect(f.run()).rejects.toThrow(/session/i);
+  expect(f.calls.filter(call => call.type === "user")).toHaveLength(1);
+  expect(f.saved()?.pending).toBe(true);
+});
 
 it.each([true, false])("restores the prior binding after atomic queued withdrawal (first %s)", async first => {
   const f = dispatch({ modern: true, newSession: first, receipt: id => ({ still_queued: [], cancelled: [id] }),

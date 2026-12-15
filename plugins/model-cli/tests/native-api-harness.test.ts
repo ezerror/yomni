@@ -1,5 +1,5 @@
 import { createServer } from "node:http";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { expect, it, vi } from "vitest";
@@ -12,11 +12,9 @@ import { ConnectionStore } from "../src/connection-store";
 for (const adapter of ["claude", "codex"] as const) {
   const executable = process.env[`YOMNI_TEST_${adapter.toUpperCase()}_BINARY`];
   const scenarios = [
-    "send", "stop-edit", "stop-continue",
-    ...(adapter === "codex" ? [
-      "complete-edit", "prior-stop-edit", "prior-complete-edit",
-      "lost-stop-edit", "prior-lost-complete-edit",
-    ] as const : []),
+    "send", "stop-edit", "stop-continue", "complete-edit", "prior-stop-edit", "prior-complete-edit",
+    ...(adapter === "codex" ? ["lost-stop-edit", "prior-lost-complete-edit"] as const
+      : ["prior-missing-edit"] as const),
   ] as const;
   it.runIf(executable).each(scenarios)(
     `real ${adapter} with isolated credentials and local API (%s)`,
@@ -207,6 +205,17 @@ for (const adapter of ["claude", "codex"] as const) {
           expect(stop.signal.aborted).toBe(interruptedFirst);
           expect(inputs.at(-1)).toContain("OBSOLETE_TURN");
         }
+        if (scenario === "prior-missing-edit") {
+          const [id, session, binding, cwd] = saved.mock.calls.at(-1)!;
+          const editPoint = binding.claudeEdit!;
+          // Simulate an entry removed by native transcript compaction.
+          await store.saveBinding(id, session, {
+            ...binding,
+            claudeEdit: { ...editPoint, retained: {
+              ...editPoint.retained, claudeEntryId: "30dbc164-c03a-45b1-88b0-d78ac77d02eb",
+            } },
+          }, cwd);
+        }
         const next: ModelRequest = {
           sessionId,
           projectId: "private",
@@ -274,6 +283,58 @@ for (const adapter of ["claude", "codex"] as const) {
           expect(final?.threadId).toBeTruthy();
           expect(final?.threadId === initial).toBe(adapter === "codex" || !edit);
           expect(final?.pending).toBeUndefined();
+          if (scenario === "prior-missing-edit") {
+            expect(inputs.at(-1)).toContain("Read-only conversation history");
+            expect(inputs.at(-1)).not.toContain("Native API route confirmed.");
+            expect(final?.claudeEdit).toBeUndefined();
+          } else if (adapter === "claude" && edit && prior) {
+            // The host input contains no assistant message. Only a native
+            // branch can retain that reply without a synthesized handoff.
+            expect(inputs.at(-1)).toContain("Native API route confirmed.");
+            expect(inputs.at(-1)).not.toContain("Read-only conversation history");
+            const { home } = service.apiHome(adapter, executable!, "api", "test-endpoint", model, storage);
+            const files = await readdir(join(home, "projects"), { recursive: true });
+            const transcript = async (id: string) => {
+              const relative = files.find(path => path.endsWith(id + ".jsonl"));
+              expect(relative).toBeTruthy();
+              return readFile(join(home, "projects", relative!), "utf8");
+            };
+            const source = await transcript(initial!);
+            expect(source).toContain("KEPT_CONTEXT");
+            expect(source).toContain("OBSOLETE_TURN");
+            expect(source).not.toContain("Test the native API route");
+            const branch = await transcript(final!.threadId);
+            expect(branch).toContain("Test the native API route");
+            expect(branch).not.toContain("OBSOLETE_TURN");
+            let active = final!;
+            let history = next.messages;
+            if (scenario === "prior-complete-edit") {
+              history = [...before, {
+                ...original, id: "two", previousLinkIds: ["one"], content: "Second revision",
+              }];
+              for await (const _event of runtime.run({ ...next, messages: history, runId: "edit-again" as RunId })) {
+                /* Fork at the same immutable point, excluding both previous versions. */
+              }
+              active = saved.mock.calls.at(-1)![2];
+              expect([initial, final!.threadId]).not.toContain(active.threadId);
+              expect(inputs.at(-1)).toContain("Native API route confirmed.");
+              expect(inputs.at(-1)).toContain("Second revision");
+              expect(inputs.at(-1)).not.toMatch(/OBSOLETE_TURN|Test the native API route/);
+            }
+            for await (const _event of runtime.run({
+              ...next, runId: "after-edit" as RunId,
+              messages: [...history, { ...original, id: "follow", content: "Follow the branch" }],
+            })) { /* Drain the subsequent native resume. */ }
+            expect(saved.mock.calls.at(-1)?.[2].threadId).toBe(active.threadId);
+            expect(inputs).toHaveLength(scenario === "prior-complete-edit" ? 5 : 4);
+            expect(inputs.at(-1)).toContain("Follow the branch");
+            expect(inputs.at(-1)?.match(/KEPT_CONTEXT/g)).toHaveLength(1);
+            expect(inputs.at(-1)).not.toContain("OBSOLETE_TURN");
+            if (scenario === "prior-complete-edit") {
+              expect(inputs.at(-1)).toContain("Second revision");
+              expect(inputs.at(-1)).not.toContain("Test the native API route");
+            }
+          }
         }
         expect(
           events

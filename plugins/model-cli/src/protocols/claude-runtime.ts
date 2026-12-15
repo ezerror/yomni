@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { ClaudeChannel } from "./claude-channel";
 import { ClaudeDispatch } from "./claude-dispatch";
+import { claudeEditBase, claudeEntryId, claudeReplacement } from "./claude-edit";
+import { ClaudeStartup, MissingClaudeSession, missingSession } from "./claude-startup";
 import type {
   AgentEvent,
   AgentRuntime,
@@ -49,9 +51,6 @@ function apiEnvironment(
   };
 }
 
-const missingSession =
-  /no conversation found with session id|session (?:not found|does not exist)|could not find (?:the )?(?:conversation|session)/i;
-
 function interruptedResult(message: Record<string, unknown>) {
   return message.terminal_reason === "aborted_streaming" ||
     message.terminal_reason === "aborted_tools";
@@ -81,9 +80,10 @@ export class ClaudeRuntime implements AgentRuntime {
   ) {}
   async *run(request: ModelRequest): AsyncIterable<AgentEvent> {
     const stored = await this.ports.load(request.sessionId);
-    const input = harnessTurnInput(request, stored, this.ports.historyInputBudget);
+    const fork = stored && claudeReplacement(request, stored, this.ports.historyInputBudget);
+    const input = fork?.input ?? harnessTurnInput(request, stored, this.ports.historyInputBudget);
     try {
-      yield* this.runTurn(request, input, stored);
+      yield* this.runTurn(request, input, stored, fork);
     } catch (error) {
       if (!input.binding || input.binding.requireSameThread || !(error instanceof MissingClaudeSession))
         throw error;
@@ -100,6 +100,7 @@ export class ClaudeRuntime implements AgentRuntime {
     request: ModelRequest,
     input: ReturnType<typeof harnessTurnInput>,
     stored?: ThreadBinding,
+    fork?: ReturnType<typeof claudeReplacement>,
   ): AsyncIterable<AgentEvent> {
     const { binding } = input;
     let latest: ReturnType<typeof claudeUsage>;
@@ -112,7 +113,8 @@ export class ClaudeRuntime implements AgentRuntime {
     const text =
       ((await this.ports.apiRoute?.history?.text(input, request)) ??
         input.text) + references;
-    const threadId = binding?.threadId ?? randomUUID();
+    const threadId = !fork && binding ? binding.threadId : randomUUID();
+    const claudeEdit = claudeEditBase(request, input);
     const hostTools = this.ports.hostTools;
     const args = [
       "--include-partial-messages",
@@ -123,8 +125,9 @@ export class ClaudeRuntime implements AgentRuntime {
       ...(this.selection.cliReasoning
         ? ["--effort", this.selection.cliReasoning]
         : []),
-      binding ? `--resume=${threadId}` : `--session-id=${threadId}`,
+      !fork && binding ? `--resume=${threadId}` : `--session-id=${threadId}`,
     ];
+    if (fork) args.push("--fork-session", `--resume=${fork.threadId}`, `--resume-session-at=${fork.entryId}`);
     let env = this.ports.apiRoute
       ? apiEnvironment(this.ports.apiRoute, this.selection.reasoningEffort)
       : undefined;
@@ -146,22 +149,28 @@ export class ClaudeRuntime implements AgentRuntime {
       env = { ...(env ?? process.env), [hostToolTokenEnv]: hostTools.token };
     }
     const dispatch = new ClaudeDispatch(threadId, randomUUID());
+    const startup = new ClaudeStartup(threadId, !!binding, fork?.entryId);
     const channel = new ClaudeChannel(
       this.executable,
       args,
       request.workspacePath,
       this.spawn,
       env,
-      message => dispatch.observe(message),
+      message => {
+        startup.observe(message);
+        dispatch.observe(message);
+      },
     );
     const gatewayCalls = new Set<string>();
     const isGatewayTool = (name?: string) =>
       !!hostTools && !!name?.startsWith(claudeHostToolPrefix);
     const streamed = { text: "", thinking: "" };
     let beganWork = false;
+    let entryId: string | undefined;
     const checkpoint = {
       threadId,
       ...input.checkpoint,
+      ...(claudeEdit ? { claudeEdit } : {}),
       ...(binding?.requireSameThread ? { requireSameThread: true as const } : {}),
     };
     const pending = { ...checkpoint, pending: true };
@@ -182,6 +191,7 @@ export class ClaudeRuntime implements AgentRuntime {
       request.signal.throwIfAborted();
       try {
         await channel.initialize();
+        if (startup.error) throw startup.error;
       } catch (error) {
         if (
           binding &&
@@ -193,8 +203,10 @@ export class ClaudeRuntime implements AgentRuntime {
       }
       request.signal.throwIfAborted();
       await this.ports.save(request.sessionId, pending);
-      if (request.signal.aborted)
+      if (request.signal.aborted || startup.error)
         await cancelUnsent(this.ports, request, pending, stored);
+      if (startup.error) throw startup.error;
+      startup.sent = true;
       sent = true;
       channel.send({
         type: "user",
@@ -220,6 +232,7 @@ export class ClaudeRuntime implements AgentRuntime {
       });
       while (true) {
         const message = await channel.events.take(request.signal);
+        if (startup.error) throw startup.error;
         if (message.type === "system" && message.subtype === "session_title_changed" &&
             !message.parent_tool_use_id && message.session_id === threadId &&
             typeof message.title === "string" && message.title.trim()) {
@@ -283,6 +296,8 @@ export class ClaudeRuntime implements AgentRuntime {
           }
         }
         if (message.type === "assistant") {
+          if (!message.parent_tool_use_id)
+            entryId = message.session_id === threadId ? claudeEntryId(message.uuid) : undefined;
           latest = claudeUsage(message.message?.usage);
           latestModel = message.message?.model;
           const snapshot = { text: "", thinking: "" };
@@ -321,12 +336,12 @@ export class ClaudeRuntime implements AgentRuntime {
               "Claude CLI did not complete the turn successfully",
             );
           }
-          if (binding && message.session_id !== undefined && message.session_id !== threadId)
+          if (binding && (fork || message.session_id !== undefined) && message.session_id !== threadId)
             throw new Error("Claude returned a different session while resuming.");
           await this.ports.save(request.sessionId, {
+            ...checkpoint,
             threadId: message.session_id ?? threadId,
-            ...input.checkpoint,
-            ...(binding?.requireSameThread ? { requireSameThread: true } : {}),
+            ...(entryId && message.session_id === threadId ? { claudeEntryId: entryId } : {}),
           });
           const usage = claudeUsage(message.usage);
           // The result is cumulative. Use only the latest assistant request for occupancy.
@@ -345,9 +360,9 @@ export class ClaudeRuntime implements AgentRuntime {
       request.signal.removeEventListener("abort", abort);
       try {
         const outcome = await stop;
-        if (outcome === "withdrawn" && dispatch.canRestore)
+        if (!startup.error && outcome === "withdrawn" && dispatch.canRestore)
           await this.ports.restoreUnsent?.(request.sessionId, pending, stored);
-        if (outcome === "accepted") {
+        if (!startup.error && outcome === "accepted") {
           const result = await confirmedStop(channel, dispatch).catch(() => undefined);
           if (result && dispatch.droppedBeforeExecution(result, input.current))
             await this.ports.restoreUnsent?.(request.sessionId, pending, stored);
@@ -360,5 +375,3 @@ export class ClaudeRuntime implements AgentRuntime {
     }
   }
 }
-
-class MissingClaudeSession extends Error {}

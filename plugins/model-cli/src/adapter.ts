@@ -26,6 +26,15 @@ export interface ThreadBinding {
   };
   /** Written before thread/revert. A retry must verify the retained tail, never revert again. */
   codexRewind?: { beforeTurnId: string };
+  /** Root assistant transcript UUID, distinct from the API message and result IDs. */
+  claudeEntryId?: string;
+  /** Keep one immutable fork point even when the replacement is edited again. */
+  claudeEdit?: {
+    prefixHash: string;
+    retained: {
+      threadId: string; claudeEntryId: string; lastMessageId: string; historyHash: string; runId?: string;
+    };
+  };
   adapterState?: unknown;
   threadId: string;
   lastMessageId: string;

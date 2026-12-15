@@ -24,6 +24,11 @@ const root = canonical(await realpath(source));
 const local = canonical(fileURLToPath(new URL("../src/transport/acp/", import.meta.url)));
 const reference = [
   {
+    test: "src/main/claude/structured/startup/claude-structured-init-proof.test.ts",
+    imports: ["./claude-structured-init-proof"],
+    target: canonical(fileURLToPath(new URL("../src/protocols/claude-startup.ts", import.meta.url))),
+  },
+  {
     test: "src/main/acp/transport/acp-json-rpc-peer.test.ts",
     imports: ["./acp-json-rpc-peer", "./acp-errors"],
   },
@@ -33,9 +38,9 @@ const reference = [
   },
 ];
 const redirect = new Map();
-for (const { test, imports } of reference) {
+for (const { test, imports, target } of reference) {
   for (const id of imports) {
-    redirect.set(root + "/" + test + "::" + id, local + id.split("/").at(-1) + ".ts");
+    redirect.set(root + "/" + test + "::" + id, target ?? local + id.split("/").at(-1) + ".ts");
   }
 }
 
