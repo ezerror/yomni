@@ -28,6 +28,7 @@ import type { ConversationFindMatch } from "./conversation-find-documents";
 import { ConversationDisclosureContext } from "./conversation-disclosure";
 import { ConversationTerminalOutputContext } from "./terminal-find-output";
 import { usePendingToolCalls } from "./ToolApprovalScope";
+import { nativeWebAction } from "./native-web";
 import { toolGroupSummary } from "./tool-group-counts";
 export function ToolTimeline({
   sessionId,
@@ -37,6 +38,7 @@ export function ToolTimeline({
   currentActivity = false,
   definitions,
   initiallyExpanded = false,
+  reasoning,
   renderResult,
   autoFollow = true,
   groupOpen,
@@ -50,6 +52,7 @@ export function ToolTimeline({
   currentActivity?: boolean;
   definitions?: readonly ToolDefinition[];
   initiallyExpanded?: boolean;
+  reasoning?: ReactNode;
   renderResult?: (call: ToolCall, fallback: React.ReactNode) => React.ReactNode;
   autoFollow?: boolean;
   groupOpen?: boolean | undefined;
@@ -92,7 +95,7 @@ export function ToolTimeline({
   }, [pendingId, running, autoFollow, calls]);
   if (!calls.length) return null;
   const zh = i18n.language.startsWith("zh");
-  const entries = calls.map((call) => {
+  const allEntries = calls.map((call) => {
     const definition = (definitions ?? tools).find(
       (tool) => tool.id === call.name.replace(/-/g, "_"),
     );
@@ -116,6 +119,15 @@ export function ToolTimeline({
       pinned: awaitingInput || awaitingApproval || target || chosenOpen === true,
     } as const;
   });
+  // Old native records sometimes retained neither a target nor any output.
+  // Preserve explicit reveals, pending actions, failures and custom renderer data.
+  const missing = new Set(!renderResult ? allEntries.filter(entry =>
+    !entry.definition && !entry.pinned && !entry.open && entry.state === "done" &&
+    !entry.message?.content.trim() && !entry.message?.toolOutputLength && nativeWebAction(entry.call)?.empty,
+  ) : []);
+  const entries = missing.size ? allEntries.filter(entry =>
+    !missing.has(entry) || (entry === allEntries[0] && missing.size === allEntries.length),
+  ) : allEntries;
   const awaitingDecision = entries.some((entry) => entry.awaitingInput || entry.awaitingApproval);
   const active = entries.findLast((entry) => entry.state === "running");
   const activityRunning = !awaitingDecision && (!!active || (running && currentActivity));
@@ -178,7 +190,7 @@ export function ToolTimeline({
               key={call.id}
               toolCallId={call.id}
               estimate={44}
-              initialVisible={index >= calls.length - 4}
+              initialVisible={entries.length <= 12 || index >= entries.length - 4}
               pinned={!message || open || pinned}
             >
               <ToolExecutionSource label={source}>
@@ -222,7 +234,7 @@ export function ToolTimeline({
             key={call.id}
             toolCallId={call.id}
             estimate={21}
-            initialVisible={index >= calls.length - 4}
+            initialVisible={entries.length <= 12 || index >= entries.length - 4}
             pinned={!message || open || pinned}
           >
             {contributedTerminal ? (
@@ -253,7 +265,7 @@ export function ToolTimeline({
   const GroupIcon = entries.every(({ cli, definition }) =>
     cli?.icon === "terminal" || definition?.presentation?.kind === "terminal")
     ? SquareTerminal
-    : entries.every(({ definition }) => definition?.presentation?.kind === "web" || definition?.presentation?.kind === "browser") ? Globe : undefined;
+    : entries.every(({ definition, call }) => definition?.presentation?.kind === "web" || definition?.presentation?.kind === "browser" || nativeWebAction(call)) ? Globe : undefined;
   return (
     <AgentToolGroup
       icon={GroupIcon && <GroupIcon size={14} className="yomni-agent-tool-group-icon" aria-hidden="true" />}
@@ -264,6 +276,7 @@ export function ToolTimeline({
       onOpenChange={changeGroupOpen}
     >
       {content}
+      {reasoning}
     </AgentToolGroup>
   );
 }

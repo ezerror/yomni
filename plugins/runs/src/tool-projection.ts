@@ -70,6 +70,12 @@ export class CliToolProjection {
       });
       return;
     }
+    // A web action can start without a target. Preserve the initial query when
+    // the completion only adds a URL or a list of queries.
+    const webUpdate = call?.name === "cli.webSearch" && event.executionOrigin === "codex-native"
+      && event.input && typeof event.input === "object"
+      ? { ...(typeof call.input === "object" ? call.input : {}), ...event.input }
+      : undefined;
     const changes = event.name === "fileChange" ? patchChanges(event.input) : undefined;
     if (!call) {
       call = {
@@ -91,6 +97,7 @@ export class CliToolProjection {
     } else {
       const inputChanged = event.input !== undefined &&
       (Object.keys(call.input ?? {}).length === 0 ||
+        (webUpdate && JSON.stringify(webUpdate) !== JSON.stringify(call.input)) ||
         (call.name === "cli.fileChange" &&
           Array.isArray(changes) &&
           changes.length > 0 &&
@@ -99,7 +106,7 @@ export class CliToolProjection {
       if (inputChanged || cliActivity !== call.cliActivity) {
         call = {
           ...call,
-          input: inputChanged ? event.input : call.input,
+          input: inputChanged ? webUpdate ?? event.input : call.input,
           ...(cliActivity ? { cliActivity } : {}),
         };
         this.pending.set(event.id, call);

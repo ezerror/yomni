@@ -18,6 +18,7 @@ import { ToolExecutionData } from "./tool-execution.js";
 import { PierreFileIcon as FileTypeIcon } from "./pierre-file-icon.js";
 import { CapsuleButton } from "./capsule-toolbar.js";
 import { AgentConsoleResult } from "./agent-console-result.js";
+export { AgentWebPage, webPageHost } from "./agent-web-page.js";
 export { AgentConsoleResult } from "./agent-console-result.js";
 
 export type AgentToolNode = { type: string; [key: string]: unknown };

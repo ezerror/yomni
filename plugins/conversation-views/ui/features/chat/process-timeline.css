@@ -386,3 +386,15 @@
 .cli-command-exit {
   font: inherit;
 }
+
+.native-web-queries {
+  margin: 6px 0;
+  padding-inline-start: 18px;
+  display: grid;
+  gap: 4px;
+  font: 13px/1.65 var(--yomni-font);
+  overflow-wrap: anywhere;
+}
+.native-web-queries li::marker, .native-web-note { color: var(--yomni-muted); }
+.native-web-note { display: block; font: 12px/1.6 var(--yomni-font); }
+.yomni-agent-reasoning-content > .markdown + .markdown { margin-top: 12px; }

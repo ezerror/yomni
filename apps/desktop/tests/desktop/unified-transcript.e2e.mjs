@@ -37,6 +37,11 @@ await writeFile(
   'if (process.argv.includes("--version")) { console.log("codex-cli 1.0.0"); process.exit(0); }\n' +
     fixture
       .replace("function complete() {", "async function complete() {")
+      .replace('  notify("item/agentMessage/delta", { delta: "native answer" });', [
+        '  notify("item/started", { item: { id: "web", type: "webSearch", action: { type: "search" } } });',
+        '  notify("item/completed", { item: { id: "web", type: "webSearch", query: "Codex recorded search" } });',
+        '  notify("item/agentMessage/delta", { delta: "native answer" });',
+      ].join("\n"))
       .replace(
         '  notify("item/completed", {',
         '  await new Promise(resolve => setTimeout(resolve, 4500));\n  notify("item/completed", {',
@@ -247,7 +252,7 @@ try {
     const thought = transcript
       .locator(".yomni-agent-reasoning > button")
       .first();
-    await expect(thought).toContainText("24 tokens");
+    await expect(thought).not.toContainText(/tokens|秒|second/i);
     if ((await thought.getAttribute("aria-expanded")) !== "true")
       await thought.click();
     await expect(
@@ -393,6 +398,10 @@ try {
     "aria-expanded",
     "true",
   );
+  const completedGroup = newest.locator(".yomni-agent-tool-group-toggle").last();
+  if ((await completedGroup.getAttribute("aria-expanded")) !== "true") await completedGroup.click();
+  await expect(newest.locator(".yomni-tool-execution-summary").filter({ hasText: "Codex recorded search" })).toBeVisible();
+  await capture("codex-native-web.png");
   await composer.fill("Check the default completion behavior in a new turn.");
   await composer.press("Enter");
   await expect(
@@ -763,7 +772,10 @@ try {
         results: sources,
       },
     ],
-    ...reads.map(({ id }, i) => [id, sources[i]]),
+    ...reads.map(({ id }, i) => [id, {
+      ...sources[i], truncated: false,
+      text: sources[i].snippet + "\n\n" + "You can read the project, check its permissions and inspect the tools in this workspace. ".repeat(7),
+    }]),
     [browserId, { title: sources[0].title, url: sources[0].url }],
   ])
     await append(session, {
@@ -772,6 +784,26 @@ try {
       content: JSON.stringify(result),
       outcome: "completed",
     });
+  // Alternating summaries must not split consecutive search actions.
+  const webActions = [
+    { type: "search", queries: ["Workspace permissions", "Workspace design"] },
+    { type: "openPage", url: sources[0].url },
+    { type: "findInPage", pattern: "permissions", url: sources[1].url },
+    { query: "Workspace examples" },
+    {}, {},
+  ];
+  for (const [index, input] of webActions.entries()) {
+    const id = randomUUID();
+    await append(session, {
+      role: "assistant", content: "", thinking: "Review step " + (index + 1),
+      reasoning: { tokens: 51, durationMs: 450, estimated: false },
+      toolCalls: [{ id, name: "cli.webSearch", input, executionOrigin: "codex-native" }],
+    });
+    await append(session, {
+      role: "tool", toolCallId: id, outcome: "completed",
+      content: index === 3 ? JSON.stringify({ results: sources.slice(0, 2) }) : "",
+    });
+  }
   await append(session, {
     role: "assistant",
     content: "Sources reviewed.",
@@ -792,7 +824,7 @@ try {
     await expect(buttons.first()).toBeVisible();
     const summaries = selector === ".yomni-tool-execution-summary";
     if (summaries) {
-      await expect(buttons).toHaveCount(6);
+      await expect(buttons).toHaveCount(10);
       await buttons.nth(2).evaluate((node) => node.scrollIntoView({ block: "center" }));
       await page.waitForTimeout(350);
       await buttons.nth(1).hover();
@@ -802,7 +834,7 @@ try {
       await buttons.nth(1).hover();
       await capture("trace-hover-dark.png");
     }
-    for (const button of summaries ? [buttons.last(), buttons.first()] : (await buttons.all()).reverse()) {
+    for (const button of summaries ? [buttons.nth(5), buttons.first()] : (await buttons.all()).reverse()) {
       if ((await button.getAttribute("aria-expanded")) !== "true")
         await button.click();
     }
@@ -823,6 +855,47 @@ try {
   await reader.evaluate((node) => node.scrollIntoView({ block: "center" }));
   await capture("research.png");
   console.log("Search source switching and browser history passed");
+  const summaries = current.locator(".yomni-tool-execution-summary");
+  await summaries.first().click();
+  await summaries.nth(5).click();
+  await summaries.nth(1).click();
+  const article = current.locator(".yomni-web-page").first();
+  await expect(article).toContainText("Workspace guide");
+  await expect(article.locator(".yomni-agent-document-body")).toContainText("Saved excerpt from guide");
+  await article.evaluate(node => node.scrollIntoView({ block: "center" }));
+  await capture("web-article.png");
+  await article.getByRole("button", { name: /^展开$|^Expand$/ }).click();
+  await expect(article).toHaveClass(/expanded/);
+  await summaries.nth(1).click();
+  const nativeSearch = summaries.nth(6);
+  await expect(nativeSearch).toContainText("Workspace permissions");
+  await nativeSearch.click();
+  await expect(current.locator(".native-web-queries li")).toHaveCount(2);
+  await expect(current.locator(".native-web-note")).toBeVisible();
+  await nativeSearch.evaluate(node => node.scrollIntoView({ block: "center" }));
+  await capture("native-search.png");
+  await nativeSearch.click();
+  await expect(summaries.nth(8)).toContainText("permissions");
+  await summaries.nth(9).click();
+  await expect(current.locator(".yomni-agent-web-results:visible").last()).toContainText("Saved excerpt from guide");
+  await summaries.nth(9).click();
+  const thought = current.locator(".yomni-agent-reasoning > button");
+  await expect(thought).toHaveCount(1);
+  await expect(thought).not.toContainText(/token|秒|second/i);
+  await thought.press("Enter");
+  await expect(current.getByText("Review step 6", { exact: true })).toBeVisible();
+  await thought.press("Enter");
+  await expect(thought).toHaveAttribute("aria-expanded", "false");
+  await current.locator(".yomni-agent-tool-group-toggle").click();
+  await page.getByRole("button", { name: /Find in conversation|在对话中查找/ }).first().click();
+  const searchBar = page.locator(".conversation-find-bar input:visible");
+  await searchBar.fill("Review step 5");
+  await expect(current.getByText("Review step 5", { exact: true })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => CSS.highlights.get("yomni-history-search-match")?.size ?? 0)).toBeGreaterThan(0);
+  await capture("find-summary.png");
+  await searchBar.press("Escape");
+  console.log("Grouped reasoning, native queries, recorded results and web article passed");
+
   assert.deepEqual(
     rendererErrors,
     [],

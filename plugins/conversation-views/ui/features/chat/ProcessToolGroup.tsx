@@ -37,6 +37,8 @@ type ProcessToolGroupProps = {
   currentActivity?: boolean | undefined;
   zh: boolean;
   definitions?: readonly ToolDefinition[] | undefined;
+  reasoning?: React.ReactNode;
+  revealThought?: ConversationFindMatch | undefined;
   revealTool?: Pick<ConversationFindMatch, "toolCallId" | "fileIndex" | "diffPage"> | undefined;
 };
 
@@ -67,13 +69,15 @@ function ProcessToolSubgroup({
   currentActivity,
   definitions,
   revealTool,
+  reasoning,
+  revealThought,
 }: ProcessToolGroupProps) {
   const label = useLabel();
   const choices = useContext(ConversationDisclosureContext);
   const [open, setOpen] = useState(() => choices?.get("group", item.id));
   useEffect(() => {
-    if (revealTool) setOpen(true);
-  }, [revealTool]);
+    if (revealTool || revealThought) setOpen(true);
+  }, [revealTool, revealThought]);
   const changeOpen = (value: boolean) => {
     choices?.set("group", item.id, value);
     setOpen(value);
@@ -103,6 +107,7 @@ function ProcessToolSubgroup({
   return (
     <ToolTimeline
       sessionId={sessionId}
+      reasoning={reasoning}
       calls={item.calls}
       results={results}
       running={running}

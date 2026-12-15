@@ -28,6 +28,8 @@ import type { ConversationFindMatch } from "./conversation-find-documents";
 import { ToolSetupAction } from "./ToolSetupAction";
 import { toolSetupSettingsTarget } from "./tool-setup";
 import { conversationApi } from "../../app/conversation-api";
+import { nativeWebAction } from "./native-web";
+import { NativeWebResult } from "./NativeWebResult";
 import { CliCommandActivity } from "./CliCommandActivity";
 export type ToolState = "running" | "done" | "failed" | "interrupted";
 
@@ -72,6 +74,8 @@ export function ToolCard({
     [sessionId, messageId],
   );
   const hasPagedOutput = message?.toolOutputLength !== undefined && Boolean(sessionId);
+  const web = !definition && !renderResult && state === "done" && !hasPagedOutput && nativeWebAction(call);
+  if (web) return <NativeWebResult call={call} action={web} output={parsedResult(message)} open={open} onToggle={onToggle} zh={zh} />;
   const presentation = definition?.presentation;
   const nativeCommand = nativeCommandDetails(call, message);
   const nativeFiles = codexFileChanges(call);

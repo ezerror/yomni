@@ -1,7 +1,8 @@
 import React from "react";
 import {
   AgentDocumentResult,
-  AgentResultLink,
+  AgentWebPage,
+  webPageHost,
   AgentWebResults,
   ToolExecution,
   parseToolOutput,
@@ -42,7 +43,7 @@ export default function WebResult({
       kind={call.name === "web_search" ? "search" : "web"}
       name={call.name}
       title={title}
-      target={value?.query ?? value?.url?.replace(/^https?:\/\/([^/]+)\/?$/i, "$1")}
+      target={value?.query ?? (webPageHost(value?.url) || value?.title)}
       metric={
         value?.kind === "search"
           ? `${value.results?.length ?? 0} ${t("条结果", "results")}${value.engine ? " · " + value.engine : ""}`
@@ -73,17 +74,12 @@ export default function WebResult({
             <AgentWebResults items={value.results ?? []} />
           )}
           {value.kind === "document" && (
-            <>
-              <AgentResultLink href={value.url}>
-                {value.title || value.url}
-              </AgentResultLink>
-              <AgentDocumentResult
-                label={t("内容预览", "Content preview")}
-                meta={`${value.characterLabel} · ${value.truncated || value.partial ? t("内容已截断", "Truncated") : t("完整内容", "Complete")}`}
-                value={value.text ?? ""}
-                preview={value.text?.replace(/\s+/g, " ").trim().slice(0, 1200)}
-              />
-            </>
+            <AgentWebPage
+              url={value.url}
+              title={value.title}
+              text={value.text}
+              truncated={value.truncated || value.partial}
+            />
           )}
           {value.preview && (
             <AgentDocumentResult

@@ -31,7 +31,6 @@ import {
 } from "@yomni/ui/icons";
 import { useTranslation } from "react-i18next";
 import type { ChatMessage, SessionId } from "@yomni/contracts";
-import { formatTokens } from "./RunStatistics";
 import { AttachmentThumbnail, CodeReviewAnnotations, usePluginUi } from "@yomni/ui-runtime";
 import { AttachmentImagePreview } from "@yomni/ui-runtime";
 import { SubagentReport } from "./SubagentReport";
@@ -128,7 +127,7 @@ export const MessageView = memo(function MessageView({
   reasoningId,
   reasoningOpen,
   reasoningMatch,
-  summaryMetrics,
+  reasoningParts,
   onQuote,
   bookmarks,
   deletion,
@@ -145,7 +144,7 @@ export const MessageView = memo(function MessageView({
   readonly reasoningId?: string | undefined;
   readonly reasoningOpen?: boolean | undefined;
   readonly reasoningMatch?: ConversationFindMatch | undefined;
-  readonly summaryMetrics?: ChatMessage["metrics"];
+  readonly reasoningParts?: readonly ChatMessage[] | undefined;
   readonly bookmarks?: MessageBookmarks | undefined;
   readonly deletion?: MessageDeletionContext | undefined;
   readonly onQuote?:
@@ -160,12 +159,7 @@ export const MessageView = memo(function MessageView({
   const disclosures = useContext(ConversationDisclosureContext);
   const displayContent = displayMessageContent(message);
   const thinkingActive = live && !message.content;
-  const thinkingDuration = message.reasoning?.durationMs ??
-    (message.activityOrder === undefined ? message.metrics?.thinkingDurationMs : undefined);
-  const reasoningTitle = thinkingActive ? label("思考中", "Thinking")
-    : thinkingDuration === undefined || thinkingDuration <= 0 ? label("思考完毕", "Thought")
-    : thinkingDuration < 1000 ? label("思考用时不到 1 秒", "Thought for less than 1s")
-    : label(`思考用时 ${Math.floor(thinkingDuration / 1000)} 秒`, `Thought for ${Math.floor(thinkingDuration / 1000)}s`);
+  const reasoningTitle = thinkingActive ? label("思考中", "Thinking") : label("思考摘要", "Reasoning");
   const [copied, setCopied] = useState<"content" | "link">();
   const link = useContext(MessageLinkContext)?.(message.id);
   const { collapse, tools: showTools } = useInputPreferences();
@@ -279,25 +273,18 @@ export const MessageView = memo(function MessageView({
           preview={thinkingActive ? liveReasoningPreview(message.thinking) : undefined}
           title={reasoningTitle}
           running={thinkingActive}
-          {...(summaryMetrics
-            ? {
-                tokens: i18n.language.startsWith("zh")
-                  ? `整轮 ${summaryMetrics.thinkingTokensEstimated ? "≈" : ""}${formatTokens(summaryMetrics.thinkingTokens)} tokens`
-                  : `${summaryMetrics.thinkingTokensEstimated ? "≈" : ""}${formatTokens(summaryMetrics.thinkingTokens)} tokens this turn`,
-              }
-            : (message.reasoning || message.metrics)
-              ? {
-                  tokens: `${(message.reasoning?.estimated ?? message.metrics?.thinkingTokensEstimated) ? "≈" : ""}${formatTokens(message.reasoning?.tokens ?? message.metrics?.thinkingTokens ?? 0)} tokens`,
-                }
-              : {})}
-          content={
+          content={reasoningParts ? reasoningParts.map(part => (
+            <div className="markdown" dir="auto" key={part.id} data-reasoning-message={part.id}>
+              <MessageMarkdown content={part.thinking ?? ""} live={false} />
+            </div>
+          )) : (
             <div className="markdown" dir="auto">
               <MessageMarkdown
                 content={message.thinking}
                 live={thinkingActive}
               />
             </div>
-          }
+          )}
         />
       )}
       {displayContent && (

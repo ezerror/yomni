@@ -43,7 +43,7 @@ export function fetchView(
       kind: "document",
       ...result,
       text: result.text.slice(0, 16000),
-      partial: !!parsed.partial,
+      partial: !!parsed.partial || result.text.length > 16000,
       characterLabel,
     },
     children: [],

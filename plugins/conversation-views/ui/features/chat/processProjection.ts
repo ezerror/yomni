@@ -224,3 +224,42 @@ export function toolGroupLabel(
   );
   return [...labels].join(zh ? "、" : ", ");
 }
+
+/** Group only the rendered activity. Search and the model retain the original
+ * messages. A live preview, commentary or native progress item is a boundary. */
+export function compactActivity(items: readonly ProcessItem[], activeId?: string) {
+  const visible: ProcessItem[] = [];
+  let group: Extract<ProcessItem, { kind: "tools" }> | undefined;
+  const pending: Extract<ProcessItem, { kind: "message" }>[] = [];
+  const flush = () => {
+    if (group) {
+      group.thoughts.push(...pending.map(item => item.message));
+    } else {
+      visible.push(...pending);
+    }
+    pending.length = 0;
+  };
+  for (const item of items) {
+    if (item.kind === "message" && item.message.thinking && item.message.id !== activeId) {
+      if (item.message.thinking.trim()) pending.push(item);
+      continue;
+    }
+    if (item.kind === "message" || item.calls.some(call => call.cliActivity)) {
+      flush();
+      group = undefined;
+      visible.push(item);
+      continue;
+    }
+    const thoughts = [...pending.map(entry => entry.message), ...item.thoughts];
+    pending.length = 0;
+    if (group) {
+      group.calls.push(...item.calls);
+      group.thoughts.push(...thoughts);
+    } else {
+      group = { ...item, calls: [...item.calls], thoughts };
+      visible.push(group);
+    }
+  }
+  flush();
+  return visible;
+}

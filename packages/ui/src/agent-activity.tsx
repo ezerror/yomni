@@ -182,13 +182,13 @@ export function AgentReasoning({
   return (
     <section className="yomni-agent-reasoning" data-variant={style}>
       <button type="button" aria-expanded={open} aria-controls={id} onClick={toggle}>
-        <Brain size={16} />
+        <Brain size={14} aria-hidden="true" />
         <span>{title}</span>
         {running && !open && preview && (
           <span className="yomni-agent-reasoning-preview" dir="auto">{preview}</span>
         )}
         {(duration || tokens) && <small>{duration && <><Clock3 size={12} />{duration}</>}{duration && tokens && " · "}{tokens}</small>}
-        <ChevronDown size={14} className={open ? "" : "yomni-agent-collapsed"} />
+        <ChevronRight size={12} className="yomni-agent-tool-group-chevron" aria-hidden="true" />
       </button>
       <AgentDisclosure open={open} id={id} unmountOnClose>
         <div className="yomni-agent-reasoning-content">{content}</div>

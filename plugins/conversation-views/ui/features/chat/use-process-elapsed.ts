@@ -19,8 +19,7 @@ export function useProcessElapsed({
     return () => window.clearInterval(timer);
   }, [running]);
   const elapsed = clock.current.read(durationMs ?? 0, running, performance.now());
-  if (!running && durationMs === undefined) return undefined;
-  if (!running && elapsed < 1000) return zh ? "用时不到 1 秒" : "Worked for less than 1s";
+  if ((!running && durationMs === undefined) || elapsed < 1000) return undefined;
   const seconds = Math.floor(elapsed / 1000);
   return zh
     ? seconds < 60

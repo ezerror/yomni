@@ -807,3 +807,16 @@ describe("Codex external runtime", () => {
     expect(rpc.closed).toBe(true);
   });
 });
+
+it("keeps Codex web targets without inventing search results", () => {
+  const web = { id: "news", type: "webSearch", query: "news" };
+  expect(codexTool("item/completed", { item: web })).toMatchObject({
+    input: { query: "news" }, output: "",
+  });
+  const action = { type: "search", queries: ["news", "forecast"] };
+  expect(codexTool("item/completed", { item: { ...web, action } })?.input)
+    .toEqual({ ...action, query: "news" });
+  const open = { type: "findInPage", url: "https://example.org", pattern: "weather" };
+  expect(codexTool("item/completed", { item: { ...web, action: open } })?.input)
+    .toMatchObject(open);
+});

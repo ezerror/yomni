@@ -66,6 +66,11 @@ export function codexTool(
             : "completed",
       output: method === "item/started" ? "" : "Codex image generation result",
     };
+  // App Server may send only the top-level query, or several queries on the action.
+  const webInput = item.type === "webSearch" ? {
+    ...(item.action ?? {}),
+    ...(typeof item.query === "string" && item.query.trim() ? { query: typeof item.action?.query === "string" && item.action.query.trim() || item.query.trim() } : {}),
+  } : undefined;
   const commandAction =
     item.type === "commandExecution" && item.commandActions?.length === 1
       ? item.commandActions[0]?.command
@@ -76,6 +81,7 @@ export function codexTool(
       : undefined;
   const output = String(
     item.aggregatedOutput ??
+      (webInput && Array.isArray(item.results) ? JSON.stringify({ results: item.results }) : undefined) ??
       (item.type === "imageView" && typeof item.path === "string" ? item.path : undefined) ??
       item.result?.content
         ?.map((entry: { text?: string }) => entry.text ?? JSON.stringify(entry))
@@ -112,6 +118,7 @@ export function codexTool(
         }
       : (item.arguments ??
         (item.changes ? { changes: item.changes } : undefined) ??
+        webInput ??
         item.action ??
         (item.type === "imageView" && typeof item.path === "string" ? { path: item.path } : undefined) ??
         (item.prompt ? { prompt: item.prompt } : undefined) ??

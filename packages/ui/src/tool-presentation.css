@@ -338,3 +338,53 @@
  .yomni-step-preview > p {animation:yomni-step-in .18s ease-out}
  @keyframes yomni-step-in {from{opacity:0;transform:translateY(3px)}}
 }
+
+.yomni-tool-execution .yomni-source-reader.yomni-web-page.yomni-agent-document {
+  padding: 0;
+  border: 1px solid var(--yomni-line);
+  border-radius: 13px;
+  background: linear-gradient(150deg, color-mix(in srgb, var(--yomni-accent) 5%, transparent), transparent 70%);
+}
+.yomni-tool-execution .yomni-source-reader.yomni-web-page.yomni-agent-document > header {
+  padding: 5px 10px 5px 15px;
+  border-bottom: 1px solid var(--yomni-line);
+  flex-wrap: nowrap;
+  gap: 6px;
+  font: 12px/1.6 var(--yomni-font);
+}
+.yomni-web-page > header > span:first-of-type {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.yomni-tool-execution .yomni-source-reader.yomni-web-page .yomni-agent-document-body {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  font: 13px/1.75 var(--yomni-font);
+  max-height: none;
+  white-space: pre-wrap;
+  border-radius: 0;
+}
+.yomni-web-page strong + .yomni-agent-document-body { margin-top: 6px; }
+.yomni-tool-execution .yomni-source-reader.yomni-web-page.expandable:not(.expanded) .yomni-agent-document-body {
+  white-space: pre-wrap;
+  max-height: 10.5em;
+  mask-image: linear-gradient(currentColor 72%, transparent);
+}
+.yomni-tool-execution .yomni-source-reader.yomni-web-page.expanded .yomni-agent-document-body {
+  max-height: min(42vh, 360px);
+  overflow-y: auto;
+  mask-image: none;
+}
+.yomni-web-page > div > button {
+  display: block;
+  border: none;
+  background: transparent;
+  color: var(--yomni-muted);
+  padding: 4px 0 0;
+  font: 12px/1.6 var(--yomni-font);
+  cursor: pointer;
+}
+.yomni-web-page > div > button:is(:hover, :focus-visible) { color: var(--yomni-ink); }

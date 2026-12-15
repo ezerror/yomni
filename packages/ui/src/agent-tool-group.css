@@ -168,3 +168,26 @@
     opacity: .65;
   }
 }
+
+.yomni-agent-reasoning[data-variant="standard"] > button {
+  width: fit-content;
+  max-width: 100%;
+  min-height: calc(var(--yomni-ui-size, 14px) * 1.5);
+  padding: 0;
+  gap: 6px;
+  font-size: var(--yomni-ui-size, 14px);
+  font-weight: inherit;
+  line-height: 1.5;
+  transition: color var(--yomni-ui-fast) var(--yomni-ui-ease);
+}
+.yomni-agent-reasoning[data-variant="standard"] > button:is(:hover, :focus-visible) {
+  background: transparent;
+  color: var(--yomni-ink);
+}
+.yomni-agent-reasoning > button > svg { flex: none; }
+.yomni-agent-reasoning > button[aria-expanded="true"] .yomni-agent-tool-group-chevron {
+  transform: rotate(90deg);
+}
+.yomni-agent-tool-list .yomni-agent-reasoning > button[aria-expanded="false"]:not(:hover,:focus-visible) .yomni-agent-tool-group-chevron {
+  opacity: 0;
+}

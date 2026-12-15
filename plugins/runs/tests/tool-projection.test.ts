@@ -263,3 +263,17 @@ it("persists image evidence once and never puts its base64 in ordinary text", as
     1,
   );
 });
+
+it("enriches an initial web search with completed targets and preserves its query", async () => {
+  const messages: ChatMessage[] = [];
+  const projection = new CliToolProjection(
+    "session" as never, "run" as never,
+    async items => { messages.push(...items); }, async () => {},
+  );
+  const event = {
+    type: "external-tool", id: "web", name: "webSearch", executionOrigin: "codex-native",
+  } as const;
+  await projection.accept({ ...event, status: "running", input: { query: "news" } });
+  await projection.accept({ ...event, status: "completed", input: { type: "search", queries: ["weather"] } });
+  expect(messages[0]?.toolCalls?.[0]?.input).toEqual({ query: "news", type: "search", queries: ["weather"] });
+});

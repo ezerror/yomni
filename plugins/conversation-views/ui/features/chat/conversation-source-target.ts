@@ -52,17 +52,21 @@ export function revealConversationSource(
   const findBar = viewport.closest(".workspace")?.querySelector(":scope > .conversation-find-bar");
   const message = `[data-message-id="${CSS.escape(messageId)}"]`;
   const surface = part === "reasoning" ? ".yomni-agent-reasoning" : ".message-content";
+  const reasoningPart = `[data-reasoning-message="${CSS.escape(messageId)}"]`;
   const selector = toolCallId
     ? `[data-tool-call-id="${CSS.escape(toolCallId)}"]`
     : focus
       ? `${message}[data-source-target]`
-      : `${message}[data-message-role]:has(${surface})`;
+      : part === "reasoning"
+        ? `${reasoningPart}, ${message}[data-message-role]:has(${surface})`
+        : `${message}[data-message-role]:has(${surface})`;
   const stop = visitTranscriptTarget(
     viewport,
     selector,
     (message) => {
       const getBody = () => {
-        if (part === "reasoning") return message.querySelector(".yomni-agent-reasoning-content");
+        if (part === "reasoning") return message.matches(reasoningPart) ? message :
+          message.querySelector(reasoningPart) ?? message.querySelector(".yomni-agent-reasoning-content");
         if (part === "file-path" || part === "file-line") {
           const file = message.querySelector(`[data-file-change-index="${fileIndex}"]`);
           const scope = diffPage === undefined ? file : file?.querySelector(`[data-diff-page="${diffPage}"]`);

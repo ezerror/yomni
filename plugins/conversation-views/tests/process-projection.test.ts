@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import type { ChatMessage } from "@yomni/contracts";
 import {
+  compactActivity,
   groupTurns,
   isLiveFinalAnswer,
   projectProcess,
@@ -330,4 +331,23 @@ it("invalidates projected views when a message with the same ID is replaced", ()
       (item) => item.kind === "message" && item.id === "final",
     ),
   ).toHaveLength(0);
+});
+
+it("folds interleaved summaries into the adjacent tools without touching search history or live previews", () => {
+  const step = (id: string) => message(id, "", {
+    thinking: "Check " + id, toolCalls: [{ id, name: "web_search", input: {} }],
+  });
+  const original = projectProcess([
+    step("one"), step("two"), message("progress", "I found it."),
+    step("three"), message("tail", "", { thinking: "Looking further" }),
+  ], true).items;
+  const visible = compactActivity(original, "tail");
+  expect(visible).toMatchObject([
+    { kind: "tools", calls: [{ id: "one" }, { id: "two" }], thoughts: [{ id: "one" }, { id: "two" }] },
+    { kind: "message", id: "progress" },
+    { kind: "tools", calls: [{ id: "three" }], thoughts: [{ id: "three" }] },
+    { kind: "message", id: "tail-thinking" },
+  ]);
+  expect(original).toHaveLength(8);
+  expect(compactActivity(original).at(-1)).toMatchObject({ thoughts: [{ id: "three" }, { id: "tail" }] });
 });

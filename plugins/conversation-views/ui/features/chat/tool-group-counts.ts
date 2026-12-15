@@ -4,6 +4,7 @@ type GroupCategory = "command" | "terminal" | "file" | "edit" | "search" | "web"
 
 type GroupEntry = {
   definition?: { presentation?: Pick<ToolPresentation, "kind"> | undefined } | undefined;
+  call?: { name: string } | undefined;
   cli?: { icon: ToolPresentation["icon"] } | undefined;
 };
 
@@ -11,14 +12,14 @@ export function toolGroupCounts(
   entries: readonly GroupEntry[],
 ): ReadonlyMap<GroupCategory, number> {
   const counts = new Map<GroupCategory, number>();
-  for (const { definition, cli } of entries) {
+  for (const { definition, cli, call } of entries) {
     const kind = definition?.presentation?.kind;
     let category: GroupCategory = "other";
     if (cli?.icon === "terminal") category = "command";
     else if (kind === "terminal") category = "terminal";
     else if (kind === "edit" || cli?.icon === "edit") category = "edit";
     else if (kind === "file" || cli?.icon === "file") category = "file";
-    else if (kind === "web" || kind === "browser") category = "web";
+    else if (kind === "web" || kind === "browser" || call?.name === "cli.webSearch") category = "web";
     else if (kind === "search" || cli?.icon === "search") category = "search";
     counts.set(category, (counts.get(category) ?? 0) + 1);
   }

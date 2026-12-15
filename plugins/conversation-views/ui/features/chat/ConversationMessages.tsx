@@ -19,6 +19,7 @@ import { MessageView, type MessageBookmarks } from "./MessageView";
 import type { MessageDeletionContext } from "./DeleteMessageTurn";
 import { ProcessToolGroup } from "./ProcessToolGroup";
 import {
+  compactActivity,
   groupTurns,
   isLiveFinalAnswer,
   projectConversationProcess,
@@ -433,7 +434,7 @@ const ProcessTurn = memo(function ProcessTurn({
     [steps, liveResults],
   );
   // Live interactions, search targets and generated previews must remain reachable.
-  const items = useMemo(
+  const filtered = useMemo(
     () => showTools ? processItems : processItems.filter((item) =>
       item.kind !== "tools" || item.calls.some((call) =>
         call.id === findMatch?.toolCallId ||
@@ -443,6 +444,9 @@ const ProcessTurn = memo(function ProcessTurn({
     ),
     [showTools, processItems, findMatch?.toolCallId, running, results],
   );
+  const activeThought = running && live?.thinking && !live.content && !live.toolCalls?.length
+    ? live.id : undefined;
+  const items = useMemo(() => compactActivity(filtered, activeThought), [filtered, activeThought]);
   const filePaths = useMemo(
     () => toolFilePaths(items.flatMap((item) => item.kind === "tools" ? item.calls : []), results, definitions),
     [items, results, definitions],
@@ -457,12 +461,6 @@ const ProcessTurn = memo(function ProcessTurn({
         <PluginMessageAttachments items={attachments} />
       ) : undefined,
     [attachments],
-  );
-  const firstSummary = items.find(
-    (item) =>
-      item.kind === "message" &&
-      item.message.activityOrder !== undefined &&
-      item.message.thinking,
   );
   const stopped = !running && (
     interruption !== undefined || stoppedByHost || last?.outcome === "cancelled" ||
@@ -495,6 +493,9 @@ const ProcessTurn = memo(function ProcessTurn({
         findMatch.part === (item.message.thinking ? "reasoning" : "progress")
           ? findMatch
           : undefined;
+      const thought = item.kind === "tools" ? item.thoughts[0] : undefined;
+      const thoughtMatch = item.kind === "tools" && findMatch?.part === "reasoning" &&
+        item.thoughts.some(part => part.id === findMatch.messageId) ? findMatch : undefined;
       const toolTarget = findMatch;
       const matchingTool =
         item.kind === "tools" && toolTarget?.toolCallId &&
@@ -535,9 +536,6 @@ const ProcessTurn = memo(function ProcessTurn({
                   : undefined}
                 reasoningOpen={detail || undefined}
                 reasoningMatch={matchingMessage?.part === "reasoning" ? matchingMessage : undefined}
-                summaryMetrics={
-                  item === firstSummary && !running ? metrics : undefined
-                }
                 live={
                   pendingIds.has(item.message.id) ||
                   (item.message.id === live?.id &&
@@ -552,7 +550,7 @@ const ProcessTurn = memo(function ProcessTurn({
             <VirtualTurn
               estimate={64}
               initialVisible={index >= segment.length - 3}
-              pinned={!!matchingTool || (running && item.calls.some((call) => !results.has(call.id)))}
+              pinned={!!matchingTool || !!thoughtMatch || (running && item.calls.some((call) => !results.has(call.id)))}
             >
               <ProcessToolGroup
                 initiallyExpanded={failuresOnly}
@@ -564,6 +562,18 @@ const ProcessTurn = memo(function ProcessTurn({
                 zh={zh}
                 definitions={definitions}
                 revealTool={matchingTool}
+                revealThought={thoughtMatch}
+                reasoning={thought && (
+                  <MessageView
+                    sessionId={sessionId}
+                    message={thought}
+                    reasoningParts={item.thoughts}
+                    reasoningId={identities.current.get(thought.id) ?? thought.id}
+                    reasoningOpen={detail || undefined}
+                    reasoningMatch={thoughtMatch}
+                    intermediate
+                  />
+                )}
               />
             </VirtualTurn>
           ),
