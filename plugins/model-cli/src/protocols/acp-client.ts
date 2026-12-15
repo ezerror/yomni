@@ -19,7 +19,7 @@ export class AcpClient {
         message.method?.startsWith("terminal/"))
     );
   }
-  async handle(rpc: AgentRpc, message: RpcMessage, sessionId: string) {
+  async handle(rpc: AgentRpc, message: RpcMessage, sessionId: string, sessionCwd?: string) {
     if (!this.accepts(message) || message.id === undefined) return;
     try {
       const params = message.params ?? {};
@@ -34,7 +34,8 @@ export class AcpClient {
           result = await this.files.write(params);
           break;
         case "terminal/create":
-          result = await this.terminals.create(params);
+          result = await this.terminals.create(sessionCwd && params.cwd == null
+            ? { ...params, cwd: sessionCwd } : params);
           break;
         case "terminal/output":
           result = this.terminals.output(params.terminalId);

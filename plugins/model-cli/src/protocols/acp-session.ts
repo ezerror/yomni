@@ -5,7 +5,7 @@ export interface AcpHandshake {
     loadSession?: boolean;
     promptCapabilities?: { image?: boolean };
     mcpCapabilities?: { http?: boolean; sse?: boolean };
-    sessionCapabilities?: { resume?: object };
+    sessionCapabilities?: { resume?: object; list?: object };
   };
 }
 export interface AcpSession {

@@ -29,6 +29,7 @@ import { pathToFileURL } from "@yomni/plugin-sdk/workspace-path";
 import { cancelUnsent, harnessTurnInput, replacesLastInput } from "./session-input";
 import { acpMcpServers } from "./acp-mcp";
 import { AcpClient } from "./acp-client";
+import { listedAcpFolder, type AcpFolderRefusal } from "./acp-reopen";
 
 type Tool = Extract<AgentEvent, { type: "external-tool" }>;
 
@@ -63,13 +64,18 @@ export interface AcpActivityProvider {
   };
 }
 
+export interface AcpDialect {
+  toolFormat?: AcpToolFormat;
+  activity?: AcpActivityProvider;
+  sessionInOtherFolder?: AcpFolderRefusal;
+}
+
 export class AcpRuntime implements AgentRuntime {
   constructor(
     private readonly connect: (cwd?: string) => AgentRpc,
     private readonly ports: RuntimePorts,
     private readonly selection: StartRunInput["selection"],
-    private readonly toolFormat?: AcpToolFormat,
-    private readonly activity?: AcpActivityProvider,
+    private readonly dialect: AcpDialect = {},
   ) {}
   async *run(request: ModelRequest): AsyncIterable<AgentEvent> {
     request.signal.throwIfAborted();
@@ -79,7 +85,9 @@ export class AcpRuntime implements AgentRuntime {
     let streaming = false;
     let prompt: Promise<{ stopReason: string }> | undefined;
     let checkpoint: ThreadBinding | undefined;
-    const configurations = new AcpOptionUpdates();
+    let configurations = new AcpOptionUpdates();
+    const titles = new Map<string, string>();
+    let movedTo: string | undefined;
     const toolImages = new AcpToolImages(this.ports.inspectImage);
     const client = new AcpClient(
       request.workspacePath ?? process.cwd(),
@@ -97,9 +105,8 @@ export class AcpRuntime implements AgentRuntime {
           message.params?.update?.sessionUpdate === "session_info_update") {
         // A restored title is useful. Historical provider retries are not live.
         const { sessionId, update } = message.params;
-        queue.push({ method: message.method, params: {
-          sessionId, update: { sessionUpdate: update.sessionUpdate, title: update.title },
-        } });
+        if (typeof sessionId === "string" && typeof update.title === "string" && update.title.trim())
+          titles.set(sessionId, update.title);
       }
     });
     const abort = () => {
@@ -108,7 +115,7 @@ export class AcpRuntime implements AgentRuntime {
     };
     request.signal.addEventListener("abort", abort, { once: true });
     try {
-      const handshake = await initializeAcp(rpc, true, this.activity?.clientMeta);
+      const handshake = await initializeAcp(rpc, true, this.dialect.activity?.clientMeta);
       const stored = await this.ports.load(request.sessionId);
       const resumable = handshake.agentCapabilities?.loadSession ||
         handshake.agentCapabilities?.sessionCapabilities?.resume;
@@ -122,21 +129,34 @@ export class AcpRuntime implements AgentRuntime {
         !handshake.agentCapabilities?.promptCapabilities?.image
       )
         throw new Error("This ACP CLI does not support images");
-      const params = {
-        cwd: physicalPath(request.workspacePath) ?? process.cwd(),
-        mcpServers: acpMcpServers(
-          handshake,
-          (await this.ports.mcpServers?.(request)) ?? [],
-          physicalPath(request.workspacePath) ?? process.cwd(),
-        ),
-      };
+      const workspace = request.workspacePath ?? process.cwd();
+      const cwd = physicalPath(workspace)!;
+      const servers = (await this.ports.mcpServers?.(request)) ?? [];
+      const params = { cwd, mcpServers: acpMcpServers(handshake, servers, cwd) };
+      request.signal.throwIfAborted();
       let session: AcpSession;
       if (binding) {
         sessionId = binding.threadId;
-        const resumed = await rpc.request<AcpSession>(
-          handshake.agentCapabilities?.sessionCapabilities?.resume ? "session/resume" : "session/load",
-          { ...params, sessionId },
-        );
+        const capabilities = handshake.agentCapabilities?.sessionCapabilities;
+        const method = capabilities?.resume ? "session/resume" : "session/load";
+        let resumed: AcpSession;
+        try {
+          resumed = await rpc.request<AcpSession>(method, { ...params, sessionId });
+        } catch (error) {
+          request.signal.throwIfAborted();
+          if (!capabilities?.list || typeof capabilities.list !== "object" ||
+              !this.dialect.sessionInOtherFolder?.(error, sessionId, cwd)) throw error;
+          movedTo = await listedAcpFolder(rpc, sessionId, workspace, request.signal);
+          if (!movedTo) throw new Error("The CLI session folder could not be verified. Open the original project and retry.");
+          // Never carry a failed attempt's replayed options or title into the
+          // successful open, even if both attempts name the same session.
+          configurations = new AcpOptionUpdates();
+          titles.clear();
+          request.signal.throwIfAborted();
+          resumed = await rpc.request<AcpSession>(method, {
+            sessionId, cwd: movedTo, mcpServers: acpMcpServers(handshake, servers, movedTo),
+          });
+        }
         if (resumed?.sessionId !== undefined && resumed.sessionId !== sessionId)
           throw new Error("The agent returned a different session while resuming.");
         // A saved menu does not prove the current process restored its values.
@@ -166,7 +186,11 @@ export class AcpRuntime implements AgentRuntime {
       await this.ports.save(request.sessionId, pending);
       if (request.signal.aborted)
         await cancelUnsent(this.ports, request, pending, stored);
-      const activity = this.activity?.open(sessionId);
+      const activity = this.dialect.activity?.open(sessionId);
+      const title = titles.get(sessionId);
+      if (title) queue.push({ method: "session/update", params: {
+        sessionId, update: { sessionUpdate: "session_info_update", title },
+      } });
       streaming = true;
       prompt = rpc
         .request<{ stopReason: string; sessionId?: string }>(
@@ -217,7 +241,7 @@ export class AcpRuntime implements AgentRuntime {
         if (message.id !== undefined && message.method) {
           if (client.accepts(message)) {
             // A wait request must not block a subsequent kill request.
-            void client.handle(rpc, message, sessionId);
+            void client.handle(rpc, message, sessionId, movedTo);
             continue;
           }
           if (message.method === "session/request_permission") {
@@ -250,7 +274,7 @@ export class AcpRuntime implements AgentRuntime {
             yield { type: "session-title", title: update.title };
             continue;
           }
-          const tool = update ? acpTool(update, this.toolFormat) : undefined;
+          const tool = update ? acpTool(update, this.dialect.toolFormat) : undefined;
           if (tool) yield await toolImages.apply(activity?.tool(tool, update) ?? tool, update, request.signal);
           if (update?.content?.type === "text") {
             if (update.sessionUpdate === "agent_message_chunk")
