@@ -11,6 +11,7 @@ import { compareIncrementalHistory } from "./orca-incremental-history.mjs";
 import { compareCursor } from "./orca-cursor.mjs";
 import { compareVendorAcp } from "./orca-vendor-acp.mjs";
 import { replayOpenCodeTurns } from "./orca-opencode-turns.mjs";
+import { compareGrokTurns } from "./orca-grok-turns.mjs";
 import { compareCodexChildren } from "./orca-codex-children.mjs";
 import { replayCodexLineage } from "./orca-codex-lineage.mjs";
 import { replayAcpWorker } from "./orca-acp-workers.mjs";
@@ -419,6 +420,7 @@ async function replayCatalogs(temp) {
       childSessions:await replayOpenCode((await local.import("/src/protocols/tool-events.ts")).acpTool,
         (await local.import("/src/protocols/opencode-activity.ts")).openCodeActivity),
       openCodeTurns:await replayOpenCodeTurns(root,local,temp),
+      grokTurns:await compareGrokTurns(root,upstream,local),
       cursor:await compareCursor(upstream,local),
       vendors:await compareVendorAcp(upstream,local),
       codexChildren:await compareCodexChildren(upstream,local),

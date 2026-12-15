@@ -40,6 +40,7 @@ import { AcpClient } from "./acp-client";
 import { listedAcpFolder, type AcpFolderRefusal } from "./acp-reopen";
 
 type Tool = Extract<AgentEvent, { type: "external-tool" }>;
+type ContextUsage = Extract<AgentEvent, { type: "context-usage" }>;
 const promptTimeoutMs = 30 * 60_000;
 
 // Host dialogs can outlive the RPC that opened them. Keep consuming the
@@ -110,6 +111,11 @@ export interface AcpDialect {
       model: string; effort?: string | undefined; options?: Record<string, string>;
     };
     promptIdentity?: boolean;
+    turn?(scope: { session: AcpSession; handshake: AcpHandshake; promptId: string | undefined }):
+      (method: string, params: Record<string, any>) => {
+        failure?: DiagnosticEvent | undefined;
+        context?: ContextUsage;
+      } | undefined;
     replyNotice?(text: string): DiagnosticEvent | "retry" | undefined;
     rpcFailure?(error: unknown, sessionId: string): DiagnosticEvent | undefined;
     question?(method: string, params: unknown): {
@@ -282,6 +288,8 @@ export class AcpRuntime implements AgentRuntime {
       } });
       streaming = true;
       const promptId = extensions?.promptIdentity ? randomUUID() : undefined;
+      const observeTurn = extensions?.turn?.({ session, handshake, promptId });
+      let context: ContextUsage | undefined;
       prompt = rpc
         .request<{
           stopReason: string;
@@ -428,11 +436,24 @@ export class AcpRuntime implements AgentRuntime {
           } else rpc.reject(message.id, "Client capability is not supported");
           continue;
         }
+        const report = observeTurn?.(message.method ?? "", params);
+        if (report?.failure && !failure) {
+          failure = report.failure;
+          this.ports.diagnostic?.(failure, request.sessionId);
+        }
+        if (report?.context) context = report.context;
         const notice = activity?.observe(message.method ?? "", params);
         if (notice) yield notice;
         yield* children?.drain?.() ?? [];
         if (message.method === "session/update") {
           const update = params.update;
+          if (update?.sessionUpdate === "usage_update" && params.sessionId === sessionId &&
+              Number.isSafeInteger(update.used) && update.used >= 0 &&
+              Number.isSafeInteger(update.size) && update.size > 0) {
+            // ACP occupancy is a snapshot, not a billable token delta.
+            context = {type:"context-usage", phase:"end", inputTokens:update.used, inputBudget:update.size};
+            continue;
+          }
           if (update?.sessionUpdate === "config_option_update" && Array.isArray(update.configOptions)) {
             checkpoint = { ...checkpoint, adapterState: { configOptions: update.configOptions } };
             continue;
@@ -486,6 +507,7 @@ export class AcpRuntime implements AgentRuntime {
           if (failure) throw new Error(failure.code);
           if (params.stopReason !== "end_turn")
             throw new Error(`ACP turn ended: ${params.stopReason}`);
+          if (context) yield context;
           yield* children?.drain?.() ?? [];
           if (waiting) {
             childTimer = setTimeout(() => queue.fail(new Error("Timed out waiting for CLI child tasks")), promptTimeoutMs);

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { AcpDialect } from "./acp-runtime";
+import { grokRpcFailure, grokTurn } from "./grok-turn";
 import {
   acpFormElicitationPresentation, checkedAnswers, parseLabeledQuestions, type NativeAnswers,
 } from "./native-questions";
@@ -84,6 +85,20 @@ function reasoningOptions(meta?: Record<string, unknown>) {
 
 export const grokExtensions: NonNullable<AcpDialect["extensions"]> = {
   promptIdentity: true,
+  turn: grokTurn,
+  rpcFailure: grokRpcFailure,
+  settle(method, params) {
+    if (method.replace(/^_/, "") !== "x.ai/exit_plan_mode") return;
+    const plan = questionScope.extend({planContent: z.string().nullish()}).parse(params);
+    const text = plan.planContent?.trim();
+    return {
+      reply: {
+        outcome: "abandoned",
+        feedback: "Stop here and wait for the user's feedback or a later instruction to implement the plan.",
+      },
+      ...(text && {text}),
+    };
+  },
   question: grokRequest,
   async authenticate(rpc, handshake) {
     const methods = handshake.authMethods?.map(method => method.id) ?? [];
