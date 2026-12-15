@@ -4,8 +4,9 @@ import { checkNativeHome, claudeHome } from "../native-session-home";
 import { ClaudeChannel } from "./claude-channel";
 import { claudeQuestionReply } from "./native-questions";
 import { ClaudeDispatch } from "./claude-dispatch";
+import { ClaudeChildActivity } from "./claude-child-activity";
 import { claudeEditBase, claudeEntryId, claudeReplacement } from "./claude-edit";
-import { ClaudeStartup, MissingClaudeSession, missingSession } from "./claude-startup";
+import { ClaudeStartup, MissingClaudeSession, claudeChildFrame } from "./claude-startup";
 import { claudeToolWait } from "./claude-tool-wait";
 import { ClaudeUsageLimits } from "./claude-usage-limits";
 import type {
@@ -67,7 +68,7 @@ async function confirmedStop(channel: ClaudeChannel, dispatch: ClaudeDispatch) {
   const deadline = AbortSignal.timeout(1500);
   while (!deadline.aborted) {
     const message = await channel.events.take(deadline);
-    if (message.type === "result") {
+    if (message.type === "result" && !claudeChildFrame(message)) {
       if (message.session_id === dispatch.sessionId && dispatch.matchesResult(message) &&
           interruptedResult(message)) return message;
       return;
@@ -158,7 +159,7 @@ export class ClaudeRuntime implements AgentRuntime {
       env = { ...(env ?? process.env), [hostToolTokenEnv]: hostTools.token };
     }
     const dispatch = new ClaudeDispatch(threadId, randomUUID());
-    const startup = new ClaudeStartup(threadId, !!binding, fork?.entryId);
+    const startup = new ClaudeStartup(threadId, !!binding, fork?.entryId, fork?.threadId);
     const limits = new ClaudeUsageLimits();
     const wait = claudeToolWait(request, threadId, this.ports);
     const channel = new ClaudeChannel(
@@ -177,7 +178,7 @@ export class ClaudeRuntime implements AgentRuntime {
     const isGatewayTool = (name?: string) =>
       !!hostTools && !!name?.startsWith(claudeHostToolPrefix);
     const streamed = { text: "", thinking: "" };
-    let beganWork = false;
+    const children = new ClaudeChildActivity();
     let entryId: string | undefined;
     const checkpoint = {
       ...(nativeRoot && { nativeRoot }),
@@ -209,7 +210,7 @@ export class ClaudeRuntime implements AgentRuntime {
         if (
           binding &&
           error instanceof Error &&
-          missingSession.test(error.message)
+          startup.missingReason(error.message)
         )
           throw new MissingClaudeSession(error.message);
         throw error;
@@ -252,29 +253,23 @@ export class ClaudeRuntime implements AgentRuntime {
       while (true) {
         const message = await channel.events.take(request.signal);
         if (startup.error) throw startup.error;
+        const child = claudeChildFrame(message);
         if (message.type === "rate_limit_event") {
-          if (!message.session_id || message.session_id === threadId) limits.observe(message);
+          if (!child && (!message.session_id || message.session_id === threadId)) limits.observe(message);
           continue;
         }
         if (message.type === "assistant" && (message.error || message.api_error)) {
           // Synthetic provider errors are not assistant replies. Wait for
           // the matching terminal receipt before classifying a failed turn.
-          beganWork = true;
-          if (!message.session_id || message.session_id === threadId) limits.assistant(message);
+          if (!child && (!message.session_id || message.session_id === threadId)) limits.assistant(message);
           continue;
         }
         if (message.type === "system" && message.subtype === "session_title_changed" &&
-            !message.parent_tool_use_id && message.session_id === threadId &&
+            !child && message.session_id === threadId &&
             typeof message.title === "string" && message.title.trim()) {
           yield { type: "session-title", title: message.title };
           continue;
         }
-        if (
-          ["stream_event", "assistant", "control_request", "user"].includes(
-            message.type,
-          )
-        )
-          beganWork = true;
         if (message.type === "control_request") {
           if (message.request?.subtype === "can_use_tool") {
             if (message.request.tool_name === "AskUserQuestion") {
@@ -321,6 +316,10 @@ export class ClaudeRuntime implements AgentRuntime {
                 status: "running",
               };
           }
+          if (child) {
+            yield* children.observe(message);
+            continue;
+          }
           const delta = stream?.delta;
           if (delta?.type === "text_delta" && typeof delta.text === "string") {
             streamed.text += delta.text;
@@ -332,8 +331,11 @@ export class ClaudeRuntime implements AgentRuntime {
           }
         }
         if (message.type === "assistant") {
-          if (!message.parent_tool_use_id)
-            entryId = message.session_id === threadId ? claudeEntryId(message.uuid) : undefined;
+          if (child) {
+            yield* children.observe(message);
+            continue;
+          }
+          entryId = message.session_id === threadId ? claudeEntryId(message.uuid) : undefined;
           latest = claudeUsage(message.message?.usage);
           latestModel = message.message?.model;
           const snapshot = { text: "", thinking: "" };
@@ -357,6 +359,10 @@ export class ClaudeRuntime implements AgentRuntime {
           }
         }
         if (message.type === "result") {
+          if (child) {
+            yield* children.observe(message);
+            continue;
+          }
           sent = false;
           if (!dispatch.matchesResult(message))
             throw new Error("Claude returned a result for a different input. Check the last turn before retrying.");
@@ -370,13 +376,14 @@ export class ClaudeRuntime implements AgentRuntime {
               // for deduplication and an explicit edit, never resend it here.
               if (dispatch.confirmedRejection(message, input.current))
                 await this.ports.save(request.sessionId, checkpoint);
+              yield* children.finishAll();
               throw new Error(failure.code);
             }
-            const reason = JSON.stringify([message.result, message.errors]);
-            if (binding && !beganWork && missingSession.test(reason))
+            if (binding && !dispatch.hasTurnEvidence && startup.missingResult(message))
               throw new MissingClaudeSession(
                 "Claude CLI session no longer exists",
               );
+            yield* children.finishAll();
             throw new Error(
               "Claude CLI did not complete the turn successfully",
             );
@@ -388,6 +395,8 @@ export class ClaudeRuntime implements AgentRuntime {
             threadId: message.session_id ?? threadId,
             ...(entryId && message.session_id === threadId ? { claudeEntryId: entryId } : {}),
           });
+          // A consumer may stop reading at the next yield. Commit first.
+          yield* children.finishAll();
           const usage = claudeUsage(message.usage);
           // The result is cumulative. Use only the latest assistant request for occupancy.
           const budget = message.modelUsage?.[latestModel ?? this.selection.model]?.contextWindow;

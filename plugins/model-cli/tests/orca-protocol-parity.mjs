@@ -19,7 +19,6 @@ import { replayCodexLineage } from "./orca-codex-lineage.mjs";
 import { replayAcpWorker } from "./orca-acp-workers.mjs";
 import { compareSharedInputs } from "./orca-shared-inputs.mjs";
 import { openCodeToolFormat } from "../src/protocols/acp-tool-format.ts";
-import { ClaudeDispatch } from "../src/protocols/claude-dispatch.ts";
 import { ClaudeUsageLimits } from "../src/protocols/claude-usage-limits.ts";
 import {
   acpReasoningOptions,
@@ -339,7 +338,10 @@ async function replayOpenCode(acpTool, openCodeActivity) {
 
 // These are recorded streams, not extra copies of Orca unit tests. Check
 // attribution separately for every dispatch, including the negative cases.
-async function replayClaude() {
+async function replayClaude(upstream, local) {
+  const { ClaudeDispatch } = await local.import("/src/protocols/claude-dispatch.ts");
+  const { claudeChildFrame } = await local.import("/src/protocols/claude-startup.ts");
+  const { isRootClaudeFrame } = await upstream.import("/src/main/claude/structured/turns/claude-turn-opening.ts");
   const samples = [];
   const captures = {
     "adapter-capture-early-steer": [[0, 1]],
@@ -356,6 +358,18 @@ async function replayClaude() {
     const rows = raw.trim().split(/\r?\n/).map(line => JSON.parse(line));
     const sends = rows.filter(row => row.kind === "dispatch");
     const results = rows.filter(row => row.frame?.type === "result");
+    // Keep the original frame and vary only the parent, including the empty
+    // legacy id. A nested result must never be treated as a root receipt.
+    let parentChecks = 0;
+    for (const { frame } of rows) {
+      if (!frame) continue;
+      const variants = [frame, ...[null, "", "nested"].map(parent_tool_use_id => ({ ...frame, parent_tool_use_id }))];
+      for (const variant of variants) {
+        assert.equal(!claudeChildFrame(variant), isRootClaudeFrame(variant), file);
+        parentChecks++;
+      }
+    }
+    assert(parentChecks > 0);
     if (name === "lifecycle-capture-auth-failed") {
       const limits = new ClaudeUsageLimits();
       for (const { frame } of rows) {
@@ -403,7 +417,7 @@ async function replayClaude() {
       assert.equal(matched, 1);
       assert.equal(disposition, "withdrawn");
     }
-    samples.push({ file, sends: sends.length, results: results.length });
+    samples.push({ file, sends: sends.length, results: results.length, parentChecks });
   }
   return samples;
 }
@@ -472,6 +486,7 @@ async function replayCatalogs(temp) {
         m.reasoningOptions.map(o => [o.id, o.label])]), expected);
     }
     return { kiro: { samples: samples.length, labels: ids.length }, opencodeListing: listings.length,
+      claude: await replayClaude(upstream, local),
       childSessions:await replayOpenCode((await local.import("/src/protocols/tool-events.ts")).acpTool,
         (await local.import("/src/protocols/opencode-activity.ts")).openCodeActivity),
       openCodeTurns:await replayOpenCodeTurns(root,local,temp),
@@ -617,7 +632,7 @@ async function compare(temp) {
   assert.deepEqual(await fingerprints(), inputs, "Test source changed between runs");
   const fixtures = { ...await replayMenus(),
     ...await compareSharedInputs(root, temp, orcaRequire),
-    claude: await replayClaude(), codex: await replayCodex(), ...await replayCatalogs(temp),
+    codex: await replayCodex(), ...await replayCatalogs(temp),
     grok: await replayAcpWorker(root, temp, "grok"), opencode: await replayAcpWorker(root, temp, "opencode") };
   console.log(JSON.stringify({ matched: actual.length, platformSkips:win32FolderSkips, inputs, targets: [...redirect.values()], fixtures }));
 }

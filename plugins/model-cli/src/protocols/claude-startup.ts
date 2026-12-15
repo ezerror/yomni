@@ -13,8 +13,9 @@ export function claudeForeignFrameRefusesStartup(
     !(launch.resumesTranscript && hook === "SessionStart:resume");
 }
 
-export const missingSession =
-  /no conversation found with session id|session (?:not found|does not exist)|could not find (?:the )?(?:conversation|session)/i;
+export function claudeChildFrame(frame: Record<string, unknown>) {
+  return typeof frame.parent_tool_use_id === "string";
+}
 
 export class MissingClaudeSession extends Error {}
 
@@ -25,21 +26,37 @@ export class ClaudeStartup {
     private readonly target: string,
     readonly resumesTranscript: boolean,
     private readonly entryId?: string,
+    private readonly sourceThread = target,
   ) {}
 
+  missingReason(reason: unknown) {
+    if (!this.resumesTranscript || typeof reason !== "string") return false;
+    const text = reason.trim();
+    return text === `No conversation found with session ID: ${this.sourceThread}` ||
+      (!!this.entryId && text === `No message found with message.uuid of: ${this.entryId}`);
+  }
+
+  // A generic "session not found" can refer to a tool or a nested run.
+  // Only a turnless refusal of the requested resume point permits import.
+  missingResult(frame: Record<string, unknown>) {
+    return !claudeChildFrame(frame) && frame.type === "result" &&
+      frame.subtype === "error_during_execution" && frame.is_error === true &&
+      frame.num_turns === 0 && !frame.resume_reason && !frame.user_message_uuid &&
+      (frame.user_message_uuids == null ||
+        (Array.isArray(frame.user_message_uuids) && !frame.user_message_uuids.length)) &&
+      (frame.session_id == null || frame.session_id === this.target || frame.session_id === this.sourceThread) &&
+      Array.isArray(frame.errors) && frame.errors.some(reason => this.missingReason(reason));
+  }
+
   observe(frame: Record<string, unknown>) {
-    if (frame.parent_tool_use_id || this.error) return;
+    if (claudeChildFrame(frame) || this.error) return;
     if (frame.session_id !== this.target && claudeForeignFrameRefusesStartup(frame, this)) {
       this.error = new Error("Claude could not confirm the requested session. Reopen the conversation before retrying.");
     }
-    // A missing transcript entry can arrive on stdout instead of an
-    // initialize response. Only allow history fallback before delivery.
-    if (!this.sent && this.resumesTranscript && frame.type === "result" &&
-        frame.subtype === "error_during_execution" && frame.is_error === true &&
-        frame.num_turns === 0 && Array.isArray(frame.errors) &&
-        frame.errors.some(reason => typeof reason === "string" &&
-          (missingSession.test(reason) || (this.entryId && reason === `No message found with message.uuid of: ${this.entryId}`)))) {
-      this.error = new MissingClaudeSession("Claude CLI history no longer exists");
+    if (!this.sent && frame.type === "result") {
+      this.error = this.missingResult(frame)
+        ? new MissingClaudeSession("Claude CLI history no longer exists")
+        : new Error("Claude ended before receiving the prompt. Check the CLI session before retrying.");
     }
     if (this.error) throw this.error;
   }

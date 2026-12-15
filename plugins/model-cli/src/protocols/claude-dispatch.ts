@@ -1,4 +1,5 @@
 import type { ClaudeChannel } from "./claude-channel";
+import { claudeChildFrame } from "./claude-startup";
 
 function uuidList(value: unknown): value is string[] {
   return Array.isArray(value) && value.every(id => typeof id === "string" && id.trim().length > 0);
@@ -10,6 +11,7 @@ export class ClaudeDispatch {
   private atomic = false;
   private started = false;
   private lifecycle = false;
+  private queued = false;
   private acceptedInput = false;
   private interruptNotice = false;
   private conflict = false;
@@ -42,11 +44,11 @@ export class ClaudeDispatch {
     // A replay of this input and the provider's error row are expected on a
     // first-request rejection. Any actual output/tool activity rules it out.
     const blocks = (message.message as { content?: unknown } | undefined)?.content;
-    if (message.parent_tool_use_id || message.type === "control_request" || message.type === "stream_event" ||
+    if (claudeChildFrame(message) || message.type === "control_request" || message.type === "stream_event" ||
         (message.type === "user" && message.uuid !== this.uuid) ||
         (message.type === "assistant" && ((!message.error && !message.api_error) ||
           (Array.isArray(blocks) && blocks.some(block => block?.type !== "text"))))) this.workObserved = true;
-    if (message.parent_tool_use_id) return;
+    if (claudeChildFrame(message)) return;
     if (message.type === "result") this.resultSeen = true;
     if (message.session_id !== this.sessionId) return;
     if (message.type === "system" && message.subtype === "init") {
@@ -60,6 +62,7 @@ export class ClaudeDispatch {
         return;
       }
       // A command may be queued again after starting. Never downgrade it.
+      if (message.state === "queued") this.queued = true;
       if (message.state === "started" || message.state === "completed") this.started = true;
       if (message.state === "cancelled" && !this.started) this.unstartedCancellation = true;
     }
@@ -97,6 +100,10 @@ export class ClaudeDispatch {
 
   get canRestore() {
     return !this.started && !this.acceptedInput && !this.resultSeen && !this.conflict;
+  }
+
+  get hasTurnEvidence() {
+    return this.workObserved || this.acceptedInput || this.started || this.queued || this.conflict;
   }
 
   async interrupt(channel: Pick<ClaudeChannel, "request">): Promise<"withdrawn" | "accepted" | "unknown"> {
