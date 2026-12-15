@@ -215,9 +215,11 @@ export function harnessTurnInput(
   if (!latest) throw new Error("CLI prompt is empty");
   const records = request.messages.map(historyRecord);
   const digest = createHash("sha256");
+  let prefixHash = "";
   let binding: ThreadBinding | undefined;
   let start = 0;
   for (const [index, record] of records.entries()) {
+    if (index === records.length - 1) prefixHash = digest.copy().digest("hex");
     digest.update(JSON.stringify(record)).update("\n");
     if (
       stored &&
@@ -276,6 +278,7 @@ export function harnessTurnInput(
   if (latestUser) messages.push(latestUser);
   return {
     binding,
+    prefixHash,
     checkpoint,
     text,
     messages,

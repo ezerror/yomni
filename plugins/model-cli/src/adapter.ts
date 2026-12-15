@@ -19,6 +19,13 @@ export interface ThreadBinding {
   requireSameThread?: true;
   /** Turn acknowledged by Codex whose terminal state is still unconfirmed. */
   pendingTurnId?: string;
+  /** Only the latest paginated Codex turn can be edited in place. */
+  codexEdit?: {
+    prefixHash: string;
+    retained: { lastTurnId: string; lastMessageId: string; historyHash: string; runId?: string } | null;
+  };
+  /** Written before thread/revert. A retry must verify the retained tail, never revert again. */
+  codexRewind?: { beforeTurnId: string };
   adapterState?: unknown;
   threadId: string;
   lastMessageId: string;

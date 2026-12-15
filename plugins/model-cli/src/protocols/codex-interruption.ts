@@ -50,8 +50,8 @@ export async function recoverCodexInterruption(
 
   if (pendingTurnId) {
     if (latest.id !== pendingTurnId) return;
-    // The stopped prompt is still in the native thread. Only use the retained
-    // Yomni transcript in a fresh thread, never resume or mutate the old one.
+    // A legacy binding has no verified rewind point. Keep the original thread
+    // intact and start a fresh one with the retained transcript.
     if (edited) return input;
   } else {
     // Older bindings lack the acknowledged ID. Require the expected position

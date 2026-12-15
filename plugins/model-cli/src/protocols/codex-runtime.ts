@@ -13,7 +13,8 @@ import type { AgentRpc, RpcMessage } from "../transport/stdio-rpc";
 import { CodexTurnUsage, codexUsage } from "./usage";
 import { CodexTurnActivity } from "./codex-turn-activity";
 import { recoverCodexInterruption } from "./codex-interruption";
-import { cancelUnsent, harnessTurnInput } from "./session-input";
+import { codexEditBase, codexReplacement, rewindCodexEdit, verifyCodexRetained } from "./codex-rewind";
+import { harnessTurnInput } from "./session-input";
 import { codexApprovalTool, codexTool } from "./tool-events";
 import { completeCodexImage } from "./codex-images";
 import { harnessAttachments } from "./file-input";
@@ -62,7 +63,16 @@ export class CodexRuntime implements AgentRuntime {
     let starting = false;
     let watchdog: ReturnType<typeof setTimeout> | undefined;
     let interruption: Promise<unknown> | undefined;
+    let editThread: string | undefined;
+    let editConflict = false;
+    const checkEdit = () => {
+      request.signal.throwIfAborted();
+      if (editConflict) throw new Error("Codex activity changed. Reopen the conversation before editing.");
+    };
     const unsubscribe = rpc.subscribe((message) => {
+      if (editThread && message.method === "turn/started" &&
+          (!message.params?.threadId || message.params.threadId === editThread))
+        editConflict = true;
       queue.push(message);
       wake?.();
     });
@@ -90,11 +100,14 @@ export class CodexRuntime implements AgentRuntime {
       request.signal.throwIfAborted();
       const stored = await this.ports.load(request.sessionId);
       const historyInputBudget = this.ports.historyInputBudget;
-      const recovered = stored?.pending
+      const edit = stored && !this.ports.imageTask
+        ? codexReplacement(request, stored, historyInputBudget) : undefined;
+      editThread = edit?.stored.threadId;
+      const recovered = !edit && stored?.pending
         ? await recoverCodexInterruption(rpc, request, stored, historyInputBudget)
         : undefined;
       if (recovered?.binding) await this.ports.save(request.sessionId, recovered.binding);
-      let input = recovered ?? harnessTurnInput(request, stored, historyInputBudget);
+      let input = edit?.input ?? recovered ?? harnessTurnInput(request, stored, historyInputBudget);
       let { binding } = input;
       const approval = codexApproval(this.ports.approvalMode?.() ?? "ask", request.workspaceGuard);
       const threadParams = {
@@ -115,21 +128,24 @@ export class CodexRuntime implements AgentRuntime {
         threadParams.approvalPolicy = "never";
       }
       let thread;
-      if (binding) {
+      // Reverting a turn requires the original loaded writer, even when
+      // replacing the first input (which has no retained binding).
+      const resume = edit ? { ...edit.stored, requireSameThread: true as const } : binding;
+      if (resume) {
         try {
           thread = await resumeCodexThread(
             rpc,
             {
               ...threadParams,
-              threadId: binding.threadId,
+              threadId: resume.threadId,
               excludeTurns: true,
             },
-            binding,
+            resume,
             request.signal,
           );
         } catch (error) {
           if (
-            binding.requireSameThread || !(error instanceof Error) ||
+            resume.requireSameThread || !(error instanceof Error) ||
             !/no rollout found|(?:thread|session).*?(?:not found|does not exist)|unknown thread/i.test(
               error.message,
             )
@@ -170,19 +186,31 @@ export class CodexRuntime implements AgentRuntime {
         ),
         ...taskImages.map(localImage),
       ]);
+      const previous = edit
+        ? await rewindCodexEdit(rpc, this.ports, request, edit, checkEdit)
+        : recovered?.binding ?? stored;
+      const codexEdit = !this.ports.imageTask && thread.thread.historyMode === "paginated" &&
+        request.messages.at(-1)?.role === "user" ? codexEditBase(input, threadId) : undefined;
       // Save the binding before starting: a crashed request is never silently replayed.
       const pending = {
         threadId,
         ...input.checkpoint,
+        ...(codexEdit ? { codexEdit } : {}),
         codexApproval: approval,
         pending: true,
         ...(binding?.lastTurnId ? { lastTurnId: binding.lastTurnId } : {}),
         ...(binding?.requireSameThread ? { requireSameThread: true as const } : {}),
       };
-      request.signal.throwIfAborted();
+      checkEdit();
       await this.ports.save(request.sessionId, pending);
-      if (request.signal.aborted)
-        await cancelUnsent(this.ports, request, pending, recovered?.binding ?? stored);
+      try {
+        if (edit) await verifyCodexRetained(rpc, edit, checkEdit);
+        checkEdit();
+      } catch (error) {
+        await this.ports.restoreUnsent?.(request.sessionId, pending, previous);
+        throw error;
+      }
+      editThread = undefined;
       starting = true;
       const started = await codexWriterRequest<any>(
         rpc,
@@ -211,6 +239,7 @@ export class CodexRuntime implements AgentRuntime {
           ],
         },
         request.signal,
+        !edit,
       );
       starting = false;
       turnId = started.turn.id;
@@ -339,6 +368,7 @@ export class CodexRuntime implements AgentRuntime {
           await this.ports.save(request.sessionId, {
             threadId,
             ...input.checkpoint,
+            ...(codexEdit ? { codexEdit } : {}),
             lastTurnId: turnId,
             codexApproval: approval,
             ...(binding?.requireSameThread ? { requireSameThread: true } : {}),

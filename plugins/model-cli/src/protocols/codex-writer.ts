@@ -46,6 +46,7 @@ export async function codexWriterRequest<T>(
   method: "thread/resume" | "turn/start",
   params: unknown,
   signal: AbortSignal,
+  retryBusy = true,
 ): Promise<T> {
   for (let attempt = 0; ; attempt++) {
     signal.throwIfAborted();
@@ -53,7 +54,7 @@ export async function codexWriterRequest<T>(
       return await rpc.request<T>(method, params);
     } catch (error) {
       if (
-        attempt >= 4 ||
+        !retryBusy || attempt >= 4 ||
         !(error instanceof Error) ||
         !/already has an active writer/i.test(error.message)
       )

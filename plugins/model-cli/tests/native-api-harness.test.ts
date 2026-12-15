@@ -3,18 +3,27 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { expect, it, vi } from "vitest";
-import type { SessionId, RunId } from "@yomni/contracts";
+import type { ModelRequest, SessionId, RunId } from "@yomni/contracts";
+import { CodexRpc } from "../src/adapters/codex-rpc";
 import { ConnectionService } from "../src/connection-service";
 import { ConnectionStore } from "../src/connection-store";
 
 // Real CLI processes against private mock API endpoints, without using a personal account.
 for (const adapter of ["claude", "codex"] as const) {
   const executable = process.env[`YOMNI_TEST_${adapter.toUpperCase()}_BINARY`];
-  it.runIf(executable).each(["send", "stop-edit", "stop-continue"] as const)(
+  const scenarios = [
+    "send", "stop-edit", "stop-continue",
+    ...(adapter === "codex" ? [
+      "complete-edit", "prior-stop-edit", "prior-complete-edit",
+      "lost-stop-edit", "prior-lost-complete-edit",
+    ] as const : []),
+  ] as const;
+  it.runIf(executable).each(scenarios)(
     `real ${adapter} with isolated credentials and local API (%s)`,
     async (scenario) => {
-      const edit = scenario === "stop-edit";
-      const interruptedFirst = scenario !== "send";
+      const edit = scenario.endsWith("-edit");
+      const interruptedFirst = scenario.includes("stop-");
+      const prior = scenario.startsWith("prior-");
       const storage = await mkdtemp(join(tmpdir(), "yomni-api-harness-"));
       const store = new ConnectionStore(storage);
       const saved = vi.spyOn(store, "saveBinding");
@@ -35,7 +44,7 @@ for (const adapter of ["claude", "codex"] as const) {
         for await (const data of req) chunks.push(Buffer.from(data));
         const body = JSON.parse(Buffer.concat(chunks).toString());
         inputs.push(JSON.stringify(body.input ?? body.messages ?? []));
-        if (interruptedFirst && inputs.length === 1) {
+        if (interruptedFirst && inputs.length === (prior ? 2 : 1)) {
           // Hold the response until the runtime interrupts the active turn.
           stop.abort();
           return;
@@ -171,8 +180,18 @@ for (const adapter of ["claude", "codex"] as const) {
           id: "original", role: "user" as const,
           createdAt: new Date().toISOString(), content: "OBSOLETE_TURN",
         };
-        if (interruptedFirst) {
-          const interrupted = async () => {
+        const kept = {
+          ...original, id: "earlier", content: "KEPT_CONTEXT",
+        };
+        const before = prior ? [kept] : [];
+        if (prior) {
+          for await (const _event of runtime.run({
+            sessionId, projectId: "private", workspacePath: storage, signal, tools: [],
+            runId: "seed" as RunId, messages: before,
+          })) { /* Drain the first turn before the editable one. */ }
+        }
+        if (interruptedFirst || edit) {
+          const submitOriginal = async () => {
             for await (const _event of runtime.run({
               sessionId,
               projectId: "private",
@@ -180,15 +199,15 @@ for (const adapter of ["claude", "codex"] as const) {
               workspacePath: storage,
               tools: [],
               signal: AbortSignal.any([signal, stop.signal]),
-              messages: [original],
+              messages: [...before, original],
             })) { /* Drain until cancellation. */ }
           };
-          await expect(interrupted()).rejects.toThrow();
-          expect(stop.signal.aborted).toBe(true);
-          expect(inputs[0]).toContain("OBSOLETE_TURN");
+          if (interruptedFirst) await expect(submitOriginal()).rejects.toThrow();
+          else await submitOriginal();
+          expect(stop.signal.aborted).toBe(interruptedFirst);
+          expect(inputs.at(-1)).toContain("OBSOLETE_TURN");
         }
-        const events = [];
-        for await (const event of runtime.run({
+        const next: ModelRequest = {
           sessionId,
           projectId: "private",
           runId: "run" as RunId,
@@ -196,6 +215,7 @@ for (const adapter of ["claude", "codex"] as const) {
           tools: [],
           signal,
           messages: [
+            ...before,
             ...(scenario === "stop-continue" ? [original] : []),
             {
               id: "one",
@@ -205,18 +225,54 @@ for (const adapter of ["claude", "codex"] as const) {
               content: "Test the native API route",
             },
           ],
-        }))
-          events.push(event);
+        };
+        const submit = async () => {
+          const events = [];
+          for await (const event of runtime.run(next)) events.push(event);
+          return events;
+        };
+        let events;
+        if (scenario.includes("lost-")) {
+          const release = service.acquireCodexConversation(sessionId);
+          try {
+            await expect(submit()).rejects.toThrow(/active Codex turn|TERMINAL_BUSY/);
+          } finally {
+            release();
+          }
+          // Drop the real response after the native server has committed the
+          // rewind. No subsequent read is possible until a new process starts.
+          const send = CodexRpc.prototype.request;
+          const spy = vi.spyOn(CodexRpc.prototype, "request").mockImplementation(
+            async function (this: CodexRpc, method, params, timeoutMs) {
+              const result = await send.call(this, method, params, timeoutMs);
+              if (method === "thread/revert") {
+                this.close();
+                throw new Error("Lost rewind response");
+              }
+              return result;
+            },
+          );
+          try {
+            await expect(submit()).rejects.toThrow();
+            expect(saved.mock.calls.at(-1)?.[2].codexRewind?.beforeTurnId).toBeTruthy();
+            expect(inputs).toHaveLength(prior ? 2 : 1);
+            events = await submit();
+            expect(spy.mock.calls.filter(([method]) => method === "thread/revert")).toHaveLength(1);
+          } finally {
+            spy.mockRestore();
+          }
+        } else events = await submit();
         expect(events.at(-1)?.type).toBe("completed");
-        if (interruptedFirst) {
-          expect(inputs).toHaveLength(2);
-          expect(inputs[1]).toContain("Test the native API route");
-          if (edit) expect(inputs[1]).not.toContain("OBSOLETE_TURN");
+        if (interruptedFirst || edit) {
+          expect(inputs).toHaveLength(prior ? 3 : 2);
+          expect(inputs.at(-1)).toContain("Test the native API route");
+          if (edit) expect(inputs.at(-1)).not.toContain("OBSOLETE_TURN");
+          if (prior) expect(inputs.at(-1)?.match(/KEPT_CONTEXT/g)).toHaveLength(1);
           const initial = saved.mock.calls[0]?.[2].threadId;
           const final = saved.mock.calls.at(-1)?.[2];
           expect(initial).toBeTruthy();
           expect(final?.threadId).toBeTruthy();
-          expect(final?.threadId === initial).toBe(!edit);
+          expect(final?.threadId === initial).toBe(adapter === "codex" || !edit);
           expect(final?.pending).toBeUndefined();
         }
         expect(

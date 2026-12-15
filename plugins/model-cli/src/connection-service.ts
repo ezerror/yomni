@@ -488,7 +488,8 @@ export class ConnectionService {
           request.workspacePath !== workspace
         )
           throw new Error("SSH_CLI_WORKSPACE_UNAVAILABLE");
-        const release = sharedSession ? service.acquireCodexConversation(request.sessionId) : undefined;
+        const release = connection.adapterId === "codex"
+          ? service.acquireCodexConversation(request.sessionId) : undefined;
         try {
           yield* runtime.run(request);
         } finally {
