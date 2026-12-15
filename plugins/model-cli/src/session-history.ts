@@ -104,7 +104,25 @@ export function sessionRecord(
   };
 }
 
-async function readKiroTranscript(path: string, signal: AbortSignal) {
+const grokPromptReasons = new Set([
+  "interjection", "scheduler_fired", "agent_message", "parent_agent_message", "parent_human_message",
+]);
+
+function grokMessage(row: Json, messages: AgentSessionHistoryMessage[]) {
+  if (row.type !== "user" && row.type !== "assistant") return;
+  const reason = string(row.synthetic_reason);
+  if (row.type === "user" && reason && !grokPromptReasons.has(reason)) return;
+  const content = Array.isArray(row.content) ? row.content.filter(block =>
+    !object(block).type || object(block).type === "text") : row.content;
+  const raw = contentText(content);
+  if (!raw) return;
+  const query = /<user_query>/i.exec(raw);
+  const text = query ? raw.slice(query.index + query[0].length).split(/<\/user_query>/i, 1)[0]?.trim() : raw.trim();
+  if (row.type === "user" && text && /^<user_info[ >]/i.test(text)) return;
+  addMessage(messages, row.type, text);
+}
+
+async function readPairedTranscript(path: string, signal: AbortSignal, agent: "kiro" | "grok") {
   const messages: AgentSessionHistoryMessage[] = [];
   const file = await open(path);
   try {
@@ -117,6 +135,10 @@ async function readKiroTranscript(path: string, signal: AbortSignal) {
         signal.throwIfAborted();
         let row: Json;
         try { row = object(JSON.parse(line)); } catch { continue; }
+        if (agent === "grok") {
+          grokMessage(row, messages);
+          continue;
+        }
         if (row.kind !== "Prompt" && row.kind !== "AssistantMessage") continue;
         const content = object(row.data).content;
         if (!Array.isArray(content)) continue;
@@ -176,10 +198,6 @@ async function readMetadata(path: string, agent: JsonAgent, root: string, signal
       prompt = contentText(first?.content);
     } else if (agent === "kiro") {
       if (string(row.parent_session_id)) return;
-      if (logPath) {
-        const transcript = await readKiroTranscript(logPath, signal);
-        if (transcript.length) messages = transcript;
-      }
       model = string(object(object(object(row.session_state).rts_model_state).model_info).model_id);
     } else if (agent === "cline") {
       id = string(row.session_id) ?? parent;
@@ -209,6 +227,10 @@ async function readMetadata(path: string, agent: JsonAgent, root: string, signal
       id = parent;
       title ??= string(row.name) ?? string(row.summary);
       cwd ??= string(row.working_directory) ?? string(row.workingDirectory);
+    }
+    if (logPath && (agent === "kiro" || agent === "grok")) {
+      const transcript = await readPairedTranscript(logPath, signal, agent);
+      if (transcript.length) messages = transcript;
     }
     if (!messages.some((message) => message.role === "user")) addMessage(messages, "user", prompt);
     const modified = new Date(string(row.last_active_at) ?? string(row.updated_at) ?? string(row.updatedAt) ?? string(row.lastUpdated) ?? "");
@@ -499,14 +521,15 @@ export async function scanSessionHistory(
   const codexSources = new CodexHistorySources();
   const titlesByRoot = new Map<string, ReadonlyMap<string, string>>();
   let partial = false;
-  async function capture(path: string, reader: (logPath?: string) => Promise<HistoryRecord[]>, companion?: "wal" | "jsonl") {
+  async function capture(path: string, reader: (logPath?: string) => Promise<HistoryRecord[]>, companion?: "wal" | { log: string }) {
     if (pathOrder.has(path)) return;
     pathOrder.set(path, pathOrder.size);
     try {
       const info = await stat(path);
       if (!info.isFile()) return;
       const wal = companion === "wal" ? await stat(path + "-wal").catch(() => undefined) : undefined;
-      const paired = companion === "jsonl" ? await lstat(path + "l").catch((error: NodeJS.ErrnoException) => {
+      const logPath = typeof companion === "object" ? companion.log : undefined;
+      const paired = logPath ? await lstat(logPath).catch((error: NodeJS.ErrnoException) => {
         if (error.code !== "ENOENT") throw error;
         return undefined;
       }) : undefined;
@@ -516,7 +539,7 @@ export async function scanSessionHistory(
       const existing = cache?.read(path);
       // A child can stay unchanged while a referenced parent is moved or rewritten.
       const matched = existing?.fingerprint === fingerprint && !existing.records.some(r => r.codexAncestors);
-      const records = matched ? existing.records : await reader(log ? path + "l" : undefined);
+      const records = matched ? existing.records : await reader(log ? logPath : undefined);
       if (!matched) cache?.write(path, fingerprint, records);
       const titled = records.map((record) => {
         if (record.entry.agent !== "codex") return record;
@@ -594,7 +617,8 @@ export async function scanSessionHistory(
       await capture(path, async (logPath) => {
         const record = await readMetadata(path, agent, directory, signal, logPath);
         return record ? [record] : [];
-      }, agent === "kiro" ? "jsonl" : undefined);
+      }, agent === "kiro" ? { log: path + "l" } :
+        agent === "grok" ? { log: join(dirname(path), "chat_history.jsonl") } : undefined);
     }, false, agent === "kiro");
   }
   const databases = [

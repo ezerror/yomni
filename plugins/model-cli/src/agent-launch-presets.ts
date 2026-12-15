@@ -2,6 +2,7 @@ import type { ApprovalMode } from "@yomni/contracts";
 import { piHarnessId, piTerminalService } from "./pi/identity";
 
 export const nativeAgentInstallUrls: Readonly<Record<string, string>> = {
+  grok: "https://x.ai/cli",
   codex: "https://developers.openai.com/codex/cli/",
   claude: "https://code.claude.com/docs/en/setup",
   opencode: "https://opencode.ai/v1/docs/",
@@ -14,12 +15,6 @@ export const nativeAgentInstallUrls: Readonly<Record<string, string>> = {
 };
 
 export const terminalAgentPresets = [
-  {
-    id: "grok",
-    name: "Grok",
-    executable: "grok",
-    installUrl: "https://x.ai/cli",
-  },
   {
     id: "copilot",
     name: "GitHub Copilot",

@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import {
   physicalPath,
   isRemotePath,
@@ -6,12 +7,13 @@ import {
 import type {
   AgentEvent,
   AgentRuntime,
+  ConnectionInspection,
   ModelRequest,
   StartRunInput,
 } from "@yomni/contracts";
 import type { RuntimePorts, ThreadBinding } from "../adapter";
 import type { AgentRpc, RpcMessage } from "../transport/stdio-rpc";
-import { acpFormElicitationPresentation } from "./native-questions";
+import { acpFormElicitationPresentation, type NativeAnswers } from "./native-questions";
 import { EventQueue } from "../transport/event-queue";
 import {
   AcpOptionUpdates,
@@ -20,6 +22,7 @@ import {
   selectAcpModel,
   selectAcpReasoning,
   type AcpSession,
+  type AcpHandshake,
 } from "./acp-session";
 import { acpTool } from "./tool-events";
 import { AcpToolImages } from "./acp-tool-images";
@@ -66,6 +69,15 @@ export interface AcpActivityProvider {
 }
 
 export interface AcpDialect {
+  extensions?: {
+    authenticate?(rpc: AgentRpc, handshake: AcpHandshake): Promise<void>;
+    catalog?(rpc: AgentRpc, handshake: AcpHandshake): Promise<ConnectionInspection["models"]>;
+    promptIdentity?: boolean;
+    question?(method: string, params: unknown): {
+      body: ReturnType<typeof acpFormElicitationPresentation>["body"];
+      reply(response: NativeAnswers | null): object;
+    } | undefined;
+  };
   toolFormat?: AcpToolFormat;
   activity?: AcpActivityProvider;
   sessionInOtherFolder?: AcpFolderRefusal;
@@ -122,6 +134,9 @@ export class AcpRuntime implements AgentRuntime {
     request.signal.addEventListener("abort", abort, { once: true });
     try {
       const handshake = await initializeAcp(rpc, true, this.dialect.activity?.clientMeta, !!this.ports.ask);
+      const extensions = this.dialect.extensions;
+      if (extensions?.authenticate) await extensions.authenticate(rpc, handshake);
+      request.signal.throwIfAborted();
       const stored = await this.ports.load(request.sessionId);
       const resumable = handshake.agentCapabilities?.loadSession ||
         handshake.agentCapabilities?.sessionCapabilities?.resume;
@@ -198,11 +213,13 @@ export class AcpRuntime implements AgentRuntime {
         sessionId, update: { sessionUpdate: "session_info_update", title },
       } });
       streaming = true;
+      const promptId = extensions?.promptIdentity ? randomUUID() : undefined;
       prompt = rpc
         .request<{ stopReason: string; sessionId?: string }>(
           "session/prompt",
           {
             sessionId,
+            ...(promptId && { _meta: { promptId, requestId: promptId } }),
             prompt: [
               { type: "text", text: input.text },
               ...images.map((image) => ({
@@ -239,7 +256,8 @@ export class AcpRuntime implements AgentRuntime {
       while (true) {
         const message = await queue.take(request.signal);
         const params = message.params ?? {};
-        if (params.sessionId && params.sessionId !== sessionId) {
+        if (params.sessionId && params.sessionId !== sessionId ||
+            promptId && params._meta?.promptId != null && params._meta.promptId !== promptId) {
           if (message.id !== undefined)
             rpc.reject(message.id, "Unknown session");
           continue;
@@ -250,16 +268,22 @@ export class AcpRuntime implements AgentRuntime {
             void client.handle(rpc, message, sessionId, movedTo);
             continue;
           }
-          if (message.method === "elicitation/create" && this.ports.ask && params.mode === "form") {
-            let form;
-            try { form = acpFormElicitationPresentation(params); } catch {
+          let form;
+          if (this.ports.ask) {
+            try {
+              form = message.method === "elicitation/create" && params.mode === "form"
+                ? acpFormElicitationPresentation(params)
+                : extensions?.question?.(message.method, params);
+            } catch {
               rpc.reject(message.id, "Unsupported ACP form");
               continue;
             }
+          }
+          if (form && this.ports.ask) {
             const reply = await this.ports.ask("acp:" + JSON.stringify(message.id), form.body.questions);
             request.signal.throwIfAborted();
             let result;
-            try { result = form.reply(reply); } catch { result = { action: "cancel" }; }
+            try { result = form.reply(reply); } catch { result = form.reply(null); }
             rpc.reply(message.id, result);
           } else if (message.method === "session/request_permission") {
             const options: Array<{ optionId: string; kind: string }> =

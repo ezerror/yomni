@@ -9,9 +9,15 @@ export interface HistoryResume {
   env?: Record<string, string>;
 }
 
+/** Grok accepts non-UUID targets as titles, which can silently select another session. */
+export function hasNativeTarget(record: HistoryRecord) {
+  return record.entry.agent !== "grok" || /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(record.id);
+}
+
 /** Launches use these argument arrays directly. Shell formatting is only for the clipboard. */
 export function sessionResume(record: HistoryRecord): HistoryResume | undefined {
   const { entry, id, path, root } = record;
+  if (!hasNativeTarget(record)) return;
   if (!entry.cwd || !isAbsolute(entry.cwd) || !entry.messageCount || !/^[\w.][\w.:@-]*$/.test(id)) return;
   const base = { agentId: entry.agent, executable: entry.agent, cwd: entry.cwd };
   switch (entry.agent) {
@@ -29,7 +35,7 @@ export function sessionResume(record: HistoryRecord): HistoryResume | undefined 
       env: { KIRO_HOME: dirname(dirname(root)) } };
     case "jcode": return { ...base, args: ["--resume", id] };
     case "hermes": return { ...base, args: ["--resume", id], env: { HERMES_HOME: record.database ? dirname(path) : root } };
-    case "grok": return { ...base, args: ["--resume", id] };
+    case "grok": return { ...base, args: ["--resume", id], env: { GROK_HOME: dirname(root) } };
     case "droid": return { ...base, args: ["--resume", id] };
     case "devin":
     case "openclaw": return { ...base, args: ["--resume", id] };

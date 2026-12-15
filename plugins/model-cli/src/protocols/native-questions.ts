@@ -44,7 +44,7 @@ export function toolQuestions(questions: readonly Question[]) {
   })) };
 }
 
-function checkedAnswers(questions: Question[], response: NativeAnswers) {
+export function checkedAnswers(questions: Question[], response: NativeAnswers) {
   const invalid = () => new Error("Answer does not match the offered questions");
   if (response.kind !== "answers" || response.answers.length !== questions.length) throw invalid();
   return questions.map(q => {
@@ -61,28 +61,33 @@ function checkedAnswers(questions: Question[], response: NativeAnswers) {
   });
 }
 
-const claudeQuestions = z.object({
+const labeledQuestions = z.object({
   questions: z.array(z.object({
     question: z.string().trim().min(1),
-    multiSelect: z.boolean().optional(),
+    multiSelect: z.boolean().nullish(),
     options: z.array(z.object({ label: z.string().min(1), description: z.string().optional() })).max(16),
   })).min(1).max(12),
 });
 
-export async function claudeQuestionReply(
-  request: { input: Record<string, unknown>; tool_use_id?: string }, requestId: string, ask?: AskNative,
-) {
-  const deny = { behavior: "deny", message: "No answer was submitted. Ask the user directly." };
-  const parsed = claudeQuestions.safeParse(request.input);
-  if (!ask || !parsed.success) return deny;
+export function parseLabeledQuestions(input: unknown): Question[] | undefined {
+  const parsed = labeledQuestions.safeParse(input);
+  if (!parsed.success) return;
   const rows = parsed.data.questions;
-  if (new Set(rows.map(q => q.question)).size !== rows.length) return deny;
-  const questions: Question[] = rows.map((row, i) => ({
+  if (new Set(rows.map(q => q.question)).size !== rows.length) return;
+  return rows.map((row, i) => ({
     id: "q" + (i + 1), question: row.question, multiSelect: !!row.multiSelect,
     skippable: true, freeTextQuestionId: "q" + (i + 1),
     options: row.options.map((o, j) => ({ id: "o" + (j + 1), label: o.label,
       ...(o.description && { description: o.description }) })),
   }));
+}
+
+export async function claudeQuestionReply(
+  request: { input: Record<string, unknown>; tool_use_id?: string }, requestId: string, ask?: AskNative,
+) {
+  const deny = { behavior: "deny", message: "No answer was submitted. Ask the user directly." };
+  const questions = parseLabeledQuestions(request.input);
+  if (!ask || !questions) return deny;
   const response = await ask("claude:" + requestId, questions);
   if (!response) return deny;
   const answers = new Map<string, string | string[]>();

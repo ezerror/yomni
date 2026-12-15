@@ -5,6 +5,7 @@ import { AcpAdapter, type AcpDefinition } from "./acp-adapter";
 import { openCodeActivity } from "../protocols/opencode-activity";
 import { openCodeFolderRefusal } from "../protocols/acp-reopen";
 import { kiroLaunch } from "./kiro-launch";
+import { grokExtensions } from "../protocols/grok-acp";
 import { kimiToolFormat, kiroToolFormat, openCodeToolFormat } from "../protocols/acp-tool-format";
 
 /** Vendor differences are data; ACP lifecycle and event parsing are shared. */
@@ -14,6 +15,14 @@ const acpDefinitions: readonly AcpDefinition[] = [
     name: "Custom ACP",
     executable: "",
     args: [],
+    providerId: "custom",
+  },
+  {
+    id: "grok",
+    name: "Grok",
+    executable: "grok",
+    args: ["agent", "stdio"],
+    extensions: grokExtensions,
     providerId: "custom",
   },
   {

@@ -1,5 +1,5 @@
 import { homedir } from "node:os";
-import { join, win32 } from "node:path";
+import { isAbsolute, join, win32 } from "node:path";
 
 function localDataRoots(env: NodeJS.ProcessEnv, home: string) {
   const value = Object.entries(env).find(([name]) => name.toLowerCase() === "localappdata")?.[1]?.trim();
@@ -15,6 +15,7 @@ export function windowsLocalAppDataBinDirectories(env: NodeJS.ProcessEnv, home: 
 export function vendorInstallDirs(executable: string, env: NodeJS.ProcessEnv, home = homedir()) {
   const command = process.platform === "win32" ? executable.toLowerCase().replace(/\.(exe|cmd)$/, "") : executable;
   if (command === "kilo") return [join(home, ".kilo", "bin")];
+  if (command === "grok" && env.GROK_HOME && isAbsolute(env.GROK_HOME)) return [join(env.GROK_HOME, "bin")];
   if (command === "mimo") return [join(home, ".mimocode", "bin")];
   if (process.platform !== "win32") return [];
   switch (command) {

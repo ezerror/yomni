@@ -44,7 +44,7 @@ export class AcpAdapter implements ConnectionAdapter {
     ): AgentRpc => new AcpStdioRpc(executable, args, undefined, env),
   ) {
     const { toolFormat: _format, activity: _activity, sessionInOtherFolder: _folder,
-      env: _env, resolveLaunch: _resolve, ...descriptor } = definition;
+      extensions: _extensions, env: _env, resolveLaunch: _resolve, ...descriptor } = definition;
     this.descriptor = {
       ...descriptor,
       protocol: "acp",
@@ -93,6 +93,9 @@ export class AcpAdapter implements ConnectionAdapter {
     });
     try {
       const handshake = await initializeAcp(rpc);
+      const extensions = this.definition.extensions;
+      if (extensions?.authenticate) await extensions.authenticate(rpc, handshake);
+      if (extensions?.catalog) return { connected: true, account, models: await extensions.catalog(rpc, handshake) };
       const session = configurations.take(await rpc.request<AcpSession>("session/new", {
         cwd,
         mcpServers: [],

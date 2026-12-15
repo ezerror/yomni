@@ -1,6 +1,8 @@
 import type { AgentRpc, RpcMessage } from "../transport/stdio-rpc";
 export interface AcpHandshake {
   protocolVersion: number;
+  authMethods?: Array<{ id: string }>;
+  _meta?: Record<string, unknown>;
   agentCapabilities?: {
     loadSession?: boolean;
     promptCapabilities?: { image?: boolean };

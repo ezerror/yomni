@@ -12,6 +12,8 @@ beforeEach(async () => {
   vi.stubEnv("KIMI_CODE_NO_AUTO_UPDATE", "caller");
   vi.stubEnv("KILO_ENABLE_QUESTION_TOOL", "caller");
   vi.stubEnv("KIRO_HOME", join(root, "local Kiro"));
+  vi.stubEnv("GROK_HOME", join(root, "local Grok"));
+  vi.stubEnv("XAI_API_KEY", "");
 });
 afterEach(async () => {
   vi.unstubAllEnvs();
@@ -32,7 +34,31 @@ async function agent(adapterId: string, version: string, listing?: unknown) {
     if (argv[0] === "chat") { console.log(${JSON.stringify(JSON.stringify(listing ?? {}))}); process.exit(0); }
     require("node:readline").createInterface({input:process.stdin}).on("line", line => {
       const {id,method,params} = JSON.parse(line);
-      append({method,session:params?.sessionId});
+      if (argv[0] === "agent") {
+        append({method,session:params?.sessionId,auth:params?.methodId,meta:params?._meta,reply:JSON.parse(line).result});
+        const modelState={currentModelId:"auto",availableModels:[{modelId:"auto",name:"Grok",_meta:{
+          supportsReasoningEffort:true,reasoningEffort:"high",
+          reasoningEfforts:["low",{value:"high",id:"thorough",label:"Thorough"}]
+        }}]};
+        if (method==="initialize") return send({id,result:{
+          protocolVersion:1,agentCapabilities:{loadSession:true,promptCapabilities:{image:true}},
+          authMethods:[{id:"cached_token"},{id:"xai.api_key"}],
+          _meta:${JSON.stringify(version)} === "fallback" ? {} : {modelState}
+        }});
+        if (method==="x.ai/models/list") return send({id,result:{result:modelState}});
+        if (method==="session/prompt") {
+          global.prompt=id;
+          send({method:"session/update",params:{sessionId:"sess_local",_meta:{promptId:"prior"},update:{
+            sessionUpdate:"agent_message_chunk",content:{type:"text",text:"stale"}
+          }}});
+          send({method:"session/update",params:{sessionId:"sess_local",_meta:params._meta,update:{
+            sessionUpdate:"agent_message_chunk",content:{type:"text",text:"live"}
+          }}});
+          return send({id:0,method:"_x.ai/ask_user_question",params:{sessionId:"sess_local",toolCallId:"t1",
+            questions:[{question:"Pick",options:[{label:"one"}]}]}});
+        }
+        if (id===0 && !method) return send({id:global.prompt,result:{stopReason:"end_turn"}});
+      } else append({method,session:params?.sessionId});
       if (method==="initialize") return send({id,result:{protocolVersion:1,agentCapabilities:{loadSession:true}}});
       if (method==="session/new") return send({id,result:{sessionId:"sess_local",
         models:{currentModelId:"auto",availableModels:[{modelId:"auto",name:"Auto"}]}}});
@@ -58,6 +84,7 @@ async function agent(adapterId: string, version: string, listing?: unknown) {
       sessionId, projectId: "test", content: "sample", selection: { profileId: "test", model: "auto", reasoningEffort: "none" },
     }, {
       load: async () => binding, save: async (_id, value) => { binding = value; }, approve: async () => false,
+      ask: async () => ({ kind:"answers", answers:[{ questionId:"q1", optionIds:[], other:"custom" }] }),
     });
     const events = [];
     for await (const e of runtime.run({
@@ -66,12 +93,44 @@ async function agent(adapterId: string, version: string, listing?: unknown) {
       messages: (followup ? ["one", "two"] : ["one"]).map(id => ({ id, createdAt: "", role: "user", content: id })),
     })) events.push(e);
     expect(events.at(-1)?.type).toBe("completed");
+    return events;
   };
   return {
     run, inspect: (purpose?: "model-options") => adapter.inspect(connection, undefined, purpose),
     rows: async () => (await readFile(log, "utf8")).trim().split("\n").map(row => JSON.parse(row)),
   };
 }
+
+it.each(["initialize", "fallback"])("uses Grok's session-free %s model list and configured effort IDs", async method => {
+  const test = await agent("grok", method);
+  const info = await test.inspect();
+  expect(info.models).toMatchObject([{ id:"auto", name:"Grok", images:true, reasoningOptions:[
+    {id:"low",label:"Low"}, {id:"thorough",label:"Thorough",isDefault:true},
+  ] }]);
+  const rows = await test.rows();
+  expect(rows[0].argv).toEqual(["agent", "stdio"]);
+  expect(rows.slice(1).map(r => r.method)).toEqual(["initialize", "authenticate",
+    ...(method === "fallback" ? ["x.ai/models/list"] : [])]);
+  expect(rows[2].auth).toBe("cached_token");
+});
+
+it("binds Grok questions to the active prompt and resumes without stale replay", async () => {
+  vi.stubEnv("XAI_API_KEY", "synthetic");
+  const test = await agent("grok", "initialize");
+  for (const followup of [false, true]) {
+    const events = await test.run(followup);
+    expect(events.filter(e => e.type === "text-delta").map(e => e.text)).toEqual(["live"]);
+  }
+  const rows = await test.rows();
+  expect(rows.filter(r => r.auth).map(r => r.auth)).toEqual(["xai.api_key", "xai.api_key"]);
+  expect(rows.filter(r => r.method === "session/load").map(r => r.session)).toEqual(["sess_local"]);
+  const turns = rows.filter(r => r.method === "session/prompt");
+  expect(new Set(turns.map(t => t.meta.promptId)).size).toBe(2);
+  expect(turns.every(t => t.meta.promptId && t.meta.promptId === t.meta.requestId)).toBe(true);
+  expect(rows.filter(r => r.reply).map(r => r.reply)).toEqual(Array(2).fill({
+    outcome:"accepted", answers:{Pick:"Other"}, annotations:{Pick:{notes:"custom"}},
+  }));
+});
 
 it.each([
   ["kiro-cli 3.1.0", v3], ["kiro-cli 3.11.2 (stable)", v3], ["kiro-cli 4.0.0", v3],

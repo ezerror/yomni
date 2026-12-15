@@ -6,7 +6,7 @@ import type {
   AgentSessionHistoryPage, AgentSessionHistoryQuery,
 } from "@yomni/contracts/model-cli";
 import { historyAgents, scanSessionHistory, type HistoryFileCache, type HistoryRecord } from "./session-history";
-import { resumeCommand, sessionResume, sessionTerminalFork, type HistoryResume } from "./session-history-resume";
+import { hasNativeTarget, resumeCommand, sessionResume, sessionTerminalFork, type HistoryResume } from "./session-history-resume";
 import { historyDisplayText } from "./session-history-text";
 import { codexRolloutPath, transcriptStream } from "./codex-rollout";
 import { physicalThread } from "./codex-lineage";
@@ -352,7 +352,7 @@ export class SessionHistory {
       actions.push("copy-command");
     }
     if (context?.projectId && context.chatSources && record.messages.length) {
-      if (!record.parentId && historyChatWorkspace(record, context) &&
+      if (!record.parentId && hasNativeTarget(record) && historyChatWorkspace(record, context) &&
         context.chatSources.some((source) => matchesHistoryChatSource(record, source))) actions.unshift("resume-chat");
       actions.push("handoff");
     }

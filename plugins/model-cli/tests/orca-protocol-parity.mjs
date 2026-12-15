@@ -7,6 +7,7 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createVitest, startVitest } from "vitest/node";
 import { replayCodexLineage } from "./orca-codex-lineage.mjs";
+import { replayGrok } from "./orca-grok.mjs";
 import { openCodeActivity } from "../src/protocols/opencode-activity.ts";
 import { openCodeToolFormat } from "../src/protocols/acp-tool-format.ts";
 import { acpTool } from "../src/protocols/tool-events.ts";
@@ -26,6 +27,11 @@ const root = canonical(await realpath(source));
 const local = canonical(fileURLToPath(new URL("../src/transport/acp/", import.meta.url)));
 const protocol = name => canonical(fileURLToPath(new URL("../src/protocols/" + name + ".ts", import.meta.url)));
 const reference = [
+  {
+    test: "src/main/acp/acp-dialects/grok-requests.test.ts",
+    imports: ["./grok-requests"],
+    target: protocol("grok-acp"),
+  },
   {
     test: "src/main/acp/requests/acp-form-elicitation.test.ts",
     imports: ["./acp-form-elicitation"],
@@ -398,7 +404,7 @@ try {
   assert.deepEqual(actual, baseline, "Different reference and plugin test cases");
   assert.deepEqual(await fingerprints(), inputs, "Test source changed between runs");
   const fixtures = { ...await replayMenus(), childSessions: await replayOpenCode(),
-    claude: await replayClaude(), codex: await replayCodex(), kiro: await replayKiro() };
+    claude: await replayClaude(), codex: await replayCodex(), kiro: await replayKiro(), grok: await replayGrok(root, temp) };
   console.log(JSON.stringify({ matched: actual.length, inputs, targets: [...redirect.values()], fixtures }));
 } finally {
   await rm(temp, { recursive: true, force: true });
