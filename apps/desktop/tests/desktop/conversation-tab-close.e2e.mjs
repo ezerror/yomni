@@ -78,6 +78,16 @@ try {
     ({ path }) => path === projectPath,
   );
   if (!project) throw new Error("Test project missing");
+  const tree = page.locator(`.project-tree[data-project-id="${project.id}"]`);
+  const toggle = tree.locator(".project-select");
+  if ((await toggle.getAttribute("aria-expanded")) === "false")
+    await toggle.click();
+  const start = tree.getByRole("button", { name: /^(新建对话|New conversation)$/ });
+  await expect(start).toBeVisible();
+  await start.press("Enter");
+  await expect(page.locator(".composer-project-trigger:visible").first()).toContainText(
+    "Tab close regression",
+  );
   const saved = await Promise.all(
     ["Saved discussion one", "Saved discussion two"].map(async (title) => {
       const conversation = await write("create", project.id);
@@ -96,6 +106,8 @@ try {
   const sidebar = (id) =>
     page.locator(`.app-sidebar [data-sidebar-session="${id}"]:visible`).last();
   const [first, second] = saved;
+  await expect(tree.locator(`[data-sidebar-session="${first.id}"]`)).toBeVisible();
+  await expect(start).toHaveCount(0);
   const select = async ({ title, id }) => {
     await sidebar(id).click();
     await expect(tab(id).getByRole("tab")).toHaveAttribute(
@@ -119,6 +131,9 @@ try {
   for (const theme of ["light", "dark"]) {
     await nativeServiceCall(page, "appearance", "setMode", { mode: theme });
     await resizeNativeWorkbench(app, page, theme === "dark" ? 760 : 1240, 850);
+    if (theme === "dark") {
+      await page.getByRole("button", { name: /^(展开侧边栏|Expand sidebar)$/ }).click();
+    }
     await select(first);
     await select(second);
     await close(first.id);

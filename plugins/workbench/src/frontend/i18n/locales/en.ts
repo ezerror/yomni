@@ -871,6 +871,7 @@ export const en: Record<keyof typeof zhCN, string> &
     "Average speed = output tokens / total duration, including response latency.",
   "brand.name": "Yomni",
   "conversation.new": "New conversation",
+  "conversations.startInProject": "New conversation",
   "conversation.tabs.add": "Add tab",
   "conversation.tabs.closeConfiguration": "Close configuration",
   "conversation.tabs.runtimes": "Runtimes",

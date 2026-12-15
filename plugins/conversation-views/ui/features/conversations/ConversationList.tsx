@@ -14,7 +14,8 @@ import {
   setConversationSelectionAnchor,
 } from "./conversation-read-state";
 import { Menu, type MenuItem } from "@yomni/ui/menu";
-import { Pin, PinOff, Eye, Archive, Trash2 } from "@yomni/ui/icons";
+import { Pin, PinOff, Eye, Archive, Trash2, Plus } from "@yomni/ui/icons";
+import { Button } from "@yomni/ui/primitives";
 import { SidebarReveal } from "@yomni/ui/animated-sidebar";
 import { useConversationActivity } from "./useConversationActivity";
 import { conversationStatusIds } from "./conversation-status";
@@ -463,7 +464,7 @@ export function ConversationList({
             compactControls={compactControls}
             layout={layout}
             onLayout={onLayout}
-            onNew={onNew}
+            onNew={compact ? undefined : onNew}
             showProjectChats={showProjectChats}
             onShowProjectChats={onShowProjectChats}
             sortMode={sortMode}
@@ -836,6 +837,17 @@ export function ConversationList({
                 className="conversation-list-sentinel"
                 aria-hidden="true"
               />
+            )}
+            {!groups.length && compact && !archived && !showHidden && !selecting && onNew && (
+              <Button
+                variant="ghost"
+                className="project-new-conversation"
+                disabled={busy}
+                onClick={onNew}
+              >
+                <Plus size={14} aria-hidden="true" />
+                {t("conversations.startInProject")}
+              </Button>
             )}
             {!groups.length && (archived || (!flat && !compact)) && (
               <p className="conversation-empty">

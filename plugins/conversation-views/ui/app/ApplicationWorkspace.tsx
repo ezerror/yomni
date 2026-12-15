@@ -2909,6 +2909,7 @@ function ProjectApp({
                       projectItems.map((item) => [item.id, item.name]),
                     )}
                     managementRequest={request}
+                    onNew={id === "__merged_projects__" ? undefined : () => newProjectDraft(id)}
                     onAttention={(selectedId) => {
                       const item = conversations.items.find(
                         (item) => item.id === selectedId,

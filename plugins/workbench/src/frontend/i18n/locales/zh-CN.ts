@@ -819,6 +819,7 @@ export const zhCN = {
   "stats.speedHint": "平均速度 = 输出 Token ÷ 总耗时（包含等待响应）。",
   "brand.name": "Yomni",
   "conversation.new": "新对话",
+  "conversations.startInProject": "新建对话",
   "conversation.tabs.add": "添加标签页",
   "conversation.tabs.closeConfiguration": "关闭配置",
   "conversation.tabs.runtimes": "运行方式",

@@ -305,7 +305,8 @@
   margin: 0;
   border: 0;
 }
-.app-sidebar .conversation-row > .conversation {
+.app-sidebar .conversation-row > .conversation,
+.app-sidebar .project-conversations button.yomni-button.project-new-conversation[type] {
   height: auto;
   min-height: 30px;
   box-sizing: border-box;
@@ -340,12 +341,23 @@
 .app-sidebar .conversation-row.active .conversation {
   color: var(--yomni-ink);
 }
-.app-sidebar .conversation-row:not(.yomni-sidebar-conversation-card) > .conversation {
+.app-sidebar .conversation-row:not(.yomni-sidebar-conversation-card) > .conversation,
+.app-sidebar .project-conversations button.yomni-button.project-new-conversation[type] {
   height: max(var(--yomni-sidebar-row-height, 30px), calc(1lh + 10px));
   padding-block: 5px;
 }
-.app-sidebar .project-conversations [data-conversation-style="classic"] .conversation {
+.app-sidebar .project-conversations [data-conversation-style="classic"] .conversation,
+.app-sidebar .project-conversations button.yomni-button.project-new-conversation[type] {
   padding-inline-start: 32px;
+}
+.app-sidebar .project-conversations button.yomni-button.project-new-conversation[type] {
+  --button-hover: var(--conversation-hover-surface);
+  width: 100%;
+  justify-content: flex-start;
+  color: var(--yomni-muted);
+  &:is(:hover, :focus-visible) {
+    color: var(--yomni-ink);
+  }
 }
 .app-sidebar .conversation-row:not(.yomni-sidebar-conversation-card):hover {
   --conversation-row-surface: var(--conversation-hover-surface);
