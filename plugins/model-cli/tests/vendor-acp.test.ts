@@ -402,3 +402,92 @@ it.each([
   if(code===null) expect(event).not.toHaveProperty("commandOutcome");
   if(code) expect(event.status).toBe("failed");
 });
+
+it.each([
+  ["success", done, "completed", "PONG"],
+  ["failure", task({status:"failed",rawOutput:{text:"Bad input"}}), "failed", "Bad input"],
+  ["cancel", task({status:"failed",rawOutput:{text:"Tool execution cancelled by user"}}), "failed", "Tool execution cancelled by user"],
+  ["denied", task({status:"failed",rawOutput:{text:"Denied"}}), "failed", "Denied"],
+] as const)("does not reopen a Droid Task after %s when progress is late", async (kind, result, status, output) => {
+  const f = await fixture("droid", [
+    ...(kind === "denied" ? [launch[0]!] : launch), result,
+    task({status:"in_progress",rawInput:{prompt:"private"}}), done,
+  ], "lost");
+  await f.run();
+  const events = f.events.filter(event => event.type === "external-tool");
+  expect(events.at(-1)).toMatchObject({id:"child", status, output});
+  expect(f.events.at(-1)?.type).toBe("completed");
+  expect(f.saved.map(record => !!record.pending)).toEqual([true,false]);
+});
+
+it.each([
+  ["duplicate result", task({status:"completed",rawOutput:{text:"wrong"}})],
+  ["late failure", task({status:"failed",rawOutput:{text:"wrong"}})],
+  ["unnamed update", task({status:"failed",name:undefined,rawInput:{prompt:"private"}})],
+  ["late pending", task({status:"pending",rawInput:{description:"wrong"}})],
+] as const)("keeps the first Droid receipt before parent completion for %s", async (_, late) => {
+  const f = await fixture("droid", [...launch,done,late]);
+  await f.run();
+  const events = f.events.filter(event => event.type === "external-tool");
+  expect(events.at(-1)).toMatchObject({status:"completed",output:"PONG"});
+  expect(events.filter(event => event.status !== "running")).toHaveLength(1);
+  expect(JSON.stringify(events)).not.toMatch(/wrong|private/);
+});
+
+it("keeps a Droid Task active when a statusless tool update arrives before the parent ends", async () => {
+  const f = await fixture("droid", [launch[0]!, task({content:[]}), done], "late");
+  await f.run();
+  expect(f.events.filter(e => e.type === "external-tool").at(-1)).toMatchObject({id:"child", status:"completed",output:"PONG"});
+});
+
+it("keeps a known child's identity when a later frame only supplies a descriptive title", async () => {
+  const f = await fixture("droid", [...launch,
+    task({name:undefined,title:"Indexing",status:"completed",rawOutput:{text:"indexed"}})], "late");
+  await f.run();
+  expect(f.events.filter(e => e.type === "external-tool").at(-1)).toMatchObject({id:"child", name:"Task", status:"completed",output:"indexed"});
+});
+
+it("keeps unnamed result-less Droid updates from completing a known task early", async () => {
+  const f = await fixture("droid", [launch[0]!,launch[1]!,
+    task({name:undefined,status:"completed",content:[],rawInput:{prompt:"private"}}),done],"late");
+  await f.run();
+  const tools = f.events.filter(event => event.type === "external-tool");
+  expect(tools.filter(tool => tool.status === "completed")).toHaveLength(1);
+  expect(tools.at(-1)).toMatchObject({status:"completed",output:"PONG"});
+  expect(JSON.stringify(tools)).not.toContain("private");
+});
+
+it("routes a Droid refusal without a name to its pending Task", async () => {
+  const f = await fixture("droid", [launch[0]!,
+    task({name:undefined,status:"failed",rawInput:{prompt:"private"},rawOutput:{text:"Denied"}})]);
+  await f.run();
+  const tools = f.events.filter(event => event.type === "external-tool");
+  expect(tools.at(-1)).toMatchObject({name:"Task",status:"failed",output:"Denied"});
+  expect(JSON.stringify(tools)).not.toContain("private");
+});
+
+it("lets a new Droid prompt reuse the same call id after resume", async () => {
+  const f = await fixture("droid", [...launch,done,task({status:"in_progress"})]);
+  await f.run();
+  await f.run();
+  expect(f.events.filter(event => event.type === "external-tool" && event.status === "completed")).toHaveLength(2);
+  expect(f.events.filter(event => event.type === "completed")).toHaveLength(2);
+  expect((await f.rows()).filter(row => row.method === "session/load")).toHaveLength(1);
+  expect(f.saved.map(record => !!record.pending)).toEqual([true,false,true,false]);
+});
+
+it("keeps a second Droid child active across stale progress, foreign sessions and late results", async () => {
+  const f = await fixture("droid", [
+    task({status:"in_progress"}), task({status:"in_progress"},"native","second"),
+    done, task({status:"in_progress"}), task({status:"failed",rawOutput:{text:"ignore"}},"other","second"),
+    task({status:"completed",rawOutput:{text:"ignore"},_meta:{isReplay:true}},"native","second"),
+    task({status:"completed",name:undefined,title:"Index",rawOutput:{text:"ok"}},"native","second"),
+  ], "siblings");
+  await f.run();
+  const tools = f.events.filter(event => event.type === "external-tool");
+  expect(tools.map(event => [event.id,event.status])).toEqual([
+    ["child","running"],["second","running"],["child","completed"],["second","completed"],
+  ]);
+  expect(tools.at(-1)).toMatchObject({name:"Task",output:"ok"});
+  expect(f.saved.map(record => !!record.pending)).toEqual([true,false]);
+});

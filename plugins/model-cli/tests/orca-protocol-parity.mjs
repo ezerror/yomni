@@ -37,7 +37,7 @@ const root = canonical(await realpath(source));
 const args = process.argv.slice(3);
 const dependencies = args[0]?.startsWith("--") ? root : args.shift() ?? root;
 const orcaRequire = createRequire(join(resolve(dependencies), "package.json"));
-const referenceModule = /^(?:@noble\/hashes|stream-json|stream-chain)\//;
+const referenceModule = /^(?:(?:@noble\/hashes|stream-json|stream-chain)\/|(?:smol-toml|zod|diff|jsonc-parser)$)/;
 const local = canonical(fileURLToPath(new URL("../src/transport/acp/", import.meta.url)));
 const protocol = name => canonical(fileURLToPath(new URL("../src/protocols/" + name + ".ts", import.meta.url)));
 const folderTest = "src/main/acp/launch/acp-folder-context-file.test.ts";
@@ -445,15 +445,13 @@ async function replayCatalogs(temp) {
     const upstream = await createVitest("test", { root, config: false, cache: false, watch: false }, {
       esbuild: { tsconfigRaw: "{}" },
       plugins: [{
-        name: "orca-stream-dependencies",
+        name: "orca-reference-dependencies",
         enforce: "pre",
         resolveId(id) {
           if (referenceModule.test(id)) return orcaRequire.resolve(id);
         },
       }],
       resolve: { alias: [
-        { find: /^zod$/, replacement: orcaRequire.resolve("zod") },
-        { find: /^smol-toml$/, replacement: orcaRequire.resolve("smol-toml") },
         ...Object.entries(manifest.exports).flatMap(([name, entry]) => entry["orca-source"] ? [{
           find:manifest.name + name.slice(1), replacement:processHost + entry["orca-source"].slice(1),
         }] : []).sort((a,b) => b.find.length - a.find.length),
@@ -502,6 +500,7 @@ async function replayCatalogs(temp) {
     return { kiro: { samples: samples.length, labels: ids.length }, opencodeListing: listings.length,
       claude: await replayClaude(upstream, local),
       claudeReply: await (await local.import("/tests/orca-claude-reply.mjs")).compareClaudeReplies(upstream, temp),
+      droidTasks: await (await local.import("/tests/orca-droid-subagents.mjs")).compareDroidTasks(upstream),
       piBlocks: await comparePiBlocks(upstream, local),
       piBranches: await comparePiBranches(upstream, local, join(temp, "pi-branches")),
       codexJournal: await compareCodexJournal(upstream,local),
@@ -540,7 +539,7 @@ async function run(target, temp, suites = reference) {
         const entry = pkg.exports?.["." + (workspace[2] ?? "")]?.["orca-source"];
         if (entry) return canonical(resolve(dir,entry));
       }
-      if ((["smol-toml","zod","diff","jsonc-parser"].includes(id) || referenceModule.test(id)) &&
+      if (referenceModule.test(id) &&
           importer && canonical(importer).startsWith(root + "/"))
         return orcaRequire.resolve(id);
       // Orca assertion helpers stay on Zod 4 on both runs. Yomni's
