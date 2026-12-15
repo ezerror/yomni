@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
 import { lstat, open, readdir, stat } from "node:fs/promises";
 import { homedir } from "node:os";
-import { basename, dirname, isAbsolute, join, resolve, sep } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { antigravityStep, antigravityWorkspaces } from "./antigravity-history";
 import { createInterface } from "node:readline";
 import type { AgentSessionHistoryEntry, AgentSessionHistoryMessage } from "@yomni/contracts/model-cli";
 import { clipHistoryText, historyDisplayText } from "./session-history-text";
@@ -26,6 +27,7 @@ export interface HistoryRecord {
   hasCompressedTwin?: true;
   codexAncestors?: readonly string[];
   database?: true;
+  antigravityOpeningAt?: number;
 }
 
 interface SessionData {
@@ -269,6 +271,7 @@ async function readEntry(
     let createdAt: string | undefined;
     let lastTurnId: string | undefined;
     let hasBase = false;
+    let openingAt: number | undefined;
     let paginated = false;
     const messages: AgentSessionHistoryMessage[] = [];
     const codexEvents: AgentSessionHistoryMessage[] = [];
@@ -279,6 +282,14 @@ async function readEntry(
         try {
           row = object(JSON.parse(line));
         } catch {
+          continue;
+        }
+        if (agent === "antigravity") {
+          const step = antigravityStep(row);
+          if (!step) continue;
+          if (step.role === "user" && openingAt === undefined) openingAt = step.at;
+          if (step.role === "assistant") model = string(row.model) ?? model;
+          messages.push({role:step.role,text:step.text});
           continue;
         }
         const payload = object(row.payload);
@@ -379,6 +390,17 @@ async function readEntry(
     } finally {
       reader?.close();
       stream.destroy();
+    }
+    if (agent === "antigravity") {
+      if (!messages.length) return;
+      const at = openingAt !== undefined && Number.isFinite(openingAt) ? openingAt : undefined;
+      const nativeId = relative(join(root,"brain"), path).split(sep)[0]!;
+      return {
+        ...sessionRecord(agent, root, path, nativeId, stat.mtime, {
+          messages, model, createdAt:at !== undefined ? new Date(at).toISOString() : undefined,
+        }),
+        ...(at !== undefined && { antigravityOpeningAt:at }),
+      };
     }
     if (!id) return;
     if (hasBase) {
@@ -520,6 +542,8 @@ export async function scanSessionHistory(
   const codexTwins = new Set<string>();
   const codexSources = new CodexHistorySources();
   const titlesByRoot = new Map<string, ReadonlyMap<string, string>>();
+  const agyPaths = new Map<string,string>();
+  let enrichAgy: Awaited<ReturnType<typeof antigravityWorkspaces>> | undefined;
   let partial = false;
   async function capture(path: string, reader: (logPath?: string) => Promise<HistoryRecord[]>, companion?: "wal" | { log: string }) {
     if (pathOrder.has(path)) return;
@@ -541,7 +565,9 @@ export async function scanSessionHistory(
       const matched = existing?.fingerprint === fingerprint && !existing.records.some(r => r.codexAncestors);
       const records = matched ? existing.records : await reader(log ? logPath : undefined);
       if (!matched) cache?.write(path, fingerprint, records);
-      const titled = records.map((record) => {
+      const titled = records.filter(record => record.entry.agent !== "antigravity" ||
+        !agyPaths.has(record.id) || agyPaths.get(record.id) === record.path).map((record) => {
+        if (record.entry.agent === "antigravity" && agyPaths.has(record.id) && enrichAgy) return enrichAgy(record);
         if (record.entry.agent !== "codex") return record;
         const titled = withIndexTitle(record, titlesByRoot.get(record.root)?.get(record.id));
         return codexTwins.has(path) ? { ...titled, hasCompressedTwin: true as const } : titled;
@@ -594,6 +620,26 @@ export async function scanSessionHistory(
         return record ? [record] : [];
       });
     }, agent === "codex");
+  }
+  if (agents.has("antigravity")) {
+    const root = join(home, ".gemini", "antigravity-cli");
+    const brain = join(root, "brain");
+    await discover(brain, ".jsonl", async path => {
+      const parts = relative(brain, path).split(sep);
+      const [id, generated, logs, file] = parts;
+      if (parts.length !== 4 || !id || !/^[a-zA-Z0-9][a-zA-Z0-9-]{0,127}$/.test(id) ||
+          generated !== ".system_generated" || logs !== "logs") return;
+      if (file === "transcript_full.jsonl" || (file === "transcript.jsonl" && !agyPaths.has(id)))
+        agyPaths.set(id,path);
+    });
+    if (agyPaths.size) enrichAgy = await antigravityWorkspaces(root,signal);
+    for (const path of agyPaths.values()) {
+      signal.throwIfAborted();
+      await capture(path, async () => {
+        const record = await readEntry(path,"antigravity",root,signal,codexSources);
+        return record ? [record] : [];
+      });
+    }
   }
   const metadata: readonly (readonly [JsonAgent, string, (path: string) => boolean])[] = [
     ["jcode", join(configured(env.JCODE_HOME, ".jcode"), "sessions"), (path) => basename(path).startsWith("session_")],

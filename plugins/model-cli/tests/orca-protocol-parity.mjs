@@ -2,9 +2,9 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
-import { mkdtemp, readFile, realpath, rm } from "node:fs/promises";
+import { appendFile, mkdir, mkdtemp, readFile, realpath, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createVitest, startVitest } from "vitest/node";
 import { replayCodexLineage } from "./orca-codex-lineage.mjs";
@@ -299,12 +299,53 @@ async function replayClaude() {
 }
 
 // Source-to-source samples are separate from the upstream assertion count.
-async function replayCatalogs() {
+async function replayAntigravityHistory(upstream, local, home) {
+  const base = "/src/main/ai-vault/scanners/antigravity/session-scanner-antigravity-";
+  const { antigravityFixture } = await upstream.import(base + "fixtures.ts");
+  const { parseAntigravitySessionFile } = await upstream.import(base + "parser.ts");
+  const { scanSessionHistory } = await local.import("/src/session-history.ts");
+  const fixture = antigravityFixture();
+  const path = join(home,".gemini","antigravity-cli","brain",fixture.fileName);
+  await mkdir(dirname(path), {recursive:true});
+  const counts = [];
+  const entries = new Map();
+  const cache = {
+    read:key=>entries.get(key), write:(key,fingerprint,records)=>entries.set(key,{fingerprint,records}),
+    prune:()=>{},
+  };
+  for (const stage of ["seedLines","appendLines","truncatedLines"]) {
+    const write = stage === "appendLines" ? appendFile : writeFile;
+    await write(path, fixture[stage].join("\n") + "\n");
+    const {mtime,mtimeMs} = await stat(path);
+    const messages = [];
+    const expected = await parseAntigravitySessionFile({path,mtimeMs,modifiedAt:mtime.toISOString()}, process.platform,
+      {active:true, push:({role,text})=>messages.push({role,text})});
+    const result = await scanSessionHistory(new AbortController().signal,home,{},new Set([fixture.agent]),cache);
+    assert.equal(result.partial,false);
+    assert.equal(result.records.length,1);
+    const row = result.records[0];
+    assert.equal(row.id,expected.sessionId);
+    assert.equal(row.entry.messageCount,expected.messageCount);
+    assert.deepEqual(row.messages,messages);
+    counts.push(messages.length);
+  }
+  assert.deepEqual(counts,[2,3,1]);
+  return counts;
+}
+
+async function replayCatalogs(temp) {
   const projects = [];
   try {
+    const processHost = root + "/src/packages/process-host";
+    const manifest = JSON.parse(await readFile(processHost + "/package.json","utf8"));
     const upstream = await createVitest("test", { root, config: false, cache: false, watch: false }, {
       esbuild: { tsconfigRaw: "{}" },
-      resolve: { alias: [{ find: /^zod$/, replacement: fileURLToPath(import.meta.resolve("zod/v4")) }] },
+      resolve: { alias: [
+        { find: /^zod$/, replacement: orcaRequire.resolve("zod") },
+        ...Object.entries(manifest.exports).flatMap(([name, entry]) => entry["orca-source"] ? [{
+          find:manifest.name + name.slice(1), replacement:processHost + entry["orca-source"].slice(1),
+        }] : []).sort((a,b) => b.find.length - a.find.length),
+      ] },
     });
     projects.push(upstream);
     const local = await createVitest("test", {
@@ -346,7 +387,8 @@ async function replayCatalogs() {
         m.reasoningOptions.find(o => o.isDefault)?.id ?? null,
         m.reasoningOptions.map(o => [o.id, o.label])]), expected);
     }
-    return { kiro: { samples: samples.length, labels: ids.length }, opencodeListing: listings.length };
+    return { kiro: { samples: samples.length, labels: ids.length }, opencodeListing: listings.length,
+      agyHistory:await replayAntigravityHistory(upstream,local,join(temp,"agy")) };
   } finally {
     await Promise.all(projects.map(project => project.close()));
   }
@@ -435,7 +477,7 @@ try {
   assert.deepEqual(await fingerprints(), inputs, "Test source changed between runs");
   const fixtures = { ...await replayMenus(), childSessions: await replayOpenCode(),
     ...await compareSharedInputs(root, temp, orcaRequire),
-    claude: await replayClaude(), codex: await replayCodex(), ...await replayCatalogs(),
+    claude: await replayClaude(), codex: await replayCodex(), ...await replayCatalogs(temp),
     grok: await replayAcpWorker(root, temp, "grok"), opencode: await replayAcpWorker(root, temp, "opencode") };
   console.log(JSON.stringify({ matched: actual.length, inputs, targets: [...redirect.values()], fixtures }));
 } finally {

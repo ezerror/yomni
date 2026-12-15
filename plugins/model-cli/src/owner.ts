@@ -509,6 +509,7 @@ export class ModelCliOwner {
         agent === "kimi" ? home(process.env.KIMI_CODE_HOME, ".kimi-code") :
         agent === "kiro" ? join(home(process.env.KIRO_HOME, ".kiro"), "sessions", "cli") :
         agent === "grok" ? join(home(process.env.GROK_HOME, ".grok"), "sessions") :
+        agent === "antigravity" ? join(homedir(), ".gemini", "antigravity-cli") :
         undefined;
       return root ? [{ connection, agent, root }] : [];
     });
