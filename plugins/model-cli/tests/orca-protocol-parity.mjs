@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createVitest, startVitest } from "vitest/node";
-import { compareIncrementalHistory, comparePairedHistory } from "./orca-incremental-history.mjs";
+import { compareIncrementalHistory, compareKimiHistory, comparePairedHistory } from "./orca-incremental-history.mjs";
 import { compareCursor } from "./orca-cursor.mjs";
 import { compareVendorAcp } from "./orca-vendor-acp.mjs";
 import { replayOpenCodeTurns } from "./orca-opencode-turns.mjs";
@@ -474,6 +474,7 @@ async function replayCatalogs(temp) {
       cursor:await compareCursor(upstream,local),
       vendors:await compareVendorAcp(upstream,local),
       codexChildren:await compareCodexChildren(upstream,local),
+      kimiHistory:await compareKimiHistory(upstream,local,join(temp,"kimi")),
       pairedHistory:await comparePairedHistory(upstream,local,join(temp,"paired")),
       incrementalHistory:await compareIncrementalHistory(upstream,local,join(temp,"incremental")) };
   } finally {

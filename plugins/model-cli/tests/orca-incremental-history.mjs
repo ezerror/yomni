@@ -22,6 +22,54 @@ async function parser(upstream, agent) {
   return (file, sink) => module["parse" + name + "SessionFile"](file,process.platform,sink);
 }
 
+export async function compareKimiHistory(upstream, local, home) {
+  const { scanSessionHistory } = await local.import("/src/session-history.ts");
+  const { parseKimiSessionFile } = await upstream.import(base + "scanners/kimi/session-scanner-kimi-parser.ts");
+  const root = join(home, ".kimi-code");
+  const folder = join(root, "sessions", "project", "session_sample");
+  const path = join(folder, "state.json");
+  const index = join(root, "session_index.jsonl");
+  const wire = join(folder, "agents", "main", "wire.jsonl");
+  const second = join(folder, "agents", "second", "wire.jsonl");
+  const line = value => JSON.stringify(value) + "\n";
+  const input = (content, kind = "user") => line({
+    type: "context.append_message", message: { role: "user", origin: { kind }, content },
+  });
+  const event = event => line({ type: "context.append_loop_event", event });
+  const part = text => event({ type: "content.part", part: { type: "text", text } });
+  await mkdir(dirname(wire), { recursive: true });
+  await mkdir(dirname(second), { recursive: true });
+  const state = { title: "sample", createdAt: 1730000000000, updatedAt: 1760000000000 };
+  await writeFile(path, JSON.stringify(state));
+  await writeFile(index, line({ sessionId: "session_sample", workDir: home }));
+  await writeFile(second, input("alternate"));
+  const counts = [];
+  for (const change of [
+    async () => {},
+    () => writeFile(wire, line({ type: "config.update", modelAlias: "model" }) +
+      input("ignore", "reminder") + input([{ type: "text", text: "你好" }]) + part("hi ") + part("there")),
+    () => appendFile(wire, event({ type: "step.end" }) + input("more") + part("reply") +
+      line({ type: "usage.record", model: "active" })),
+    () => writeFile(wire, input("restart")),
+    () => appendFile(index, line({ sessionId: "session_sample", workDir: join(home, "next") })),
+    () => writeFile(path, JSON.stringify({ ...state, agents: { second: { type: "main" } } })),
+  ]) {
+    await change();
+    const { size, mtimeMs, mtime } = await stat(path);
+    const dialog = [];
+    const ref = await parseKimiSessionFile({ path, size, mtimeMs, modifiedAt: mtime.toISOString() },
+      process.platform, { active: true, push: ({ role, text }) => dialog.push({ role, text }) });
+    const actual = await scanSessionHistory(new AbortController().signal, home, {}, new Set(["kimi"]));
+    assert.equal(actual.partial, false);
+    assert.equal(actual.records.length, 1);
+    const [row] = actual.records;
+    assert.deepEqual([row.id, row.entry.cwd, row.entry.model ?? null, row.entry.messageCount, row.messages],
+      [ref.sessionId, ref.cwd, ref.model ?? null, ref.messageCount, dialog], "kimi stage " + counts.length);
+    counts.push(dialog.length);
+  }
+  return counts;
+}
+
 export async function comparePairedHistory(upstream,local,home) {
   const {scanSessionHistory}=await local.import("/src/session-history.ts");
   const {parseClineSessionFile}=await upstream.import(base+"scanners/cline/session-scanner-cline-parser.ts");

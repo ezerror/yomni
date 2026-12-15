@@ -11,6 +11,7 @@ import { historyDisplayText } from "./session-history-text";
 import { codexRolloutPath, transcriptStream } from "./codex-rollout";
 import { readTranscriptRange, transcriptIdentity, transcriptVersion } from "./transcript-range";
 import { physicalThread } from "./codex-lineage";
+import { kimiIndexVersion } from "./kimi-history";
 
 export interface HistoryWorkspace {
   path: string;
@@ -444,7 +445,9 @@ export class SessionHistory {
       const changed = async () => {
         const cached = this.files.get(candidate);
         if (!cached) return false;
-        const current = await historyFingerprint(candidate, historyCompanion(record.entry.agent, candidate));
+        const kimi = record.kimiFiles;
+        const current = await historyFingerprint(candidate, kimi?.wire ?? historyCompanion(record.entry.agent, candidate),
+          kimi ? await kimiIndexVersion(kimi.index) : undefined);
         return current?.fingerprint !== cached.fingerprint;
       };
       if (candidate !== record.path || await changed()) {

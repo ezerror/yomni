@@ -13,6 +13,7 @@ import { readCodexTranscript } from "./protocols/codex-history-items";
 import { CodexTextLog } from "./protocols/codex-text-log";
 import { clineHome, hermesHome } from "./native-session-home";
 import { historyDocument } from "./history-document";
+import { kimiIndex, kimiMessages, kimiState } from "./kimi-history";
 
 type Json = Record<string, unknown>;
 type JsonAgent = "jcode" | "kiro" | "cline" | "rovo" | "grok" | "devin" | "gemini" | "antigravity";
@@ -20,6 +21,7 @@ export type HistoryAgent = "codex" | "claude" | "pi" | "omp" | "prime-agent" | "
   | "codebuddy" | "qoder" | "copilot" | "cursor" | "kimi" | "muse" | "opencode" | "hermes" | "zcode" | JsonAgent;
 
 export interface HistoryRecord {
+  kimiFiles?: { wire: string; index: string };
   scanDirectory?: { path: string; resolved: string };
   entry: AgentSessionHistoryEntry;
   id: string;
@@ -562,7 +564,7 @@ export function historyCompanion(agent: string, path: string) {
   }
 }
 
-export async function historyFingerprint(path: string, companion?: string) {
+export async function historyFingerprint(path: string, companion?: string, indexVersion?: string) {
   const info = await lstat(path);
   if (!info.isFile()) return;
   const sibling = companion ? await lstat(companion).catch((error: NodeJS.ErrnoException) => {
@@ -570,7 +572,7 @@ export async function historyFingerprint(path: string, companion?: string) {
     return undefined;
   }) : undefined;
   const version = sibling?.isFile() ? transcriptVersion(sibling) : "";
-  return { fingerprint: transcriptVersion(info) + "//" + version, paired: !!version };
+  return { fingerprint: transcriptVersion(info) + "//" + version + (indexVersion ? ":" + indexVersion : ""), paired: !!version };
 }
 
 export async function scanSessionHistory(
@@ -615,11 +617,11 @@ export async function scanSessionHistory(
   let enrichAgy: Awaited<ReturnType<typeof antigravityWorkspaces>> | undefined;
   let partial = false;
   async function capture(path: string, reader: (cursor: Cursor, logPath?: string) => Promise<HistoryRecord[]>, companion?: string,
-    directory?: HistoryRecord["scanDirectory"]) {
+    directory?: HistoryRecord["scanDirectory"], indexVersion?: string) {
     if (pathOrder.has(path)) return;
     pathOrder.set(path, pathOrder.size);
     try {
-      const snapshot = await historyFingerprint(path, companion);
+      const snapshot = await historyFingerprint(path, companion, indexVersion);
       if (!snapshot) return;
       const { fingerprint, paired } = snapshot;
       const existing = cache?.read(path);
@@ -698,11 +700,47 @@ export async function scanSessionHistory(
       if (cursor.skippedRecords.length) partial = true;
       titlesByRoot.set(root, titles);
     }
+    const managed = new Set<string>();
+    if (agent === "kimi") {
+      const index = await kimiIndex(root, signal);
+      if (index.partial) partial = true;
+      await discover(directory, ".json", async path => {
+        const folder = dirname(path);
+        if (basename(path) !== "state.json" || !basename(folder).startsWith("session_")) return;
+        // State is authoritative even while being written. Never publish
+        // an individual child wire as a separate recoverable conversation.
+        managed.add(folder);
+        const state = await kimiState(path, signal).catch(() => {
+          signal.throwIfAborted();
+          return undefined;
+        });
+        if (!state) { partial = true; return; }
+        await capture(path, async (cursor, wire) => {
+          const { messages, model } = await kimiMessages(wire, signal, cursor);
+          if (transcriptVersion(await lstat(path)) !== state.version)
+            throw new Error("Kimi session changed during refresh.");
+          const row = sessionRecord(agent, root, path, state.id, state.updatedAt, {
+            cwd: index.workspaces.get(state.id), title: state.title,
+            prompt: state.prompt, createdAt: state.createdAt, messages, model,
+          });
+          row.kimiFiles = { wire: state.wire, index: index.path };
+          if (wire) row.logPath = wire;
+          return [row];
+        }, state.wire, scanDirectory, index.version);
+      });
+    }
     await discover(directory, ".jsonl", async (path) => {
       if (agent === "copilot" && basename(path) !== "events.jsonl" && dirname(path) !== directory) return;
       if (agent === "openclaw" && basename(dirname(path)) !== "sessions") return;
       if ((agent === "pi" || agent === "omp") && path.split(sep).includes("subagent-artifacts")) return;
-      if (agent === "kimi" && basename(path) !== "wire.jsonl" && basename(path) !== "context.jsonl") return;
+      if (agent === "kimi") {
+        if (basename(path) !== "wire.jsonl" && basename(path) !== "context.jsonl") return;
+        // A v2 agent stream has no independent session ID, even if the
+        // parent state file is briefly absent during an atomic rewrite.
+        if (basename(dirname(dirname(path))) === "agents") return;
+        for (let parent = dirname(path); parent !== directory && dirname(parent) !== parent; parent = dirname(parent))
+          if (managed.has(parent)) return;
+      }
       const parentId = basename(dirname(path)) === "subagents"
         ? basename(dirname(dirname(path))) : undefined;
       await capture(path, async cursor => {
