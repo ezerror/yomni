@@ -62,6 +62,38 @@ export default function QuestionResult({
   const summary = !answers ? title
     : count === 0 ? (zh ? "已跳过问答" : "Questions skipped")
     : zh ? "已回答 " + count + " 个问题" : "Answered " + count + (count === 1 ? " question" : " questions");
+  const interaction = (
+    <QuestionInteraction
+      key={call.id}
+      questions={questions}
+      variant={answers ? "transcript" : "card"}
+      answers={answers}
+      status={
+        answer?.cancelled
+          ? "cancelled"
+          : answers
+            ? "answered"
+            : state === "running"
+              ? "waiting"
+              : state === "failed"
+                ? "failed"
+                : "interrupted"
+      }
+      input={call.input}
+      output={answer}
+      locale={locale}
+      busy={busy}
+      error={error}
+      draftAnswer={draftAnswer}
+      pickAttachments={pickAttachments}
+      onComplete={(values) =>
+        act?.("answer", JSON.stringify({ answers: values })) ??
+        Promise.resolve(false)
+      }
+    />
+  );
+  if (!answer && state === "running" && questions.length === 1 && questions[0]?.browserAction)
+    return interaction;
   return (
     <ToolExecution
       kind="question"
@@ -77,34 +109,7 @@ export default function QuestionResult({
       onOpenChange={onOpenChange}
       awaitingInput={!answer && state === "running"}
     >
-      <QuestionInteraction
-        key={call.id}
-        questions={questions}
-        variant={answers ? "transcript" : "card"}
-        answers={answers}
-        status={
-          answer?.cancelled
-            ? "cancelled"
-            : answers
-              ? "answered"
-              : state === "running"
-                ? "waiting"
-                : state === "failed"
-                  ? "failed"
-                  : "interrupted"
-        }
-        input={call.input}
-        output={answer}
-        locale={locale}
-        busy={busy}
-        error={error}
-        draftAnswer={draftAnswer}
-        pickAttachments={pickAttachments}
-        onComplete={(values) =>
-          act?.("answer", JSON.stringify({ answers: values })) ??
-          Promise.resolve(false)
-        }
-      />
+      {interaction}
     </ToolExecution>
   );
 }

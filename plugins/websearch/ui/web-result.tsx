@@ -43,12 +43,9 @@ export default function WebResult({
       kind={call.name === "web_search" ? "search" : "web"}
       name={call.name}
       title={title}
+      webSources={value?.kind === "search" ? value.results : undefined}
       target={value?.query ?? (webPageHost(value?.url) || value?.title)}
-      metric={
-        value?.kind === "search"
-          ? `${value.results?.length ?? 0} ${t("条结果", "results")}${value.engine ? " · " + value.engine : ""}`
-          : undefined
-      }
+      metric={value?.kind === "search" ? value.engine : undefined}
       state={state}
       error={error}
       input={call.input}

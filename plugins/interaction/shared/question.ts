@@ -4,6 +4,7 @@ export interface Question {
   questions: BatchQuestion[];
 }
 export interface BatchQuestion {
+  browserAction?: boolean;
   id: string;
   attachmentDraftId?: string;
   title: string;
@@ -59,6 +60,7 @@ export function normalizeQuestion(raw: unknown): Question {
       return value.trim();
     };
     for (const name of [
+      "browserAction",
       "multiSelect",
       "allowOther",
       "skippable",
@@ -97,12 +99,15 @@ export function normalizeQuestion(raw: unknown): Question {
     if (new Set(options.map((o) => o.id)).size !== options.length)
       throw new Error("Duplicate option IDs");
     const freeText = q.freeText === true || !options.length;
+    if (q.browserAction && (list.length !== 1 || options.length !== 1 || freeText || q.multiSelect || q.allowOther))
+      throw new Error("A browser action requires one question with one completion option and no text input.");
     return {
       id: q.id === undefined ? `q-${index}` : string(q.id, 100),
       title: string(q.title, 2000),
       options: freeText ? [] : options,
       multiSelect: q.multiSelect === true,
-      allowOther: q.allowOther !== false,
+      ...(q.browserAction ? { browserAction: true } : {}),
+      allowOther: !q.browserAction && q.allowOther !== false,
       skippable: q.skippable !== false,
       freeText,
       ...(q.layout === undefined

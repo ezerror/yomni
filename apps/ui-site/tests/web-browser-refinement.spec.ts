@@ -24,23 +24,29 @@ test("browser operations show meaningful receipts, scripts and snapshots", async
   }
 });
 
-test("web search shows query and engine once and switches excerpts without following a link", async ({ page }) => {
+test("web search separates sources and preview, and keeps the query on collapse", async ({ page }) => {
   await page.goto("/#/components/tools/web_search");
   await page.getByRole("tab", { name: "EN", exact: true }).click();
   const panel = page.locator(".tools-fixture-preview");
   const summary = panel.locator(".yomni-tool-execution-summary");
-  await expect(summary).toContainText("界面设计 信息层次 动效");
-  await expect(summary).toContainText("2 results · bing");
+  await expect(summary).toContainText("Searched the web");
+  await expect(summary).toContainText("2 sources");
   await expect(panel.locator(".yomni-web-search-parameters")).toHaveCount(0);
   const grid = panel.locator(".yomni-source-grid");
   await expect(grid.getByRole("link", { name: /Open source/ })).toHaveCount(2);
   const reader = panel.locator(".yomni-source-reader");
   await expect(reader).toContainText("Designing a clear visual hierarchy");
+  const toggle = panel.locator(".yomni-reader-toggle");
+  await toggle.press("Enter");
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(grid).toBeVisible();
   await grid.getByRole("button", { name: /Motion that guides attention/ }).click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
   await expect(reader).toContainText("Motion that guides attention");
   await expect(reader.getByRole("link")).toHaveAttribute("href", "https://example.org/motion");
   await summary.click();
   await expect(summary).toHaveAttribute("aria-expanded", "false");
+  await expect(summary).toContainText("界面设计 信息层次 动效");
   await expect(reader).not.toBeInViewport();
   await summary.click();
   await expect(summary).toHaveAttribute("aria-expanded", "true");

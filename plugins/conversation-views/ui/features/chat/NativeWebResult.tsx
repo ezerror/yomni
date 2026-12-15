@@ -26,10 +26,11 @@ export function NativeWebResult({ call, action, output, open, onToggle, zh }: {
     <ToolExecution
       name={call.name} kind={search ? "search" : "web"} state="done" title={name}
       locale={zh ? "zh" : "en"} target={target} input={call.input} output={output}
+      webSources={search ? sources : undefined}
       open={open} onOpenChange={onToggle}
     >
       {open && <>
-        {queries.length > 0 && search && (
+        {queries.length > 0 && search && !sources.length && (
           <ul className="native-web-queries">{queries.map(query => <li key={query} dir="auto">{query}</li>)}</ul>
         )}
         {sources.length ? <AgentWebResults items={sources}/> :

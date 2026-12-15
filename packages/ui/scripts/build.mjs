@@ -55,6 +55,7 @@ for (const file of [
   "workspace-shell.css",
   "agent-results.css",
   "tool-presentation.css",
+  "agent-research.css",
   "tooltip.css",
   "notifications.css",
   "execution.css",

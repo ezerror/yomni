@@ -1,7 +1,8 @@
 import { ToolExecution } from "@yomni/ui/tool-execution";
 import { AgentFileChange } from "@yomni/ui";
 import { AgentConsoleResult } from "@yomni/ui/agent-tool-results";
-import { AlertCircle } from "@yomni/ui/icons";
+import { browserStep } from "./browser-activity";
+import { AlertCircle, AppWindow, Monitor } from "@yomni/ui/icons";
 import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import type {
@@ -129,6 +130,8 @@ export function ToolCard({
   const plainText = state === "done" && !kind && !imagePath && !streamingPreview &&
     nativeFiles.length === 0 && (call.name.startsWith("cli.") || call.executionOrigin === "external-mcp")
     ? toolPlainText(output) : undefined;
+  const browser = kind === "browser" && !mcpLabel && !awaitingApproval && state === "done"
+    ? browserStep(call, output, label, zh) : undefined;
   const target =
     compactCommandPreview(call) ??
     (nativeFiles.length === 1
@@ -276,15 +279,15 @@ export function ToolCard({
       {...(plainText !== undefined ? { className: "cli-tool-text-execution" } :
         reportedExit ? { className: "cli-command-exit-reported" } : {})}
       kind={kind}
-      title={mcpLabel ?? commandLabel}
-      target={mcpLabel ? "" : target}
-      metric={isCommand ? undefined : metric}
+      title={mcpLabel ?? browser?.title ?? commandLabel}
+      target={mcpLabel ? "" : browser?.target ?? target}
+      metric={isCommand || browser ? undefined : metric}
       commandOutcome={displayedOutcome}
       state={state}
       awaitingInput={awaitingInput}
       awaitingApproval={awaitingApproval}
       tone={presentation?.tone ?? "slate"}
-      icon={<ToolIcon name={presentation?.icon ?? icon} size={15} />}
+      icon={browser ? (call.name === "browser_get_tab_content" ? <Monitor size={14} /> : <AppWindow size={14} />) : <ToolIcon name={presentation?.icon ?? icon} size={15} />}
       locale={zh ? "zh" : "en"}
       input={streamingPreview ? {} : call.input}
       output={executionOutput}

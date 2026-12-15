@@ -13,7 +13,7 @@ import { DecisionQuestions } from "./decision-questions.js";
 import { QuestionAttachments } from "./question-attachments.js";
 export type { AskUserOption } from "./reference/ask/registry/default/ask-user-questions.js";
 
-export interface AskUserQuestion extends OriginalQuestion { attachmentDraftId?: string }
+export interface AskUserQuestion extends OriginalQuestion { attachmentDraftId?: string; browserAction?: boolean }
 export interface AskUserAnswer extends OriginalAnswer { attachments?: readonly Attachment[] }
 type Answers = Record<string, AskUserAnswer>;
 export interface AskUserQuestionsProps extends Omit<OriginalProps, "hasSupplement" | "answerSupplement" | "questions" | "answers" | "defaultAnswers" | "onComplete" | "onAnswersChange"> {

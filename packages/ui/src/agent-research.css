@@ -1,0 +1,65 @@
+.yomni-source-stack, .yomni-source-count {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 4px;
+  color: var(--yomni-muted);
+  font: 12px/1.5 var(--yomni-font);
+}
+.yomni-source-stack { margin-inline: 4px 2px; }
+.yomni-source-stack img, .yomni-source-grid button img { object-fit: contain; flex: none; }
+.yomni-source-grid > div {
+  min-width: 0;
+  transition: background .18s, border-color .18s;
+}
+.yomni-source-grid > div:is(:hover, :focus-within, [data-active=true]) {
+  border-color: color-mix(in srgb,var(--yomni-ink) 14%,var(--yomni-line));
+}
+.yomni-source-grid button { gap: 10px; padding: 11px 28px 11px 12px; min-width: 0; }
+.yomni-source-grid button b { font-size: 13px; line-height: 19px; }
+.yomni-source-grid button small { line-height: 17px; }
+.yomni-reader-toggle, .yomni-source-reader details > summary {
+  display: flex;
+  align-items: center;
+  width: fit-content;
+  max-width: 100%;
+  gap: 7px;
+  cursor: pointer;
+  border: none;
+  background: transparent;
+  color: var(--yomni-muted);
+  font: 13px/1.5 var(--yomni-font);
+  transition: color .15s;
+}
+.yomni-reader-toggle { margin: 12px 0 0; padding: 5px 0; }
+.yomni-reader-toggle span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+.yomni-reader-toggle svg, .yomni-source-reader summary svg { flex: none; transition: transform .18s; }
+.yomni-reader-toggle:is(:hover,:focus-visible,[aria-expanded=true]),.yomni-source-reader details > summary:hover { color: var(--yomni-ink); }
+.yomni-reader-toggle[aria-expanded=false] svg:last-child, .yomni-source-reader details:not([open]) summary svg:last-child { transform: rotate(-90deg); }
+.yomni-source-reader > header { min-height: 37px; box-sizing: border-box; gap: 6px; }
+.yomni-source-reader header small { font-size: 11px; font-variant-numeric: tabular-nums; }
+.yomni-source-reader header .yomni-button { width: 23px; height: 23px; }
+.yomni-source-reader > div { padding: 15px 20px; }
+.yomni-browser-excerpt { white-space: pre-line; max-height: 320px; overflow: auto; }
+.yomni-source-reader > div strong { font-size: 15px; line-height: 1.5; }
+.yomni-source-reader > div p { font: 13.5px/1.7 var(--yomni-font); color: var(--yomni-ink); margin: 5px 0 0; }
+.yomni-browser-operation .yomni-browser-page.yomni-source-reader { margin: 0; }
+.yomni-browser-page.yomni-source-reader > div { padding-bottom: 6px; }
+.yomni-source-reader details { padding: 0 18px 10px; font-size: 12px; color: var(--yomni-muted); }
+.yomni-source-reader details > summary { padding: 4px 2px; font-size: 12px; list-style: none; }
+.yomni-source-reader details > div { display: flex; gap: 8px; padding: 3px; overflow-wrap: anywhere; color: var(--yomni-ink); }
+.yomni-source-reader details > div span { min-width: 38px; flex: none; color: var(--yomni-muted); }
+@container (max-width: 480px) {
+  .yomni-source-grid { grid-template-columns: 1fr; gap: 5px; }
+  .yomni-source-grid button { padding-block: 8px; }
+  .yomni-source-grid button span { display: flex; align-items: baseline; gap: 9px; }
+  .yomni-source-grid button b { max-width: 45%; flex: none; }
+}
+@container (max-width: 320px) {
+  .yomni-source-reader > header { padding-inline: 6px; gap: 2px; flex-wrap: wrap; }
+  .yomni-source-reader > div { padding: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .yomni-source-reader > div { animation: none; }
+  .yomni-reader-toggle svg, .yomni-source-reader summary svg { transition: none; }
+}

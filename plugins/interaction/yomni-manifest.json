@@ -50,7 +50,7 @@
   "tools": [
     {
       "id": "ask_user_question",
-      "description": "Ask one question or up to 12 related questions in one call. Always provide questions: [{id,title,options:[{id,title,description}],multiSelect,allowOther,skippable,freeText,freeTextPlaceholder,freeTextMultiline,otherPlaceholder,nextLabel,layout,chipPosition}]. Omitted options means free text. allowOther and skippable default true. layout: inline/stacked; chipPosition: left/right. The user navigates questions and submits all answers together. Returns responses with questionId, selectedIds, selectedOptions, otherText, skipped and optional attachments. Read documents and text with attachment_read using the attachment ID. Supported images accompany the tool result visually. A single question also uses a one-element questions array. Wait for the real response without polling. Skipping/cancellation is not consent or operation approval. Maximum wait 30 minutes.",
+      "description": "Ask one question or up to 12 related questions in one call. When an already open in-app browser needs a manual action such as sign-in, ask one question with browserAction=true, a short instruction as title and exactly one completion option. Never ask for passwords or verification codes. Always provide questions: [{id,title,options:[{id,title,description}],multiSelect,allowOther,skippable,freeText,freeTextPlaceholder,freeTextMultiline,otherPlaceholder,nextLabel,layout,chipPosition}]. Omitted options means free text. allowOther and skippable default true. layout: inline/stacked; chipPosition: left/right. The user navigates questions and submits all answers together. Returns responses with questionId, selectedIds, selectedOptions, otherText, skipped and optional attachments. Read documents and text with attachment_read using the attachment ID. Supported images accompany the tool result visually. A single question also uses a one-element questions array. Wait for the real response without polling. Skipping/cancellation is not consent or operation approval. Maximum wait 30 minutes.",
       "locales": {
         "en": {
           "title": "Ask the user"
@@ -72,6 +72,10 @@
               "additionalProperties": false,
               "required": ["title"],
               "properties": {
+                "browserAction": {
+                  "type": "boolean",
+                  "description": "Show a manual step for the open in-app browser. Use one question with one completion option and no text input."
+                },
                 "id": {
                   "type": "string",
                   "minLength": 1,

@@ -322,7 +322,6 @@
 .yomni-diff-switch{margin-inline-start:auto;display:flex;gap:3px}
 .yomni-diff-switch button{padding:3px 8px}
 .yomni-diff-after{max-height:320px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--yomni-soft);border-radius:10px;padding:10px 14px;margin:0;font-size:12px;line-height:1.7}
-@container(max-width:560px){.yomni-source-grid{grid-template-columns:1fr;gap:5px}.yomni-source-grid button{padding-block:8px}.yomni-source-grid button span{display:flex;align-items:baseline;gap:9px}.yomni-source-grid b{max-width:45%;flex:none}}
 @media(prefers-reduced-motion:reduce){.yomni-source-reader>div{animation:none}}
 
 .yomni-step-preview { min-width:0; padding:10px; border-radius:12px; border:1px solid var(--yomni-line); background:color-mix(in srgb, var(--yomni-soft) 48%,transparent) }

@@ -450,3 +450,18 @@ it("imports only a native-picked file, restores the draft and sends readable byt
     await rm(folder,{recursive:true,force:true});
   }
 });
+
+it("limits browser handoffs to a single explicit completion action", () => {
+  const action = { title: "Sign in in the browser", browserAction: true, options: ["Done"] };
+  const { questions } = normalizeQuestion({ questions: [action] });
+  expect(questions[0]).toMatchObject({ browserAction: true, freeText: false, allowOther: false });
+  for (const invalid of [
+    [action, { title: "Next" }],
+    [{ ...action, options: [] }],
+    [{ ...action, options: ["Continue", "Go back"] }],
+    [{ ...action, allowOther: true }],
+    [{ ...action, freeText: true }],
+  ]) expect(() => normalizeQuestion({ questions: invalid })).toThrow(/browser action/);
+  expect(normalizeQuestion({ questions: [{ title: "Which page?", options: ["Home"] }] }).questions[0])
+    .toMatchObject({ allowOther: true });
+});

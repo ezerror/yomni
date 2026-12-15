@@ -1,5 +1,8 @@
 "use client";
-import { useEffect, useLayoutEffect, useRef, useMemo, useState, type ReactNode } from "react";
+import { AgentDisclosure } from "./agent-disclosure.js";
+import { webSource, SourceMark } from "./web-source.js";
+import { PanelTop } from "./icons.js";
+import { useId, useEffect, useLayoutEffect, useRef, useMemo, useState, type ReactNode } from "react";
 import { ArrowUpRight, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Circle, CircleDot, Code2, Cookie, Copy, ExternalLink, FileText, Folder, Globe2, LoaderCircle, Monitor, Search, Send, Terminal } from "./icons.js";
 import { AgentTerminalControlResult } from "./agent-terminal-control.js";
 export { AgentTerminalControlResult } from "./agent-terminal-control.js";
@@ -30,13 +33,9 @@ export function AgentWebResults({ items, query, queryLabel, countLabel, engine, 
  const t=useLabel();
  const [selected,select]=useState(0);
  const [expanded,expand]=useState(false);
- const sources=items.map(item=>{
-   const url=String(item.url??"");
-   let href="",host=String(item.source??"");
-   try{const parsed=new URL(url);if(["http:","https:"].includes(parsed.protocol)&&!parsed.username&&!parsed.password){href=parsed.href;host=parsed.hostname.replace(/^www\./,"")}}catch{/* A result may have no public URL. */}
-   const icon=typeof item.icon==="string"&&/^data:image\/(?:png|webp|jpeg|gif|x-icon);base64,/i.test(item.icon)?item.icon:undefined;
-   return {href,host,icon,title:String(item.title||host||url),snippet:String(item.description||item.snippet||""),address:String(item.displayUrl||host)};
- });
+ const [reading,setReading]=useState(true);
+ const readerId=useId();
+ const sources=items.map(webSource);
  const index=Math.min(selected,items.length-1);
  const current=sources[index];
  const visible=expanded?sources:sources.slice(Math.floor(index/3)*3,Math.floor(index/3)*3+3);
@@ -48,14 +47,18 @@ export function AgentWebResults({ items, query, queryLabel, countLabel, engine, 
  <div className="yomni-source-grid">{visible.map((s,i)=>{
  const j=expanded?i:Math.floor(index/3)*3+i;
  return <div key={s.href+j} data-active={index===j}>
- <button type="button" aria-pressed={index===j} onClick={()=>select(j)}>{s.icon?<img width={16} height={16} src={s.icon} alt=""/>:<Globe2 size={15}/>}<span><b>{s.host||s.title}</b><small>{s.title}</small></span></button>
+ <button type="button" aria-pressed={index===j} onClick={()=>{ select(j); setReading(true); }}><SourceMark source={s} size={18}/><span><b>{s.label}</b><small>{s.label===s.title ? s.snippet : s.title}</small></span></button>
  {link(s.href,s.title)}</div>})}</div>
- <section className="yomni-source-reader"><header><Globe2 size={13}/><span>{current.address}</span>
+ <button type="button" className="yomni-reader-toggle" aria-controls={readerId} aria-expanded={reading} onClick={()=>setReading(!reading)}>
+   <PanelTop size={14}/>{t("来源预览","Source preview")}<span>{current.label}</span><ChevronDown size={12}/>
+ </button>
+ <AgentDisclosure id={readerId} open={reading}>
+ <section className="yomni-source-reader"><header><Globe2 size={14}/><span>{current.host||current.label}</span>
  {items.length>3&&<button type="button" aria-expanded={expanded} onClick={()=>expand(!expanded)}>{expanded?t("收起","Less"):t("全部来源","All sources")}</button>}
  {items.length>1&&<><IconButton variant="quiet" size="small" aria-label={t("上一条来源","Previous source")} onClick={()=>select((index+items.length-1)%items.length)}><ChevronLeft size={14}/></IconButton>
  <small>{index+1} / {items.length}</small><IconButton variant="quiet" size="small" aria-label={t("下一条来源","Next source")} onClick={()=>select((index+1)%items.length)}><ChevronRight size={14}/></IconButton></>}
  {link(current.href,current.title)}</header>
- <div key={index} aria-live="polite"><strong>{current.title}</strong>{current.snippet&&<p>{current.snippet}</p>}</div></section></>}
+ <div key={index} aria-live="polite"><strong>{current.title}</strong>{current.snippet&&<p>{current.snippet}</p>}</div></section></AgentDisclosure></>}
  </section>
 }
 

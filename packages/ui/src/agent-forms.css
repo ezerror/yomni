@@ -314,3 +314,66 @@
 .yomni-question-choice > svg { flex: none; color: var(--yomni-success); align-self: flex-start; margin-top: 3px; }
 .yomni-question-note { white-space: pre-wrap; }
 .yomni-question-answers .yomni-question-attachments { padding: 3px 0 0; }
+
+.yomni-agent-activity:has(.yomni-manual-browser) > .yomni-agent-activity-heading:has([aria-disabled=true][aria-expanded=true]) {
+  display: none;
+}
+.yomni-agent-tool-list:has(> :only-child .yomni-manual-browser) {
+  margin-inline-start: 0;
+  padding-inline-start: 0;
+  border: none;
+}
+.yomni-manual-browser {
+  width: min(360px,100%);
+  padding: 12px;
+  margin: 6px 0;
+  box-sizing: border-box;
+  border-radius: 18px;
+  border: 1px solid var(--yomni-line);
+  background: color-mix(in srgb,var(--yomni-ink) 4%,var(--yomni-page));
+  animation: yomni-decision-arrive .24s ease-out;
+}
+.yomni-manual-browser > header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 4px 12px;
+  color: var(--yomni-muted);
+  font: 13px/1.5 var(--yomni-font);
+}
+.yomni-manual-browser > header div { flex: 1; }
+.yomni-manual-browser > header strong { display: block; color: var(--yomni-ink); font-weight: 550; }
+.yomni-manual-browser small { font-size: 12px; }
+.yomni-manual-browser > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 9px;
+  padding: 44px 12px 12px;
+  border-radius: 14px;
+  background: color-mix(in srgb,var(--yomni-ink) 10%,transparent);
+  color: color-mix(in srgb,var(--yomni-ink) 83%,transparent);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.yomni-manual-browser p { font: 13px/1.5 var(--yomni-font); margin: 0; }
+.yomni-scope .yomni-manual-browser > div > button.yomni-button.yomni-control-button.yomni-button-default[type] {
+  width: 100%;
+  min-height: 40px;
+  max-height: none;
+  font: 500 14px/1.5 var(--yomni-font);
+  height: auto;
+  white-space: normal;
+  border-radius: 24px;
+  margin-top: 14px;
+  background: var(--yomni-page);
+  color: var(--yomni-ink);
+  border: 1px solid var(--yomni-line);
+  transition: background .16s, transform .16s;
+}
+.yomni-scope .yomni-manual-browser > div > button.yomni-button.yomni-control-button.yomni-button-default[type]:hover { background: var(--yomni-soft); }
+.yomni-scope .yomni-manual-browser > div > button.yomni-button.yomni-control-button.yomni-button-default[type]:active { transform: scale(.985); }
+@media (prefers-reduced-motion: reduce) {
+  .yomni-manual-browser { animation: none; }
+  .yomni-scope .yomni-manual-browser > div > button.yomni-button.yomni-control-button.yomni-button-default[type] { transition: none; }
+}

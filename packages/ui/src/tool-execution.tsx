@@ -23,6 +23,7 @@ import {
   ListTodo,
   MessageCircleQuestion,
 } from "./icons.js";
+import { SourceStack } from "./web-source.js";
 import { cx } from "./provider.js";
 import type { ExecutionStyle } from "./appearance.js";
 import { isLiveTerminalReading, useExecutionStyle } from "./execution-style.js";
@@ -175,6 +176,7 @@ export interface ToolExecutionProps {
   title: string;
   target?: string;
   metric?: string;
+  webSources?: readonly Record<string, unknown>[] | undefined;
   /** Optional measurements reported by a finished command. */
   commandOutcome?: { readonly exitCode?: number; readonly durationMs?: number } | undefined;
   tone?: "slate" | "blue" | "teal" | "violet" | "amber" | "rose";
@@ -202,6 +204,7 @@ export function ToolExecution({
   kind,
   title,
   target,
+  webSources,
   metric,
   commandOutcome,
   tone = "slate",
@@ -370,7 +373,9 @@ export function ToolExecution({
     : kind === "terminal" && /^[\da-f]{8}-[\da-f-]{27}$/i.test(displayTarget)
       ? `${displayTarget.slice(0, 12)}…${displayTarget.slice(-6)}`
       : displayTarget;
+  const hasSources = state === "done" && !!webSources?.length;
   const displayTitle =
+    hasSources ? (zh ? "已搜索网络" : "Searched the web") :
     file && /^(读取文件或目录|Read file or directory)$/.test(title)
       ? directory
         ? zh
@@ -505,7 +510,7 @@ export function ToolExecution({
           <span className="yomni-tool-execution-dot" />
         </span>
         <div className="yomni-tool-execution-header-row">
-          <Tooltip content={file ? displayTarget : undefined}>
+          <Tooltip content={hasSources ? [displayTarget, metric].filter(Boolean).join(" · ") : file ? displayTarget : undefined}>
             <button
               type="button"
               className="yomni-tool-execution-summary"
@@ -527,7 +532,11 @@ export function ToolExecution({
                   aria-hidden="true"
                 />
               )}
-              {displayTarget && (
+              {hasSources && <>
+                <SourceStack items={webSources} />
+                <span className="yomni-source-count">{zh ? webSources.length + " 个来源" : webSources.length + (webSources.length === 1 ? " source" : " sources")}</span>
+              </>}
+              {displayTarget && (!hasSources || !currentOpen) && (
                 <>
                   <span className="yomni-tool-execution-divider">/</span>
                   <strong
@@ -549,7 +558,7 @@ export function ToolExecution({
               {(approvalPending || state === "running" ||
                 state === "interrupted" ||
                 terminalMetric ||
-                (state === "done" && (editStats || displayMetric))) && (
+                (state === "done" && !hasSources && (editStats || displayMetric))) && (
                 <span
                   className={`yomni-tool-execution-metric${editStats ? " yomni-tool-execution-diff-metric" : ""}`}
                   data-state={state}

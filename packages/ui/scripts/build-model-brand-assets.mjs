@@ -4,6 +4,7 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const icons = {
   anthropic: "anthropic.svg",
+  claude: "claude-color.svg",
   baidu: "baidu-color.svg",
   deepseek: "deepseek-color.svg",
   doubao: "doubao-color.svg",

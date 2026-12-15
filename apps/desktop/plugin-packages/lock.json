@@ -77,18 +77,18 @@
       "id": "yomni.app-conversations",
       "version": "1.0.0",
       "directory": "app-conversations",
-      "package": "yomni.app-conversations-1.0.0-win32-x64-149-a8698585034f.yomni.tgz",
+      "package": "yomni.app-conversations-1.0.0-win32-x64-149-3a73f6f70a74.yomni.tgz",
       "packageName": "@yomni/plugin-conversation-views",
-      "sha256": "88826f8e53e3c233aac60d0bbf76a129ab5529f4e8cf2ef281b3553a413f0c63",
-      "generation": "a8698585034f2a6b1deefca9b09f71b5dccdf2a38c349616d13514529b9ea2bc",
+      "sha256": "2eeaf3e84b226de2e186d30470c0c5bd6e3d1b9194eea37f10ab998a612888b4",
+      "generation": "3a73f6f70a74b51b795bbccb3a729d9d84e26010b03013eb15d99d55181cb0b9",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/conversation-views",
-        "commit": "29ace7863fac3e7bcf274538f199ac479ce5d59e",
-        "dirty": false
+        "commit": "1d9fbab426b228dbe13958a305cb06584b01524b",
+        "dirty": true
       }
     },
     {
@@ -113,18 +113,18 @@
       "id": "yomni.app-shell",
       "version": "1.0.0",
       "directory": "app-shell",
-      "package": "yomni.app-shell-1.0.0-win32-x64-149-1c6b6d38b587.yomni.tgz",
+      "package": "yomni.app-shell-1.0.0-win32-x64-149-871d21bf87f0.yomni.tgz",
       "packageName": "@yomni/plugin-workbench",
-      "sha256": "ee0575fd11097d7fb83ce27cf2d6373a061390ad5775b63610ec39cb0c64ca76",
-      "generation": "1c6b6d38b587217de93e64039992dcdd140f4243ec0851492627a7061451bfdc",
+      "sha256": "9f71ac19b28a0792bd5bff236b589778f26f1df59ffa037c463ba311789a0f5c",
+      "generation": "871d21bf87f0ead202037e62edb88e07988fc123779ee1285b256a5f0679d453",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/workbench",
-        "commit": "29ace7863fac3e7bcf274538f199ac479ce5d59e",
-        "dirty": false
+        "commit": "1d9fbab426b228dbe13958a305cb06584b01524b",
+        "dirty": true
       }
     },
     {
@@ -545,18 +545,18 @@
       "id": "yomni.interaction",
       "version": "0.1.1",
       "directory": "interaction",
-      "package": "yomni.interaction-0.1.1-win32-x64-149-c64a1e23e9ec.yomni.tgz",
+      "package": "yomni.interaction-0.1.1-win32-x64-149-48ef021f9573.yomni.tgz",
       "packageName": "@yomni/plugin-interaction",
-      "sha256": "25024b7637359a3ea6f500a1db542c6f0595332eaa5e3f1b849c3bfe41f60ea9",
-      "generation": "c64a1e23e9ec481661e2c179551379368d5c93f31259dd1b5f0059a457cd3670",
+      "sha256": "12a68259ae805ce8976906d3cfa29ac914fd53b1039d79ab8dec64df9a779ea8",
+      "generation": "48ef021f9573c70083581efad8d9979d3fd6367cbf63d9b204fc174a8fcbc2fc",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/interaction",
-        "commit": "f589636f536fa7779dba390dfb44eb8a1fd05387",
-        "dirty": false
+        "commit": "1d9fbab426b228dbe13958a305cb06584b01524b",
+        "dirty": true
       }
     },
     {
@@ -1157,18 +1157,18 @@
       "id": "yomni.websearch",
       "version": "0.1.2",
       "directory": "websearch",
-      "package": "yomni.websearch-0.1.2-win32-x64-149-11862818bc8f.yomni.tgz",
+      "package": "yomni.websearch-0.1.2-win32-x64-149-096e86cc7925.yomni.tgz",
       "packageName": "@yomni/plugin-websearch",
-      "sha256": "6ffbcbe8c95dc891a492fa9e34d3f57d6b509403f0141f7b924676bf3ed271e0",
-      "generation": "11862818bc8f50853768ec4d6c0d53727b23d8b12b01f38d411ce1d41a977970",
+      "sha256": "348b853725de8ae033f6af8e5ef25cb9193010132d631006987742fe37ddc402",
+      "generation": "096e86cc792571c13a462ac771e93488573082af5087aec8b3552284aebf7040",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/websearch",
-        "commit": "f589636f536fa7779dba390dfb44eb8a1fd05387",
-        "dirty": false
+        "commit": "1d9fbab426b228dbe13958a305cb06584b01524b",
+        "dirty": true
       }
     },
     {

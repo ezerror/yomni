@@ -727,6 +727,21 @@ try {
     await expect(done).toBeVisible();
     console.log("Automatic read passed", name);
   }
+  await appearance("light");
+  await input.fill("Browser action fixture");
+  await input.press("Enter");
+  const handoff = current.locator(".yomni-manual-browser");
+  await expect(handoff).toBeVisible({ timeout: 18000 });
+  await expect(handoff).toContainText("请在右侧浏览器中完成登录");
+  await expect(handoff.locator("textarea,input")).toHaveCount(0);
+  await handoff.scrollIntoViewIfNeeded();
+  await capture("browser-action-light.png");
+  await appearance("dark");
+  await capture("browser-action-dark.png");
+  await handoff.getByRole("button", { name: "完成登录" }).press("Enter");
+  await expect(current.getByText("Browser step acknowledged.", { exact: true }).first()).toBeVisible({ timeout: 15000 });
+  await expect(handoff).toHaveCount(0);
+  console.log("User confirmed a manual browser step through the interaction plugin");
   if (process.env.YOMNI_TEST_PUBLIC_WEB === "1") {
     for (const name of ["web_fetch", "web_search"]) {
       await input.fill("Public reader check " + name);
@@ -935,6 +950,9 @@ try {
   const results = current.locator(".yomni-agent-web-results");
   const reader = results.locator(".yomni-source-reader");
   await expect(reader).toContainText(sources[0].snippet);
+  await expect(current.locator(".yomni-source-count").first()).toContainText(/4 (个来源|sources)/);
+  await results.locator(".yomni-reader-toggle").press("Enter");
+  await expect(results.locator(".yomni-reader-toggle")).toHaveAttribute("aria-expanded","false");
   await results.locator(".yomni-source-grid button").nth(1).click();
   await expect(reader).toContainText(sources[1].snippet);
   await reader.getByRole("button", { name: /Next source|下一条来源/ }).click();
@@ -1042,7 +1060,22 @@ async function respond(request, response) {
   const web = JSON.stringify(body.messages?.findLast((m) => m.role === "user") ?? "")
     .match(/Public reader check (web_fetch|web_search)/)?.[1];
   const readName = JSON.stringify(body.messages?.findLast(m => m.role === "user") ?? "").match(/Local read check (\w+)/)?.[1];
-  if (readName) {
+  const manual = JSON.stringify(body.messages?.findLast(m => m.role === "user") ?? "").includes("Browser action fixture");
+  if (manual && last.role === "user" && ask) {
+    delete delta.content;
+    delta.tool_calls = [{
+      index: 0, id: "call_" + randomUUID(), type: "function",
+      function: {
+        name: ask.function.name,
+        arguments: JSON.stringify({ questions: [{
+          browserAction: true, id: "manual", title: "请在右侧浏览器中完成登录",
+          options: ["完成登录"], skippable: false,
+        }] }),
+      },
+    }];
+  } else if (manual && last.role === "tool") {
+    delta.content = JSON.stringify(last.content).includes("完成登录") ? "Browser step acknowledged." : "Missing action response";
+  } else if (readName) {
     if (last.role === "user" && body.tools?.some(tool => tool.function?.name === readName)) {
       const args = readName === "terminal_session" ? { action: "list" } :
         readName === "glob_files" ? { glob: "*.txt" } :

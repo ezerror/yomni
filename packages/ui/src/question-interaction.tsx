@@ -5,11 +5,13 @@ import {
   ChevronLeft,
   ChevronRight,
   MessageCircleQuestion,
+  PanelsTopLeft,
+  MousePointer2,
   Pencil,
 } from "./icons.js";
 import { QuestionAttachments } from "./question-attachments.js";
 import { DecisionSurface } from "./decision-surface.js";
-import { IconButton } from "./primitives.js";
+import { Button, IconButton } from "./primitives.js";
 import {
   AskUserQuestions,
   type AskUserQuestion,
@@ -81,6 +83,55 @@ export function QuestionInteraction({
         : status === "failed"
           ? t("问答失败", "Questions failed")
           : t("问答已中断", "Questions interrupted");
+  const submit = async (values: Record<string, AskUserAnswer>) => {
+    if (busy || submitting || submitted || !onComplete) return;
+    setSubmitting(true);
+    setSubmitError("");
+    try {
+      if (await onComplete(values)) setSubmitted(true);
+      else
+        setSubmitError(
+          t(
+            "提交失败，请重试。回答已保留。",
+            "Submission failed. Your answers are saved; please retry.",
+          ),
+        );
+    } catch {
+      setSubmitError(
+        t(
+          "提交失败，请重试。回答已保留。",
+          "Submission failed. Your answers are saved; please retry.",
+        ),
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
+  const manual = questions.length === 1 ? questions[0] : undefined;
+  const option = manual?.options?.[0];
+  if (!embedded && status === "waiting" && manual?.browserAction && manual.options?.length === 1 && option) {
+    const id = manual.id ?? "q-0";
+    const disabled = busy || submitting || submitted || !onComplete;
+    const complete = (skipped: boolean) => void submit({
+      [id]: { questionId: id, skipped, selectedIds: skipped ? [] : [option.id ?? "o-0"] },
+    });
+    return (
+      <section className="yomni-manual-browser" role="group" aria-label={t("需要你操作","Your action is needed")} aria-busy={submitting}>
+        <header>
+          <MousePointer2 size={17} aria-hidden />
+          <div><strong>{t("需要你操作","Your action is needed")}</strong><small>{t("应用内浏览器","In-app browser")}</small></div>
+          {manual.skippable && <Button variant="quiet" size="small" disabled={disabled} onClick={() => complete(true)}>{t("跳过","Skip")}</Button>}
+        </header>
+        <div>
+          <PanelsTopLeft size={20} aria-hidden />
+          <p dir="auto">{manual.title}</p>
+          {option.description && <small>{option.description}</small>}
+          {(error || submitError) && <p role="alert">{error || submitError}</p>}
+          <Button disabled={disabled} onClick={() => complete(false)}>{option.title}</Button>
+        </div>
+      </section>
+    );
+  }
   const interaction = (
     <section
       className={["yomni-question-interaction", className]
@@ -110,30 +161,7 @@ export function QuestionInteraction({
             draftAnswer={draftAnswer}
             pickAttachments={pickAttachments}
             inert={busy || submitting || submitted || !onComplete}
-            onComplete={async (values) => {
-              if (busy || submitting || submitted || !onComplete) return;
-              setSubmitting(true);
-              setSubmitError("");
-              try {
-                if (await onComplete(values)) setSubmitted(true);
-                else
-                  setSubmitError(
-                    t(
-                      "提交失败，请重试。回答已保留。",
-                      "Submission failed. Your answers are saved; please retry.",
-                    ),
-                  );
-              } catch {
-                setSubmitError(
-                  t(
-                    "提交失败，请重试。回答已保留。",
-                    "Submission failed. Your answers are saved; please retry.",
-                  ),
-                );
-              } finally {
-                setSubmitting(false);
-              }
-            }}
+            onComplete={submit}
           />
         </>
       ) : status === "answered" && variant === "transcript" ? (

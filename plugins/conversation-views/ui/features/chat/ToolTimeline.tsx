@@ -1,6 +1,7 @@
 import { delegationResultId } from "./delegation-result";
 import { VirtualTurn } from "./VirtualTurn";
-import { Globe, SquareTerminal } from "@yomni/ui/icons";
+import { webPageHost } from "@yomni/ui/agent-tool-results";
+import { Globe, MousePointer2, SquareTerminal } from "@yomni/ui/icons";
 import { useLabel } from "@yomni/ui/provider";
 import { ToolExecutionSource } from "@yomni/ui/tool-execution";
 import { useTranslation } from "react-i18next";
@@ -253,7 +254,17 @@ export function ToolTimeline({
       : active.definition ? localizeMetadata(active.definition, i18n.language).title
       : cliMcpLabel(active.call) || active.cli?.label || active.call.title || label("正在调用工具", "Calling a tool")
   );
-  const summary = progressLabel || activeLabel || (activityRunning
+  const browserOnly = entries.every(({ definition }) => definition?.presentation?.kind === "browser");
+  const domains = new Set(browserOnly ? entries.flatMap(({ call }) => {
+    const url = (call.input as { url?: unknown } | undefined)?.url;
+    const host = typeof url === "string" && webPageHost(url);
+    return host ? [host] : [];
+  }) : []);
+  const [domain] = domains;
+  const browserSummary = browserOnly && (domains.size === 1
+    ? label(`在 ${domain} 中浏览`, `Browse ${domain}`)
+    : label("在浏览器中操作", "Use the browser"));
+  const summary = progressLabel || browserSummary || activeLabel || (activityRunning
     ? t("conversations.activity.running")
     : toolGroupSummary(entries, label, zh ? "zh-CN" : "en"));
   if (progressLabel && entries.length === 1 && !revealTool && !awaitingDecision)
@@ -262,7 +273,7 @@ export function ToolTimeline({
         <span data-activity-running={activityRunning || undefined}>{progressLabel}</span>
       </div>
     );
-  const GroupIcon = entries.every(({ cli, definition }) =>
+  const GroupIcon = browserOnly ? MousePointer2 : entries.every(({ cli, definition }) =>
     cli?.icon === "terminal" || definition?.presentation?.kind === "terminal")
     ? SquareTerminal
     : entries.every(({ definition, call }) => definition?.presentation?.kind === "web" || definition?.presentation?.kind === "browser" || nativeWebAction(call)) ? Globe : undefined;
