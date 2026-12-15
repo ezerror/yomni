@@ -588,6 +588,12 @@ button:hover .yomni-folder-flap {
   height: 21px;
   object-fit: contain;
 }
+/* Connector logos can be square or irregular, unlike model avatars. */
+.yomni-inline-preview-mark img.yomni-model-brand-icon,
+.yomni-inline-content img.yomni-model-brand-icon,
+.yomni-inline-choices img.yomni-model-brand-icon {
+  border-radius: 0;
+}
 .yomni-inline-preview-copy {
   min-width: 0;
   display: grid;

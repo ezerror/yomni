@@ -5,10 +5,12 @@ import type { ReactNode } from "react";
 const marks: Record<string, ReactNode> = {
   bot: (
     <>
-      <path className="plane" d="M12 2 22 8 12 14 2 8z" />
-      <path d="M2 8 12 2l10 6v9l-10 5-10-5zM2 8l10 6 10-6M12 14v8" />
-      <path d="m7 5 10 6v4" />
-      <circle className="solid" cx="7" cy="14.5" r="1.4" />
+      <path className="plane" d="M12 1.5 21.5 7v10L12 22.5 2.5 17V7z" />
+      <path d="M12 1.5 21.5 7v10L12 22.5 2.5 17V7z" />
+      <path
+        className="solid"
+        d="M12 5.2c.95 4.36 2.34 5.75 6.7 6.8-4.36.95-5.75 2.34-6.7 6.8-1.05-4.46-2.44-5.85-6.8-6.8 4.36-1.05 5.75-2.44 6.8-6.8Z"
+      />
     </>
   ),
   user: (
