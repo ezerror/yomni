@@ -57,6 +57,10 @@ export type CodexFrame = { message: RpcMessage; child?: Child };
  * matching turn/started may receive client actions or be interrupted. */
 export class CodexChildren {
   private readonly announced = new Map<string, string | undefined>();
+  private readonly parents = new Map<string, string>();
+  private readonly interruptTargets = new Map<string, string | undefined>();
+  private readonly settledInterrupts = new Set<string>();
+  private readonly interruptedFirst = new Set<string>();
   readonly collaboration = new CodexCollaboration(id=>this.announced.get(id));
   private readonly running = new Map<string, Child>();
   private readonly seen = new Set<string>();
@@ -90,6 +94,15 @@ export class CodexChildren {
     if (!this.resumed || this.closed) return false;
     const p = message.params;
     const thread = p?.threadId;
+    // Preserve wire order while a paginated resume is proving the child's owner.
+    if (message.id === undefined && p?.item?.type === "subAgentActivity" &&
+        p.item.kind === "interrupted" && (message.method === "item/started" || message.method === "item/completed")) {
+      const target = this.checking.get(p.item.agentThreadId);
+      if (target) {
+        target.push({message}, bytes);
+        return true;
+      }
+    }
     if (!text(thread) || thread === root) return false;
     const pending = this.checking.get(thread);
     if (pending) {
@@ -108,7 +121,10 @@ export class CodexChildren {
       const source = result?.thread;
       const parent = source?.source?.subAgent?.thread_spawn?.parent_thread_id;
       const valid = source?.id === thread && (parent === root || this.running.has(parent));
-      if (valid) this.announced.set(thread,this.announced.get(thread));
+      if (valid) {
+        this.announced.set(thread,this.announced.get(thread));
+        this.parents.set(thread,parent);
+      }
       this.checking.delete(thread);
       if (valid) buffer.drainEarly(deliver);
       else buffer.drainEarly(frame => this.refuse(frame));
@@ -120,8 +136,36 @@ export class CodexChildren {
     return true;
   }
 
-  private announce(id: string, root: string, label?: string) {
-    if (id !== root && !this.parentDone) this.announced.set(id, this.announced.get(id) ?? label);
+  private announce(id: string, root: string, label?: string, parent = root) {
+    if (id === root || this.parentDone) return;
+    this.announced.set(id, this.announced.get(id) ?? label);
+    if (!this.parents.has(id)) this.parents.set(id, parent);
+  }
+
+  // A completed interrupt activity is the parent's receipt even when the
+  // child never emits turn/completed. A delayed receipt must not close a
+  // follow-up turn that has already started on the same thread.
+  private interruptedChild(thread: string, turn: string, item: Fields, started: boolean) {
+    const target = item.agentThreadId;
+    if (!text(item.id) || this.parents.get(target) !== thread) return;
+    const key = JSON.stringify([thread, turn, item.id, target]);
+    if (this.settledInterrupts.has(key)) return;
+    const child = this.running.get(target);
+    if (started) {
+      if (!this.interruptTargets.has(key)) this.interruptTargets.set(key, child?.turn);
+      return;
+    }
+    this.settledInterrupts.add(key);
+    const pinned = this.interruptTargets.has(key);
+    const intended = this.interruptTargets.get(key);
+    this.interruptTargets.delete(key);
+    const alreadyEnded = this.interruptedFirst.delete(target);
+    if (!child || (pinned ? intended !== child.turn : alreadyEnded)) return;
+    this.running.delete(target);
+    child.ended = true;
+    child.approvals.close(false);
+    child.questions.close();
+    return child;
   }
 
   private interrupt(child: Child) {
@@ -160,7 +204,7 @@ export class CodexChildren {
     if (method === "connection/closed") this.close();
     if (id === undefined && method === "thread/started" && !p._meta?.isReplay && text(thread)) {
       const parent = p.thread?.source?.subAgent?.thread_spawn?.parent_thread_id;
-      if (parent === root || this.running.has(parent)) this.announce(thread,root);
+      if (parent === root || this.running.has(parent)) this.announce(thread,root,undefined,parent);
     }
     const parentFrame = !thread || thread === root;
     if (!parentFrame && (!this.announced.has(thread) || p._meta?.isReplay || p.item?._meta?.isReplay))
@@ -190,7 +234,20 @@ export class CodexChildren {
         (!p.turnId || p.turnId === (child?.turn ?? parentTurn)) && !p._meta?.isReplay && !p.item?._meta?.isReplay) {
       const helpers = codexHelperIds(p.item);
       const label = helpers.length ? codexHelperLabel(p.item) : undefined;
-      for (const helper of helpers) this.announce(helper,root,label);
+      if (p.item?.type === "subAgentActivity" && p.item.kind === "interrupted") {
+        if (!p.turnId || !helpers.length) return;
+        const ended = this.interruptedChild(thread, p.turnId, p.item, method === "item/started");
+        if (!ended) return;
+        return { child: ended, message: { method: "turn/completed", params: {
+          threadId: ended.thread, turn: { id: ended.turn, status: "interrupted" },
+        } } };
+      }
+      for (const helper of helpers) {
+        if (p.turnId && method === "item/completed" && p.item?.type === "subAgentActivity" &&
+            p.item.kind === "interacted" && !this.running.has(helper) && this.parents.get(helper) === thread)
+          this.interruptedFirst.delete(helper);
+        this.announce(helper,root,label,thread);
+      }
     }
     if (!child) {
       if (id === undefined && method === "turn/completed" && p.turn?.id === parentTurn) this.parentDone = true;
@@ -199,6 +256,7 @@ export class CodexChildren {
     if (method === "turn/completed" && id === undefined) {
       if (p.turn?.id !== child.turn) return;
       child.ended = true;
+      if (p.turn.status === "interrupted") this.interruptedFirst.add(thread);
       this.running.delete(thread);
       child.questions.close();
     }

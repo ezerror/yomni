@@ -433,3 +433,118 @@ it("withdraws only the helper's approval on completion",async()=>{
   expect(f.hostApproval.mock.calls[0]![1].signal.aborted).toBe(true);
   expect(f.reply).not.toHaveBeenCalled();
 });
+
+const childActivity=(kind:string,id="signal",agentThreadId="child",thread="main",ownerTurn="p")=>({
+  method:"item/completed",
+  params:{threadId:thread,turnId:ownerTurn,item:{type:"subAgentActivity",id,kind,agentThreadId,agentPath:"/root/check"}},
+});
+const retired=childActivity("interrupted");
+const interacted=childActivity("interacted","followup");
+function helperRows(f:ReturnType<typeof run>) {
+  return f.events.filter((event):event is Extract<AgentEvent,{type:"external-tool"}>=>event.type==="external-tool"&&event.name==="subAgent");
+}
+// A missing child receipt must not make a test wait on the runtime's 30-minute guard.
+async function finishChildren(f:ReturnType<typeof run>){
+  try{
+    await vi.waitFor(()=>expect(f.events.at(-1)?.type).toBe("completed"),{timeout:700,interval:10});
+    expect(await f.result).toBe("ok");
+  } finally {
+    f.controller.abort();
+    await f.result;
+  }
+}
+it.each(["live","early","after-parent"])("settles the interrupted child without a second terminal event (%s)",async when=>{
+  const f=run([spawn(),turn(),...(when==="early"?[retired]:[])]);
+  await f.started;
+  if(when==="after-parent")f.send(parentEnd);
+  if(when!=="early") f.send(retired);
+  if(when!=="after-parent") f.send(parentEnd);
+  await finishChildren(f);
+  expect(helperRows(f).map(e=>e.status)).toEqual(["running","failed"]);
+  expect(f.saved.at(-1)).toMatchObject({threadId:"main",lastTurnId:"p"});
+  expect(f.interrupts).toHaveLength(0);
+});
+it("does not reopen a retired child for a queued interaction or late child frames",async()=>{
+  const f=run([spawn(),turn(),retired,interacted,answer(),approve(),turn("child","h","completed"),parentEnd]);
+  await finishChildren(f);
+  expect(helperRows(f).at(-1)).toMatchObject({status:"failed",output:""});
+  expect(f.hostApproval).not.toHaveBeenCalled();
+  expect(f.reject).toHaveBeenCalledOnce();
+});
+it.each(["parent-first","child-first","interrupt-in-flight"])("keeps the follow-up turn after a delayed or duplicate interruption (%s)",async mode=>{
+  const oldEnd=turn("child","h","interrupted");
+  const before=mode==="parent-first"?[retired,interacted]:mode==="child-first"?[oldEnd]:[{...retired,method:"item/started"},oldEnd];
+  const f=run([spawn(),turn(),...before,turn("child","next"),retired,interacted,
+    oldEnd,answer("child","next","new result"),turn("child","next","completed"),parentEnd]);
+  await finishChildren(f);
+  expect(helperRows(f).map(e=>e.status)).toEqual(["running","failed","running","completed"]);
+  expect(helperRows(f).at(-1)).toMatchObject({output:"new result"});
+});
+it.each(["approval","question"])("withdraws only the interrupted child's %s immediately",async mode=>{
+  let cancelled:AbortSignal|undefined;
+  const f=run([spawn(),turn(),mode==="approval"?approve():question("child","h")],{
+    hold:true,ask:async(_,__,signal)=>{
+      cancelled=signal;
+      await new Promise<void>(resolve=>signal!.addEventListener("abort",()=>resolve(),{once:true}));
+      return {kind:"answers",answers:[]};
+    }
+  });
+  try{
+    await f.started;
+    await vi.waitFor(()=>expect(cancelled??f.hostApproval.mock.calls[0]?.[1].signal).toBeDefined());
+    f.send(retired,parentEnd);
+    await finishChildren(f);
+    expect((cancelled??f.hostApproval.mock.calls[0]?.[1].signal)?.aborted).toBe(true);
+    expect(f.reply).not.toHaveBeenCalled();
+  }finally{f.controller.abort();await f.result;}
+});
+it.each(["replay","stale","root","started","unscoped","sibling"])("ignores a %s interruption that cannot settle this child",async mode=>{
+  const bad=mode==="replay"?{...retired,params:{...retired.params,_meta:{isReplay:true}}}:
+    mode==="stale"?childActivity("interrupted","old","child","main","old"):
+    mode==="root"?{...retired,params:{...retired.params,item:{...retired.params.item,agentPath:"/root/"}}}:
+    mode==="started"?{...retired,method:"item/started"}:
+    mode==="unscoped"?{...retired,params:{...retired.params,turnId:undefined}}:
+    childActivity("interrupted","other","child","other","x");
+  const f=run([spawn(),turn(),spawn("other"),turn("other","x"),bad,turn("other","x","completed"),
+    answer(),turn("child","h","completed"),parentEnd]);
+  await finishChildren(f);
+  expect(helperRows(f).at(-1)).toMatchObject({status:"completed",output:"child result"});
+});
+it("lets a nested parent retire its own helper while a sibling still finishes",async()=>{
+  const f=run([spawn(),turn(),item("subAgentActivity",{agentThreadId:"nested",kind:"started"},"child","h"),
+    turn("nested","n"),spawn("sibling"),turn("sibling","s"),
+    childActivity("interrupted","halt","nested","child","h"),turn("child","h","completed"),parentEnd,
+    answer("sibling","s","ok"),turn("sibling","s","completed")]);
+  await finishChildren(f);
+  expect(helperRows(f).slice(-3)).toMatchObject([{status:"failed"},{status:"completed"},{status:"completed",output:"ok"}]);
+});
+
+it("ends a deferred helper only after its paginated resume proves ownership", async()=>{
+  let resolve!:(result:unknown)=>void;
+  const read=new Promise<unknown>(done=>{resolve=done;});
+  const f=run([],{history:1,read:()=>read});
+  await f.started;
+  f.send(turn(),retired,approve(),parentEnd);
+  resolve(metadata());
+  await finishChildren(f);
+  expect(f.hostApproval).not.toHaveBeenCalled();
+  expect(helperRows(f).map(e=>e.status)).toEqual(["running","failed"]);
+  expect(f.reject).toHaveBeenCalledOnce();
+});
+it("does not mistake a second interruption for a retired helper's older turn",async()=>{
+  const f=run([spawn(),turn(),turn("child","h","interrupted"),interacted,turn("child","next"),
+    childActivity("interrupted","second"),parentEnd]);
+  await finishChildren(f);
+  expect(helperRows(f).map(e=>e.status)).toEqual(["running","failed","running","failed"]);
+});
+it("does not wait for a queued follow-up that starts no turn",async()=>{
+  const f=run([spawn(),turn(),retired,interacted,interacted,parentEnd]);
+  await finishChildren(f);
+  expect(helperRows(f)).toHaveLength(2);
+  expect(f.calls).not.toContain("thread/read");
+});
+it("does not revive children from start and interaction items alone",async()=>{
+  const f=run([spawn(),retired,interacted,parentEnd]);
+  await finishChildren(f);
+  expect(helperRows(f)).toEqual([]);
+});
