@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createVitest, startVitest } from "vitest/node";
-import { compareIncrementalHistory } from "./orca-incremental-history.mjs";
+import { compareIncrementalHistory, comparePairedHistory } from "./orca-incremental-history.mjs";
 import { compareCursor } from "./orca-cursor.mjs";
 import { compareVendorAcp } from "./orca-vendor-acp.mjs";
 import { replayOpenCodeTurns } from "./orca-opencode-turns.mjs";
@@ -409,6 +409,13 @@ async function replayCatalogs(temp) {
     const manifest = JSON.parse(await readFile(processHost + "/package.json","utf8"));
     const upstream = await createVitest("test", { root, config: false, cache: false, watch: false }, {
       esbuild: { tsconfigRaw: "{}" },
+      plugins: [{
+        name: "orca-stream-dependencies",
+        enforce: "pre",
+        resolveId(id) {
+          if (/^stream-(json|chain)\//.test(id)) return orcaRequire.resolve(id);
+        },
+      }],
       resolve: { alias: [
         { find: /^zod$/, replacement: orcaRequire.resolve("zod") },
         { find: /^smol-toml$/, replacement: orcaRequire.resolve("smol-toml") },
@@ -467,6 +474,7 @@ async function replayCatalogs(temp) {
       cursor:await compareCursor(upstream,local),
       vendors:await compareVendorAcp(upstream,local),
       codexChildren:await compareCodexChildren(upstream,local),
+      pairedHistory:await comparePairedHistory(upstream,local,join(temp,"paired")),
       incrementalHistory:await compareIncrementalHistory(upstream,local,join(temp,"incremental")) };
   } finally {
     await Promise.all(projects.map(project => project.close()));

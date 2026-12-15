@@ -5,7 +5,7 @@ import type {
   AgentSessionHistoryAction, AgentSessionHistoryDetails, AgentSessionHistoryEntry,
   AgentSessionHistoryPage, AgentSessionHistoryQuery,
 } from "@yomni/contracts/model-cli";
-import { historyAgents, scanSessionHistory, type HistoryFileCache, type HistoryRecord } from "./session-history";
+import { historyAgents, historyCompanion, historyFingerprint, scanSessionHistory, type HistoryFileCache, type HistoryRecord } from "./session-history";
 import { hasNativeTarget, resumeCommand, sessionResume, sessionTerminalFork, type HistoryResume } from "./session-history-resume";
 import { historyDisplayText } from "./session-history-text";
 import { codexRolloutPath, transcriptStream } from "./codex-rollout";
@@ -439,13 +439,13 @@ export class SessionHistory {
         return this.deleteRecord(key, context.signal);
       });
     }
-    if (action !== "copy-id" && !record.ownedChat && !record.database) {
+    if (action !== "copy-id" && !record.ownedChat) {
       const candidate = record.entry.agent === "codex" ? await codexRolloutPath(record.path) : record.path;
       const changed = async () => {
         const cached = this.files.get(candidate);
         if (!cached) return false;
-        const info = await lstat(candidate);
-        return !info.isFile() || !cached.fingerprint.startsWith(transcriptVersion(info) + "/");
+        const current = await historyFingerprint(candidate, historyCompanion(record.entry.agent, candidate));
+        return current?.fingerprint !== cached.fingerprint;
       };
       if (candidate !== record.path || await changed()) {
         // An unchanged path can now contain a different conversation.

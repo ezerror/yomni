@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { lstat, open, readdir, realpath, stat } from "node:fs/promises";
+import { lstat, open, readdir, realpath } from "node:fs/promises";
 import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { antigravityStep, antigravityWorkspaces } from "./antigravity-history";
@@ -12,6 +12,7 @@ import { CodexHistorySources, codexLines, physicalThread } from "./codex-lineage
 import { readCodexTranscript } from "./protocols/codex-history-items";
 import { CodexTextLog } from "./protocols/codex-text-log";
 import { clineHome, hermesHome } from "./native-session-home";
+import { historyDocument } from "./history-document";
 
 type Json = Record<string, unknown>;
 type JsonAgent = "jcode" | "kiro" | "cline" | "rovo" | "grok" | "devin" | "gemini" | "antigravity";
@@ -239,7 +240,23 @@ async function readMetadata(path: string, agent: JsonAgent, root: string, signal
     } else {
       id = parent;
       title ??= string(row.name) ?? string(row.summary);
-      cwd ??= string(row.working_directory) ?? string(row.workingDirectory);
+      cwd = string(row.workspace_path) ?? string(row.workspacePath) ?? string(row.workspace) ?? cwd ??
+        string(row.working_directory) ?? string(row.workingDirectory) ?? string(row.project_path) ?? string(row.projectPath);
+    }
+    let lastMessageAt: number | undefined;
+    if (logPath && (agent === "cline" || agent === "rovo")) {
+      try {
+        const dialog = await historyDocument(logPath, agent, signal);
+        const visible: AgentSessionHistoryMessage[] = [];
+        for (const item of dialog.items) addMessage(visible, item.role, item.text);
+        if (visible.length) messages = visible;
+        if (agent === "cline") model ??= dialog.model;
+        lastMessageAt = dialog.latest;
+      } catch {
+        signal.throwIfAborted();
+        // A writer may still be finishing the document. Keep the metadata.
+        cursor.skippedRecords.push({ byteOffset: 0, approximateBytes: (await lstat(logPath).catch(() => undefined))?.size ?? 0 });
+      }
     }
     if (logPath && (agent === "kiro" || agent === "grok")) {
       const transcript = await readPairedTranscript(logPath, signal, agent, cursor);
@@ -247,9 +264,10 @@ async function readMetadata(path: string, agent: JsonAgent, root: string, signal
     }
     if (!messages.some((message) => message.role === "user")) addMessage(messages, "user", prompt);
     const modified = new Date(string(row.last_active_at) ?? string(row.updated_at) ?? string(row.updatedAt) ?? string(row.lastUpdated) ?? "");
+    if (lastMessageAt !== undefined && !(modified.getTime() >= lastMessageAt)) modified.setTime(lastMessageAt);
     const record = sessionRecord(agent, root, path, id, Number.isNaN(modified.getTime()) ? stat.mtime : modified, {
       cwd, model, title, prompt, branch, messages,
-      createdAt: string(row.created_at) ?? string(row.createdAt) ?? string(row.startTime) ?? stat.birthtime.toISOString(),
+      createdAt: string(row.created_at) ?? string(row.createdAt) ?? string(row.started_at) ?? string(row.startTime) ?? stat.birthtime.toISOString(),
     });
     if (logPath) record.logPath = logPath;
     return record;
@@ -534,6 +552,27 @@ export interface HistoryFileCache {
   prune(paths: Set<string>, agents: ReadonlySet<string>): void;
 }
 
+export function historyCompanion(agent: string, path: string) {
+  switch (agent) {
+    case "grok": return join(dirname(path), "chat_history.jsonl");
+    case "kiro": return path + "l";
+    case "cline": return path.slice(0, -5) + ".messages.json";
+    case "rovo": return join(dirname(path), "session_context.json");
+    case "hermes": case "opencode": case "zcode": return path + "-wal";
+  }
+}
+
+export async function historyFingerprint(path: string, companion?: string) {
+  const info = await lstat(path);
+  if (!info.isFile()) return;
+  const sibling = companion ? await lstat(companion).catch((error: NodeJS.ErrnoException) => {
+    if (error.code !== "ENOENT") throw error;
+    return undefined;
+  }) : undefined;
+  const version = sibling?.isFile() ? transcriptVersion(sibling) : "";
+  return { fingerprint: transcriptVersion(info) + "//" + version, paired: !!version };
+}
+
 export async function scanSessionHistory(
   signal: AbortSignal,
   home = process.env.YOMNI_AGENT_HISTORY_HOME && isAbsolute(process.env.YOMNI_AGENT_HISTORY_HOME)
@@ -575,28 +614,20 @@ export async function scanSessionHistory(
   const agyPaths = new Map<string,string>();
   let enrichAgy: Awaited<ReturnType<typeof antigravityWorkspaces>> | undefined;
   let partial = false;
-  async function capture(path: string, reader: (cursor: Cursor, logPath?: string) => Promise<HistoryRecord[]>, companion?: "wal" | { log: string },
+  async function capture(path: string, reader: (cursor: Cursor, logPath?: string) => Promise<HistoryRecord[]>, companion?: string,
     directory?: HistoryRecord["scanDirectory"]) {
     if (pathOrder.has(path)) return;
     pathOrder.set(path, pathOrder.size);
     try {
-      const info = await stat(path);
-      if (!info.isFile()) return;
-      const wal = companion === "wal" ? await stat(path + "-wal").catch(() => undefined) : undefined;
-      const logPath = typeof companion === "object" ? companion.log : undefined;
-      const paired = logPath ? await lstat(logPath).catch((error: NodeJS.ErrnoException) => {
-        if (error.code !== "ENOENT") throw error;
-        return undefined;
-      }) : undefined;
-      const log = paired?.isFile() ? paired : undefined;
-      const fingerprint = [transcriptVersion(info), wal?.size, wal?.mtimeMs,
-        ...(log ? [transcriptVersion(log)] : [])].join("/");
+      const snapshot = await historyFingerprint(path, companion);
+      if (!snapshot) return;
+      const { fingerprint, paired } = snapshot;
       const existing = cache?.read(path);
       // A child can stay unchanged while a referenced parent is moved or rewritten.
       const matched = existing?.fingerprint === fingerprint && !existing.records.some(r =>
         r.codexAncestors || r.scanDirectory?.resolved !== directory?.resolved);
       const cursor = transcriptCursor();
-      const records = matched ? existing.records : await reader(cursor, log ? logPath : undefined);
+      const records = matched ? existing.records : await reader(cursor, paired ? companion : undefined);
       if (!matched && directory) for (const record of records) record.scanDirectory = directory;
       if (cursor.skippedRecords.length) {
         partial = true;
@@ -724,8 +755,7 @@ export async function scanSessionHistory(
       await capture(path, async (cursor, logPath) => {
         const record = await readMetadata(path, agent, directory, signal, cursor, logPath);
         return record ? [record] : [];
-      }, agent === "kiro" ? { log: path + "l" } :
-        agent === "grok" ? { log: join(dirname(path), "chat_history.jsonl") } : undefined);
+      }, historyCompanion(agent, path));
     }, false, agent === "kiro");
   }
   const databases = [
@@ -745,7 +775,7 @@ export async function scanSessionHistory(
     await capture(path, async () => {
       const { readHistoryDatabase } = await import("./session-history-database");
       return readHistoryDatabase(agent, path, signal);
-    }, "wal");
+    }, historyCompanion(agent, path));
   }
   // A failed directory read could hide existing entries temporarily.
   if (!partial) cache?.prune(new Set(pathOrder.keys()), agents);

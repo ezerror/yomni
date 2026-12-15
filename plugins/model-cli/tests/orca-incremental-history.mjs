@@ -22,6 +22,42 @@ async function parser(upstream, agent) {
   return (file, sink) => module["parse" + name + "SessionFile"](file,process.platform,sink);
 }
 
+export async function comparePairedHistory(upstream,local,home) {
+  const {scanSessionHistory}=await local.import("/src/session-history.ts");
+  const {parseClineSessionFile}=await upstream.import(base+"scanners/cline/session-scanner-cline-parser.ts");
+  const {parseRovoSessionFile}=await upstream.import(base+"scanners/session-scanner-graph-parsers.ts");
+  const counts={};
+  for(const agent of ["cline","rovo"]){
+    const cline=agent==="cline";
+    const read=cline?parseClineSessionFile:parseRovoSessionFile;
+    const dir=join(home,cline?".cline/data/sessions":".rovodev/sessions","id");
+    await mkdir(dir,{recursive:true});
+    const path=join(dir,cline?"id.json":"metadata.json");
+    const log=join(dir,cline?"id.messages.json":"session_context.json");
+    await writeFile(path,JSON.stringify(cline?{workspace_root:home,session_id:"id"}:{workspacePath:home}));
+    const info=await stat(path);
+    counts[agent]=[];
+    const messages=[{role:"user",content:"你好"},{role:"assistant",content:"reply",modelInfo:{id:"vendor/m"}}];
+    const history=[{kind:"request",parts:[{part_kind:"user-prompt",content:"next"},{part_kind:"tool-return",content:"skip"}]},
+      {kind:"response",parts:[{part_kind:"text",text:"answer"}]}];
+    for(const sample of [{messages},{messages:[messages[0]]},cline?
+      {messages:[...messages,{role:"tool",content:"ignore"}]}:{message_history:history},
+      cline?{messages:[{role:"user",content:[{type:"text",text:"multipart"}]}]}:{messages,message_history:history}]){
+      await writeFile(log,JSON.stringify(sample));
+      const dialog=[];
+      const ref=await read({path,size:info.size,mtimeMs:info.mtimeMs,modifiedAt:info.mtime.toISOString()},process.platform,
+        {active:true,push:({role,text})=>dialog.push({role,text})});
+      const actual=await scanSessionHistory(new AbortController().signal,home,{},new Set([agent]));
+      assert.equal(actual.partial,false);
+      assert.equal(actual.records.length,1);
+      const row=actual.records[0];
+      assert.deepEqual([row.id,row.entry.cwd,row.entry.model??null,row.entry.messageCount,row.messages],
+        [ref.sessionId,ref.cwd,ref.model??null,ref.messageCount,dialog],agent+" "+JSON.stringify(sample));
+      counts[agent].push(dialog.length);
+    }
+  }
+  return counts;
+}
 export async function compareIncrementalHistory(upstream, local, home) {
   const {allIncrementalAgentFixtures} = await upstream.import(base + "scanner-fixtures/session-scanner-incremental-fixtures.ts");
   const {scanSessionHistory} = await local.import("/src/session-history.ts");

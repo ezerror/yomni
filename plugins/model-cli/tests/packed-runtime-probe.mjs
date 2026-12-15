@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createHash, randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { createRequire } from "node:module";
-import { copyFile, mkdtemp, readFile, realpath, rm } from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -100,6 +100,18 @@ if (mode === "--worker") {
     ),
   );
   assert.equal(events.at(-1)?.type, "completed");
+  const dir = join(root, ".cline", "data", "sessions", "packed");
+  await mkdir(dir, { recursive: true });
+  await writeFile(join(dir, "packed.json"), JSON.stringify({
+    session_id: "packed", workspace_root: root, prompt: "summary",
+  }));
+  await writeFile(join(dir, "packed.messages.json"), JSON.stringify({
+    messages: [{ role: "user", content: "first" }, { role: "assistant", content: "from companion" }],
+  }));
+  const history = await result.services["yomni.model-cli.session-history"].methods.list.call({}, context);
+  const entry = history.find(row => row.agent === "cline");
+  assert.equal(entry?.preview, "from companion");
+  assert.equal(entry.messageCount, 2);
   assert(
     publications
       .findLast((entry) => entry.id === "connections" && entry.kind === "cli")
@@ -114,6 +126,7 @@ if (mode === "--worker") {
       protocol: "codex-app-server",
       outsideRepository: root,
       events: events.length,
+      historyMessages: entry.messageCount,
     }),
   );
 } else {
@@ -134,7 +147,12 @@ if (mode === "--worker") {
       cwd: root,
       windowsHide: true,
       stdio: "inherit",
-      env: { ...process.env, ELECTRON_RUN_AS_NODE: "1", NODE_PATH: "" },
+      env: {
+        PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, ComSpec: process.env.ComSpec,
+        PATHEXT: process.env.PATHEXT, TEMP: root, TMP: root, TMPDIR: root,
+        HOME: root, USERPROFILE: root, LOCALAPPDATA: root, APPDATA: root,
+        YOMNI_AGENT_HISTORY_HOME: root, ELECTRON_RUN_AS_NODE: "1", NODE_PATH: "",
+      },
     });
     console.log(
       JSON.stringify({
