@@ -879,8 +879,8 @@
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/runs",
-        "commit": "ed4445c210e120d16800a1a6105818d10e13c91b",
-        "dirty": true
+        "commit": "351a468ded307d8475439368475e3530a1636469",
+        "dirty": false
       }
     },
     {
