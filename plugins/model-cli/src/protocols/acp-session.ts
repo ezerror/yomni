@@ -134,11 +134,11 @@ export async function selectAcpReasoning(
   rpc: AgentRpc,
   session: AcpSession,
   reasoning: string | undefined,
-  restored = false,
+  modelUnchanged = false,
 ) {
   if (!reasoning) return session;
   const config = effortMenu(session);
-  if (restored && config?.currentValue === reasoning) return session;
+  if (modelUnchanged && config?.currentValue === reasoning) return session;
   if (!config || !choices(config).some((option) => option.value === reasoning))
     throw new Error(
       "Selected thinking level is not supported by this CLI model; refresh its options",

@@ -188,13 +188,13 @@ export class AcpRuntime implements AgentRuntime {
       }
       if (!sessionId) throw new Error("ACP did not return a session ID");
       session = configurations.take(session);
-      const restored = !!binding && currentAcpModel(session) === this.selection.model;
+      const selected = currentAcpModel(session) === this.selection.model;
       request.signal.throwIfAborted();
-      if (!restored)
+      if (!selected)
         session = configurations.take(await selectAcpModel(rpc, session, this.selection.model));
       request.signal.throwIfAborted();
       session = configurations.take(await selectAcpReasoning(
-        rpc, session, this.selection.cliReasoning, restored,
+        rpc, session, this.selection.cliReasoning, selected,
       ));
       request.signal.throwIfAborted();
       checkpoint = {

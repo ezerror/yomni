@@ -227,14 +227,16 @@ describe("ACP adapter lifecycle", () => {
     expect(rpc.calls.map(c => c.method)).toEqual(["initialize", "session/" + kind, "session/prompt"]);
   });
 
-  it.each(["config", "legacy"])("does not reset the restored model or effort (%s)", async (kind) => {
+  it.each(["config", "legacy"].flatMap(kind => ["new", "load"].flatMap(action =>
+    ["high", "low"].map(current => ({ kind, action, current })),
+  )))("only changes mismatched effort on $action ($kind, $current)", async ({ kind, action, current }) => {
     const rpc = new AcpFixture();
     const original = rpc.request.bind(rpc);
     rpc.request = async (method, params) => {
       const value = await original(method, params);
-      if (method === "session/load") {
+      if (method === "session/" + action) {
         const effort = { id: "effort", category: "thought_level", type: "select",
-          currentValue: "high", options: [{ value: "high", name: "High" }] };
+          currentValue: current, options: [{ value: "high", name: "High" }, { value: "low", name: "Low" }] };
         value.configOptions = [effort];
         if (kind === "config") value.configOptions.push({
           id: "model", type: "select", currentValue: "live-model",
@@ -245,11 +247,15 @@ describe("ACP adapter lifecycle", () => {
       return value;
     };
     const runtime = new AcpRuntime(() => rpc, {
-      load: async () => ({ threadId: "remote-session", lastMessageId: "old" }),
+      load: async () => action === "new" ? undefined : { threadId: "remote-session", lastMessageId: "old" },
       save: async () => {}, approve: async () => false,
     }, { ...selection, cliReasoning: "high" });
     await collect(runtime);
-    expect(rpc.calls.map(c => c.method)).toEqual(["initialize", "session/load", "session/prompt"]);
+    expect(rpc.calls.map(c => c.method)).toEqual(["initialize", "session/" + action,
+      ...(current === "high" ? [] : ["session/set_config_option"]), "session/prompt"]);
+    if (current === "low") expect(rpc.calls[2]?.params).toMatchObject({
+      configId: "effort", value: "high", sessionId: "remote-session",
+    });
   });
 
   it("uses the new model's notified effort levels and remembers subsequent changes", async () => {

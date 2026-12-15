@@ -5,6 +5,7 @@ import { AcpAdapter, type AcpDefinition } from "./acp-adapter";
 import { openCodeActivity } from "../protocols/opencode-activity";
 import { openCodeFolderRefusal } from "../protocols/acp-reopen";
 import { kiroLaunch } from "./kiro-launch";
+import { inspectOpenCodeModels, openCodeEnv } from "./opencode-launch";
 import { grokExtensions } from "../protocols/grok-acp";
 import { kimiToolFormat, kiroToolFormat, openCodeToolFormat } from "../protocols/acp-tool-format";
 
@@ -27,6 +28,8 @@ const acpDefinitions: readonly AcpDefinition[] = [
   },
   {
     id: "opencode",
+    env: openCodeEnv,
+    inspectModels: inspectOpenCodeModels,
     activity: openCodeActivity,
     sessionInOtherFolder: openCodeFolderRefusal,
     toolFormat: openCodeToolFormat,

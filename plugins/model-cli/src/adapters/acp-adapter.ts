@@ -15,6 +15,7 @@ import {
   AcpOptionUpdates,
   acpModels,
   acpReasoningOptions,
+  currentAcpModel,
   selectAcpModel,
   type AcpSession,
 } from "../protocols/acp-session";
@@ -27,6 +28,7 @@ export interface AcpDefinition extends AcpDialect {
   args: readonly string[];
   providerId: string;
   env?: NodeJS.ProcessEnv;
+  inspectModels?(executable: string): Promise<ConnectionInspection["models"]>;
   resolveLaunch?(executable: string, signal?: AbortSignal): Promise<{
     args: readonly string[];
     listModels?(): Promise<ConnectionInspection["models"]>;
@@ -44,7 +46,7 @@ export class AcpAdapter implements ConnectionAdapter {
     ): AgentRpc => new AcpStdioRpc(executable, args, undefined, env),
   ) {
     const { toolFormat: _format, activity: _activity, sessionInOtherFolder: _folder,
-      extensions: _extensions, env: _env, resolveLaunch: _resolve, ...descriptor } = definition;
+      extensions: _extensions, env: _env, resolveLaunch: _resolve, inspectModels: _inspect, ...descriptor } = definition;
     this.descriptor = {
       ...descriptor,
       protocol: "acp",
@@ -78,9 +80,9 @@ export class AcpAdapter implements ConnectionAdapter {
     const remote = isRemotePath(workspace);
     const launch = remote ? undefined : await this.definition.resolveLaunch?.(connection.executable);
     const account = { state: "connected", label: this.descriptor.name, managed: false } as const;
-    if (!purpose && launch?.listModels) {
-      const models = await launch.listModels();
-      if (models.length) return { connected: true, account, models };
+    if (!remote && !purpose) {
+      const models = await (launch?.listModels?.() ?? this.definition.inspectModels?.(connection.executable));
+      if (models?.length) return { connected: true, account, models };
     }
     const cwd = remote && workspace ? workspace : join(this.root, "probes", connection.id);
     if (!remote) await mkdir(cwd, { recursive: true });
@@ -105,10 +107,13 @@ export class AcpAdapter implements ConnectionAdapter {
         images: handshake.agentCapabilities?.promptCapabilities?.image === true,
       }));
       // Inspect only enabled models when the CLI exposes a large model catalog.
+      const current = currentAcpModel(session);
       for (const model of models) {
         if (models.length > 20 && !connection.models.includes(model.id))
           continue;
-        const selected = configurations.take(await selectAcpModel(rpc, session, model.id));
+        // The initial menu describes the original model, even after querying another model.
+        const selected = current === model.id ? session :
+          configurations.take(await selectAcpModel(rpc, session, model.id));
         Object.assign(model, {
           reasoningOptions: acpReasoningOptions(selected),
         });

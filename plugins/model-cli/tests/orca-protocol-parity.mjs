@@ -7,7 +7,7 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createVitest, startVitest } from "vitest/node";
 import { replayCodexLineage } from "./orca-codex-lineage.mjs";
-import { replayGrok } from "./orca-grok.mjs";
+import { replayAcpWorker } from "./orca-acp-workers.mjs";
 import { openCodeActivity } from "../src/protocols/opencode-activity.ts";
 import { openCodeToolFormat } from "../src/protocols/acp-tool-format.ts";
 import { acpTool } from "../src/protocols/tool-events.ts";
@@ -288,7 +288,7 @@ async function replayClaude() {
 }
 
 // Source-to-source samples are separate from the upstream assertion count.
-async function replayKiro() {
+async function replayCatalogs() {
   const projects = [];
   try {
     const upstream = await createVitest("test", { root, config: false, cache: false, watch: false }, {
@@ -316,7 +316,26 @@ async function replayKiro() {
       assert.equal(expected.length, index ? 0 : ids.length);
       assert.deepEqual(parseKiroModels(data).map(m => [m.id, m.name, m.reasoningEfforts]), expected);
     }
-    return { samples: samples.length, labels: ids.length };
+    const { parseOpenCodeModelListing } = await upstream.import(
+      "/src/main/opencode/model-launch/opencode-model-catalog-listing.ts",
+    );
+    const { openCodeListing } = await local.import("/src/adapters/opencode-launch.ts");
+    const listings = [
+      ["vendor/test", JSON.stringify({ name: "Test", variants: { extra_high: {}, default: {} } }, null, 2),
+        "vendor/next", JSON.stringify({ variants: { low: {}, "very-high": {} } }, null, 2)].join("\r\n"),
+      "vendor/demo — window 1M, compacts at 900K\n{}\nvendor/demo\n{}\nother/model",
+      "bad/json\n{\n  bad\n}\nbad/type\n{\n  \"variants\": []\n}\ntruncated/model\n{",
+      "diagnostic text\ninvalid/\n/bad\nnot a/model",
+    ];
+    for (const [index, data] of listings.entries()) {
+      const expected = parseOpenCodeModelListing(data).map(m => [m.id, m.label, m.declaredDefaultEffort,
+        m.efforts.map(e => [e.value, e.label])]);
+      assert.equal(expected.length, [2, 2, 3, 0][index]);
+      assert.deepEqual(openCodeListing(data).map(m => [m.id, m.name,
+        m.reasoningOptions.find(o => o.isDefault)?.id ?? null,
+        m.reasoningOptions.map(o => [o.id, o.label])]), expected);
+    }
+    return { kiro: { samples: samples.length, labels: ids.length }, opencodeListing: listings.length };
   } finally {
     await Promise.all(projects.map(project => project.close()));
   }
@@ -404,7 +423,8 @@ try {
   assert.deepEqual(actual, baseline, "Different reference and plugin test cases");
   assert.deepEqual(await fingerprints(), inputs, "Test source changed between runs");
   const fixtures = { ...await replayMenus(), childSessions: await replayOpenCode(),
-    claude: await replayClaude(), codex: await replayCodex(), kiro: await replayKiro(), grok: await replayGrok(root, temp) };
+    claude: await replayClaude(), codex: await replayCodex(), ...await replayCatalogs(),
+    grok: await replayAcpWorker(root, temp, "grok"), opencode: await replayAcpWorker(root, temp, "opencode") };
   console.log(JSON.stringify({ matched: actual.length, inputs, targets: [...redirect.values()], fixtures }));
 } finally {
   await rm(temp, { recursive: true, force: true });

@@ -14,6 +14,8 @@ beforeEach(async () => {
   vi.stubEnv("KIRO_HOME", join(root, "local Kiro"));
   vi.stubEnv("GROK_HOME", join(root, "local Grok"));
   vi.stubEnv("XAI_API_KEY", "");
+  vi.stubEnv("OPENCODE_CLIENT", "terminal");
+  vi.stubEnv("OPENCODE_ENABLE_QUESTION_TOOL", "parent");
 });
 afterEach(async () => {
   vi.unstubAllEnvs();
@@ -29,7 +31,9 @@ async function agent(adapterId: string, version: string, listing?: unknown) {
     const argv = process.argv.slice(2);
     const append = data => require("node:fs").appendFileSync(${JSON.stringify(log)}, JSON.stringify(data)+"\\n");
     const send = data => process.stdout.write(JSON.stringify({jsonrpc:"2.0",...data})+"\\n");
-    append({argv, kimi:process.env.KIMI_CODE_NO_AUTO_UPDATE, kilo:process.env.KILO_ENABLE_QUESTION_TOOL, home:process.env.KIRO_HOME});
+    append({argv, kimi:process.env.KIMI_CODE_NO_AUTO_UPDATE, kilo:process.env.KILO_ENABLE_QUESTION_TOOL, home:process.env.KIRO_HOME,
+      client:process.env.OPENCODE_CLIENT, question:process.env.OPENCODE_ENABLE_QUESTION_TOOL});
+    if (argv[0] === "models") { console.log(${JSON.stringify(listing ?? "")}); process.exit(0); }
     if (argv[0] === "--version") { console.log(${JSON.stringify(version)}); process.exit(0); }
     if (argv[0] === "chat") { console.log(${JSON.stringify(JSON.stringify(listing ?? {}))}); process.exit(0); }
     require("node:readline").createInterface({input:process.stdin}).on("line", line => {
@@ -172,12 +176,42 @@ it("uses the live Kiro model options on demand even when listing is available", 
   expect((await test.rows()).flatMap(r => r.argv ? [r.argv] : [])).toEqual([["--version"], v3]);
 });
 
+it.each(["1.18.31","2.0.21","unknown","1.0.0"])("selects the OpenCode catalog for %s without changing the parent", async version => {
+  const useListing = version === "1.18.31";
+  const listing = [
+    "diagnostic line", "cloud/first", JSON.stringify({name:"First", variants:{high_effort:{},default:{}}}, null, 2),
+    "cloud/second", JSON.stringify({name:"Second", variants:{low:{},high:{}}}, null, 2),
+    "cloud/first", "{}", "local/third", "{}",
+  ].join("\r\n");
+  const test = await agent("opencode", version, useListing ? listing : "no valid models");
+  const info = await test.inspect();
+  await test.run();
+  const starts = (await test.rows()).filter(r => r.argv);
+  expect(starts.map(r=>r.argv)).toEqual([["--version"], ...(version.startsWith("1.") ? [["models","--verbose"]] : []),
+    ...(useListing ? [] : [["acp"]]), ["acp"]]);
+  expect(starts.every(r=>r.client === "acp" && r.question === "false")).toBe(true);
+  expect(process.env.OPENCODE_CLIENT).toBe("terminal");
+  expect(process.env.OPENCODE_ENABLE_QUESTION_TOOL).toBe("parent");
+  if (useListing) {
+    expect(info.models.map(m=>m.id)).toEqual(["cloud/first","cloud/second","local/third"]);
+    expect(info.models[0]).toMatchObject({name:"cloud/First",reasoningOptions:[
+      {id:"high_effort",label:"High Effort"},{id:"default",label:"Default",isDefault:true},
+    ]});
+    expect(info.models[1]?.reasoningOptions?.map(o=>[o.id,!!o.isDefault])).toEqual([
+      ["low",true],["high",false],["default",false],
+    ]);
+  } else {
+    expect(info.models.map(m=>m.id)).toEqual(["auto"]);
+  }
+});
+
 it.each([["kimi", "1", "caller"], ["kilo", "caller", "false"], ["opencode", "caller", "caller"]])(
   "scopes %s startup flags to its own inspection and prompt processes", async (id, kimi, kilo) => {
     const test = await agent(id!, "");
     await test.inspect();
     await test.run();
-    const starts = (await test.rows()).filter(r => r.argv);
+    const starts = (await test.rows()).filter(r => r.argv && !(id === "opencode" && r.argv[0] === "--version"));
+    if (id !== "opencode") expect(starts.every(r => r.client === "terminal" && r.question === "parent")).toBe(true);
     expect(starts.map(r => [r.argv, r.kimi, r.kilo])).toEqual([[["acp"], kimi, kilo], [["acp"], kimi, kilo]]);
     expect(process.env.KIMI_CODE_NO_AUTO_UPDATE).toBe("caller");
     expect(process.env.KILO_ENABLE_QUESTION_TOOL).toBe("caller");
