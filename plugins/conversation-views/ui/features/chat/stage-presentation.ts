@@ -3,6 +3,9 @@ import type {
   ConversationStagePresentation,
 } from "@yomni/contracts";
 import type { StreamState } from "./useRunStreams";
+import { indexToolResults } from "./toolPresentation";
+import { processToolState } from "./process-tool-state";
+import { groupTurns, projectConversationProcess } from "./processProjection";
 import { stageState } from "./stage-state";
 
 /** Deliberately project display text only, never tool inputs, credentials or executable actions. */
@@ -12,6 +15,7 @@ export function stagePresentation(input: {
   placement: "immersive" | "sidebar";
   composerHeight: number;
   messages: readonly ChatMessage[];
+  live?: ChatMessage | undefined;
   stream: StreamState;
   waiting: boolean;
   error: string;
@@ -28,46 +32,62 @@ export function stagePresentation(input: {
   ) => {
     if (text.trim()) activity.push({ id, kind, text: text.slice(-12000) });
   };
-  const finished = new Set(
-    messages.filter((m) => m.role === "tool").map((m) => m.toolCallId),
-  );
-  for (const message of messages.slice(-120)) {
-    if (message.role === "user") add(message.id, "user", message.content);
-    if (message.role !== "assistant") continue;
-    if (message.thinking)
-      add(`${message.id}:thinking`, "thinking", message.thinking);
-    for (const call of message.toolCalls ?? [])
-      add(
-        call.id,
-        "tool",
-        `${finished.has(call.id) ? (zh ? "已完成" : "Done") : zh ? "调用" : "Called"} · ${call.title || call.name}`,
-      );
-    if (message.phase === "commentary")
-      add(message.id, "progress", message.content);
-    else if (!message.toolCalls?.length && message.content.trim())
-      results.push({ id: message.id, text: message.content });
+  const labels = zh
+    ? {
+        done: "已完成",
+        interrupted: "已中断",
+        failed: "失败",
+        running: "正在执行",
+      }
+    : {
+        done: "Done",
+        interrupted: "Interrupted",
+        failed: "Failed",
+        running: "Running",
+      };
+  const turns = groupTurns(messages.slice(-120));
+  if (!turns.length) turns.push({ id: "live", steps: [] });
+  let completionId: string | null = null;
+  for (const turn of turns) {
+    const current = turn === turns.at(-1);
+    const running = current && !!stream.runId;
+    const pending = current
+      ? (stream.activityMessages ?? []).filter(
+          (message) => !turn.steps.some((step) => step.id === message.id),
+        )
+      : [];
+    const { items, final } = projectConversationProcess(
+      turn.steps,
+      running,
+      current ? input.live : undefined,
+      pending,
+    );
+    const outputs = indexToolResults(turn.steps);
+    if (current)
+      for (const [id, result] of stream.toolResults) outputs.set(id, result);
+    if (turn.user) add(turn.user.id, "user", turn.user.content);
+    for (const item of items) {
+      if (item.kind === "message") {
+        const { id, thinking, content } = item.message;
+        if (thinking) add(id + ":thinking", "thinking", thinking);
+        if (content) add(id, "progress", content);
+        continue;
+      }
+      for (const call of item.calls) {
+        const status = processToolState(call, outputs.get(call.id), running);
+        add(
+          call.id,
+          "tool",
+          labels[status] + " · " + (call.title || call.name),
+        );
+      }
+    }
+    if (final?.content.trim()) {
+      results.push({ id: final.id, text: final.content });
+      if (current && stream.outcome === "completed") completionId = final.id;
+    }
   }
-  if (stream.thinking) add("live:thinking", "thinking", stream.thinking);
-  if (stream.messagePhase === "commentary")
-    add("live:progress", "progress", stream.content);
-  for (const call of stream.toolCalls)
-    add(
-      `live:${call.id}`,
-      "tool",
-      `${stream.toolResults.has(call.id) ? (zh ? "已完成" : "Done") : zh ? "正在执行" : "Running"} · ${call.title || call.name}`,
-    );
   if (input.error) add("error", "error", input.error);
-  const lastUser = messages.map((m) => m.role).lastIndexOf("user");
-  const final = messages
-    .slice(lastUser + 1)
-    .reverse()
-    .find(
-      (m) =>
-        m.role === "assistant" &&
-        m.phase !== "commentary" &&
-        !m.toolCalls?.length &&
-        m.content.trim(),
-    );
   return {
     contextId: input.contextId,
     locale: input.locale,
@@ -77,6 +97,6 @@ export function stagePresentation(input: {
     state: stageState(stream, input.waiting, input.error, input.theme),
     activity: activity.slice(-80),
     results: results.slice(-30),
-    completionId: stream.outcome === "completed" && final ? final.id : null,
+    completionId,
   };
 }

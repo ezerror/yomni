@@ -42,7 +42,6 @@ export function ToolTimeline({
   recentCallLimit,
   groupOpen,
   onGroupOpenChange,
-  standalone = false,
   revealTool,
 }: {
   sessionId?: string | undefined;
@@ -57,7 +56,6 @@ export function ToolTimeline({
   recentCallLimit?: number;
   groupOpen?: boolean | undefined;
   onGroupOpenChange?: (open: boolean) => void;
-  standalone?: boolean;
   revealTool?: Pick<ConversationFindMatch, "toolCallId" | "fileIndex" | "diffPage"> | undefined;
 }): React.JSX.Element | null {
   const { t, i18n } = useTranslation("core");
@@ -133,7 +131,7 @@ export function ToolTimeline({
     if (onGroupOpenChange) onGroupOpenChange(value);
     else setLocalGroupOpen(value);
   };
-  const progress = !standalone && entries[0]?.call.cliActivity?.kind === "progress" &&
+  const progress = entries[0]?.call.cliActivity?.kind === "progress" &&
     (entries[0].state === "done" || entries[0].state === "running") ? entries[0] : undefined;
   const progressActivity = progress?.call.cliActivity;
   const progressLabel = !awaitingDecision && progressActivity?.kind === "progress"
@@ -269,8 +267,6 @@ export function ToolTimeline({
       })}
     </>
   );
-  if (standalone)
-    return <div className="tool-interaction-standalone">{content}</div>;
   const command = active && compactCommandPreview(active.call);
   const activeLabel = active && (
     command ? label(`正在运行 ${command}`, `Running ${command}`)

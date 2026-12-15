@@ -1,12 +1,23 @@
 import type { ConversationWorkflowSnapshot as Conversation } from "@yomni/contracts/conversation-workflow";
-import { useEffect, useRef, useState } from "react";
-import type { ChatMessage, PluginUiDescriptor, RunInterruption } from "@yomni/contracts";
+import {
+  useCallback,
+  useLayoutEffect,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+import type {
+  ChatMessage,
+  PluginUiDescriptor,
+  RunInterruption,
+} from "@yomni/contracts";
 import { useTranslation } from "react-i18next";
 import { PluginFrontend } from "@yomni/ui-runtime";
 import { ConversationMessages } from "./ConversationMessages";
 import type { StreamState } from "./useRunStreams";
+import { ToolApprovals } from "./deferred-chat-content";
+import { usePendingToolCalls } from "./ToolApprovalScope";
 import { stageState } from "./stage-state";
-import "./conversation-stage.css";
 import { EmbeddedStage } from "@yomni/ui-runtime";
 import { usePluginUi } from "@yomni/ui-runtime";
 import { stagePresentation } from "./stage-presentation";
@@ -19,7 +30,7 @@ export function ConversationStage({
   live,
   stream,
   interruption,
-  waiting,
+  waiting: questionPending,
   error,
   contextId,
   placement,
@@ -45,9 +56,21 @@ export function ConversationStage({
   const { projectId } = usePluginUi();
   const { i18n } = useTranslation();
   const zh = i18n.language.startsWith("zh");
-  const [theme, setTheme] = useState<"light" | "dark">("light");
+  const [theme, setTheme] = useState<"light" | "dark">(() =>
+    document.documentElement.dataset.theme === "dark" ? "dark" : "light",
+  );
   const reading = useRef<HTMLDivElement>(null);
   const follow = useRef(true);
+  const transcript = useRef<HTMLDetailsElement>(null);
+  const pendingCalls = usePendingToolCalls();
+  const waiting = questionPending || !!pendingCalls?.size;
+  const revealDecision = useCallback(() => {
+    if (!waiting || !transcript.current || !reading.current) return;
+    transcript.current.open = true;
+    follow.current = true;
+    reading.current.scrollTop = reading.current.scrollHeight;
+  }, [waiting]);
+  useLayoutEffect(revealDecision, [revealDecision]);
   const lastUser = messages
     .filter((message) => message.role === "user" && !message.delegationReport)
     .at(-1)?.id;
@@ -84,6 +107,7 @@ export function ConversationStage({
           placement,
           composerHeight,
           messages,
+          live,
           stream,
           waiting,
           error,
@@ -113,7 +137,7 @@ export function ConversationStage({
           {error}
         </p>
       )}
-      <details className="conversation-stage-transcript" open>
+      <details ref={transcript} className="conversation-stage-transcript" open>
         <summary>{zh ? "对话与工作记录" : "Conversation & activity"}</summary>
         <div
           className="conversation-stage-reading"
@@ -140,6 +164,10 @@ export function ConversationStage({
             stopped={stream.outcome === "cancelled"}
             failed={stream.outcome === "failed"}
             compaction={stream.compaction}
+          />
+          <ToolApprovals
+            sessionId={sessionId}
+            onPendingChange={revealDecision}
           />
         </div>
       </details>

@@ -884,7 +884,6 @@ export function ChatWorkspace({
     i18n.language.startsWith("zh"),
     setError,
   );
-  const [stageWaiting, setStageWaiting] = useState(false);
   const [pending, setPending] = useState(false);
   const [submission, setSubmission] = useState<{
     sessionId: string | undefined;
@@ -1261,9 +1260,6 @@ export function ChatWorkspace({
   const isCurrentTranscript = useStableEvent(
     (sessionId: string | undefined) => sessionId === conversation?.id,
   );
-  const onTranscriptWaitingChange = useCallback((waiting: boolean) => {
-    if (isCurrentTranscript(conversation?.id)) setStageWaiting(waiting);
-  }, [conversation?.id, isCurrentTranscript]);
   const onTranscriptPendingChange = useCallback(() => {
     if (isCurrentTranscript(conversation?.id)) scrollToPending();
   }, [conversation?.id, isCurrentTranscript, scrollToPending]);
@@ -3099,7 +3095,7 @@ export function ChatWorkspace({
               live={liveMessage}
               stream={stream}
               interruption={currentInterruption}
-              waiting={stageWaiting || !!interactions.length}
+              waiting={!!interactions.length}
               error={displayedRunError}
             />,
             stageElement,
@@ -3254,7 +3250,7 @@ export function ChatWorkspace({
               live={liveMessage}
               stream={stream}
               interruption={currentInterruption}
-              waiting={stageWaiting}
+              waiting={!!interactions.length}
               error={displayedRunError}
               contextId={conversation?.id ?? "draft"}
               placement="immersive"
@@ -3396,7 +3392,6 @@ export function ChatWorkspace({
                   </MessageLinkContext.Provider>
                 </MessageFollowUp.Provider>
                 <ToolApprovals
-                  onWaitingChange={onTranscriptWaitingChange}
                   {...(conversation ? { sessionId: conversation.id } : {})}
                   onPendingChange={onTranscriptPendingChange}
                 />
@@ -3434,13 +3429,11 @@ export function ChatWorkspace({
                 results={stream.toolResults}
                 running
                 initiallyExpanded
-                standalone
               />
             </div>
           )}
           {immersive && (
             <ToolApprovals
-              onWaitingChange={setStageWaiting}
               {...(conversation ? { sessionId: conversation.id } : {})}
               onPendingChange={scrollToPending}
             />
@@ -3503,11 +3496,12 @@ export function ChatWorkspace({
         >
           <ChatComposerDock
             className={`composer-with-accessory${reserveComposerSpace ? " conversation-composer-reserved" : ""}${immersive && composerCollapsed ? " composer-collapsed" : ""}${presentation.showMetrics !== false && !activeComposerDraft && running && liveMetrics ? " composer-run-panel-open" : ""}`}
+            data-stage-themed={immersive && stageDescriptor?.stage?.composerTheme ? "" : undefined}
             ref={mountComposerDock}
           >
             {immersive && (
               <div className="stage-composer-handle">
-                <button
+                <Button size="small" variant="quiet"
                   type="button"
                   aria-expanded={!composerCollapsed}
                   onClick={() => setComposerCollapsed((value) => !value)}
@@ -3519,9 +3513,9 @@ export function ChatWorkspace({
                     : composerCollapsed
                       ? "Write a message"
                       : "Collapse input"}
-                </button>
+                </Button>
                 {composerCollapsed && running && (
-                  <button
+                  <Button size="small" variant="quiet"
                     type="button"
                     onClick={() => {
                       if (stream.runId)
@@ -3531,7 +3525,7 @@ export function ChatWorkspace({
                     }}
                   >
                     {i18n.language.startsWith("zh") ? "停止" : "Stop"}
-                  </button>
+                  </Button>
                 )}
               </div>
             )}

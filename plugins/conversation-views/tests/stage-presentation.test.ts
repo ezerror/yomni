@@ -48,8 +48,8 @@ it("projects real activity without raw tool inputs/results and never treats comm
   expect(data.activity.map((item) => item.text)).toEqual([
     "question",
     "thinking",
-    "已完成 · 查资料",
     "checking",
+    "已完成 · 查资料",
   ]);
   expect(JSON.stringify(data)).not.toMatch(/private|secret/);
 });
@@ -79,4 +79,51 @@ it("a new user turn, cancellation and draft cannot reopen an old completion", ()
     completionId: null,
     state: { phase: "idle" },
   });
+});
+
+it("keeps ordered live activity and tool outcomes in sync with the transcript", () => {
+  const call = (id: string) => ({ id, name: id, input: { raw: "private" } });
+  const error = message("result", "tool", "private output", {
+    toolCallId: "check",
+    outcome: "failed",
+  });
+  const steps = message("a", "assistant", "", {
+    toolCalls: [call("check"), call("cancel")],
+  });
+  const live = message("live", "assistant", "", {
+    sourceRunId: "run",
+    toolCalls: [call("check"), { ...call("read"), activityOrder: 1 }],
+  });
+  const data = stagePresentation({
+    ...input,
+    locale: "en",
+    live,
+    messages: [steps, error],
+    stream: {
+      ...emptyStream,
+      runId: "run",
+      activityMessages: [
+        steps,
+        message("progress", "assistant", "Looking", {
+          phase: "commentary",
+          activityOrder: 2,
+          sourceRunId: "run",
+        }),
+      ],
+      toolResults: new Map([
+        [
+          "cancel",
+          message("cancelled", "tool", "private", { outcome: "cancelled" }),
+        ],
+      ]),
+    },
+  });
+  expect(data.activity.map((item) => item.text)).toEqual([
+    "Failed · check",
+    "Interrupted · cancel",
+    "Running · read",
+    "Looking",
+  ]);
+  expect(data.results).toEqual([]);
+  expect(JSON.stringify(data)).not.toContain("private");
 });

@@ -1,69 +1,78 @@
-.messages.stage-mode {
+.conversation-scroller .messages.stage-mode {
   padding: 0;
+  scrollbar-gutter: auto;
+}
+.stage-mode > .yomni-message-scroller-content {
   display: flex;
   flex-direction: column;
-  overflow: auto;
-}
-.stage-interactions {
-  width: min(600px, calc(100% - 40px));
-  margin: 20px auto;
-  padding: 16px;
-  background: var(--surface);
-  border-radius: 12px;
-  max-height: 45vh;
-  overflow: auto;
 }
 .embedded-stage-region {
   position: absolute;
   inset: var(--workspace-header-height, 52px) 0 0;
   overflow: hidden;
 }
-.stage-surface {
+.stage-surface,
+.stage-surface > iframe {
+  display: block;
   width: 100%;
   height: 100%;
   min-height: 0;
-}
-.stage-surface iframe {
-  width: 100%;
-  height: 100%;
-  display: block;
   border: 0;
+}
+.immersive-stage > .native-records-inline > .conversation-scroller {
+  pointer-events: none;
+  z-index: 2;
+  background: transparent;
+}
+.immersive-stage .messages.stage-mode {
+  background: transparent;
+}
+.immersive-stage .stage-mode > .yomni-message-scroller-content {
+  justify-content: safe end;
+}
+.immersive-stage .stage-mode > .yomni-message-scroller-content > :not(:empty) {
+  pointer-events: auto;
+  max-height: 48vh;
+  overflow: auto;
+  width: min(600px, calc(100% - 40px));
+  margin: 12px auto;
+  padding: 12px;
+  background: var(--yomni-page);
+  border: 1px solid var(--yomni-line);
+  border-radius: 14px;
+  box-shadow: 0 6px 28px color-mix(in srgb, var(--yomni-ink) 8%, transparent);
 }
 .workspace.immersive-stage {
   container-type: inline-size;
-  display: flex;
-  flex-direction: column;
 }
-.immersive-stage > .topbar {
-  height: var(--workspace-header-height, 52px);
-  flex: none;
-}
-.immersive-stage > .messages {
-  flex: 1;
-  pointer-events: none;
-  z-index: 2;
-}
-.immersive-stage > .messages > :not(.standard-conversation) {
-  pointer-events: auto;
-}
-.immersive-stage > .messages .tool-approval {
-  width: min(600px, calc(100% - 40px));
-  margin: 20px auto;
-  max-height: 45vh;
-  overflow: auto;
-}
-.immersive-stage > .waiting {
-  z-index: 2;
-  position: relative;
-  background: var(--surface);
-  margin: 8px 20px;
-  max-height: 150px;
-  overflow: auto;
-}
-.immersive-stage > .composer-with-accessory {
-  width: min(var(--stage-composer-width, 800px), calc(100% - 100px));
+.workspace.immersive-stage > .composer-with-accessory {
   z-index: 3;
-  flex: none;
+  --conversation-width: var(--stage-composer-width);
+  max-width: min(100%, var(--stage-composer-width));
+}
+@container (max-width: 1240px) {
+  .workspace.immersive-stage > .composer-with-accessory {
+    margin-bottom: var(--stage-composer-compact-bottom);
+  }
+}
+.immersive-stage [data-stage-themed] {
+  --yomni-page: var(--stage-surface-light);
+  --yomni-ink: var(--stage-text-light);
+  --yomni-muted: var(--stage-muted-light);
+  --yomni-line: var(--stage-border-light);
+  --yomni-accent: var(--stage-accent-light);
+}
+:root[data-theme="dark"] .immersive-stage [data-stage-themed] {
+  --yomni-page: var(--stage-surface-dark);
+  --yomni-ink: var(--stage-text-dark);
+  --yomni-muted: var(--stage-muted-dark);
+  --yomni-line: var(--stage-border-dark);
+  --yomni-accent: var(--stage-accent-dark);
+}
+.workspace.immersive-stage [data-stage-themed] .composer {
+  color: var(--yomni-ink);
+  background: var(--yomni-page);
+  border-color: var(--yomni-line);
 }
 .immersive-stage.stage-modal-open > .composer-with-accessory {
   visibility: hidden;
@@ -73,57 +82,15 @@
   display: flex;
   gap: 6px;
   justify-content: center;
-  margin-bottom: 7px;
-}
-@container (max-width: 1240px) {
-  .immersive-stage > .composer-with-accessory {
-    margin-bottom: var(--stage-composer-compact-bottom, 18px);
-  }
-}
-.stage-composer-handle button {
-  border: 1px solid var(--border);
+  width: fit-content;
+  margin: 0 auto 7px;
+  background: var(--yomni-page);
+  border: 1px solid var(--yomni-line);
   border-radius: 20px;
-  padding: 6px 15px;
-  background: var(--surface);
-  color: var(--text-secondary);
-  cursor: pointer;
-  font-size: 11px;
+  overflow: hidden;
 }
-.composer-collapsed > .composer-stack,
-.composer-collapsed > .plugin-composer-accessories {
+.immersive-stage .composer-collapsed > :not(.stage-composer-handle) {
   display: none;
-}
-.immersive-stage .composer-with-accessory {
-  --surface: var(--stage-surface-light, #fffffff0);
-  --text: var(--stage-text-light, #27334a);
-  --text-secondary: var(--stage-muted-light, #64748b);
-  --text-muted: var(--stage-muted-light, #64748b);
-  --border: var(--stage-border-light, #cbd5e1);
-  --border-strong: var(--border);
-  --accent: var(--stage-accent-light, #4485e8);
-  --button-primary: var(--accent);
-}
-:root[data-theme="dark"] .immersive-stage .composer-with-accessory {
-  --surface: var(--stage-surface-dark, #232b39f0);
-  --text: var(--stage-text-dark, #e2e8f0);
-  --text-secondary: var(--stage-muted-dark, #94a3b8);
-  --text-muted: var(--stage-muted-dark, #94a3b8);
-  --border: var(--stage-border-dark, #475569);
-  --accent: var(--stage-accent-dark, #86adf0);
-}
-.workspace.immersive-stage .composer {
-  background: var(--surface);
-  border-color: var(--border);
-  color: var(--text);
-  backdrop-filter: blur(16px);
-  box-shadow: 0 8px 30px #29251912;
-}
-.workspace.immersive-stage .composer textarea {
-  background: transparent;
-  color: var(--text);
-}
-.workspace.immersive-stage .composer button:not(.send-button) {
-  color: var(--text-secondary);
 }
 .conversation-stage {
   flex: 1;
@@ -133,55 +100,28 @@
 }
 .conversation-stage-scene {
   flex: 1;
-  min-height: 180px;
+  min-height: 140px;
+  position: relative;
+}
+.conversation-stage-scene > .plugin-frontend.panel {
+  position: absolute;
+  inset: 0;
+  min-height: 0;
 }
 .conversation-stage-transcript {
   flex: none;
-  border-top: 1px solid var(--border);
-  background: var(--surface);
+  border-top: 1px solid var(--yomni-line);
+  background: var(--yomni-page);
 }
-.conversation-stage-transcript summary {
+.conversation-stage-transcript > summary {
   padding: 10px 18px;
   cursor: pointer;
   font-size: 12px;
-  color: var(--text-secondary);
+  color: var(--yomni-muted);
 }
 .conversation-stage-reading {
-  max-height: 220px;
+  max-height: clamp(132px, 28vh, 300px);
   overflow: auto;
+  overscroll-behavior: contain;
   padding: 0 20px 12px;
-}
-.stage-mode > .tool-approval {
-  flex: none;
-  margin: 8px 16px;
-  max-height: 260px;
-  overflow: auto;
-}
-.stage-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 30px;
-  padding: 0 10px;
-  border: 1px solid var(--border);
-  border-radius: 9px;
-  color: var(--text-secondary);
-  background: var(--surface);
-  cursor: pointer;
-}
-.stage-toggle:hover,
-.stage-toggle[aria-pressed="true"] {
-  color: var(--accent);
-  background: var(--accent-soft);
-}
-.stage-toggle span {
-  font-size: 11px;
-}
-@media (max-height: 700px) {
-  .conversation-stage-scene {
-    min-height: 140px;
-  }
-  .conversation-stage-reading {
-    max-height: 100px;
-  }
 }
