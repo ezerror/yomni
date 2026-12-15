@@ -14,8 +14,8 @@ export class AcpStdioRpc implements AgentRpc {
   private readonly listeners = new Set<(message: RpcMessage) => void>();
   private disconnected?: RpcMessage;
 
-  constructor(executable: string, args: readonly string[], cwd?: string) {
-    const child = spawnCli(executable, args, cwd === undefined ? {} : { cwd });
+  constructor(executable: string, args: readonly string[], cwd?: string, env?: NodeJS.ProcessEnv) {
+    const child = spawnCli(executable, args, { ...(cwd !== undefined && { cwd }), ...(env && { env }) });
     this.peer = new AcpJsonRpcPeer(child.stdout, child.stdin, {
       onRequest: (method, params, { id }) => {
         if (!this.listeners.size)

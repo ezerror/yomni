@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { open, readdir, stat } from "node:fs/promises";
+import { lstat, open, readdir, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join, resolve, sep } from "node:path";
 import { createInterface } from "node:readline";
@@ -18,6 +18,7 @@ export interface HistoryRecord {
   entry: AgentSessionHistoryEntry;
   id: string;
   path: string;
+  logPath?: string;
   root: string;
   messages: AgentSessionHistoryMessage[];
   parentId?: string;
@@ -103,7 +104,37 @@ export function sessionRecord(
   };
 }
 
-async function readMetadata(path: string, agent: JsonAgent, root: string, signal: AbortSignal) {
+async function readKiroTranscript(path: string, signal: AbortSignal) {
+  const messages: AgentSessionHistoryMessage[] = [];
+  const file = await open(path);
+  try {
+    const info = await file.stat();
+    if (!info.isFile() || !info.size) return messages;
+    const stream = file.createReadStream({ autoClose: false, end: info.size - 1, signal });
+    const reader = createInterface({ input: stream, crlfDelay: Infinity });
+    try {
+      for await (const line of reader) {
+        signal.throwIfAborted();
+        let row: Json;
+        try { row = object(JSON.parse(line)); } catch { continue; }
+        if (row.kind !== "Prompt" && row.kind !== "AssistantMessage") continue;
+        const content = object(row.data).content;
+        if (!Array.isArray(content)) continue;
+        const blocks = content.map(object).map(block => block.kind === "text" ? string(block.data) :
+          block.kind === "json" ? JSON.stringify(block.data) : undefined);
+        addMessage(messages, row.kind === "Prompt" ? "user" : "assistant", contentText(blocks));
+      }
+    } finally {
+      reader.close();
+      stream.destroy();
+    }
+    return messages;
+  } finally {
+    await file.close();
+  }
+}
+
+async function readMetadata(path: string, agent: JsonAgent, root: string, signal: AbortSignal, logPath?: string) {
   const file = await open(path);
   try {
     const stat = await file.stat();
@@ -125,7 +156,7 @@ async function readMetadata(path: string, agent: JsonAgent, root: string, signal
     let prompt: string | undefined;
     let branch: string | undefined;
     let id = name;
-    const messages: AgentSessionHistoryMessage[] = [];
+    let messages: AgentSessionHistoryMessage[] = [];
     const conversation = row.messages ?? row.steps ?? row.conversation;
     if (Array.isArray(conversation)) {
       for (const value of conversation) {
@@ -145,6 +176,10 @@ async function readMetadata(path: string, agent: JsonAgent, root: string, signal
       prompt = contentText(first?.content);
     } else if (agent === "kiro") {
       if (string(row.parent_session_id)) return;
+      if (logPath) {
+        const transcript = await readKiroTranscript(logPath, signal);
+        if (transcript.length) messages = transcript;
+      }
       model = string(object(object(object(row.session_state).rts_model_state).model_info).model_id);
     } else if (agent === "cline") {
       id = string(row.session_id) ?? parent;
@@ -177,10 +212,12 @@ async function readMetadata(path: string, agent: JsonAgent, root: string, signal
     }
     if (!messages.some((message) => message.role === "user")) addMessage(messages, "user", prompt);
     const modified = new Date(string(row.last_active_at) ?? string(row.updated_at) ?? string(row.updatedAt) ?? string(row.lastUpdated) ?? "");
-    return sessionRecord(agent, root, path, id, Number.isNaN(modified.getTime()) ? stat.mtime : modified, {
+    const record = sessionRecord(agent, root, path, id, Number.isNaN(modified.getTime()) ? stat.mtime : modified, {
       cwd, model, title, prompt, branch, messages,
       createdAt: string(row.created_at) ?? string(row.createdAt) ?? string(row.startTime) ?? stat.birthtime.toISOString(),
     });
+    if (logPath) record.logPath = logPath;
+    return record;
   } finally {
     await file.close();
   }
@@ -391,7 +428,7 @@ function withIndexTitle(record: HistoryRecord, title: string | undefined) {
 }
 
 async function* transcripts(
-  root: string, signal: AbortSignal, extension: string, codexTwins: Set<string> | undefined, onError: () => void,
+  root: string, signal: AbortSignal, extension: string, codexTwins: Set<string> | undefined, onError: () => void, flat = false,
 ): AsyncGenerator<string> {
   signal.throwIfAborted();
   const entries = await readdir(root, { withFileTypes: true }).catch((error: NodeJS.ErrnoException) => {
@@ -404,7 +441,7 @@ async function* transcripts(
   for (const entry of entries) {
     signal.throwIfAborted();
     const path = join(root, entry.name);
-    if (entry.isDirectory()) yield* transcripts(path, signal, extension, codexTwins, onError);
+    if (!flat && entry.isDirectory()) yield* transcripts(path, signal, extension, codexTwins, onError);
     if (!entry.isFile()) continue;
     if (names?.has(entry.name + ".zst")) codexTwins?.add(path);
     if (entry.name.endsWith(extension) ||
@@ -462,18 +499,24 @@ export async function scanSessionHistory(
   const codexSources = new CodexHistorySources();
   const titlesByRoot = new Map<string, ReadonlyMap<string, string>>();
   let partial = false;
-  async function capture(path: string, reader: () => Promise<HistoryRecord[]>, database = false) {
+  async function capture(path: string, reader: (logPath?: string) => Promise<HistoryRecord[]>, companion?: "wal" | "jsonl") {
     if (pathOrder.has(path)) return;
     pathOrder.set(path, pathOrder.size);
     try {
       const info = await stat(path);
       if (!info.isFile()) return;
-      const wal = database ? await stat(path + "-wal").catch(() => undefined) : undefined;
-      const fingerprint = [info.dev, info.ino, info.size, info.mtimeMs, info.ctimeMs, wal?.size, wal?.mtimeMs].join("/");
+      const wal = companion === "wal" ? await stat(path + "-wal").catch(() => undefined) : undefined;
+      const paired = companion === "jsonl" ? await lstat(path + "l").catch((error: NodeJS.ErrnoException) => {
+        if (error.code !== "ENOENT") throw error;
+        return undefined;
+      }) : undefined;
+      const log = paired?.isFile() ? paired : undefined;
+      const fingerprint = [info.dev, info.ino, info.size, info.mtimeMs, info.ctimeMs, wal?.size, wal?.mtimeMs,
+        ...(log ? [log.dev, log.ino, log.size, log.mtimeMs, log.ctimeMs] : [])].join("/");
       const existing = cache?.read(path);
       // A child can stay unchanged while a referenced parent is moved or rewritten.
       const matched = existing?.fingerprint === fingerprint && !existing.records.some(r => r.codexAncestors);
-      const records = matched ? existing.records : await reader();
+      const records = matched ? existing.records : await reader(log ? path + "l" : undefined);
       if (!matched) cache?.write(path, fingerprint, records);
       const titled = records.map((record) => {
         if (record.entry.agent !== "codex") return record;
@@ -487,10 +530,10 @@ export async function scanSessionHistory(
       if ((error as NodeJS.ErrnoException).code !== "ENOENT") partial = true;
     }
   }
-  async function discover(directory: string, extension: string, visit: (path: string) => Promise<void>, codex = false) {
+  async function discover(directory: string, extension: string, visit: (path: string) => Promise<void>, codex = false, flat = false) {
     try {
       let paths: string[] = [];
-      for await (const path of transcripts(directory, signal, extension, codex ? codexTwins : undefined, () => { partial = true; })) {
+      for await (const path of transcripts(directory, signal, extension, codex ? codexTwins : undefined, () => { partial = true; }, flat)) {
         paths.push(path);
         if (paths.length < 4) continue;
         await Promise.all(paths.map(visit));
@@ -531,7 +574,7 @@ export async function scanSessionHistory(
   }
   const metadata: readonly (readonly [JsonAgent, string, (path: string) => boolean])[] = [
     ["jcode", join(configured(env.JCODE_HOME, ".jcode"), "sessions"), (path) => basename(path).startsWith("session_")],
-    ["kiro", join(home, ".kiro", "sessions", "cli"), (path) => /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.json$/i.test(basename(path))],
+    ["kiro", join(configured(env.KIRO_HOME, ".kiro"), "sessions", "cli"), (path) => /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.json$/i.test(basename(path))],
     ["cline", configured(env.CLINE_SESSION_DATA_DIR, ".cline/data/sessions"), (path) => basename(path, ".json") === basename(dirname(path))],
     ["rovo", join(home, ".rovodev", "sessions"), (path) => basename(path) === "metadata.json"],
     ["grok", join(configured(env.GROK_HOME, ".grok"), "sessions"), (path) => basename(path) === "summary.json"],
@@ -548,11 +591,11 @@ export async function scanSessionHistory(
     if (!agents.has(agent)) continue;
     await discover(directory, ".json", async (path) => {
       if (!accepts(path)) return;
-      await capture(path, async () => {
-        const record = await readMetadata(path, agent, directory, signal);
+      await capture(path, async (logPath) => {
+        const record = await readMetadata(path, agent, directory, signal, logPath);
         return record ? [record] : [];
-      });
-    });
+      }, agent === "kiro" ? "jsonl" : undefined);
+    }, false, agent === "kiro");
   }
   const databases = [
     ["opencode", join(configured(env.XDG_DATA_HOME, ".local/share"), "opencode", "opencode.db")],
@@ -564,7 +607,7 @@ export async function scanSessionHistory(
     await capture(path, async () => {
       const { readHistoryDatabase } = await import("./session-history-database");
       return readHistoryDatabase(agent, path, signal);
-    }, true);
+    }, "wal");
   }
   // A failed directory read could hide existing entries temporarily.
   if (!partial) cache?.prune(new Set(pathOrder.keys()), agents);

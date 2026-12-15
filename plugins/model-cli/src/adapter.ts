@@ -81,7 +81,7 @@ export interface ConnectionAdapter {
   descriptor: ConnectionAdapterDescriptor;
   subscription?(connection: AgentConnection, model: string, reasoning: StartRunInput["selection"]["reasoningEffort"]): Promise<import("@yomni/model-transport").ModelAdapter>;
   versionMaintenance?: CliVersionMaintenanceDefinition;
-  inspect(connection: AgentConnection, workspace?: string): Promise<ConnectionInspection>;
+  inspect(connection: AgentConnection, workspace?: string, purpose?: "model-options"): Promise<ConnectionInspection>;
   redeemResetCredit?(connection: AgentConnection, token: string): Promise<CliResetOutcome>;
   invalidateAccount?(id: string): void;
   harnessModels?(executable: string): Promise<ConnectionInspection["models"]>;

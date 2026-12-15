@@ -271,6 +271,41 @@ async function replayClaude() {
   return samples;
 }
 
+// Source-to-source samples are separate from the upstream assertion count.
+async function replayKiro() {
+  const projects = [];
+  try {
+    const upstream = await createVitest("test", { root, config: false, cache: false, watch: false }, {
+      esbuild: { tsconfigRaw: "{}" },
+      resolve: { alias: [{ find: /^zod$/, replacement: fileURLToPath(import.meta.resolve("zod/v4")) }] },
+    });
+    projects.push(upstream);
+    const local = await createVitest("test", {
+      root: fileURLToPath(new URL("../", import.meta.url)), config: false, cache: false, watch: false,
+    });
+    projects.push(local);
+    const { parseKiroModelListing } = await upstream.import("/src/main/kiro/kiro-model-listing.ts");
+    const { parseKiroModels } = await local.import("/src/adapters/kiro-launch.ts");
+    const ids = ["auto", "claude-sonnet-4-5", "claude-opus-4-6[1m]", "gpt-5-1",
+      "grok-4-1-fast", "preview-05-20", "preview-10-20", "model-2024-08-06"];
+    const samples = [
+      JSON.stringify({ models: ids.map(model_id => ({ model_id, model_name: model_id })), default_model: "auto" }),
+      '{"models":[{"model_id":"auto"},{"model_id":""}]}',
+      '{"models":[{"model_id":"auto","description":3}]}',
+      '{"models":[{"model_id":"auto"}],"default_model":false}',
+      '{"models":[]}', 'malformed',
+    ];
+    for (const [index, data] of samples.entries()) {
+      const expected = parseKiroModelListing(data).map(m => [m.id, m.label, m.efforts]);
+      assert.equal(expected.length, index ? 0 : ids.length);
+      assert.deepEqual(parseKiroModels(data).map(m => [m.id, m.name, m.reasoningEfforts]), expected);
+    }
+    return { samples: samples.length, labels: ids.length };
+  } finally {
+    await Promise.all(projects.map(project => project.close()));
+  }
+}
+
 async function run(target, temp) {
   const report = join(temp, target + ".json");
   const resolved = new Set();
@@ -353,7 +388,7 @@ try {
   assert.deepEqual(actual, baseline, "Different reference and plugin test cases");
   assert.deepEqual(await fingerprints(), inputs, "Test source changed between runs");
   const fixtures = { ...await replayMenus(), childSessions: await replayOpenCode(),
-    claude: await replayClaude(), codex: await replayCodex() };
+    claude: await replayClaude(), codex: await replayCodex(), kiro: await replayKiro() };
   console.log(JSON.stringify({ matched: actual.length, inputs, targets: [...redirect.values()], fixtures }));
 } finally {
   await rm(temp, { recursive: true, force: true });

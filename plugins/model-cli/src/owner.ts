@@ -507,7 +507,7 @@ export class ModelCliOwner {
         agent === "claude" ? home(process.env.CLAUDE_CONFIG_DIR, ".claude") :
         agent === "opencode" ? join(home(process.env.XDG_DATA_HOME, ".local/share"), "opencode") :
         agent === "kimi" ? home(process.env.KIMI_CODE_HOME, ".kimi-code") :
-        agent === "kiro" ? join(homedir(), ".kiro", "sessions", "cli") :
+        agent === "kiro" ? join(home(process.env.KIRO_HOME, ".kiro"), "sessions", "cli") :
         undefined;
       return root ? [{ connection, agent, root }] : [];
     });

@@ -72,14 +72,19 @@ export interface AcpDialect {
 
 export class AcpRuntime implements AgentRuntime {
   constructor(
-    private readonly connect: (cwd?: string) => AgentRpc,
+    private readonly connect: (cwd: string | undefined, signal: AbortSignal) => AgentRpc | Promise<AgentRpc>,
     private readonly ports: RuntimePorts,
     private readonly selection: StartRunInput["selection"],
     private readonly dialect: AcpDialect = {},
   ) {}
   async *run(request: ModelRequest): AsyncIterable<AgentEvent> {
     request.signal.throwIfAborted();
-    const rpc = this.connect(request.workspacePath);
+    const opening = this.connect(request.workspacePath, request.signal);
+    const rpc = opening instanceof Promise ? await opening : opening;
+    if (request.signal.aborted) {
+      rpc.close();
+      request.signal.throwIfAborted();
+    }
     const queue = new EventQueue<RpcMessage>();
     let sessionId = "";
     let streaming = false;

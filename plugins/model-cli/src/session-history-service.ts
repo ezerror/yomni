@@ -418,7 +418,10 @@ export class SessionHistory {
     if (action === "open-workspace" && record.entry.cwd) return { workspace: record.entry.cwd };
     const destination = historyDestination(record, context);
     if (action === "jump-workspace" && destination) return { jumpWorkspace: destination };
-    const { file, resolvedPath } = await this.checkedPath(record);
+    const readingLog = action === "open-log" || action === "reveal-log";
+    const { file, resolvedPath } = await this.checkedPath(
+      readingLog && record.logPath ? { ...record, path: record.logPath } : record,
+    );
     const projectId = destination?.projectId ?? context.projectId;
     const existingChat = (action === "continue" || action === "resume") && projectId && !record.parentId ? { record, projectId } : undefined;
     const chatWorkspace = actions.includes("resume-chat") ? historyChatWorkspace(record, context) : undefined;

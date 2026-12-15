@@ -4,6 +4,7 @@ import { ClaudeAdapter } from "./claude-adapter";
 import { AcpAdapter, type AcpDefinition } from "./acp-adapter";
 import { openCodeActivity } from "../protocols/opencode-activity";
 import { openCodeFolderRefusal } from "../protocols/acp-reopen";
+import { kiroLaunch } from "./kiro-launch";
 import { kimiToolFormat, kiroToolFormat, openCodeToolFormat } from "../protocols/acp-tool-format";
 
 /** Vendor differences are data; ACP lifecycle and event parsing are shared. */
@@ -41,6 +42,7 @@ const acpDefinitions: readonly AcpDefinition[] = [
   },
   {
     id: "kimi",
+    env: { KIMI_CODE_NO_AUTO_UPDATE: "1" },
     toolFormat: kimiToolFormat,
     name: "Kimi CLI",
     executable: "kimi",
@@ -49,6 +51,7 @@ const acpDefinitions: readonly AcpDefinition[] = [
   },
   {
     id: "kiro",
+    resolveLaunch: kiroLaunch,
     toolFormat: kiroToolFormat,
     name: "Kiro CLI",
     executable: "kiro-cli",
@@ -57,6 +60,7 @@ const acpDefinitions: readonly AcpDefinition[] = [
   },
   {
     id: "kilo",
+    env: { KILO_ENABLE_QUESTION_TOOL: "false" },
     toolFormat: openCodeToolFormat,
     name: "Kilo Code",
     executable: "kilo",

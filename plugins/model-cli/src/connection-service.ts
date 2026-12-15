@@ -247,7 +247,7 @@ export class ConnectionService {
     const info = await adapter.inspect({
       ...connection,
       models: [model],
-    });
+    }, workspace, "model-options");
     const { resetOffer: _resetOffer, ...metadata } = info;
     await this.store.saveMetadata(id, metadata);
     return (

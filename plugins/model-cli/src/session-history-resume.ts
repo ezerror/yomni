@@ -25,7 +25,8 @@ export function sessionResume(record: HistoryRecord): HistoryResume | undefined 
     case "rovo": return { ...base, executable: "acli", args: ["rovodev", "run", "--restore", id] };
     case "kimi": return { ...base, args: ["--session", id] };
     case "muse": return { ...base, args: ["resume", id] };
-    case "kiro": return { ...base, executable: "kiro-cli", args: ["chat", "--resume-id", id] };
+    case "kiro": return { ...base, executable: "kiro-cli", args: ["chat", "--resume-id", id],
+      env: { KIRO_HOME: dirname(dirname(root)) } };
     case "jcode": return { ...base, args: ["--resume", id] };
     case "hermes": return { ...base, args: ["--resume", id], env: { HERMES_HOME: record.database ? dirname(path) : root } };
     case "grok": return { ...base, args: ["--resume", id] };

@@ -26,6 +26,11 @@ export interface AcpDefinition extends AcpDialect {
   executable: string;
   args: readonly string[];
   providerId: string;
+  env?: NodeJS.ProcessEnv;
+  resolveLaunch?(executable: string, signal?: AbortSignal): Promise<{
+    args: readonly string[];
+    listModels?(): Promise<ConnectionInspection["models"]>;
+  } | undefined>;
 }
 export class AcpAdapter implements ConnectionAdapter {
   readonly descriptor: ConnectionAdapterDescriptor;
@@ -35,9 +40,11 @@ export class AcpAdapter implements ConnectionAdapter {
     private readonly transport = (
       executable: string,
       args: readonly string[],
-    ): AgentRpc => new AcpStdioRpc(executable, args),
+      env?: NodeJS.ProcessEnv,
+    ): AgentRpc => new AcpStdioRpc(executable, args, undefined, env),
   ) {
-    const { toolFormat: _format, activity: _activity, sessionInOtherFolder: _folder, ...descriptor } = definition;
+    const { toolFormat: _format, activity: _activity, sessionInOtherFolder: _folder,
+      env: _env, resolveLaunch: _resolve, ...descriptor } = definition;
     this.descriptor = {
       ...descriptor,
       protocol: "acp",
@@ -50,7 +57,7 @@ export class AcpAdapter implements ConnectionAdapter {
       },
     };
   }
-  private connect(connection: AgentConnection, cwd?: string) {
+  private connect(connection: AgentConnection, cwd?: string, args = this.definition.args) {
     if (isRemotePath(cwd))
       return new AcpStdioRpc(
         connection.executable,
@@ -63,13 +70,21 @@ export class AcpAdapter implements ConnectionAdapter {
       connection.executable,
       this.definition.id === "custom-acp"
         ? (connection.launchArgs ?? [])
-        : this.definition.args,
+        : args,
+      this.definition.env,
     );
   }
-  async inspect(connection: AgentConnection): Promise<ConnectionInspection> {
-    const cwd = join(this.root, "probes", connection.id);
-    await mkdir(cwd, { recursive: true });
-    const rpc = this.connect(connection);
+  async inspect(connection: AgentConnection, workspace?: string, purpose?: "model-options"): Promise<ConnectionInspection> {
+    const remote = isRemotePath(workspace);
+    const launch = remote ? undefined : await this.definition.resolveLaunch?.(connection.executable);
+    const account = { state: "connected", label: this.descriptor.name, managed: false } as const;
+    if (!purpose && launch?.listModels) {
+      const models = await launch.listModels();
+      if (models.length) return { connected: true, account, models };
+    }
+    const cwd = remote && workspace ? workspace : join(this.root, "probes", connection.id);
+    if (!remote) await mkdir(cwd, { recursive: true });
+    const rpc = this.connect(connection, cwd, launch?.args);
     const configurations = new AcpOptionUpdates();
     const unsubscribe = rpc.subscribe((message) => {
       configurations.receive(message);
@@ -97,11 +112,7 @@ export class AcpAdapter implements ConnectionAdapter {
       }
       return {
         connected: true,
-        account: {
-          state: "connected",
-          label: this.descriptor.name,
-          managed: false,
-        },
+        account,
         models,
       };
     } finally {
@@ -115,7 +126,13 @@ export class AcpAdapter implements ConnectionAdapter {
     ports: RuntimePorts,
   ) {
     return new AcpRuntime(
-      (cwd?: string) => this.connect(connection, cwd),
+      (cwd, signal) => {
+        if (isRemotePath(cwd) || !this.definition.resolveLaunch) return this.connect(connection, cwd);
+        return this.definition.resolveLaunch(connection.executable, signal).then(launch => {
+          signal.throwIfAborted();
+          return this.connect(connection, cwd, launch?.args);
+        });
+      },
       ports,
       input.selection,
       this.definition,
