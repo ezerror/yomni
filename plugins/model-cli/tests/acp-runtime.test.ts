@@ -259,7 +259,40 @@ describe("ACP adapter lifecycle", () => {
     expect(rpc.calls.some((c) => c.method === "session/prompt")).toBe(false);
     expect(rpc.closed).toBe(true);
   });
-  it.each(["cancelled", "end_turn", "unavailable"])(
+  it.each(["session/load", "session/new"])("ignores late configuration for a different session during %s", async (setupMethod) => {
+    const rpc = new AcpFixture();
+    const original = rpc.request.bind(rpc);
+    rpc.request = async (method, params) => {
+      if (method === setupMethod) {
+        for (const sessionId of ["remote-session", "other"])
+          rpc.emit({ method: "session/update", params: {
+            sessionId, update: {
+              sessionUpdate: "config_option_update",
+              configOptions: [{ id: sessionId, type: "select", category: "mode" }],
+            },
+          } });
+      }
+      return original(method, params);
+    };
+    const { runtime, saved } = setup(rpc, setupMethod === "session/load"
+      ? { threadId: "remote-session", lastMessageId: "old" } : undefined);
+    await collect(runtime);
+    expect(saved.at(-1)?.adapterState).toMatchObject({ configOptions: [{ id: "remote-session" }] });
+  });
+  it("rejects a foreign terminal result without waiting for another response", async () => {
+    const rpc = new AcpFixture();
+    const original = rpc.request.bind(rpc);
+    rpc.request = async (method, params) => {
+      const result = await original(method, params);
+      if (method === "session/prompt") result.sessionId = "other";
+      return result;
+    };
+    const { runtime, saved } = setup(rpc);
+    await expect(collect(runtime, request(AbortSignal.timeout(500)))).rejects.toThrow(/different session/i);
+    expect(saved.at(-1)?.pending).toBe(true);
+    expect(rpc.closed).toBe(true);
+  });
+  it.each(["cancelled", "end_turn", "unavailable", "foreign"])(
     "only allows an edit after a confirmed ACP stop (%s)",
     async (stopReason) => {
       const rpc = new AcpFixture();
@@ -269,7 +302,9 @@ describe("ACP adapter lifecycle", () => {
       const notify = rpc.notify.bind(rpc);
       rpc.notify = (method, params) => {
         notify(method, params);
-        if (stopReason !== "unavailable")
+        if (stopReason === "foreign")
+          setTimeout(() => rpc.finish?.({ stopReason: "cancelled", sessionId: "other" }), 10);
+        else if (stopReason !== "unavailable")
           setTimeout(() => rpc.finish?.({ stopReason }), 10);
       };
       const running = collect(runtime, request(controller.signal));

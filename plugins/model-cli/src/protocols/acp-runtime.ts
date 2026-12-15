@@ -42,7 +42,8 @@ export class AcpRuntime implements AgentRuntime {
     let streaming = false;
     let prompt: Promise<{ stopReason: string }> | undefined;
     let checkpoint: ThreadBinding | undefined;
-    let configuration: Partial<AcpSession> = {};
+    // A CLI can announce options before session/new returns its ID.
+    const configurations = new Map<string | undefined, Partial<AcpSession>>();
     const client = new AcpClient(
       request.workspacePath ?? process.cwd(),
       this.ports,
@@ -50,10 +51,10 @@ export class AcpRuntime implements AgentRuntime {
     );
     const unsubscribe = rpc.subscribe((message) => {
       if (
-        message.method === "session/update" &&
+        !streaming && message.method === "session/update" &&
         message.params?.update?.sessionUpdate === "config_option_update"
       )
-        configuration = { configOptions: message.params.update.configOptions };
+        configurations.set(message.params.sessionId, { configOptions: message.params.update.configOptions });
       if (message.method === "connection/closed")
         queue.fail(new Error(String(message.params?.message)));
       else if (message.id !== undefined && message.method && !streaming)
@@ -119,8 +120,9 @@ export class AcpRuntime implements AgentRuntime {
         session = await rpc.request<AcpSession>("session/new", params);
         sessionId = session.sessionId;
       }
-      session = { ...session, ...configuration };
       if (!sessionId) throw new Error("ACP did not return a session ID");
+      session = { ...session, ...(configurations.get(sessionId) ?? configurations.get(undefined)) };
+      configurations.clear();
       session = await selectAcpModel(rpc, session, this.selection.model);
       await selectAcpReasoning(rpc, session, this.selection.cliReasoning);
       request.signal.throwIfAborted();
@@ -136,7 +138,7 @@ export class AcpRuntime implements AgentRuntime {
         await cancelUnsent(this.ports, request, pending, stored);
       streaming = true;
       prompt = rpc
-        .request<{ stopReason: string }>(
+        .request<{ stopReason: string; sessionId?: string }>(
           "session/prompt",
           {
             sessionId,
@@ -161,7 +163,14 @@ export class AcpRuntime implements AgentRuntime {
             ],
           },
           30 * 60_000,
-        );
+        )
+        .then((result) => {
+          // A prompt has exactly one response. Validate it before either the
+          // event loop or the cancellation path can accept its stop reason.
+          if (result.sessionId !== undefined && result.sessionId !== sessionId)
+            throw new Error("The agent returned a result for a different session.");
+          return result;
+        });
       void prompt.then(
         (result) => queue.push({ method: "yomni/completed", params: result }),
         (error) => queue.fail(error),
