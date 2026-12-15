@@ -12,7 +12,6 @@ import {
 } from "react";
 import {
   AlertCircle,
-  Braces,
   ChevronRight,
   LoaderCircle,
   Wrench,
@@ -27,7 +26,7 @@ import {
 import { cx } from "./provider.js";
 import type { ExecutionStyle } from "./appearance.js";
 import { isLiveTerminalReading, useExecutionStyle } from "./execution-style.js";
-import { AgentDisclosure, useDisclosureVisibility } from "./agent-disclosure.js";
+import { AgentDisclosure } from "./agent-disclosure.js";
 import { PierreFileIcon as FileTypeIcon } from "./files.js";
 import { lineDiff } from "./line-diff.js";
 import { filePathLabels } from "./file-path-labels.js";
@@ -63,7 +62,6 @@ export function useToolHeaderActions() {
   return useContext(ToolHeaderActions);
 }
 
-const ToolSource = createContext<string | undefined>(undefined);
 const ToolTerminalOutput = createContext<((output: string | undefined) => void) | undefined>(undefined);
 const ToolFileDirectories = createContext<ReadonlyMap<string, string> | undefined>(undefined);
 
@@ -98,12 +96,10 @@ export function ToolExecutionSource({
   children: ReactNode;
 }) {
   const content = label ? (
-    <ToolSource.Provider value={label}>
       <div className="yomni-tool-source-scope">
         <small className="yomni-tool-source yomni-tool-source-fallback">{label}</small>
         {children}
       </div>
-    </ToolSource.Provider>
   ) : children;
   return onTerminalOutput ? (
     <ToolTerminalOutput.Provider value={onTerminalOutput}>
@@ -226,7 +222,6 @@ export function ToolExecution({
   awaitingInput = false,
   awaitingApproval = false,
 }: ToolExecutionProps) {
-  const source = useContext(ToolSource);
   const reportTerminalOutput = useContext(ToolTerminalOutput);
   const fileDirectories = useContext(ToolFileDirectories);
   const approvalPending = awaitingApproval && state === "running";
@@ -336,8 +331,6 @@ export function ToolExecution({
     : Wrench;
   const style = useExecutionStyle(variant);
   const [internalOpen, setInternalOpen] = useState(defaultOpen);
-  const [rawOpen, setRawOpen] = useState(false);
-  const parentVisible = useDisclosureVisibility();
   const [elapsed, setElapsed] = useState(0);
   const currentOpen =
     awaitingInput || (open ?? internalOpen ?? state === "running");
@@ -522,8 +515,10 @@ export function ToolExecution({
             >
               <span className="yomni-tool-execution-badge">
                 {icon ?? <Glyph size={13} />}
-                {kind === "terminal" && name === "terminal_execute" && displayTarget && state === "done"
-                  ? (zh ? "已运行" : "Ran") : displayTitle}
+                <span data-activity-running={(state === "running" && !awaitingInput && !approvalPending) || undefined}>
+                  {kind === "terminal" && name === "terminal_execute" && displayTarget && state === "done"
+                    ? (zh ? "已运行" : "Ran") : displayTitle}
+                </span>
               </span>
               {state === "running" && (
                 <LoaderCircle
@@ -669,32 +664,6 @@ export function ToolExecution({
                 <ToolExecutionData value={output} />
               ))}
             </div>
-            <details
-              className="yomni-tool-execution-raw"
-              onToggle={(event) => setRawOpen(event.currentTarget.open)}
-            >
-              <summary>
-                <Braces size={13} />
-                {zh ? "调用详情" : "Call details"}
-                {source && <small className="yomni-tool-source yomni-tool-source-header">{source}</small>}
-              </summary>
-              {currentOpen && parentVisible && rawOpen && (
-                <>
-                  <span>{zh ? "参数" : "Arguments"}</span>
-                  <pre>{JSON.stringify(input, null, 2)}</pre>
-                  {output !== undefined && (
-                    <>
-                      <span>{zh ? "原始结果" : "Raw output"}</span>
-                      <pre>
-                        {typeof output === "string"
-                          ? output
-                          : JSON.stringify(output, null, 2)}
-                      </pre>
-                    </>
-                  )}
-                </>
-              )}
-            </details>
           </div>
         </AgentDisclosure>
       </section>

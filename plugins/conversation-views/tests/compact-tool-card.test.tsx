@@ -4,6 +4,7 @@ import { createInstance } from "i18next";
 import { renderToStaticMarkup } from "react-dom/server";
 import { I18nextProvider } from "react-i18next";
 import { beforeAll, expect, it } from "vitest";
+import { ToolOutput } from "../ui/features/chat/ToolOutput";
 import { ToolCard } from "../ui/features/chat/ToolCard";
 
 const i18n = createInstance();
@@ -116,4 +117,26 @@ it.each([
   expect(html).toContain('class="cli-tool-text-heading">Plain text</div>');
   expect(html).toContain("First line\n\n  ↳ &lt;ToolCard&gt;\nLast line");
   expect(html).not.toContain("First line\\n");
+});
+
+it("keeps archived answers readable without a registered question renderer", () => {
+  const value = {
+    answered: true,
+    cancelled: false,
+    responses: [
+      { question: "Pick a format", selectedOptions: ["Markdown"], otherText: "Include examples", skipped: false },
+      { question: "Anything else?", selectedOptions: [], otherText: "", skipped: true },
+    ],
+  };
+  const markup = renderToStaticMarkup(
+    <UiProvider locale="en">
+      <ToolOutput kind="question" name="archived" value={value} zh={false} />
+    </UiProvider>,
+  );
+  expect(markup).toContain("Pick a format");
+  expect(markup).toContain("Markdown");
+  expect(markup).toContain("Include examples");
+  expect(markup).toContain("Skipped");
+  expect(markup).not.toContain("selectedOptions");
+  expect(markup).not.toContain("yomni-result-json");
 });

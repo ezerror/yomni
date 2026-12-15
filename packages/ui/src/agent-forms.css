@@ -133,14 +133,14 @@
   top: 0;
 }
 
-:is(.yomni-reference-ask,.yomni-decision) .yomni-question-attachments {
+:is(.yomni-reference-ask,.yomni-decision,.yomni-question-answers) .yomni-question-attachments {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 4px;
   padding: 3px 16px;
 }
-:is(.yomni-reference-ask,.yomni-decision) .yomni-question-attachment {
+:is(.yomni-reference-ask,.yomni-decision,.yomni-question-answers) .yomni-question-attachment {
   display: inline-flex;
   align-items: center;
   gap: 3px;
@@ -150,7 +150,7 @@
   border-radius: 4px;
   font-size: 12px;
 }
-:is(.yomni-reference-ask,.yomni-decision) .yomni-question-attachment > span {
+:is(.yomni-reference-ask,.yomni-decision,.yomni-question-answers) .yomni-question-attachment > span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -278,3 +278,39 @@
 .yomni-decision .yomni-agent-diff-cell code{padding-left:12px;font:inherit}
 .yomni-decision .yomni-agent-diff-cell.added{background:color-mix(in srgb,light-dark(#168044,#74d5b0) 10%,transparent)}
 .yomni-decision .yomni-agent-diff-cell.removed{background:color-mix(in srgb,light-dark(#c54040,#eb8781) 11%,transparent)}
+
+/* History is read in one pass, with the tool row as the only disclosure. */
+.yomni-question-interaction[data-variant="transcript"] {
+  margin: 3px 0 8px;
+}
+.yomni-question-answers {
+  --answer-inset: 22px;
+  margin: 0;
+  padding: 0 12px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--yomni-ink) 3.5%, transparent);
+  overflow-wrap: anywhere;
+}
+.yomni-question-answers > div { padding: 9px 0; }
+.yomni-question-answers > div + div { border-top: 1px solid var(--yomni-line); }
+.yomni-question-answers > div:only-child { --answer-inset: 0px; }
+.yomni-question-answers dt {
+  display: flex;
+  color: var(--yomni-muted);
+  line-height: 20px;
+}
+.yomni-question-answers dt > span {
+  flex: 0 0 var(--answer-inset);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.yomni-question-answers dd { margin: 3px 0 0 var(--answer-inset); }
+.yomni-question-choice {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  font-weight: 500;
+}
+.yomni-question-choice > svg { flex: none; color: var(--yomni-success); align-self: flex-start; margin-top: 3px; }
+.yomni-question-note { white-space: pre-wrap; }
+.yomni-question-answers .yomni-question-attachments { padding: 3px 0 0; }

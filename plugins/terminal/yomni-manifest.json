@@ -280,6 +280,7 @@
     },
     {
       "id": "terminal_session",
+      "approvalReadOnly": ["list", "read", "logs", "read_log"],
       "description": "List, read incremental output or stop managed terminal jobs in this conversation. read uses an absolute character cursor. logs lists persisted log IDs/paths for this conversation; read_log accepts sessionId=log ID and a UTF-8 BYTE cursor, returning nextCursor/hasMore (max 12000 bytes). Reuse returned cursors, do not mix character and byte cursors. Logs survive restart, processes do not. Poll only when needed. No stdin or PTY.",
       "locales": {
         "zh": {
@@ -466,6 +467,7 @@
     },
     {
       "id": "terminal_read",
+      "approvalReadOnly": true,
       "locales": {
         "zh": {
           "title": "读取终端"
@@ -557,6 +559,7 @@
     },
     {
       "id": "terminal_wait",
+      "approvalReadOnly": true,
       "locales": {
         "zh": {
           "title": "等待终端空闲"
@@ -673,6 +676,7 @@
     },
     {
       "id": "terminal_list",
+      "approvalReadOnly": true,
       "locales": {
         "zh": {
           "title": "列出终端"

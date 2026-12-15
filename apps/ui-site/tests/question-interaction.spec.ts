@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test("question fills its container and preserves the original card after completion", async ({
+test("question history lists selected answers in one disclosure", async ({
   page,
 }) => {
   await page.goto("/question-interaction.html");
@@ -27,66 +27,16 @@ test("question fills its container and preserves the original card after complet
   await expect(interaction.getByRole("alert")).toContainText("回答已保留");
   await interaction.getByRole("button", { name: /跳过/ }).click();
   await expect(interaction).toHaveAttribute("data-status", "answered");
-  await expect(interaction.locator(".yomni-reference-ask")).toHaveCount(1);
-  await expect(interaction.locator(".yomni-question-call-details")).toHaveCount(
-    0,
-  );
-  const receipt = interaction.getByRole("button", { name: "已回答 2 个问题" });
-  await expect(receipt).toHaveAttribute("aria-expanded", "false");
-  await receipt.click();
-  const card = interaction.locator(".yomni-reference-ask > div");
-  await expect(card).toHaveAttribute("inert", "");
-  await expect(interaction.locator(".yomni-question-muted")).toHaveCount(0);
-  for (const label of ["上一题", "跳过", "继续"])
-    await expect(card.getByText(label, { exact: true })).not.toBeVisible();
-  await interaction.getByRole("button", { name: "上一题" }).click();
-  await expect(interaction).toContainText("需要支持哪些功能？");
-  await expect(card.locator("textarea")).toHaveValue("支持快捷键");
-  await expect(
-    card.locator(
-      "[data-fluid-hover-index][role='checkbox'][aria-checked='true']",
-    ),
-  ).toHaveCount(2);
-  await interaction.getByRole("button", { name: "上一题" }).click();
-  await expect(
-    card.locator("[data-fluid-hover-index][role='radio'][aria-checked='true']"),
-  ).toContainText("本地运行");
-  const savedSelection = await card
-    .locator("[data-fluid-hover-index][role='radio'][aria-checked='true']")
-    .textContent();
-  await page.keyboard.press("2");
-  await expect(
-    card.locator("[data-fluid-hover-index][role='radio'][aria-checked='true']"),
-  ).toHaveText(savedSelection!);
-  const review = interaction.locator(".yomni-question-readonly");
-  await review.click({ position: { x: 10, y: 10 } });
-  await page.keyboard.press("ArrowRight");
-  await expect(interaction).toContainText("需要支持哪些功能？");
-  await page.keyboard.press("ArrowLeft");
-  await expect(interaction).toContainText("这个 todo 应用最终以什么形态交付？");
-  await page.keyboard.press("ArrowLeft");
-  await expect(
-    interaction.getByRole("button", { name: "上一题" }),
-  ).toBeDisabled();
-  await page.getByRole("textbox", { name: "对话输入框" }).focus();
-  await page.keyboard.press("ArrowRight");
-  await expect(interaction).toContainText("这个 todo 应用最终以什么形态交付？");
-  const navBounds = await interaction
-    .locator(".yomni-question-review")
-    .boundingBox();
-  const cardBounds = await card.boundingBox();
-  expect(navBounds!.y - cardBounds!.y).toBeLessThan(25);
-  expect(
-    cardBounds!.x + cardBounds!.width - navBounds!.x - navBounds!.width,
-  ).toBeLessThan(25);
-  const widths = await interaction.evaluate((element) => ({
-    container: element.getBoundingClientRect().width,
-    card: element
-      .querySelector(".yomni-reference-ask > div")!
-      .getBoundingClientRect().width,
-  }));
-  expect(widths.container).toBeGreaterThan(520);
-  expect(Math.abs(widths.container - widths.card)).toBeLessThan(2);
+  const card = interaction.locator(".yomni-question-answers");
+  await expect(page.locator(".yomni-tool-execution-summary").filter({hasText:"已回答 2 个问题"})).toHaveCount(1);
+  await expect(interaction.locator("button, textarea, .yomni-reference-ask")).toHaveCount(0);
+  await expect(page.locator(".yomni-tool-execution-raw")).toHaveCount(0);
+  await expect(card.locator("dt")).toHaveCount(3);
+  await expect(card.locator("dd").first()).toHaveText("本地运行");
+  await expect(card.locator("dd").nth(1)).toContainText("添加待办标记完成支持快捷键");
+  await expect(card.locator("dd").last()).toHaveText("已跳过");
+  await expect(card).not.toContainText("部署网站");
+  await expect(card).not.toContainText("删除待办");
   await interaction.screenshot({
     path: "test-results/question-answers-card.png",
   });
@@ -96,8 +46,7 @@ test("question fills its container and preserves the original card after complet
       () => document.documentElement.scrollWidth <= window.innerWidth,
     ),
   ).toBe(true);
-  await interaction.getByRole("button", { name: "下一题" }).click();
-  await expect(card.locator("textarea")).toHaveValue("支持快捷键");
+  await expect(card).toContainText("支持快捷键");
   await page.getByRole("button", { name: "切换主题" }).click();
   await interaction.screenshot({
     path: "test-results/question-answers-mobile-dark.png",
@@ -170,7 +119,7 @@ test("keeps each attachment with its question through navigation, retry and read
   await expect(card.getByRole("alert")).toContainText("回答已保留");
   await card.getByRole("button", { name: /提交回答/ }).click();
   await expect(card).toHaveAttribute("data-status", "answered");
-  await card.locator(".yomni-decision-receipt").click();
+  await expect(card.locator(".yomni-decision-receipt")).toHaveCount(0);
   await expect(card.getByText("details.txt", { exact: true })).toBeVisible();
   await expect(card.getByRole("button", { name: "添加附件" })).toHaveCount(0);
   await page.setViewportSize({ width: 390, height: 844 });
@@ -179,9 +128,8 @@ test("keeps each attachment with its question through navigation, retry and read
     path: "test-results/question-answer-attachments-dark.png",
     animations: "disabled",
   });
-  await card.getByRole("button", { name: "上一题" }).click();
-  await expect(card.getByText("features.txt", { exact: true })).toBeVisible();
-  await expect(card.getByText("details.txt", { exact: true })).toHaveCount(0);
+  await expect(card.locator("dd").nth(1)).toContainText("features.txt");
+  await expect(card.locator("dd").last()).toContainText("details.txt");
 });
 
 test("narrow approval reviews files independently and keeps the selected preview while parked", async ({page}) => {

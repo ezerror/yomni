@@ -4,7 +4,7 @@ import { createServer } from "node:http";
 import { createHash } from "node:crypto";
 import { access, mkdir, readFile, writeFile } from "node:fs/promises";
 import { execFile } from "node:child_process";
-import { isDeepStrictEqual, promisify } from "node:util";
+import { promisify } from "node:util";
 import { basename, join, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import {
@@ -674,7 +674,8 @@ async function openCard(summary, name) {
 }
 
 async function resultCard(saved, message, usedPanes) {
-  const summaries = page.locator(".yomni-tool-execution-summary");
+  assert.equal(message.toolCallId, saved.id);
+  const summaries = page.locator(`[data-tool-call-id=${JSON.stringify(saved.id)}] .yomni-tool-execution-summary`);
   const targets = Object.values(saved.input || {})
     .filter(
       (value) =>
@@ -707,29 +708,14 @@ async function resultCard(saved, message, usedPanes) {
     );
     if (!(await summary.isVisible())) continue;
     const measurement = await openCard(summary, saved.name);
-    const details = summary
-      .locator("xpath=ancestor::section[1]")
-      .locator(".yomni-tool-execution-raw");
-    const wasOpen = await details.evaluate((node) => node.open);
-    if (!wasOpen) await details.locator("summary").press("Enter");
-    const rawValues = details.locator("pre");
-    await expect(rawValues.first()).toBeVisible();
-    const raw = await rawValues.allTextContents();
-    if (!wasOpen) await details.locator("summary").press("Enter");
-    if (
-      raw.length < 2 ||
-      !isDeepStrictEqual(parse(raw[0]), saved.input) ||
-      !isDeepStrictEqual(parse(raw[1]), parse(message.content))
-    )
-      continue;
+    await expect(summary.locator("xpath=ancestor::section[1]").locator(".yomni-tool-execution-raw")).toHaveCount(0);
     usedPanes.add(candidate.pane);
     return {
       summary,
       measurement,
       association: {
         title: candidate.title,
-        rawInputMatches: true,
-        rawResultMatches: true,
+        toolCallId: saved.id,
         expectedTargets: targets,
       },
     };

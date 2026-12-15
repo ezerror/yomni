@@ -116,6 +116,7 @@
   "tools": [
     {
       "id": "worktrees_list",
+      "approvalReadOnly": true,
       "title": "列出工作树",
       "description": "List Git worktrees and branches for the current workspace.",
       "inputSchema": {

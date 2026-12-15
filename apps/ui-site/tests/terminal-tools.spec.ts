@@ -17,7 +17,7 @@ test("every terminal control has a compact operation-specific result", async ({ 
   }
 });
 
-test("terminal wait shows only the receipt and output, preserving metadata in details", async ({ page }) => {
+test("terminal wait shows only the receipt and output without raw details", async ({ page }) => {
   for (const mode of ["light", "dark"]) {
     await page.goto("/#/components/tools/terminal_wait");
     await page.getByRole("tab", { name: mode === "dark" ? "深色" : "浅色", exact: true }).click();
@@ -27,15 +27,15 @@ test("terminal wait shows only the receipt and output, preserving metadata in de
     const body = panel.locator(".yomni-tool-execution-body");
     await expect(body).toContainText("echo hello");
     await expect(body).not.toContainText("shellPath");
-    await expect(body).toContainText("终端 ID");
-    await expect(body).toContainText("4851f43b");
+    await expect(body).toContainText("5000 ms");
+    await expect(body).not.toContainText("终端 ID");
+    await expect(panel).not.toContainText("preview-terminal");
     await expect(body).not.toContainText("4851f43b-ccd3-453f-8ee5-bf58f639507f");
     await expect(body.locator(".yomni-terminal-control-output")).toHaveCount(1);
     await panel.screenshot({ path: `test-results/terminal-tools/wait-${mode}.png` });
     await page.setViewportSize({ width: 420, height: 800 });
     expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
-    await panel.getByText("调用详情", { exact: true }).click();
-    await expect(panel.locator(".yomni-tool-execution-raw")).toContainText("shellPath");
+    await expect(panel.locator(".yomni-tool-execution-raw")).toHaveCount(0);
     await page.setViewportSize({ width: 1440, height: 1000 });
   }
 });
@@ -46,12 +46,13 @@ test("terminal headings describe the operation instead of shell metadata", async
   const command = panel.locator(".yomni-terminal-control-command");
   await expect(command).toBeVisible();
   const input = (await command.innerText()).replace(/^›\s*/, "").replace(/\r?\n/g, "↵");
-  await expect(panel.locator(".yomni-tool-execution-target")).toHaveText(input);
-  await expect(panel.locator(".yomni-terminal-arg-label").first()).toHaveText("终端 ID");
+  expect(input).toBe("npm run build");
+  await expect(panel.locator(".yomni-tool-execution-target")).toHaveText("向当前终端发送输入");
+  await expect(panel.locator(".yomni-terminal-arg-label").first()).toHaveText("输入");
   await page.goto("/#/components/tools/terminal_resize");
-  await expect(panel.locator(".yomni-tool-execution-target")).toHaveText("100 × 30");
+  await expect(panel.locator(".yomni-tool-execution-target")).toHaveText("当前终端 · 100 × 30");
   await page.goto("/#/components/tools/terminal_read");
-  await expect(panel.locator(".yomni-tool-execution-target")).toContainText("终端 ");
+  await expect(panel.locator(".yomni-tool-execution-target")).toHaveText("当前终端");
 });
 
 test("terminal execute uses the description as heading and keeps command output together", async ({ page }) => {

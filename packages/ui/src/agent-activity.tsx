@@ -111,7 +111,7 @@ export function AgentActivity({ label, status, summary, expandedActions, failedT
         onUserOpenChange?.(!expanded);
       }} aria-disabled={waiting}>
         {live ? <LoaderCircle className="yomni-agent-spin" size={15} /> : status === "complete" ? <Check size={15} /> : status === "waiting" ? <Clock3 size={15} /> : <AlertCircle size={15} />}
-        <span>{label}</span>
+        <span data-activity-running={(live && !waiting) || undefined}>{label}</span>
         {summary && <small className="yomni-agent-activity-summary">{summary}</small>}
         {!expanded && !inspect && <AgentToolFailureCount count={failedToolCount} />}
         <ChevronDown size={14} className={expanded ? "" : "yomni-agent-collapsed"} />
@@ -183,7 +183,7 @@ export function AgentReasoning({
     <section className="yomni-agent-reasoning" data-variant={style}>
       <button type="button" aria-expanded={open} aria-controls={id} onClick={toggle}>
         <Brain size={14} aria-hidden="true" />
-        <span>{title}</span>
+        <span data-activity-running={running || undefined}>{title}</span>
         {running && !open && preview && (
           <span className="yomni-agent-reasoning-preview" dir="auto">{preview}</span>
         )}

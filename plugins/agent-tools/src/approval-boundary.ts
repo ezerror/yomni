@@ -89,6 +89,19 @@ export function isPublicWebRead(call: ToolCall, tool: ToolDefinition): boolean {
   }
 }
 
+/** Action-specific readers share a provider with mutating actions. Never infer
+ * approval from tool names, presentation kinds or scheduling hints. */
+export function isDeclaredRead(call: ToolCall, tool: ToolDefinition): boolean {
+  // workspaceEffects controls snapshots, including for tools that only inspect a session.
+  if (tool.contextCategory === "mcp" ||
+      call.approvalPreview != null || tool.requiredPermissions.includes("yomni.fs.write"))
+    return false;
+  const rule = tool.approvalReadOnly;
+  if (rule === true) return true;
+  const { action } = record(call.input);
+  return Array.isArray(rule) && typeof action === "string" && rule.includes(action);
+}
+
 interface Boundary {
   kind: NonNullable<ToolApprovalRequest["rememberKind"]>;
   key: string;

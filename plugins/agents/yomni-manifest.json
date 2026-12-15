@@ -198,6 +198,7 @@
     },
     {
       "id": "agent_roles",
+      "approvalReadOnly": true,
       "contextCategory": "agents",
       "title": "List team members",
       "description": "Read the frozen team members you can assign work to. For a team with reporting relationships this lists only your direct reports. Call this before delegating and use the returned role IDs.",
@@ -247,6 +248,7 @@
     },
     {
       "id": "agent_list",
+      "approvalReadOnly": true,
       "contextCategory": "agents",
       "title": "List child tasks",
       "description": "Read child statuses in this conversation.",
@@ -265,6 +267,7 @@
     },
     {
       "id": "agent_wait",
+      "approvalReadOnly": true,
       "contextCategory": "agents",
       "title": "Wait for child tasks",
       "description": "Wait until any selected child settles, up to 60 seconds. Results arrive through the host.",

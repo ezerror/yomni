@@ -57,11 +57,16 @@ export default function QuestionResult({
           ]),
         )
       : undefined;
+  const zh = locale === "zh";
+  const count = Object.values(answers ?? {}).filter(item => !item.skipped).length;
+  const summary = !answers ? title
+    : count === 0 ? (zh ? "已跳过问答" : "Questions skipped")
+    : zh ? "已回答 " + count + " 个问题" : "Answered " + count + (count === 1 ? " question" : " questions");
   return (
     <ToolExecution
       kind="question"
       name={call.name}
-      title={title}
+      title={summary}
       state={state}
       input={call.input}
       output={answer}
@@ -75,6 +80,7 @@ export default function QuestionResult({
       <QuestionInteraction
         key={call.id}
         questions={questions}
+        variant={answers ? "transcript" : "card"}
         answers={answers}
         status={
           answer?.cancelled

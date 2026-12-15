@@ -234,6 +234,9 @@ export interface ToolDefinition {
   readonly approvalGroup?: string;
   /** Public information retrieval only. Advisory unless the host verifies the shipped provider. */
   readonly publicWebRead?: "search" | "page";
+  /** Read-only operation, or the exact input.action values that only inspect state.
+   * Only effective for verified bundled declarations. Does not grant capabilities. */
+  readonly approvalReadOnly?: true | readonly string[];
   /** Pure user-input tools have no capability permissions and need no preceding approval dialog. */
   readonly executionKind?: "operation" | "interaction";
   readonly locales?: import("./localization").MetadataLocales;

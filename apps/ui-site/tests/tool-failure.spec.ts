@@ -13,8 +13,7 @@ for (const tool of ["filesystem_read", "filesystem_replace_edit"]) {
     await expect(node.locator(".tool-failure")).toHaveCount(0);
     await expect(node.getByRole("alert")).toHaveCSS("border-top-width", "0px");
     await node.screenshot({ path: `test-results/tool-visuals/${tool}-failure.png` });
-    await node.locator(".yomni-tool-execution-raw > summary").click();
-    await expect(node.locator(".yomni-tool-execution-raw pre").last()).toContainText("error");
+    await expect(node.locator(".yomni-tool-execution-raw")).toHaveCount(0);
   });
 }
 

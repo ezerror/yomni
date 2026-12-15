@@ -330,9 +330,7 @@
   margin: 0;
 }
 
-.cli-tool-text-execution .yomni-tool-execution-raw {
-  display: none;
-}
+
 
 @property --cli-output-fade-start {
   syntax: "<length>";

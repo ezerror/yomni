@@ -9,7 +9,7 @@ import type {
 } from "@yomni/contracts";
 import type { ToolRegistry } from "@yomni/tool-runtime";
 import type { AgentToolsApprovalSnapshot } from "@yomni/contracts/agent-tools";
-import { approvalBoundary, isPublicWebRead } from "./approval-boundary";
+import { approvalBoundary, isDeclaredRead, isPublicWebRead } from "./approval-boundary";
 import { ToolPreferences } from "./preferences";
 interface Pending {
   external: boolean;
@@ -203,12 +203,14 @@ export class ToolApprovals {
     const registered = this.registry()?.get(call.name);
     const definition = registered?.contribution.definition;
     const boundary = approvalBoundary(call, context, definition);
-    const publicRead =
+    const automaticRead =
       !options.external &&
       options.fixedMode !== "ask" &&
       registered &&
       definition &&
-      isPublicWebRead(call, definition) &&
+      definition.contextCategory !== "mcp" &&
+      call.approvalPreview == null &&
+      (this.lowRisk(call) || isPublicWebRead(call, definition) || isDeclaredRead(call, definition)) &&
       this.shippedTool(registered.ownerPluginId, definition);
     const editable =
       !options.fixedMode &&
@@ -219,7 +221,7 @@ export class ToolApprovals {
       version !== undefined
         ? remembered
         : mode === "full" ||
-          publicRead ||
+          automaticRead ||
           editable ||
           (remembered && (!options.fixedMode || mode === "smart")) ||
           (mode === "smart" && !options.external && this.lowRisk(call));

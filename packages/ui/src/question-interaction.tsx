@@ -7,6 +7,7 @@ import {
   MessageCircleQuestion,
   Pencil,
 } from "./icons.js";
+import { QuestionAttachments } from "./question-attachments.js";
 import { DecisionSurface } from "./decision-surface.js";
 import { IconButton } from "./primitives.js";
 import {
@@ -20,7 +21,7 @@ export interface QuestionInteractionProps {
   questions: AskUserQuestion[];
   className?: string;
   style?: CSSProperties;
-  variant?: "card" | "embedded";
+  variant?: "card" | "embedded" | "transcript";
   answers?: Record<string, AskUserAnswer>;
   status: "waiting" | "answered" | "cancelled" | "failed" | "interrupted";
   locale?: "zh" | "en";
@@ -135,6 +136,45 @@ export function QuestionInteraction({
             }}
           />
         </>
+      ) : status === "answered" && variant === "transcript" ? (
+        <dl className="yomni-question-answers">
+          {questions.map((question, index) => {
+            const id = question.id ?? "q-" + index;
+            const answer = answers?.[id];
+            const selected = (question.options ?? []).filter((option, i) =>
+              answer?.selectedIds?.includes(option.id ?? "o-" + i),
+            );
+            const notes = answer?.otherText?.trim();
+            const files = answer?.attachments;
+            return (
+              <div key={id}>
+                <dt>
+                  {questions.length > 1 && <span aria-hidden="true">{index + 1}</span>}
+                  {question.title}
+                </dt>
+                <dd>
+                  {answer?.skipped ? (
+                    <span className="yomni-question-muted">{t("已跳过", "Skipped")}</span>
+                  ) : (
+                    <>
+                      {selected.map((option, i) => (
+                        <div key={option.id ?? i} className="yomni-question-choice">
+                          <Check size={13} aria-hidden="true" />
+                          <span>{option.title}</span>
+                        </div>
+                      ))}
+                      {notes && <div className="yomni-question-note">{notes}</div>}
+                      {!!files?.length && <QuestionAttachments files={files} />}
+                      {!selected.length && !notes && !files?.length && (
+                        <span className="yomni-question-muted">{t("未记录回答", "No answer recorded")}</span>
+                      )}
+                    </>
+                  )}
+                </dd>
+              </div>
+            );
+          })}
+        </dl>
       ) : status === "answered" ? (
         <>
           {embedded ? (

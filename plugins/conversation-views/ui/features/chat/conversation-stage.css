@@ -62,8 +62,7 @@
 }
 .immersive-stage .stage-interactions .yomni-tool-execution[data-kind="question"]:has(.yomni-decision) {
   .yomni-tool-execution-header-row,
-  .yomni-tool-execution-indicator,
-  .yomni-tool-execution-raw {
+  .yomni-tool-execution-indicator {
     display: none;
   }
   .yomni-tool-execution-detail,

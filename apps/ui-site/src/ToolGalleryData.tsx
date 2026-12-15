@@ -1,3 +1,4 @@
+import { terminalToolTarget } from "../../../plugins/terminal/ui/tool-target";
 import type { ToolExecutionProps } from "@yomni/ui";
 import { FileText, Folder, Globe, ListTodo, MessageCircleQuestion, MousePointerClick, Search, SquareTerminal, Wrench } from "@yomni/ui/icons";
 import data from "./tool-gallery-fixtures.json";
@@ -21,6 +22,7 @@ export function ToolGlyph({ name }: { name?: string }) { const icons: Record<str
 export const groupNames: Record<string, string> = { all: "全部工具", web: "网络搜索", browser: "浏览器", file: "文件读取", edit: "文件编辑", search: "项目搜索", terminal: "终端", tasks: "任务清单", question: "用户交互", other: "技能与扩展" };
 function readPath(value: unknown, path: string): unknown { return path.split(".").reduce<unknown>((current, key) => current && typeof current === "object" ? (current as Record<string, unknown>)[key] : undefined, value); }
 export function targetOf(fixture: Fixture, definition: Definition): string {
+  if (fixture.tool.startsWith("terminal_")) return terminalToolTarget(fixture.tool, fixture.input, fixture.output, "zh");
   for (const key of ["url", "path", "title"]) { const value = readPath(fixture.output, key); if (typeof value === "string" && value) return key === "url" ? value.replace(/^https?:\/\//, "") : value; }
   for (const key of definition.presentation?.targets ?? ["path", "query", "command", "url", "action"]) { const value = readPath(fixture.input, key); if (typeof value === "string" && value) return value; }
   return "";

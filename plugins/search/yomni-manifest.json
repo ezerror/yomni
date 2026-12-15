@@ -7,6 +7,7 @@
   "tools": [
     {
       "id": "grep_search",
+      "approvalReadOnly": true,
       "description": "Search project contents using bundled ripgrep. Literal by default; regex=true enables Rust regular expressions (not PCRE). Supports glob, caseSensitive, offset/limit pagination. Respects ignore files, skips symlinks and generated directories. Sorted by path; pages may shift if files change. Files up to 16 MiB. Results contain path, line and bounded text; narrow searches when truncated. No shell execution.",
       "locales": {
         "en": {
@@ -76,6 +77,7 @@
     },
     {
       "id": "glob_files",
+      "approvalReadOnly": true,
       "description": "Find project files by glob without reading their contents, e.g. **/*.ts or **/package.json. Returns sorted project-relative paths with offset/limit pagination. Respects ignore files and skips symlinks/generated directories. No shell execution.",
       "locales": {
         "en": {
@@ -139,6 +141,7 @@
     },
     {
       "id": "research_project",
+      "approvalReadOnly": true,
       "description": "Run up to four bounded read-only project searches for one focused objective. Returns exact path/line evidence grouped by query plus explicit uncertainty for no matches, truncation and shortened lines. Use this instead of many broad search/read calls when locating evidence across a large repository. It does not interpret results, modify files, run user commands or grant further tools.",
       "locales": {
         "en": {

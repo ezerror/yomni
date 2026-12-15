@@ -33,9 +33,10 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  :where(.yomni-scope:not([data-motion="reduced"])) [data-activity-running="true"] {
-    background: linear-gradient(110deg, currentColor 38%, var(--yomni-ink) 50%, currentColor 62%) 100% 0 / 230% 100%;
+  .yomni-scope:not([data-motion="reduced"]) [data-activity-running="true"] {
+    background: linear-gradient(108deg, var(--yomni-muted) 35%, var(--yomni-ink) 48% 52%, var(--yomni-muted) 65%) 100% 0 / 230% 100%;
     background-clip: text;
+    -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
     animation: yomni-activity-sweep calc(1.8s * var(--yomni-motion-time-scale, 1)) linear infinite;
   }
@@ -145,23 +146,7 @@
     .yomni-tool-execution-metric:not(.yomni-tool-execution-diff-metric) {
     display: none;
   }
-  .yomni-tool-execution-raw:not([open]) {
-    margin-block: 6px 2px;
-  }
-  .yomni-tool-execution-raw:not([open]) > summary {
-    position: static;
-    font-size: 12px;
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    opacity: 1;
-    background: transparent;
-    color: var(--yomni-muted);
-    padding: 3px 0;
-  }
-  .yomni-tool-execution-raw:not([open]) > summary:is(:hover,:focus-visible) {
-    color: var(--yomni-ink);
-  }
+
 }
 @media (hover: none) {
   .yomni-agent-tool-list .yomni-tool-execution[data-variant="standard"] .yomni-tool-execution-chevron {

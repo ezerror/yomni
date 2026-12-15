@@ -90,7 +90,7 @@ export const catalog: readonly ComponentDoc[] = [
   { id: "agent-activity", name: "AgentActivity", category: "Agent", summary: "可展开的执行过程，组合思考、工具调用和审批。", use: "随真实执行状态更新并展示中间步骤。", avoid: "不要把计时器或模拟消息写进 UI 组件。", props: [prop("items?", "AgentActivityItem[]", "逐步追加的步骤、搜索、工具与交互"), prop("variant?", "cards | timeline | compact", "覆盖主题执行风格"), prop("collapseOnComplete?", "boolean", "完成后收起"), prop("maxHeight?", "number", "活动流可滚动高度，等待交互不限制")], apiSections: [
     { name: "AgentActivity", props: [prop("label", "string", "执行时间或状态", true), prop("status", "running | complete | denied", "状态", true), prop("children", "ReactNode", "步骤内容", true)] },
     { name: "AgentReasoning", props: [prop("title", "string", "思考标题", true), prop("content", "ReactNode", "思考内容", true), prop("duration? / tokens?", "string", "时长和用量")] },
-    { name: "AgentToolExecution", props: [prop("title", "string", "工具名称", true), prop("status", "running | pending | complete | denied", "状态", true), prop("details?", "ReactNode", "可展开的调用详情")] },
+    { name: "AgentToolExecution", props: [prop("title", "string", "工具名称", true), prop("status", "running | pending | complete | denied", "状态", true), prop("details?", "ReactNode", "工具输入数据")] },
     { name: "AgentApproval", props: [prop("title / description", "string", "审批说明", true), prop("onApprove / onDeny", "()=>void", "审批操作", true)] },
   ], states: ["执行中", "工具结果", "等待审批", "已完成", "拒绝"] },
   { id: "conversation-list", name: "ConversationList", category: "Agent", summary: "按日期等分组展示会话并支持选中。", use: "在会话侧栏中显示可点击的最近对话。", avoid: "列表本身不加载或删除会话。", props: [prop("groups", "ConversationGroup[]", "会话分组和条目", true), prop("activeId?", "string", "当前会话 ID"), prop("onSelect?", "(id:string)=>void", "选择会话")], states: ["分组", "选中", "悬停"] },

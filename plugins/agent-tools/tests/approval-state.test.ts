@@ -46,7 +46,7 @@ async function fixture(shipped = false) {
       () => "fixture.runner",
       () => {},
       (permission) => permission === "yomni.fs.read",
-      (owner) => shipped && owner === "fixture.web",
+      (owner) => shipped && ["fixture.web", "fixture.reader"].includes(owner),
     );
   const approvals = create();
   const controller = new AbortController();
@@ -479,5 +479,50 @@ it("keeps explicit approvals and rejects lookalike tools or non-public read inpu
     expect(f.approvals.snapshot().pending).toHaveLength(1);
     await f.decide(false);
     expect(await pending).toBe(false);
+  }
+});
+
+it("allows read capabilities in ask mode but still honors explicit reviews", async () => {
+  const f = await fixture(true);
+  const read = { ...f.call, name: "read" };
+  await expect(f.approvals.request(read, f.context)).resolves.toBe(true);
+  for (const options of [{ external: true }, { fixedMode: "ask" as const }]) {
+    const pending = f.approvals.request(read, f.context, options);
+    expect(f.approvals.snapshot().pending).toHaveLength(1);
+    await f.decide(false);
+    await expect(pending).resolves.toBe(false);
+  }
+});
+
+it("matches only verified read operations, including action-specific browser tools", async () => {
+  for (const shipped of [true, false]) {
+    const f = await fixture(shipped);
+    for (const [id, rule] of [["navigate", true], ["inspect", ["snapshot", "ax"]]] as const) {
+      f.registry.register("fixture.web", {
+        definition: {
+          id, title: id, description: id, inputSchema: { type: "object" },
+          approvalReadOnly: rule,
+          workspaceEffects: "input",
+          requiredPermissions: ["yomni.browser.control", "yomni.network.fetch"],
+        },
+        hasWorkspaceEffects: () => false,
+        execute: async () => ({}),
+      });
+    }
+    for (const [name, input, read] of [
+      ["navigate", { url: "https://example.org/" }, true],
+      ["inspect", { action: "snapshot" }, true],
+      ["inspect", { action: "cookieDelete" }, false],
+      ["inspect", { action: "cookies", showValues: true }, false],
+      ["inspect", {}, false],
+      ["write", {}, false],
+    ] as const) {
+      const pending = f.approvals.request({ ...f.call, name, input }, f.context);
+      const automatic = shipped && read;
+      expect(f.approvals.snapshot().pending).toHaveLength(automatic ? 0 : 1);
+      if (!automatic) await f.decide(false);
+      await expect(pending).resolves.toBe(automatic);
+    }
+    expect(f.approvals.snapshot().remembered).toHaveLength(0);
   }
 });

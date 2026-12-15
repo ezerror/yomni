@@ -392,6 +392,14 @@ try {
     live.getByRole("button", { name: /fixture command/ }).last(),
   ).toBeVisible({ timeout: 16000 });
   const liveActivity = live.locator(".yomni-agent-activity-toggle");
+  const sweep = liveActivity.locator("[data-activity-running=true]").first();
+  await expect(sweep).toBeVisible();
+  await expect(sweep).toHaveCSS("animation-name", "yomni-activity-sweep");
+  const position = await sweep.evaluate(el => getComputedStyle(el).backgroundPositionX);
+  await expect.poll(() => sweep.evaluate(el => getComputedStyle(el).backgroundPositionX)).not.toEqual(position);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(sweep).toHaveCSS("animation-name", "none");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   const liveSummary = live.locator(".yomni-agent-activity-summary");
   await expect(liveSummary).toBeHidden();
   await liveActivity.press("Enter");
@@ -450,6 +458,7 @@ try {
     "aria-expanded",
     "true",
   );
+  await expect(newest.locator("[data-activity-running=true]")).toHaveCount(0);
   const completedGroup = newest.locator(".yomni-agent-tool-group-toggle").last();
   if ((await completedGroup.getAttribute("aria-expanded")) !== "true") await completedGroup.click();
   await expect(newest.locator(".yomni-tool-execution-summary").filter({ hasText: "Codex recorded search" })).toBeVisible();
@@ -609,6 +618,26 @@ try {
   console.log(
     "Interactive plugin was exposed and its answer returned to the model",
   );
+  await expect(current.locator(".yomni-agent-activity")).toHaveAttribute("data-status", "complete");
+  const answerTurn = current.locator(".yomni-agent-activity-toggle").first();
+  await expect(answerTurn).toHaveAttribute("aria-expanded", "false");
+  await answerTurn.click();
+  const group = current.locator(".yomni-agent-tool-group-toggle").first();
+  if (await group.isVisible() && await group.getAttribute("aria-expanded") !== "true") await group.click();
+  const answeredSummary = current.locator(".yomni-tool-execution-summary").filter({hasText: /已回答 2 个问题|Answered 2 questions/});
+  await expect(answeredSummary).toBeVisible();
+  if (await answeredSummary.getAttribute("aria-expanded") !== "true") await answeredSummary.click();
+  const answers = current.locator(".yomni-question-answers");
+  await expect(answers.locator("dd")).toHaveText(["标题和命中片段", "Keep changes"]);
+  await expect(current.locator(".yomni-tool-execution-raw, .yomni-decision-receipt")).toHaveCount(0);
+  await answers.scrollIntoViewIfNeeded();
+  await capture("answers-dark.png");
+  await appearance("light");
+  await resizeNativeWorkbench(app, page, 760, 720);
+  await answers.scrollIntoViewIfNeeded();
+  await capture("answers-light.png");
+  await resizeNativeWorkbench(app, page, 1376, 888);
+  await appearance("dark");
   // First action used Allow once. The second must ask, the third should reuse the saved rule.
   for (const file of ["remembered", "repeated", "revoked"]) {
     await input.fill("Transcript plugin check " + file);
@@ -685,6 +714,19 @@ try {
   console.log(
     "Project edit mode applied the verified file change without a prompt",
   );
+  const localReads = ["browser_create", "browser_get_tab_content", "browser_list", "browser_navigate", "browser_devtools", "glob_files", "terminal_list", "terminal_session"];
+  await call("toolsManagement", "setLoadingMode", { tools: localReads, mode: "resident" });
+  for (const name of localReads) {
+    await input.fill("Local read check " + name);
+    await input.press("Enter");
+    const done = current.getByText("Read returned " + name + ".", { exact: true });
+    await expect(done.or(approval).first()).toBeVisible({ timeout: 22000 });
+    await expect(approval).toBeHidden();
+    await expect(current.locator(".yomni-agent-activity")).toHaveAttribute("data-status", "complete");
+    await expect(done).toHaveCount(1);
+    await expect(done).toBeVisible();
+    console.log("Automatic read passed", name);
+  }
   if (process.env.YOMNI_TEST_PUBLIC_WEB === "1") {
     for (const name of ["web_fetch", "web_search"]) {
       await input.fill("Public reader check " + name);
@@ -969,6 +1011,11 @@ try {
 }
 
 async function respond(request, response) {
+  if (request.method === "GET") {
+    response.writeHead(200, { "content-type": "text/html" });
+    response.end("<title>Local reader</title><main>Browser fixture</main>");
+    return;
+  }
   let raw = "";
   for await (const chunk of request) raw += chunk;
   const body = JSON.parse(raw || "{}");
@@ -994,7 +1041,27 @@ async function respond(request, response) {
   };
   const web = JSON.stringify(body.messages?.findLast((m) => m.role === "user") ?? "")
     .match(/Public reader check (web_fetch|web_search)/)?.[1];
-  if (web && process.env.YOMNI_TEST_PUBLIC_WEB === "1") {
+  const readName = JSON.stringify(body.messages?.findLast(m => m.role === "user") ?? "").match(/Local read check (\w+)/)?.[1];
+  if (readName) {
+    if (last.role === "user" && body.tools?.some(tool => tool.function?.name === readName)) {
+      const args = readName === "terminal_session" ? { action: "list" } :
+        readName === "glob_files" ? { glob: "*.txt" } :
+        readName === "browser_devtools" ? { action: "snapshot" } :
+        ["browser_navigate","browser_create"].includes(readName) ?
+          { url: "http://127.0.0.1:" + server.address().port + "/" + readName } : {};
+      delete delta.content;
+      delta.tool_calls = [{index:0, id:"call_"+randomUUID(),type:"function",function:{name:readName,arguments:JSON.stringify(args)}}];
+    } else {
+      const result = last.role === "tool" && JSON.stringify(last.content);
+      const expected = readName === "terminal_list" ? /terminals/ :
+        readName === "terminal_session" ? /sessions/ :
+        readName === "glob_files" ? /automatic\.txt/ :
+        readName === "browser_get_tab_content" || readName === "browser_devtools" ? /Browser fixture/ : /instanceId/;
+      const ok = result && expected.test(result);
+      if (!ok) console.log("Unexpected local fixture result", readName, result?.slice?.(0,300));
+      delta.content = ok ? "Read returned " + readName + "." : "Unavailable";
+    }
+  } else if (web && process.env.YOMNI_TEST_PUBLIC_WEB === "1") {
     if (last.role === "user" && body.tools?.some((tool) => tool.function?.name === web)) {
       delete delta.content;
       delta.tool_calls = [{
