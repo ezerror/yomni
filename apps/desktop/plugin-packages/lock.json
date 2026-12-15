@@ -699,7 +699,7 @@
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/model-cli",
-        "commit": "ccb7d823b89998ab16e56231a262789d4ef02744",
+        "commit": "f2546d02411d3c7c3a75c82f5b70c1ff2c821c17",
         "dirty": false
       }
     },
