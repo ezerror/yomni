@@ -139,5 +139,18 @@ it("renders plugin results and opens interactive contributions inside a collapse
   expect(result.html).toContain("yomni-agent-tool-list");
   expect(result.html).toContain("plugin-question:true");
   expect(result.html).toContain("plugin-custom:false");
-  expect(result.html).toContain('aria-disabled="true"');
+  expect(result.html).not.toContain("yomni-agent-tool-group-toggle");
+});
+
+it("mounts a live plugin terminal for output tracking and respects a manual collapse", () => {
+  const props: Partial<ComponentProps<typeof ToolTimeline>> = {
+    calls: [{ id: "terminal", name: "workspace_terminal", input: {} }],
+    definitions: [{
+      id: "workspace_terminal", title: "Run", description: "", inputSchema: {},
+      requiredPermissions: [], presentation: { kind: "terminal", icon: "terminal", tone: "slate" },
+    }],
+  };
+  expect(render(["terminal"], ["terminal"], props).ids).toEqual(["terminal"]);
+  expect(render(["terminal"], ["terminal"], { ...props, groupOpen: false }).ids).toEqual([]);
+  expect(render(["terminal"], [], { ...props, running: false }).ids).toEqual([]);
 });

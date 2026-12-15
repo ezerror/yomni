@@ -126,9 +126,9 @@ export function ToolTimeline({
   const activityRunning = !awaitingDecision && (!!active || (running && currentActivity));
   // Mount active plugin terminals while they publish output, and expose child navigation.
   const preferredOpen = onGroupOpenChange ? groupOpen : localGroupOpen;
-  const visibleGroup = awaitingDecision || (preferredOpen ?? entries.some((entry) =>
+  const visibleGroup = preferredOpen ?? entries.some((entry) =>
     !!entry.childId || (entry.contributedTerminal && entry.state === "running"),
-  ));
+  );
   const changeGroupOpen = (value: boolean) => {
     if (onGroupOpenChange) onGroupOpenChange(value);
     else setLocalGroupOpen(value);

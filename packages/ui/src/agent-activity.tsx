@@ -233,24 +233,25 @@ export function AgentToolGroup({
 }) {
   const id = useId();
   return (
-    <div className="yomni-agent-tool-group">
-      <Button
-        size="small"
-        variant="quiet"
-        className="yomni-agent-tool-group-toggle"
-        data-activity-review
-        aria-expanded={open}
-        aria-controls={id}
-        aria-disabled={awaitingDecision || undefined}
-        onClick={() => { if (!awaitingDecision) onOpenChange(!open); }}
-      >
-        {icon ?? (
-          <ListChecks size={14} className="yomni-agent-tool-group-icon" aria-hidden="true" />
-        )}
-        <span className="yomni-agent-tool-group-label" dir="auto" data-activity-running={running || undefined}>{summary}</span>
-        <ChevronRight size={12} className="yomni-agent-tool-group-chevron" aria-hidden="true" />
-      </Button>
-      <AgentDisclosure open={open} id={id}>
+    <div className="yomni-agent-tool-group" data-awaiting-decision={awaitingDecision || undefined}>
+      {!awaitingDecision && (
+        <Button
+          size="small"
+          variant="quiet"
+          className="yomni-agent-tool-group-toggle"
+          data-activity-review
+          aria-expanded={open}
+          aria-controls={id}
+          onClick={() => onOpenChange(!open)}
+        >
+          {icon ?? (
+            <ListChecks size={14} className="yomni-agent-tool-group-icon" aria-hidden="true" />
+          )}
+          <span className="yomni-agent-tool-group-label" dir="auto" data-activity-running={running || undefined}>{summary}</span>
+          <ChevronRight size={12} className="yomni-agent-tool-group-chevron" aria-hidden="true" />
+        </Button>
+      )}
+      <AgentDisclosure open={awaitingDecision || open} id={id}>
         <div className="yomni-agent-tool-list">{children}</div>
       </AgentDisclosure>
     </div>

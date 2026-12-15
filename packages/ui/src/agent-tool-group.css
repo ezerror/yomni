@@ -64,6 +64,10 @@
   .yomni-agent-tool-group-chevron { transition: none; }
 }
 
+.yomni-agent-tool-group[data-awaiting-decision] .yomni-agent-tool-list {
+  margin-block-start: 0;
+}
+
 .yomni-agent-tool-list {
   --yomni-tool-indicator-left: -23px;
   --yomni-tool-summary-inset: 0px;

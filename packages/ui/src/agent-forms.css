@@ -17,6 +17,9 @@
   margin: 0 0 10px;
   color: var(--yomni-muted);
 }
+.yomni-agent-activity[data-status="waiting"] .yomni-question-interaction[data-status="waiting"] > .yomni-question-prompt {
+  display: none;
+}
 .yomni-question-muted {
   color: var(--yomni-muted);
 }
