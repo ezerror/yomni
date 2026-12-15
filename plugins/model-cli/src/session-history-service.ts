@@ -1,5 +1,5 @@
 import { open, lstat, realpath, unlink } from "node:fs/promises";
-import { basename, dirname, isAbsolute, relative, sep } from "node:path";
+import { basename, dirname, isAbsolute, posix, relative, sep, win32 } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import type {
   AgentSessionHistoryAction, AgentSessionHistoryDetails, AgentSessionHistoryEntry,
@@ -27,6 +27,7 @@ export function matchesHistoryChatSource(record: HistoryRecord, source: HistoryC
 }
 
 export interface HistoryContext {
+  platform?: NodeJS.Platform;
   sessionId?: string | undefined;
   signal: AbortSignal;
   projectId?: string | undefined;
@@ -94,11 +95,24 @@ function score(record: HistoryRecord, tokens: readonly string[]) {
   return { rank, match };
 }
 
+// Match display scopes using the workspace's path rules. Never rewrite a path
+// passed to a CLI or normalize the physical paths used for file operations.
+function workspaceContains(context: HistoryContext, root?: string, cwd?: string, exact = false) {
+  const platform = context.platform ?? process.platform;
+  const path = platform === "win32" ? win32 : posix;
+  if (!root || !cwd || !path.isAbsolute(root) || !path.isAbsolute(cwd)) return false;
+  const offset = platform === "darwin"
+    ? path.relative(root.normalize("NFC"), cwd.normalize("NFC"))
+    : path.relative(root, cwd);
+  return exact ? !offset : !path.isAbsolute(offset) && offset !== ".." && !offset.startsWith(".." + path.sep);
+}
+
 function locate(entry: AgentSessionHistoryEntry, context: HistoryContext) {
   const workspace = context.workspaces?.reduce<HistoryWorkspace | undefined>((best, item) =>
-    inDirectory(item.path, entry.cwd) && (!best || inDirectory(best.path, item.path)) ? item : best, undefined);
-  const currentWorktree = inDirectory(context.workspacePath, entry.cwd) &&
-    (!workspace || workspace.projectId === context.projectId && inDirectory(workspace.path, context.workspacePath));
+    workspaceContains(context, item.path, entry.cwd) &&
+      (!best || workspaceContains(context, best.path, item.path)) ? item : best, undefined);
+  const currentWorktree = workspaceContains(context, context.workspacePath, entry.cwd) &&
+    (!workspace || workspace.projectId === context.projectId && workspaceContains(context, workspace.path, context.workspacePath));
   return {
     workspace,
     currentWorktree,
@@ -111,7 +125,7 @@ export function historyChatWorkspace(record: HistoryRecord, context: HistoryCont
   if (!record.entry.cwd || !context.projectId) return;
   const candidates = context.workspaces?.filter((item) => (item.projectId === context.projectId || context.canNavigate) &&
     (!item.worktree || context.canBindWorkspace && item.resourceId) &&
-    !relative(item.path, record.entry.cwd!));
+    workspaceContains(context, item.path, record.entry.cwd, true));
   return candidates?.find((item) => item.projectId === context.projectId) ?? candidates?.[0];
 }
 

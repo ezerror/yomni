@@ -32,6 +32,11 @@ const local = canonical(fileURLToPath(new URL("../src/transport/acp/", import.me
 const protocol = name => canonical(fileURLToPath(new URL("../src/protocols/" + name + ".ts", import.meta.url)));
 const reference = [
   {
+    test: "src/main/ai-vault/scanners/claude/session-scanner-claude-unicode-scope.test.ts",
+    imports: ["../../session-scanner"],
+    target: canonical(fileURLToPath(new URL("./orca-workspace-scope.mjs", import.meta.url))),
+  },
+  {
     test: "src/main/ai-vault/parsing/session-scanner-jsonl-reader.test.ts",
     imports: ["./session-scanner-jsonl-reader"],
     target: canonical(fileURLToPath(new URL("./orca-jsonl-reader.mjs", import.meta.url))),
@@ -373,8 +378,16 @@ async function run(target, temp) {
   const plugin = {
     name: "compare-cli-protocols",
     enforce: "pre",
-    resolveId(id, importer) {
-      if (["smol-toml","zod"].includes(id) && importer && canonical(importer).startsWith(root + "/"))
+    async resolveId(id, importer) {
+      const workspace = /^@orca\/([a-z0-9-]+)(\/[a-z0-9/-]+)?$/.exec(id);
+      if (workspace && importer && canonical(importer).startsWith(root + "/")) {
+        const dir = root + "/src/packages/" + workspace[1];
+        const pkg = JSON.parse(await readFile(dir + "/package.json","utf8"));
+        const entry = pkg.exports?.["." + (workspace[2] ?? "")]?.["orca-source"];
+        if (entry) return canonical(resolve(dir,entry));
+      }
+      if ((["smol-toml","zod"].includes(id) || /^(?:@noble\/hashes|stream-json|stream-chain)\//.test(id)) &&
+          importer && canonical(importer).startsWith(root + "/"))
         return orcaRequire.resolve(id);
       // Orca assertion helpers stay on Zod 4 on both runs. Yomni's
       // transport keeps its own version, even inside a reference suite.
@@ -437,8 +450,10 @@ async function run(target, temp) {
     }
   }
   assert.equal(result.testResults.length, reference.length);
-  if (target === "yomni")
-    assert(transformed.has(canonical(fileURLToPath(new URL("../src/transcript-lines.ts", import.meta.url)))));
+  if (target === "yomni") {
+    for (const module of ["transcript-lines", "session-history", "session-history-service"])
+      assert(transformed.has(canonical(fileURLToPath(new URL("../src/" + module + ".ts", import.meta.url)))));
+  }
   assert.equal(result.numTotalTests, names.length);
   assert.equal(result.success, true);
   return names.sort();
