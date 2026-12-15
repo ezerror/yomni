@@ -144,6 +144,7 @@ export class AcpRuntime implements AgentRuntime {
     private readonly selection: StartRunInput["selection"],
     private readonly dialect: AcpDialect = {},
     private readonly instructions?: string,
+    private readonly observeModels?: (models: ConnectionInspection["models"]) => void,
   ) {}
   async *run(request: ModelRequest): AsyncIterable<AgentEvent> {
     request.signal.throwIfAborted();
@@ -279,6 +280,13 @@ export class AcpRuntime implements AgentRuntime {
       }
       if (!sessionId) throw new Error("ACP did not return a session ID");
       session = configurations.take(session);
+      if (this.observeModels && !isRemotePath(request.workspacePath) && extensions?.sessionModels) {
+        request.signal.throwIfAborted();
+        checkNativeHome(nativeRoot, resolveRoot?.());
+        this.observeModels(extensions.sessionModels(session).map(model => ({
+          ...model, images: !extensions.dropsPromptImages && handshake.agentCapabilities?.promptCapabilities?.image === true,
+        })));
+      }
       const choice = extensions?.selection?.(session, this.selection.model, this.selection.cliReasoning)
         ?? { model: this.selection.model, effort: this.selection.cliReasoning };
       const selected = currentAcpModel(session) === choice.model;

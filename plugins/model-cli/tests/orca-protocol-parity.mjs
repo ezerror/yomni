@@ -49,6 +49,11 @@ const win32FolderSkips = process.platform === "win32" ? [
 ] : [];
 const reference = [
   {
+    test: "src/main/native-chat/agent-model-catalog/agent-model-catalog-degraded-listing.test.ts",
+    imports: ["./agent-model-catalog-store", "../../antigravity/antigravity-model-listing"],
+    target: canonical(fileURLToPath(new URL("./orca-model-listings.mjs", import.meta.url))),
+  },
+  {
     test: "src/main/ai-vault/discovery/session-scanner-root-aliases.test.ts",
     imports: ["../session-scanner"],
     target: canonical(fileURLToPath(new URL("./orca-history-roots.mjs", import.meta.url))),
@@ -168,6 +173,8 @@ for (const { test, imports, target } of reference) {
 }
 
 redirect.set(root + "/src/main/acp/acp-dialects/antigravity-dialect.test.ts::../../antigravity/antigravity-model-listing",
+  canonical(fileURLToPath(new URL("./orca-agy-listing.mjs", import.meta.url))));
+redirect.set(root + "/src/main/native-chat/agent-model-catalog/agent-model-catalog-degraded-listing.test.ts::../../antigravity/antigravity-model-listing",
   canonical(fileURLToPath(new URL("./orca-agy-listing.mjs", import.meta.url))));
 
 // Replay the recorded input, never the provider's projection code. The plugin
@@ -577,7 +584,7 @@ async function run(target, temp, suites = reference) {
   }
   assert.equal(result.testResults.length, suites.length);
   if (target === "yomni") {
-    for (const module of ["transcript-range", "transcript-lines", "session-history", "session-history-service", "cursor-history",
+    for (const module of ["model-listings", "transcript-range", "transcript-lines", "session-history", "session-history-service", "cursor-history",
       "protocols/droid-activity","protocols/opencode-children","protocols/acp-runtime","protocols/cursor-opening-rule","protocols/acp-folder-context"])
       assert(transformed.has(canonical(fileURLToPath(new URL("../src/" + module + ".ts", import.meta.url)))));
   }

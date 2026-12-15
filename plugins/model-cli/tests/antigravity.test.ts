@@ -5,6 +5,8 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { AgentConnection, AgentEvent, ModelRequest } from "@yomni/contracts";
 import type { RuntimePorts, ThreadBinding } from "../src/adapter";
 import { createAdapters } from "../src/adapters/registry";
+import { ConnectionStore } from "../src/connection-store";
+import { ConnectionService } from "../src/connection-service";
 
 let root: string;
 beforeEach(async () => {
@@ -84,7 +86,7 @@ async function fixture(messages: object[] = [], state: object = live, error?: ob
       messages:(binding ? ["one","two"] : ["one"]).map(id=>({id,role:"user",content:id,createdAt:""})),
     })) events.push(event);
   };
-  return { run, saved, events, approve, diagnostic, inspect:()=>adapter.inspect(connection),
+  return { run, saved, events, approve, diagnostic, adapter, connection, inspect:()=>adapter.inspect(connection),
     rows:async()=> (await readFile(path,"utf8")).trim().split("\n").map(s=>JSON.parse(s)) };
 }
 
@@ -100,6 +102,35 @@ it("discovers live models and levels without switching the probe's model", async
   expect(rows[0]).toEqual({args:["acp"],env:"true"});
   expect(rows.slice(1).map(row=>row.method)).toEqual(["initialize","session/new"]);
   expect(process.env.AGY_CLI_DISABLE_AUTO_UPDATE).toBe("parent");
+});
+
+it("publishes a live ACP menu to the owning profile, keeps it across shorter probes, and retires it on removal",async()=>{
+  const test=await fixture();
+  const store=new ConnectionStore(root);
+  const service=new ConnectionService(store,async()=>{},[test.adapter]);
+  const observed=vi.fn();
+  service.onLiveModelsChanged=observed;
+  const short=[{id:"flash",name:"Flash",reasoningEfforts:[]}];
+  const probe={connected:true,account:{state:"connected" as const,label:"Test",managed:false},models:short};
+  await store.syncLaunchConnection(undefined,{...test.connection,launchManaged:true},probe,0);
+  const models=async()=> (await service.profiles())[0]?.models;
+  expect(await models()).toEqual(["flash"]);
+  await test.run();
+  expect(observed).toHaveBeenCalledOnce();
+  expect(await models()).toEqual(["argon","flash","flash-low"]);
+  await test.run();
+  expect(observed).toHaveBeenCalledOnce();
+  const executable=test.connection.executable;
+  const script=await readFile(executable,"utf8");
+  expect(script).toContain(JSON.stringify(live));
+  await writeFile(executable, script.replace(JSON.stringify(live),JSON.stringify({
+    models:{currentModelId:"flash",availableModels:[{modelId:"flash",name:"Flash Next"}]},
+  })));
+  expect((await service.inspect("test")).models.map(m=>m.name)).toEqual(["Flash Next","Argon","Flash (Low)"]);
+  expect(await models()).toEqual(["flash","argon","flash-low"]);
+  expect((await store.metadata("test"))?.models.map(m=>m.id)).toEqual(["flash"]);
+  await service.invalidateAccount("test");
+  expect(await models()).toEqual(["flash"]);
 });
 
 it("folds level-only choices and applies the selected variant on legacy servers", async () => {

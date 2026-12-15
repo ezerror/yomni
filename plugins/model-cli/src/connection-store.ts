@@ -21,7 +21,8 @@ export class ConnectionStore {
   flush(): Promise<unknown> {
     return this.writes;
   }
-  async list(): Promise<AgentConnection[]> {
+  visibleModels?: (row: AgentConnection) => ConnectionInspection["models"] | undefined;
+  async list(project = true): Promise<AgentConnection[]> {
     const rows = await readJson<AgentConnection[]>(
       join(this.root, "connections.json"),
       [],
@@ -29,18 +30,22 @@ export class ConnectionStore {
     return Promise.all(
       rows.map(async (row) => {
         const inspection = await this.metadata(row.id);
-        return inspection ? { ...row, inspection } : row;
+        const models = project && inspection?.connected ? this.visibleModels?.(row) : undefined;
+        if (!inspection || !models?.length) return inspection ? { ...row, inspection } : row;
+        const ids = models.map(model => model.id);
+        return { ...row, inspection: { ...inspection, models }, availableModels: ids,
+          ...(row.launchManaged && { models: ids }) };
       }),
     );
   }
-  async get(id: string) {
-    const item = (await this.list()).find((c) => c.id === id);
+  async get(id: string, project = true) {
+    const item = (await this.list(project)).find((c) => c.id === id);
     if (!item) throw new Error("Connection not found");
     return item;
   }
   ensureSystemCodex(executable: string, model: string): Promise<AgentConnection> {
     return this.mutate(async () => {
-      const rows = await this.list();
+      const rows = await this.list(false);
       const existing = rows.filter(({ adapterId, authentication }) => adapterId === "codex" && authentication === "cli");
       if (existing.length) {
         const enabled = existing.filter((row) => row.enabled && row.models.length);
@@ -63,7 +68,7 @@ export class ConnectionStore {
     revision: number,
   ) {
     return this.mutate(async () => {
-      const rows = await this.list();
+      const rows = await this.list(false);
       const preferences = await readJson<{ revision?: number }>(join(this.root, "agent-launch.json"), {});
       if ((preferences.revision ?? 0) !== revision) return false;
       if (previous && !rows.some(row => row.id === previous.id && row.updatedAt === previous.updatedAt)) return false;
@@ -86,7 +91,7 @@ export class ConnectionStore {
   }
   save(input: AgentConnectionInput): Promise<AgentConnection> {
     return this.mutate(async () => {
-      const rows = await this.list();
+      const rows = await this.list(false);
       if (input.id && !rows.some((c) => c.id === input.id))
         throw new Error("Connection not found");
       const existing = rows.find((c) => c.id === input.id);
@@ -118,7 +123,7 @@ export class ConnectionStore {
     return this.mutate(async () => {
       await writeJson(
         join(this.root, "connections.json"),
-        (await this.list()).filter((c) => c.id !== id),
+        (await this.list(false)).filter((c) => c.id !== id),
       );
     });
   }
@@ -131,10 +136,10 @@ export class ConnectionStore {
   saveMetadata(id: string, value: ConnectionInspection) {
     return writeJson(join(this.root, "metadata", `${id}.json`), value);
   }
-  saveInspection(expected: AgentConnection, value: ConnectionInspection) {
+  saveInspection(expected: AgentConnection, value: ConnectionInspection, projected = false) {
     return this.mutate(async () => {
       const { inspection: _before, ...before } = expected;
-      const { inspection: _now, ...now } = await this.get(expected.id);
+      const { inspection: _now, ...now } = await this.get(expected.id, projected);
       if (!isDeepStrictEqual(before, now))
         throw new Error("CLI connection changed. Refresh the model list.");
       await this.saveMetadata(expected.id, value);

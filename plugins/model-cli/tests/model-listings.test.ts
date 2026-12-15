@@ -1,0 +1,197 @@
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import type {
+  AgentLaunchCatalog,
+  ConnectionInspection,
+  StartRunInput,
+} from "@yomni/contracts";
+import { AcpAdapter } from "../src/adapters/acp-adapter";
+import { ConnectionStore } from "../src/connection-store";
+import { ConnectionService } from "../src/connection-service";
+
+let root: string;
+beforeEach(async () => {
+  root = await mkdtemp(join(tmpdir(), "model-menu-"));
+});
+afterEach(async () => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+  await rm(root, { recursive: true, force: true, maxRetries: 4 });
+});
+const menu = (...ids: string[]) =>
+  ids.map((id) => ({ id, name: id, reasoningEfforts: [] }));
+const command = (executable = "local") =>
+  ({
+    preferences: { overrides: {}, defaultAgentId: "test" },
+    agents: [
+      {
+        id: "test",
+        adapterId: "test",
+        name: "Test",
+        executable,
+        enabled: true,
+      },
+    ],
+  }) as unknown as AgentLaunchCatalog;
+function fixture(enabled = true) {
+  const store = new ConnectionStore(root);
+  const list = vi
+    .fn<() => Promise<ConnectionInspection["models"]>>()
+    .mockResolvedValue(menu("a", "b", "c"));
+  const adapter = new AcpAdapter(
+    {
+      id: "test",
+      name: "Test",
+      args: [],
+      providerId: "test",
+      executable: "local",
+      keepRicherListings: enabled,
+      inspectModels: list,
+    },
+    root,
+  );
+  const service = new ConnectionService(store, async () => {}, [adapter]);
+  vi.spyOn(service, "findAgentExecutable").mockImplementation(
+    (command) => command,
+  );
+  const sync = (exe = "local", manual = true) =>
+    service.syncLaunchModels(command(exe), true, manual ? "test" : undefined);
+  const row = async () => (await store.list())[0]!;
+  const ids = async () => (await service.profiles())[0]?.models;
+  return { service, adapter, store, list, sync, row, ids };
+}
+
+it("keeps a short menu usable in profiles and chat but only writes the actual probe to disk", async () => {
+  const { service, list, sync, row, ids } = fixture();
+  await sync();
+  list.mockResolvedValue([{ ...menu("a")[0]!, name: "renamed" }, ...menu("d")]);
+  await sync();
+  expect(await ids()).toEqual(["a", "d", "b", "c"]);
+  const item = await row();
+  expect(item.inspection?.models[0]?.name).toBe("renamed");
+  await expect(
+    service.runtime(item.id, {
+      projectId: "test",
+      sessionId: "test" as StartRunInput["sessionId"],
+      content: "example",
+      selection: { model: "c", reasoningEffort: "none", profileId: item.id },
+    }),
+  ).resolves.toBeDefined();
+  expect((await new ConnectionStore(root).get(item.id)).models).toEqual([
+    "a",
+    "d",
+  ]);
+  list.mockResolvedValue(menu("u", "v", "w", "x"));
+  await sync();
+  expect(await ids()).toEqual(["u", "v", "w", "x"]);
+});
+it("holds a temporary probe failure only for its own menu and honors forced refresh", async () => {
+  const { sync, ids, list } = fixture();
+  vi.useFakeTimers({ toFake: ["Date"] });
+  await sync();
+  vi.setSystemTime(Date.now() + 301000);
+  list.mockRejectedValueOnce(new Error("offline"));
+  await sync("local", false);
+  expect(await ids()).toEqual(["a", "b", "c"]);
+  await sync("local", false);
+  expect(list).toHaveBeenCalledTimes(2);
+  list.mockResolvedValue(menu("d", "e", "f"));
+  await sync();
+  expect(await ids()).toEqual(["d", "e", "f"]);
+});
+it("does not merge between launch commands or after an account invalidation", async () => {
+  const { service, sync, ids, list, row } = fixture();
+  await sync();
+  list.mockResolvedValue(menu("d", "e"));
+  await sync("other");
+  expect(await ids()).toEqual(["d", "e"]);
+  await service.invalidateAccount((await row()).id);
+  list.mockResolvedValue(menu("f"));
+  await sync("other");
+  expect(await ids()).toEqual(["f"]);
+});
+it("rejects a result returned after invalidating its account while the first inspection runs", async () => {
+  const { service, store, list } = fixture();
+  const item = await service.save({
+    name: "Test",
+    adapterId: "test",
+    executable: "local",
+    authentication: "cli",
+    enabled: true,
+    models: ["a"],
+  });
+  list.mockImplementationOnce(async () => {
+    await service.invalidateAccount(item.id);
+    return menu("old");
+  });
+  await expect(service.inspect(item.id)).rejects.toThrow(/changed/i);
+  expect(await store.metadata(item.id)).toBeUndefined();
+});
+it("keeps the enabled selection manual even when inspection returns a richer menu", async () => {
+  const { service, list, ids } = fixture();
+  const item = await service.save({
+    name: "Test",
+    adapterId: "test",
+    executable: "local",
+    authentication: "cli",
+    enabled: true,
+    models: ["a"],
+  });
+  await service.inspect(item.id);
+  list.mockResolvedValue(menu("d"));
+  expect((await service.inspect(item.id)).models.map((m) => m.id)).toEqual([
+    "d",
+    "a",
+    "b",
+    "c",
+  ]);
+  expect(await ids()).toEqual(["a"]);
+});
+it("replaces an ordinary provider's menu when it shrinks", async () => {
+  const { sync, list, ids } = fixture(false);
+  await sync();
+  list.mockResolvedValue(menu("d"));
+  await sync();
+  expect(await ids()).toEqual(["d"]);
+});
+it("does not suppress the scheduled recheck of a short menu even if another CLI changes mid-interval", async () => {
+  const { sync, service, list, ids } = fixture();
+  vi.useFakeTimers({ toFake: ["Date"] });
+  await sync();
+  list.mockResolvedValue(menu("x"));
+  await sync();
+  list.mockResolvedValue(menu("u", "v", "w", "z"));
+  vi.setSystemTime(Date.now() + 299999);
+  await service.syncLaunchModels(command(), false);
+  expect(list).toHaveBeenCalledTimes(2);
+  vi.setSystemTime(Date.now() + 1);
+  await service.syncLaunchModels(command(), false);
+  expect(await ids()).toEqual(["u", "v", "w", "z"]);
+});
+it("retries a failed discovery at 30 seconds without clearing the usable menu", async () => {
+  const { sync, service, list, ids } = fixture();
+  vi.useFakeTimers({ toFake: ["Date"] });
+  await sync();
+  list.mockRejectedValueOnce(new Error("temporary"));
+  await sync();
+  vi.setSystemTime(Date.now() + 29999);
+  await service.syncLaunchModels(command(), false);
+  expect(list).toHaveBeenCalledTimes(2);
+  expect(await ids()).toEqual(["a", "b", "c"]);
+  vi.setSystemTime(Date.now() + 1);
+  await service.syncLaunchModels(command(), false);
+  expect(list).toHaveBeenCalledTimes(3);
+});
+it("drops an invalidated background lookup without clearing the connected account", async () => {
+  const { sync, service, row, list, ids } = fixture();
+  await sync();
+  const id = (await row()).id;
+  list.mockImplementationOnce(async () => {
+    await service.invalidateAccount(id);
+    return menu("old");
+  });
+  await sync();
+  expect(await ids()).toEqual(["a", "b", "c"]);
+});

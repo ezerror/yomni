@@ -25,9 +25,11 @@ import { executionModeInstructions } from "../execution-instructions";
 import type { InstructionLaunch } from "../protocols/acp-instructions";
 import { workspaceInstructions } from "../protocols/acp-folder-context";
 import { checkNativeHome } from "../native-session-home";
+import { ModelListings } from "../model-listings";
 import { AcpListingRefused, prepareAcpListingAccount, type ListingAccount } from "../protocols/acp-listing-account";
 
 export interface AcpDefinition extends AcpDialect {
+  keepRicherListings?: boolean;
   account?: ListingAccount;
   workspaceRule?: string;
   instructionLaunch?(root:string,text:string):Promise<InstructionLaunch>;
@@ -46,6 +48,7 @@ export interface AcpDefinition extends AcpDialect {
   } | undefined>;
 }
 export class AcpAdapter implements ConnectionAdapter {
+  readonly listings: ModelListings | undefined;
   readonly descriptor: ConnectionAdapterDescriptor & Pick<AcpDefinition, "args">;
   constructor(
     private readonly definition: AcpDefinition,
@@ -57,6 +60,8 @@ export class AcpAdapter implements ConnectionAdapter {
       cwd?: string,
     ): AgentRpc => new AcpStdioRpc(executable, args, cwd, env),
   ) {
+    if (definition.keepRicherListings)
+      this.listings = new ModelListings(undefined, definition.extensions?.nativeRoot);
     // Reading the launch environment can require the active vendor profile.
     // Keep registration independent of the state of any individual account.
     const { id, name, executable, args, providerId, manualCatalog } = definition;
@@ -93,6 +98,13 @@ export class AcpAdapter implements ConnectionAdapter {
   async inspect(connection: AgentConnection, workspace?: string, purpose?: "model-options"): Promise<ConnectionInspection> {
     if (connection.authentication === "isolated-cli")
       throw new AcpListingRefused("Reconnect using the account managed by this CLI.");
+    const probe = () => this.probe(connection, workspace, purpose);
+    return this.listings && !isRemotePath(workspace) && !purpose
+      ? this.listings.refresh(connection, probe) : probe();
+  }
+  invalidateAccount(id: string) { this.listings?.forget(id); }
+  close() { this.listings?.clear(); }
+  private async probe(connection: AgentConnection, workspace?: string, purpose?: "model-options") {
     const root = isRemotePath(workspace) ? undefined : this.definition.extensions?.nativeRoot;
     const initial = root?.();
     const assertCurrent = () => checkNativeHome(initial, root?.());
@@ -180,6 +192,7 @@ export class AcpAdapter implements ConnectionAdapter {
       input.selection,
       this.definition,
       text,
+      this.listings?.observe(connection),
     );
     const prepare = this.definition.instructionLaunch;
     const rule = this.definition.workspaceRule;

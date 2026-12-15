@@ -20,6 +20,7 @@ import type {
 } from "@yomni/contracts";
 import type { RuntimePorts, ConnectionAdapter } from "./adapter";
 import { ConnectionStore } from "./connection-store";
+import { ListingChanged } from "./model-listings";
 import { CodexThreadOwners } from "./codex-thread-ownership";
 import { discoverClis, discoveryEnvironment, findCli, withCliVersion } from "./discovery";
 import { createAdapters } from "./adapters/registry";
@@ -37,6 +38,7 @@ import { codexApproval } from "./adapters/codex-permissions";
 import type { ServiceCallContext } from "@yomni/contracts/plugin";
 
 export class ConnectionService {
+  onLiveModelsChanged?: () => void;
   diagnostic?: RuntimePorts["diagnostic"];
   approvalMode: () => import("@yomni/contracts").ApprovalMode = () => "ask";
   codexSandbox?: CodexSandboxSetup;
@@ -59,6 +61,7 @@ export class ConnectionService {
     adapters?: readonly ConnectionAdapter[],
   ) {
     this.installer = new AgentInstallation(store.root);
+    store.visibleModels = (row) => this.registry.get(row.adapterId)?.listings?.models(row);
     for (const adapter of adapters ?? createAdapters(store.root, openUrl))
       this.register(adapter);
   }
@@ -88,6 +91,7 @@ export class ConnectionService {
     if (this.registry.has(adapter.descriptor.id))
       throw new Error("Duplicate connection adapter");
     this.registry.set(adapter.descriptor.id, adapter);
+    if (adapter.listings) adapter.listings.onLiveChange = () => this.onLiveModelsChanged?.();
   }
   adapters() {
     return [...this.registry.values()].map((a) => a.descriptor);
@@ -128,14 +132,19 @@ export class ConnectionService {
   harnessModels(adapter: ApiHarnessId, executable: string) {
     return this.adapter(adapter).harnessModels?.(executable);
   }
-  save(input: AgentConnectionInput) {
+  async save(input: AgentConnectionInput) {
     const { capabilities } = this.adapter(input.adapterId).descriptor;
     if (input.authentication === "isolated-cli" && !capabilities.isolatedLogin)
       throw new Error("This CLI manages its own account");
-    return this.store.save(input);
+    const saved = await this.store.save(input);
+    this.adapter(input.adapterId).listings?.forget(saved.id);
+    return saved;
+  }
+  hasDueListing() {
+    return [...this.registry.values()].some(adapter => adapter.listings?.hasDueListing());
   }
   async syncLaunchModels(catalog: AgentLaunchCatalog, refresh: boolean, discover?: true | string) {
-    const rows = await this.store.list();
+    const rows = await this.store.list(false);
     let changed = false;
     for (const agent of catalog.agents) {
       if (!agent.adapterId || agent.custom) continue;
@@ -149,23 +158,31 @@ export class ConnectionService {
       const manual = native.find(row => !row.launchManaged && row.authentication === "cli" &&
         command && this.findAgentExecutable(row.executable, agent.adapterId) === command);
       const targets = native.filter(row => !row.launchManaged && row.enabled && (
-        (row === manual && refresh) ||
+        (row === manual && (refresh || adapter.listings?.due(row))) ||
         (adapter.subscription && (refresh || row.inspection?.account.subscription === undefined))
       ));
       if (managed || (configured && agent.enabled && command && !manual)) {
         const executable = command ?? agent.executable;
-        if (!managed || refresh || managed.executable !== executable || !command && managed.models.length)
+        if (!managed || refresh || managed.executable !== executable || !command && managed.models.length ||
+            command && adapter.listings?.due(managed))
           targets.push({ id: managed?.id ?? randomUUID(), name: agent.name,
             adapterId: agent.adapterId, executable, authentication: "cli",
             enabled: true, models: managed?.models ?? [], launchManaged: true,
             updatedAt: managed?.updatedAt ?? new Date().toISOString() });
       }
       for (const target of targets) {
+        const listings = adapter.listings;
+        if (discover === true || discover === agent.id) listings?.request(target);
+        if (listings && command && !listings.due(target)) continue;
         let info: ConnectionInspection;
         try {
           if (!this.findAgentExecutable(target.executable, agent.adapterId)) throw new Error("CLI missing");
           info = await adapter.inspect(target);
-        } catch {
+        } catch (error) {
+          if (error instanceof ListingChanged) continue;
+          if (target.launchManaged && !managed) listings?.forget(target.id);
+          if (!command) listings?.forget(target.id);
+          if (command && listings?.models(target)?.length) continue;
           if (!target.launchManaged || !managed) continue;
           info = { connected: false, models: [], account: { state: "sign-in-required", label: agent.name, managed: false } };
         }
@@ -176,11 +193,14 @@ export class ConnectionService {
     return changed;
   }
   async inspect(id: string) {
-    const connection = await this.store.get(id);
-    const result = await this.adapter(connection.adapterId).inspect(connection);
+    const connection = await this.store.get(id, false);
+    const adapter = this.adapter(connection.adapterId);
+    adapter.listings?.request(connection);
+    const result = await adapter.inspect(connection);
     const { resetOffer: _resetOffer, ...metadata } = result;
     await this.store.saveInspection(connection, metadata);
-    return result;
+    const models = adapter.listings?.models(connection);
+    return models?.length ? { ...result, models } : result;
   }
   private async maintenanceTarget(id: string) {
     const connection = await this.store.get(id);
@@ -236,7 +256,7 @@ export class ConnectionService {
         models.find((entry) => entry.name === model);
       return options ? { ...options, id: model } : { id: model, name: model, reasoningEfforts: [] };
     }
-    const cached = (await this.store.metadata(id))?.models.find(
+    const cached = connection.inspection?.models.find(
       (item) => item.id === model,
     );
     if (
@@ -250,7 +270,7 @@ export class ConnectionService {
       models: [model],
     }, workspace, "model-options");
     const { resetOffer: _resetOffer, ...metadata } = info;
-    await this.store.saveInspection(connection, metadata);
+    await this.store.saveInspection(connection, metadata, true);
     return (
       info.models.find((item) => item.id === model) ?? {
         id: model,
@@ -274,7 +294,7 @@ export class ConnectionService {
   async profiles(): Promise<ModelProfile[]> {
     return Promise.all(
       (await this.store.list()).map(async (c) => {
-        const info = await this.store.metadata(c.id);
+        const info = c.inspection;
         return {
           id: c.id,
           name: c.name,

@@ -120,6 +120,11 @@ export class ModelCliOwner {
         );
       await shell.call("openExternal", { url }, this.current().scope);
     });
+    this.connections.onLiveModelsChanged = () => {
+      if (!this.host.signal.aborted) void this.publish().catch(() => {
+        console.warn("Could not publish the updated CLI model list.");
+      });
+    };
     this.launcher = new CliAgentLaunchService(
       this.connections,
       (adapterId) =>
@@ -345,8 +350,8 @@ export class ModelCliOwner {
       this.managedTerminalExecutables = managed;
       const refreshModels = Date.now() >= this.nextModelProbe;
       if (changed || managedChanged) this.notifyDiscoveryChanged();
-      if (changed || managedChanged || refreshModels) {
-        this.nextModelProbe = Date.now() + 5 * 60_000;
+      if (changed || managedChanged || refreshModels || this.connections.hasDueListing()) {
+        if (refreshModels) this.nextModelProbe = Date.now() + 5 * 60_000;
         await this.syncLaunchModels(refreshModels);
       }
     })().finally(() => {

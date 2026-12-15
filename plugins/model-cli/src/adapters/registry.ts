@@ -76,6 +76,7 @@ const acpDefinitions: readonly AcpDefinition[] = [
     id: "antigravity",
     name: "Antigravity",
     executable: "agy",
+    keepRicherListings: true,
     args: ["acp"],
     env: { AGY_CLI_DISABLE_AUTO_UPDATE: "true" },
     extensions: { ...antigravityExtensions, instructionMeta: antigravityPrompt },
