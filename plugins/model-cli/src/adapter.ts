@@ -76,6 +76,8 @@ export interface RuntimePorts {
   ): Promise<readonly import("@yomni/contracts").McpServerConfig[]>;
   load(sessionId: string): Promise<ThreadBinding | undefined>;
   save(sessionId: string, binding: ThreadBinding): Promise<void>;
+  /** Compare the durable record with pending before restoring. A write can
+   * fail after commit. Once dispatch begins, require a native receipt. */
   restoreUnsent?(sessionId: string, pending: ThreadBinding, previous?: ThreadBinding): Promise<void>;
   approve(input: unknown, context: ToolContext, call?: Pick<ToolCall, "id" | "name">): Promise<boolean>;
 }

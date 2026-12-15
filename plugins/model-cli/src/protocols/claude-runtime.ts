@@ -20,7 +20,7 @@ import type { ApiCliRoute } from "../api-harness";
 import { claudeUsage } from "./usage";
 import { claudeToolOrigin, claudeTools } from "./tool-events";
 import { harnessAttachments } from "./file-input";
-import { cancelUnsent, harnessTurnInput } from "./session-input";
+import { harnessTurnInput } from "./session-input";
 import {
   claudeHostToolPrefix,
   hostToolServerName,
@@ -215,10 +215,16 @@ export class ClaudeRuntime implements AgentRuntime {
         throw error;
       }
       request.signal.throwIfAborted();
-      await this.ports.save(request.sessionId, pending);
-      if (request.signal.aborted || startup.error)
-        await cancelUnsent(this.ports, request, pending, stored);
-      if (startup.error) throw startup.error;
+      try {
+        await this.ports.save(request.sessionId, pending);
+        request.signal.throwIfAborted();
+        if (startup.error) throw startup.error;
+        if (!channel.writable) throw new Error("Claude disconnected before sending. Retry this message.");
+        if (nativeRoot) checkNativeHome(nativeRoot, claudeHome());
+      } catch (error) {
+        await this.ports.restoreUnsent?.(request.sessionId, pending, stored);
+        throw error;
+      }
       startup.sent = true;
       sent = true;
       channel.send({

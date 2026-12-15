@@ -34,7 +34,7 @@ import type { AcpToolFormat } from "./acp-tool-format";
 import { imageInput } from "./image-input";
 import { fileInput } from "./file-input";
 import { pathToFileURL } from "@yomni/plugin-sdk/workspace-path";
-import { cancelUnsent, harnessTurnInput, replacesLastInput } from "./session-input";
+import { harnessTurnInput, replacesLastInput } from "./session-input";
 import { acpMcpServers } from "./acp-mcp";
 import { AcpClient } from "./acp-client";
 import { listedAcpFolder, type AcpFolderRefusal } from "./acp-reopen";
@@ -315,9 +315,6 @@ export class AcpRuntime implements AgentRuntime {
         ...(binding?.requireSameThread ? { requireSameThread: true } : {}),
       };
       const pending = { ...checkpoint, pending: true };
-      await this.ports.save(request.sessionId, pending);
-      if (request.signal.aborted)
-        await cancelUnsent(this.ports, request, pending, stored);
       const promptId = extensions?.promptIdentity ? randomUUID() : undefined;
       const activity = this.dialect.activity?.open(sessionId, promptId);
       const children = activity?.children;
@@ -328,13 +325,45 @@ export class AcpRuntime implements AgentRuntime {
       else if (handshake.agentCapabilities?.sessionCapabilities?.close && children?.live)
         stopChildren = () => Promise.allSettled((children.live?.() ?? []).map(id =>
           rpc.request("session/close", {sessionId:id}, 1500)));
+      const promptParams = {
+        sessionId,
+        ...(promptId && { _meta: { promptId, requestId: promptId } }),
+        prompt: [
+          { type: "text", text: input.text },
+          ...images.map((image) => ({
+            type: "image",
+            data: image.data,
+            mimeType: image.mimeType,
+          })),
+          ...files.map((file) => ({
+            type: "resource_link",
+            uri: pathToFileURL(
+              isRemotePath(request.workspacePath)
+                ? resolve(request.workspacePath, file.path)
+                : file.path,
+            ).href,
+            name: file.name,
+            mimeType: file.mimeType,
+            size: file.size,
+          })),
+        ],
+      };
+      const observeTurn = extensions?.turn?.({ session, handshake, promptId });
+      let context: ContextUsage | undefined;
+      try {
+        await this.ports.save(request.sessionId, pending);
+        request.signal.throwIfAborted();
+        if (ended.signal.aborted) throw new Error("The agent disconnected before sending. Retry this message.");
+        checkNativeHome(nativeRoot, resolveRoot?.());
+      } catch (error) {
+        await this.ports.restoreUnsent?.(request.sessionId, pending, stored);
+        throw error;
+      }
       const title = titles.get(sessionId);
       if (title) queue.push({ method: "session/update", params: {
         sessionId, update: { sessionUpdate: "session_info_update", title },
       } });
       streaming = true;
-      const observeTurn = extensions?.turn?.({ session, handshake, promptId });
-      let context: ContextUsage | undefined;
       prompt = rpc
         .request<{
           stopReason: string;
@@ -342,29 +371,7 @@ export class AcpRuntime implements AgentRuntime {
           _meta?: { sessionId?: string; promptId?: string; requestId?: string };
         }>(
           "session/prompt",
-          {
-            sessionId,
-            ...(promptId && { _meta: { promptId, requestId: promptId } }),
-            prompt: [
-              { type: "text", text: input.text },
-              ...images.map((image) => ({
-                type: "image",
-                data: image.data,
-                mimeType: image.mimeType,
-              })),
-              ...files.map((file) => ({
-                type: "resource_link",
-                uri: pathToFileURL(
-                  isRemotePath(request.workspacePath)
-                    ? resolve(request.workspacePath, file.path)
-                    : file.path,
-                ).href,
-                name: file.name,
-                mimeType: file.mimeType,
-                size: file.size,
-              })),
-            ],
-          },
+          promptParams,
           promptTimeoutMs,
         )
         .then((result) => {

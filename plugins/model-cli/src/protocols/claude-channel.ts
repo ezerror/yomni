@@ -104,6 +104,9 @@ export class ClaudeChannel {
       hooks: null,
     });
   }
+  get writable() {
+    return !this.closed && this.child.stdin.writable;
+  }
   send(message: object) {
     if (!this.closed) this.child.stdin.write(JSON.stringify(message) + "\n");
   }

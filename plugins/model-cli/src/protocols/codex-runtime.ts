@@ -106,8 +106,11 @@ export class CodexRuntime implements AgentRuntime {
     let interruption: Promise<unknown> | undefined;
     let editThread: string | undefined;
     let editConflict = false;
+    let disconnected = false;
     const checkEdit = () => {
       request.signal.throwIfAborted();
+      if (disconnected) throw new Error("Codex disconnected before sending. Retry this message.");
+      if (nativeRoot) checkNativeHome(nativeRoot, this.ports.isolatedHome ?? systemCodexHome());
       if (editConflict) throw new Error("Codex activity changed. Reopen the conversation before editing.");
     };
     const route = (message: RpcMessage, bytes?: number, recovering = false): void => {
@@ -120,6 +123,7 @@ export class CodexRuntime implements AgentRuntime {
       wake?.();
     };
     const unsubscribe = rpc.subscribe((message, bytes) => {
+      if (message.method === "connection/closed") disconnected = true;
       if (replayedCodexFrame(message)) {
         if (message.id !== undefined) rpc.reject(message.id, "Historical requests cannot be answered.");
         return;
@@ -280,8 +284,8 @@ export class CodexRuntime implements AgentRuntime {
         ...(binding?.requireSameThread ? { requireSameThread: true as const } : {}),
       };
       checkEdit();
-      await this.ports.save(request.sessionId, pending);
       try {
+        await this.ports.save(request.sessionId, pending);
         if (edit) await verifyCodexRetained(rpc, edit, checkEdit);
         checkEdit();
       } catch (error) {

@@ -1,16 +1,7 @@
 import { createHash } from "node:crypto";
 import type { ChatMessage, ModelRequest } from "@yomni/contracts";
 import { countTextTokens } from "@yomni/model-catalog/token-counter";
-import type { RuntimePorts, ThreadBinding } from "../adapter";
-
-// Only call between the durable pending write and the first protocol send.
-// Once the send starts, recovery requires evidence from the CLI.
-export async function cancelUnsent(
-  ports: RuntimePorts, request: ModelRequest, pending: ThreadBinding, previous?: ThreadBinding,
-) {
-  await ports.restoreUnsent?.(request.sessionId, pending, previous);
-  request.signal.throwIfAborted();
-}
+import type { ThreadBinding } from "../adapter";
 
 // The workflow links an explicit replacement to the deleted turn. A missing
 // checkpoint by itself is not evidence that the user requested an edit.
