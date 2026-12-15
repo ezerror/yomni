@@ -21,11 +21,14 @@ const goal = executionModeInstructions("goal")!;
 it.each([
   ["kimi", ".kimi-code/AGENTS.md"],
   ["qwen-code", "QWEN.md"],
+  ["hermes", ".hermes.md"],
+  ["cline", ".cline/rules/yomni.md"],
 ])(
   "keeps %s project rules available for the entire native run and restores the exact previous bytes",
   async (id, path) => {
     const file = join(root, path!);
     if (id === "kimi") await mkdir(join(root, ".kimi-code"));
+    if (id === "cline") await mkdir(join(root, ".cline", "rules"),{recursive:true});
     const own =
       "\uFEFFmy rules  \r\n<!-- orca:begin -->\r\nkeep other tools\r\n<!-- orca:end -->\r\n\r\n";
     await writeFile(file, own);
@@ -96,6 +99,8 @@ beforeEach(async () => {
   log = join(root, "log");
   executable = join(root, "agent.cjs");
   vi.stubEnv("COPILOT_CUSTOM_INSTRUCTIONS_DIRS", "kept");
+  vi.stubEnv("HERMES_HOME",join(root,"hermes"));
+  vi.stubEnv("CLINE_DIR",join(root,"cline"));
   vi.stubEnv(
     "KILO_CONFIG_CONTENT",
     JSON.stringify({ instructions: ["kept"], model: "unchanged" }),

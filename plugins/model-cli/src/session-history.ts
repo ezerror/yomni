@@ -11,6 +11,7 @@ import { isCodexInterruptNotice, transcriptStream } from "./codex-rollout";
 import { CodexHistorySources, codexLines, physicalThread } from "./codex-lineage";
 import { readCodexTranscript } from "./protocols/codex-history-items";
 import { CodexTextLog } from "./protocols/codex-text-log";
+import { clineHome, hermesHome } from "./native-session-home";
 
 type Json = Record<string, unknown>;
 type JsonAgent = "jcode" | "kiro" | "cline" | "rovo" | "grok" | "devin" | "gemini" | "antigravity";
@@ -679,7 +680,9 @@ export async function scanSessionHistory(
   const metadata: readonly (readonly [JsonAgent, string, (path: string) => boolean])[] = [
     ["jcode", join(configured(env.JCODE_HOME, ".jcode"), "sessions"), (path) => basename(path).startsWith("session_")],
     ["kiro", join(configured(env.KIRO_HOME, ".kiro"), "sessions", "cli"), (path) => /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.json$/i.test(basename(path))],
-    ["cline", configured(env.CLINE_SESSION_DATA_DIR, ".cline/data/sessions"), (path) => basename(path, ".json") === basename(dirname(path))],
+    ["cline", env.CLINE_SESSION_DATA_DIR && isAbsolute(env.CLINE_SESSION_DATA_DIR)
+      ? resolve(env.CLINE_SESSION_DATA_DIR) : join(clineHome(env, home), "data", "sessions"),
+      (path) => basename(path, ".json") === basename(dirname(path))],
     ["rovo", join(home, ".rovodev", "sessions"), (path) => basename(path) === "metadata.json"],
     ["grok", join(configured(env.GROK_HOME, ".grok"), "sessions"), (path) => basename(path) === "summary.json"],
     ["gemini", join(configured(env.GEMINI_CLI_HOME, ".gemini"), "tmp"), (path) => basename(dirname(path)) === "chats"],
@@ -704,11 +707,18 @@ export async function scanSessionHistory(
   }
   const databases = [
     ["opencode", join(configured(env.XDG_DATA_HOME, ".local/share"), "opencode", "opencode.db")],
-    ["hermes", join(configured(env.HERMES_HOME, ".hermes"), "state.db")],
+    ["hermes", () => join(hermesHome(env, home), "state.db")],
     ["zcode", join(configured(env.ZCODE_HOME, ".zcode"), "cli", "db", "db.sqlite")],
   ] as const;
-  for (const [agent, path] of databases) {
+  for (const [agent, source] of databases) {
     if (!agents.has(agent)) continue;
+    let path;
+    try {
+      path = typeof source === "function" ? source() : source;
+    } catch {
+      partial = true;
+      continue;
+    }
     await capture(path, async () => {
       const { readHistoryDatabase } = await import("./session-history-database");
       return readHistoryDatabase(agent, path, signal);

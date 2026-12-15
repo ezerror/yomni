@@ -110,6 +110,7 @@ export interface AcpDialect {
     }, open: () => Promise<AcpSession>): Promise<AcpSession>;
     clientMeta?: Record<string, boolean>;
     nativeRoot?(): string;
+    dropsPromptImages?: boolean;
     permissionModes?: Record<import("@yomni/contracts").ApprovalMode, string>;
     settle?(method: string, params: unknown): { reply: object; text?: string } | undefined;
     authenticate?(rpc: AgentRpc, handshake: AcpHandshake): Promise<void>;
@@ -146,6 +147,7 @@ export class AcpRuntime implements AgentRuntime {
   ) {}
   async *run(request: ModelRequest): AsyncIterable<AgentEvent> {
     request.signal.throwIfAborted();
+    const nativeRoot = this.dialect.extensions?.nativeRoot?.();
     const opening = this.connect(request.workspacePath, request.signal);
     const rpc = opening instanceof Promise ? await opening : opening;
     if (request.signal.aborted) {
@@ -204,7 +206,7 @@ export class AcpRuntime implements AgentRuntime {
       if (extensions?.authenticate) await extensions.authenticate(rpc, handshake);
       request.signal.throwIfAborted();
       const stored = await this.ports.load(request.sessionId);
-      const nativeRoot = extensions?.nativeRoot?.();
+      checkNativeHome(nativeRoot, extensions?.nativeRoot?.());
       checkNativeHome(stored?.nativeRoot, nativeRoot);
       const resumable = handshake.agentCapabilities?.loadSession ||
         handshake.agentCapabilities?.sessionCapabilities?.resume;
@@ -215,7 +217,7 @@ export class AcpRuntime implements AgentRuntime {
       const files = await fileInput(projected, this.ports, binding, request);
       if (
         images.length &&
-        !handshake.agentCapabilities?.promptCapabilities?.image
+        (extensions?.dropsPromptImages || !handshake.agentCapabilities?.promptCapabilities?.image)
       )
         throw new Error("This ACP CLI does not support images");
       const workspace = request.workspacePath ?? process.cwd();

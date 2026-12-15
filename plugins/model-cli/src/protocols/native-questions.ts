@@ -15,6 +15,26 @@ export interface NativeAnswers {
 }
 export type AskNative = (key: string, questions: readonly Question[], signal?: AbortSignal) => Promise<NativeAnswers | null>;
 
+const optionQuestion = z.object({
+  toolCall: z.object({ title: z.string().optional() }),
+  options: z.array(z.object({ optionId:z.string().min(1), name:z.string().trim().min(1) })).min(1).max(16),
+});
+
+export function nativeOptionQuestion(params: unknown) {
+  const { toolCall, options } = optionQuestion.parse(params);
+  if (new Set(options.map(o => o.optionId)).size !== options.length) throw new Error("Ambiguous question");
+  const questions = [{ id:"q1", question:toolCall.title || "Question", multiSelect:false,
+    options: options.map((o, i) => ({ id:"o" + (i + 1), label:o.name })) }];
+  return {
+    body: { kind:"question" as const, questions },
+    reply(response: NativeAnswers | null) {
+      if (!response) return { outcome: { outcome:"cancelled" } };
+      const index = checkedAnswers(questions, response)[0]!.indices[0]!;
+      return { outcome: { outcome:"selected", optionId:options[index]!.optionId } };
+    },
+  };
+}
+
 const toolResponse = z.object({
   answered: z.literal(true), cancelled: z.literal(false),
   responses: z.array(z.object({

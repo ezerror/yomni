@@ -1,5 +1,6 @@
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
+import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { AgentConnection, AgentEvent, ApprovalMode, ModelRequest } from "@yomni/contracts";
@@ -15,7 +16,7 @@ import type { PluginContext } from "@yomni/contracts/plugin";
 let root:string;
 beforeEach(async()=>{
   root=await mkdtemp(join(tmpdir(),"vendor acp "));
-  for (const key of ["COPILOT_HOME","FACTORY_HOME_OVERRIDE","QWEN_HOME"])
+  for (const key of ["COPILOT_HOME","FACTORY_HOME_OVERRIDE","QWEN_HOME","HERMES_HOME","CLINE_DIR"])
     vi.stubEnv(key,join(root,key));
   vi.stubEnv("COPILOT_ALLOW_ALL","true");
 });
@@ -25,27 +26,46 @@ afterEach(async()=>{
 });
 
 const agents = [
+  ["cline","cline",["--acp"]],
+  ["hermes","hermes",["acp"]],
   ["copilot","copilot",["--acp"]],
   ["qwen-code","qwen",["--acp"]],
   ["droid","droid",["exec","--output-format","acp"]],
 ] as const;
 type Vendor = typeof agents[number][0];
 const modes = {
+  cline:[],
+  hermes:["ask","workspace_session","session"],
   "qwen-code":["default","auto","yolo"],
   droid:["normal","auto-medium","auto-high"],
   copilot:[],
 };
 const modeNames = ["ask","smart","full"] as const;
 
-it.each(["droid","copilot"] as const)("uses the original %s home for both history destinations",async agent=>{
+it.each(["droid","copilot","hermes","cline"] as const)("uses the original %s home for both history destinations",async agent=>{
   const droid=agent==="droid";
-  const key=droid?"FACTORY_HOME_OVERRIDE":"COPILOT_HOME";
-  const account=join(root,key);
+  const key={droid:"FACTORY_HOME_OVERRIDE",copilot:"COPILOT_HOME",cline:"CLINE_DIR",hermes:"HERMES_HOME"}[agent];
+  const account=agent==="hermes"?join(root,key,"profiles","work"):join(root,key);
+  if(agent==="hermes") {
+    await mkdir(account,{recursive:true});
+    await writeFile(join(root,key,"active_profile"),"work");
+    const db=new DatabaseSync(join(account,"state.db"));
+    try {
+      db.exec("CREATE TABLE sessions(id TEXT,started_at INT,cwd TEXT); CREATE TABLE messages(id INT,session_id TEXT,role TEXT,content TEXT,timestamp INT);");
+      db.prepare("INSERT INTO sessions VALUES('original',1234567890,?)").run(root);
+      db.exec("INSERT INTO messages VALUES(1,'original','user','first',1)");
+    } finally {db.close();}
+  } else if(agent==="cline") {
+    const dir=join(account,"data","sessions","original");
+    await mkdir(dir,{recursive:true});
+    await writeFile(join(dir,"original.json"),JSON.stringify({session_id:"original",workspace_root:root,prompt:"first"}));
+  } else {
   const dir=droid?join(account,".factory","sessions"):join(account,"session-state");
   await mkdir(dir,{recursive:true});
   const rows=droid?[{type:"session_start",id:"original",cwd:root},{type:"message",role:"user",text:"first"}]:
     [{type:"session.start",data:{sessionId:"original",context:{cwd:root}}},{type:"user.message",data:{content:"first"}}];
   await writeFile(join(dir,"original.jsonl"),rows.map(row=>JSON.stringify(row)).join("\n"));
+  }
   const store=new ConnectionStore(root);
   const profile=await store.save({name:agent,adapterId:agent,executable:agent,authentication:"cli",enabled:true,models:["m"]});
   const signal=new AbortController().signal;
@@ -79,6 +99,7 @@ async function fixture(agent:Vendor, frames:object[]=[], behavior="normal") {
   await writeFile(executable,`
     const log=r=>require("node:fs").appendFileSync(${JSON.stringify(trace)},JSON.stringify(r)+"\\n");
     log({args:process.argv.slice(2),allow:process.env.COPILOT_ALLOW_ALL,
+      cline:process.env.CLINE_DIR,backend:process.env.CLINE_SESSION_BACKEND_MODE,hermes:process.env.HERMES_HOME,
       update:process.env.DROID_DISABLE_AUTO_UPDATE,auto:process.env.FACTORY_DROID_AUTO_UPDATE_ENABLED});
     const send=r=>console.log(JSON.stringify({jsonrpc:"2.0",...r}));
     const frames=${JSON.stringify(frames)};
@@ -90,7 +111,7 @@ async function fixture(agent:Vendor, frames:object[]=[], behavior="normal") {
     let prompt;
     require("node:readline").createInterface({input:process.stdin}).on("line",s=>{
       const row=JSON.parse(s),{id,method,params}=row;log(row);
-      if(method==="initialize") return send({id,result:{protocolVersion:1,agentCapabilities:{loadSession:true}}});
+      if(method==="initialize") return send({id,result:{protocolVersion:1,agentCapabilities:{loadSession:true,promptCapabilities:{image:true}}}});
       if(method==="session/new" || method==="session/load") return send({id,result:{sessionId:"native",configOptions}});
       if(method==="session/set_config_option"){
         if(behavior==="stale") return send({id,result:{}});
@@ -131,10 +152,12 @@ async function fixture(agent:Vendor, frames:object[]=[], behavior="normal") {
   const run=async(mode:ApprovalMode="ask",guard?:"ask"|"allow",ask?:RuntimePorts["ask"],signal=AbortSignal.timeout(5000))=>{
     const runtime=adapter.runtime(connection,{sessionId,projectId:"p",workspacePath:root,content:"new",
       selection:{profileId:"local",reasoningEffort:"none",model:"m"}},
-      {load:async()=>saved.at(-1),save:async(_,b)=>{saved.push(b);},approvalMode:()=>mode,approve,...(ask&&{ask})});
+      {load:async()=>saved.at(-1),save:async(_,b)=>{saved.push(b);},approvalMode:()=>mode,approve,...(ask&&{ask}),
+        image:async()=>({path:join(root,"test.png"),mimeType:"image/png",data:"Zg=="})});
     for await (const event of runtime.run({sessionId,runId:"r" as ModelRequest["runId"],workspacePath:root,tools:[],
       signal,...(guard&&{workspaceGuard:guard}),
-      messages:(saved.length?["one","two"]:["one"]).map(id=>({id,content:id,role:"user",createdAt:""}))}))
+      messages:(saved.length?["one","two"]:["one"]).map(id=>({id,content:id,role:"user",createdAt:"",
+        ...(behavior==="image"&&{attachments:[{id:"image",name:"test.png",mimeType:"image/png",size:1}]})}))}))
       events.push(event);
   };
   return {adapter,connection,run,saved,approve,events,rows:async()=>(await readFile(trace,"utf8")).trim().split("\n").map(r=>JSON.parse(r))};
@@ -229,11 +252,16 @@ it.each(agents)("loads %s after restart and never creates model probe sessions",
   expect(rows.filter(row=>row.method==="session/load").map(row=>row.params.sessionId)).toEqual(["native"]);
   expect(rows.filter(row=>row.method==="session/prompt")).toHaveLength(2);
   if(agent==="copilot") expect(rows[0].allow).toBeUndefined();
+  if(agent==="cline") {
+    expect(rows[0]).toMatchObject({cline:join(root,"CLINE_DIR"),backend:"local"});
+    expect((await f.adapter.inspect(f.connection)).models[0]?.images).toBe(false);
+  }
+  if(agent==="hermes") expect(rows[0].hermes).toBe(join(root,"HERMES_HOME"));
   if(agent==="droid") expect(rows[0]).toMatchObject({update:"true",auto:"false"});
   expect(f.saved.at(-1)?.pending).toBeFalsy();
 });
 
-for (const agent of ["droid","qwen-code"] as const) {
+for (const agent of ["droid","qwen-code","hermes"] as const) {
   it(agent+" checks the workspace override again after reloading",async()=>{
     const f=await fixture(agent);
     await f.run("full","ask");
@@ -258,6 +286,74 @@ for (const agent of ["droid","qwen-code"] as const) {
   });
 }
 
+it.each(["clarify-1","model-confirm-2"])("keeps Hermes %s under human control even with full access",async toolCallId=>{
+  const f=await fixture("hermes",[{id:0,method:"session/request_permission",params:{sessionId:"native",
+    toolCall:{toolCallId,title:"Proceed?"},
+    options:[{kind:"allow_once",name:"Yes",optionId:"yes"},{kind:"reject_once",name:"No",optionId:"no"}]}}]);
+  await f.run("full","allow");
+  await f.run("full","allow",async()=>({kind:"answers",answers:[{questionId:"q1",optionIds:["o2"]}]}));
+  expect((await f.rows()).filter(row=>row.id===0&&row.result).map(row=>row.result.outcome))
+    .toEqual([{outcome:"cancelled"},{outcome:"selected",optionId:"no"}]);
+  expect(f.approve).not.toHaveBeenCalled();
+});
+it("detects a refused Hermes prompt without including the reply in the error",async()=>{
+  const f=await fixture("hermes",[task({sessionUpdate:"agent_message_chunk",
+    content:{type:"text",text:"⚠️ Hermes is not connected to any AI provider yet. private details"}})]);
+  await expect(f.run()).rejects.toThrow("MODEL_CONNECTION_AUTH");
+  expect(JSON.stringify(f.events)).not.toContain("private details");
+});
+it("does not break other CLI connections or history when the Hermes profile cannot be read",async()=>{
+  await mkdir(join(root,"HERMES_HOME","active_profile"),{recursive:true});
+  const f=await fixture("cline");
+  await f.run();
+  const signal=new AbortController().signal;
+  const store=new ConnectionStore(root);
+  for(const agent of ["hermes","cline"])await store.save({name:agent,adapterId:agent,executable:agent,authentication:"cli",enabled:true,models:["m"]});
+  const owner=new ModelCliOwner({storagePath:root,signal,pluginId:"yomni.model-cli",services:{
+    recordsQuery:{call:async()=>[]},recordsWrite:{call:async()=>{}},
+  }} as unknown as PluginContext);
+  const sources=await owner.historyChatSources(signal);
+  expect(sources?.map(s=>s.agent)).toContain("cline");
+  expect(sources?.map(s=>s.agent)).not.toContain("hermes");
+  await expect((await fixture("hermes")).run()).rejects.toThrow(/profile/);
+});
+it("keeps the selected Hermes profile bound and refuses a different active profile on load",async()=>{
+  const home=join(root,"HERMES_HOME");
+  const first=join(home,"profiles","first");
+  await mkdir(first,{recursive:true});
+  await writeFile(join(home,"active_profile"),"\uFEFFfirst\r\n");
+  const f=await fixture("hermes");
+  await f.run();
+  expect(f.saved.at(-1)?.nativeRoot).toBe(first);
+  expect((await f.rows())[0].hermes).toBe(first);
+  await writeFile(join(home,"active_profile"),"default");
+  await expect(f.run()).rejects.toThrow(/configuration/);
+  expect((await f.rows()).some(r=>r.method==="session/load")).toBe(false);
+});
+it("does not silently send only the text of a Cline image prompt",async()=>{
+  const f=await fixture("cline",[],"image");
+  await expect(f.run()).rejects.toThrow(/images/);
+  expect((await f.rows()).filter(row=>row.method).map(row=>row.method)).toEqual(["initialize"]);
+  expect(f.saved).toEqual([]);
+});
+it("exposes Cline batch errors and the first nonzero exit code",async()=>{
+  const f=await fixture("cline",[task({title:"shell: commands",status:"completed",rawInput:{commands:["a","b"]},
+    rawOutput:[{result:"first"},{result:"[Command exited with code -3]\nsecond",success:false}]})]);
+  await f.run();
+  expect(f.events.find(e=>e.type==="external-tool")).toMatchObject({status:"failed",name:"shell",
+    output:"first\nsecond",commandOutcome:{exitCode:-3}});
+});
+it("reads Hermes command previews and terminal result bullets",async()=>{
+  const block=(text:string)=>[{type:"content",content:{type:"text",text}}];
+  const f=await fixture("hermes",[
+    task({title:"terminal: example",kind:"execute",status:"in_progress",content:block("$ echo hello")}),
+    task({title:"terminal: example",status:"completed",content:block("terminal result\n- **output:** hello\n- **exit_code:** 0")}),
+  ]);
+  await f.run();
+  const events=f.events.filter(e=>e.type==="external-tool");
+  expect(events[0]).toMatchObject({name:"terminal",input:{command:"echo hello"}});
+  expect(events[1]).toMatchObject({output:"hello",commandOutcome:{exitCode:0}});
+});
 const qwenQuestion={id:0,method:"session/request_permission",params:{sessionId:"native",
   toolCall:{_meta:{qwenInteractionKind:"user_question",qwenQuestions:[
     {question:"Where?",multiSelect:true,options:[{label:"EU"},{label:"US"}]},

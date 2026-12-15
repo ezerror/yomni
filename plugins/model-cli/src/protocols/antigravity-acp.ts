@@ -1,8 +1,7 @@
-import { z } from "zod";
 import type { AcpDialect } from "./acp-runtime";
 import { acpModels, acpReasoningOptions, currentAcpModel, modelMenu, type AcpSession } from "./acp-session";
 import { commandResult, type AcpToolFormat } from "./acp-tool-format";
-import { acpFormElicitationPresentation, checkedAnswers } from "./native-questions";
+import { acpFormElicitationPresentation, nativeOptionQuestion } from "./native-questions";
 import { antigravityNotice, antigravityRpcFailure } from "./antigravity-notices";
 
 const levels = ["none", "minimal", "low", "medium", "high", "xhigh", "max"];
@@ -51,11 +50,6 @@ function catalog(session: AcpSession) {
   });
 }
 
-const question = z.object({
-  toolCall: z.object({ title: z.string().optional() }),
-  options: z.array(z.object({ optionId:z.string().min(1), name:z.string().trim().min(1) })).min(1).max(16),
-});
-
 export const antigravityExtensions: NonNullable<AcpDialect["extensions"]> = {
   replyNotice: antigravityNotice,
   rpcFailure: antigravityRpcFailure,
@@ -83,18 +77,7 @@ export const antigravityExtensions: NonNullable<AcpDialect["extensions"]> = {
       return acpFormElicitationPresentation({ ...params, message: "" });
     if (method !== "session/request_permission" || typeof params.toolCall?.toolCallId !== "string" ||
         !params.toolCall.toolCallId.startsWith("interaction_")) return;
-    const { toolCall, options } = question.parse(params);
-    if (new Set(options.map(o => o.optionId)).size !== options.length) throw new Error("Ambiguous question");
-    const questions = [{ id:"q1", question:toolCall.title || "Question", multiSelect:false,
-      options: options.map((o, i) => ({ id:"o" + (i + 1), label:o.name })) }];
-    return {
-      body: { kind:"question", questions },
-      reply(response) {
-        if (!response) return { outcome: { outcome:"cancelled" } };
-        const index = checkedAnswers(questions, response)[0]!.indices[0]!;
-        return { outcome: { outcome:"selected", optionId:options[index]!.optionId } };
-      },
-    };
+    return nativeOptionQuestion(params);
   },
 };
 

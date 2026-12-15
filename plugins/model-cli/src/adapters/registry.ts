@@ -9,6 +9,9 @@ import { kiroLaunch } from "./kiro-launch";
 import { inspectOpenCodeModels, openCodeEnv } from "./opencode-launch";
 import { grokExtensions } from "../protocols/grok-acp";
 import { grokActivity } from "../protocols/grok-activity";
+import { clineToolFormat } from "../protocols/cline-acp";
+import { hermesExtensions, hermesToolFormat } from "../protocols/hermes-acp";
+import { clineHome, hermesHome } from "../native-session-home";
 import { antigravityPrompt, grokRules, instructionFile, kiroSteering } from "../protocols/acp-instructions";
 import { copilotHome, copilotToolFormat, droidToolFormat, factoryHome, qwenExtensions, qwenHome, qwenToolFormat } from "../protocols/vendor-acp";
 import { cursorConfigDir, cursorExtensions, cursorToolFormat } from "../protocols/cursor-acp";
@@ -17,6 +20,19 @@ import { kimiToolFormat, kiroToolFormat, openCodeToolFormat } from "../protocols
 
 /** Vendor differences are data; ACP lifecycle and event parsing are shared. */
 const acpDefinitions: readonly AcpDefinition[] = [
+  {
+    id: "cline", name: "Cline", executable: "cline", args: ["--acp"], providerId: "custom",
+    workspaceRule: ".cline/rules/yomni.md",
+    get env() { return { CLINE_DIR: clineHome(), CLINE_SESSION_BACKEND_MODE: "local" }; },
+    manualCatalog: true, toolFormat: clineToolFormat,
+    extensions: { nativeRoot: clineHome, dropsPromptImages: true },
+  },
+  {
+    id: "hermes", name: "Hermes", executable: "hermes", args: ["acp"], providerId: "custom",
+    workspaceRule: ".hermes.md",
+    get env() { return { HERMES_HOME: hermesHome() }; },
+    manualCatalog: true, toolFormat: hermesToolFormat, extensions: hermesExtensions,
+  },
   {
     id: "copilot", name: "GitHub Copilot", executable: "copilot", args: ["--acp"], providerId: "custom",
     instructionLaunch: instructionFile("copilot"),

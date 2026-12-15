@@ -53,5 +53,34 @@ export async function compareVendorAcp(upstream,local) {
       {questionId:"0",optionIds:["o2","o1"]},{questionId:"1",optionIds:[],other:" custom "},
     ]}]) assert.deepEqual(form.reply(response),reference.reply(response));
   }
+  const more = {
+    cline: [
+      {rawInput:{commands:["a","b"]},rawOutput:[{result:"first"},{result:"second",success:false}]},
+      {rawOutput:{result:"",error:"error",success:false}},
+      {rawOutput:[0,-2,3].map(code=>JSON.stringify({result:"[Command exited with code "+code+"]\nstdout"})).join("\n")},
+      {rawOutput:[{result:"valid"},{result:null}]},
+      {rawOutput:"not json"},
+      {rawOutput:[]},
+    ],
+    hermes: [
+      {kind:"execute",content:[text("$ echo hello")]},
+      {kind:"execute",content:[text("$ echo hello")],rawInput:{command:"original"}},
+      {locations:[{path:"/workspace/a"}]},
+      {content:[text("terminal result\n- **exit_code:** 0")]},
+      {content:[text("terminal result\n- **output:** hi\n- **exit_code:** -3\n- **error:** exit"),text("extra")]},
+      {content:[text("terminal result\n- **output:** hi\n- **exit_code:** 0\n- **exit_code:** 1")]},
+      {content:[text("terminal result\n- **exit_code:** 0\n- **saved:** details")]},
+    ],
+  };
+  for(const [name,samples] of Object.entries(more)){
+    const dialect=(await upstream.import(base+name+"-dialect.ts"))[name.toUpperCase()+"_ACP_DIALECT"];
+    const format=(await local.import("/src/protocols/"+name+"-acp.ts"))[name+"ToolFormat"];
+    for(const sample of samples) for(const status of ["in_progress","completed","failed"]) {
+      const frame={status,title:"terminal: sample",...sample};
+      const expected=dialect.normalizeToolUpdate(structuredClone(frame));
+      assert.deepEqual(format.normalize(structuredClone(frame)),{...expected,title:dialect.toolName(expected)});
+      comparisons++;
+    }
+  }
   return {comparisons,questions:2,queue:1};
 }

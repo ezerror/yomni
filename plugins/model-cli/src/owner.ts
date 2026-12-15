@@ -56,7 +56,7 @@ import { withWorkspaceOperation } from "@yomni/plugin-sdk/workspace-services";
 import { ConversationWorkspaceClient } from "@yomni/plugin-sdk/workspace-bindings";
 import { conversationRecordsClient, recordMessages, restoreRecordMessages } from "@yomni/plugin-sdk/conversation-records";
 import { codexAccountHome } from "./adapters/codex-launch-environment";
-import { checkNativeHome, claudeHome, historyNativeHome, matchesNativeHome, systemCodexHome } from "./native-session-home";
+import { checkNativeHome, claudeHome, clineHome, hermesHome, historyNativeHome, matchesNativeHome, systemCodexHome } from "./native-session-home";
 import { piHarnessId } from "./pi/identity";
 import { piStoragePath } from "./pi/storage";
 import { preparePiHistoryAdoption } from "./pi/history-adoption";
@@ -505,9 +505,18 @@ export class ModelCliOwner {
     return connections.flatMap((connection) => {
       if (!includeDisabled && (!connection.enabled || !connection.models.length)) return [];
       const agent = connection.adapterId;
+      if (agent === "hermes") {
+        try {
+          return [{ connection, agent, root: hermesHome() }];
+        } catch {
+          // An unreadable active profile must not hide unrelated histories.
+          return [];
+        }
+      }
       const root = agent === "codex" ?
         codexAccountHome(this.store.root, connection) ?? systemCodexHome() :
         agent === "claude" ? claudeHome() :
+        agent === "cline" ? join(clineHome(), "data", "sessions") :
         agent === "opencode" ? join(home(process.env.XDG_DATA_HOME, ".local/share"), "opencode") :
         agent === "kimi" ? home(process.env.KIMI_CODE_HOME, ".kimi-code") :
         agent === "kiro" ? join(home(process.env.KIRO_HOME, ".kiro"), "sessions", "cli") :

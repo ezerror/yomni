@@ -46,7 +46,7 @@ export interface AcpDefinition extends AcpDialect {
   } | undefined>;
 }
 export class AcpAdapter implements ConnectionAdapter {
-  readonly descriptor: ConnectionAdapterDescriptor;
+  readonly descriptor: ConnectionAdapterDescriptor & Pick<AcpDefinition, "args">;
   constructor(
     private readonly definition: AcpDefinition,
     private readonly root: string,
@@ -57,10 +57,11 @@ export class AcpAdapter implements ConnectionAdapter {
       cwd?: string,
     ): AgentRpc => new AcpStdioRpc(executable, args, cwd, env),
   ) {
-    const { account: _account, toolFormat: _format, activity: _activity, sessionInOtherFolder: _folder, instructionLaunch: _instructions, workspaceRule: _rule,
-      extensions: _extensions, env: _env, resolveLaunch: _resolve, inspectModels: _inspect, manualCatalog, ...descriptor } = definition;
+    // Reading the launch environment can require the active vendor profile.
+    // Keep registration independent of the state of any individual account.
+    const { id, name, executable, args, providerId, manualCatalog } = definition;
     this.descriptor = {
-      ...descriptor,
+      id, name, executable, args, providerId,
       protocol: "acp",
       capabilities: {
         isolatedLogin: false,
@@ -125,7 +126,7 @@ export class AcpAdapter implements ConnectionAdapter {
       const extensions = this.definition.extensions;
       if (extensions?.authenticate) await extensions.authenticate(rpc, handshake);
       if (this.definition.manualCatalog) return { connected: true, account, models: connection.models.map(id => ({
-        id, name: id, reasoningEfforts: [], images: handshake.agentCapabilities?.promptCapabilities?.image === true,
+        id, name: id, reasoningEfforts: [], images: !extensions?.dropsPromptImages && handshake.agentCapabilities?.promptCapabilities?.image === true,
       })) };
       if (extensions?.catalog) return { connected: true, account, models: await extensions.catalog(rpc, handshake) };
       const session = configurations.take(await rpc.request<AcpSession>("session/new", {
@@ -135,7 +136,7 @@ export class AcpAdapter implements ConnectionAdapter {
       const menu = extensions?.sessionModels?.(session);
       const models = (menu ?? acpModels(session)).map((model) => ({
         ...model,
-        images: handshake.agentCapabilities?.promptCapabilities?.image === true,
+        images: !extensions?.dropsPromptImages && handshake.agentCapabilities?.promptCapabilities?.image === true,
       }));
       if (menu) return { connected: true, account, models };
       // Inspect only enabled models when the CLI exposes a large model catalog.

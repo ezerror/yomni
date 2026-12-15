@@ -1,5 +1,6 @@
 import { homedir } from "node:os";
-import { dirname, isAbsolute, join, relative } from "node:path";
+import { readFileSync, statSync } from "node:fs";
+import { basename, dirname, isAbsolute, join, relative } from "node:path";
 import type { HistoryRecord } from "./session-history";
 
 export function systemCodexHome(env: NodeJS.ProcessEnv = process.env) {
@@ -22,6 +23,11 @@ export function historyNativeHome(record: HistoryRecord) {
       return record.root;
     case "droid":
       return dirname(record.root);
+    case "hermes":
+      return dirname(record.path);
+    case "cline":
+      return basename(record.root) === "sessions" && basename(dirname(record.root)) === "data"
+        ? dirname(dirname(record.root)) : undefined;
   }
 }
 
@@ -33,4 +39,41 @@ export function matchesNativeHome(saved: string | undefined, current: string | u
 export function checkNativeHome(saved: string | undefined, current: string | undefined) {
   if (!matchesNativeHome(saved, current))
     throw new Error("Reconnect the original CLI configuration before continuing this chat.");
+}
+
+export function clineHome(env = process.env, home = homedir()) {
+  const path = env.CLINE_DIR?.trim();
+  return path && isAbsolute(path) ? path : join(home, ".cline");
+}
+
+function directory(path: string) {
+  return statSync(path, { throwIfNoEntry: false })?.isDirectory() === true;
+}
+
+export function hermesHome(env = process.env, home = homedir()) {
+  const configured = env.HERMES_HOME?.trim();
+  const local = env.LOCALAPPDATA?.trim();
+  let root = join(home, ".hermes");
+  if (configured && isAbsolute(configured)) root = configured;
+  else if (
+    process.platform === "win32" &&
+    local &&
+    isAbsolute(local) &&
+    local.length <= 32768
+  ) {
+    const modern = join(local, "hermes");
+    if (directory(modern) || !directory(root)) root = modern;
+  }
+  if (basename(dirname(root)) === "profiles") return root;
+  let name;
+  try {
+    name = readFileSync(join(root, "active_profile"), "utf8").trim();
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return root;
+    throw new Error("Check the active CLI profile before continuing.");
+  }
+  if (!/^[\w.-]+$/.test(name) || ["default", ".", ".."].includes(name))
+    return root;
+  const path = join(root, "profiles", name);
+  return directory(path) ? path : root;
 }

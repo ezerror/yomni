@@ -1,5 +1,6 @@
 import { dirname, isAbsolute } from "node:path";
 import type { HistoryRecord } from "./session-history";
+import { historyNativeHome } from "./native-session-home";
 
 export interface HistoryResume {
   agentId: string;
@@ -39,7 +40,10 @@ export function sessionResume(record: HistoryRecord): HistoryResume | undefined 
     case "droid": return { ...base, args: ["--resume", id], env: { FACTORY_HOME_OVERRIDE: dirname(root) } };
     case "devin":
     case "openclaw": return { ...base, args: ["--resume", id] };
-    case "cline": return { ...base, args: ["--id", id] };
+    case "cline": {
+      const home = historyNativeHome(record);
+      return { ...base, args: ["--id", id], env: home ? { CLINE_DIR: home } : { CLINE_SESSION_DATA_DIR: root } };
+    }
     case "antigravity": return { ...base, executable: "agy", args: ["--conversation", id] };
     case "opencode": return { ...base, args: ["--session", id], env: { XDG_DATA_HOME: dirname(dirname(path)) } };
     case "qoder": return { ...base, executable: "qodercli", args: ["--resume", id] };
