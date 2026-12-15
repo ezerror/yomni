@@ -296,13 +296,27 @@ try {
     await expect(finish).toBeVisible();
     await expect(handoff.locator("input,textarea")).toHaveCount(0);
     await expect(handoff).toContainText("127.0.0.1");
+    const target = base + "/" + engine;
+    const fieldVisible = await app.evaluate(async ({ webContents }, target) => {
+      const tab = webContents
+        .getAllWebContents()
+        .find((t) => t.getURL() === target);
+      if (!tab) throw Error("Original tab missing");
+      return tab.executeJavaScript(`(() => {
+        const rect = document.querySelector("input").getBoundingClientRect();
+        return rect.width > 0 && rect.left >= 0 && rect.right <= document.documentElement.clientWidth;
+      })()`);
+    }, target);
+    assert.ok(
+      fieldVisible,
+      "The takeover field must fit inside the browser panel",
+    );
     await capture(engine + "-takeover.png");
     await expect(
       pane.getByText("Resumed in the same tab.", { exact: true }),
     ).toHaveCount(0);
     await finish.press("Enter");
     await expect(handoff).toContainText("仍需要你操作");
-    const target = base + "/" + engine;
     await app.evaluate(async ({ webContents }, target) => {
       const tab = webContents
         .getAllWebContents()
@@ -361,7 +375,7 @@ async function respond(request, response) {
           : '<h1>Verify you are human</h1><input name="captcha">';
     response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
     response.end(
-      "<title>Local workspace</title><style>:root{color-scheme:light dark}body{font:14px system-ui;margin:26px;color:CanvasText;background:Canvas;max-width:210px}h1{font-size:20px}button,input{max-width:100%;box-sizing:border-box;padding:8px;border-radius:10px;border:1px solid #aaa;display:block;margin:16px 0}</style>" +
+      "<title>Local workspace</title><style>:root{color-scheme:light dark}body{font:14px system-ui;margin:26px 26px 26px 850px;width:210px;color:CanvasText;background:Canvas;max-width:210px}h1{font-size:20px}button,input{max-width:100%;box-sizing:border-box;padding:8px;border-radius:10px;border:1px solid #aaa;display:block;margin:16px 0}</style>" +
         gate +
         "<button onclick=\"document.body.innerHTML='Fixture workspace ready <a href=#>Sign in</a>'\">Finish local step</button>",
     );

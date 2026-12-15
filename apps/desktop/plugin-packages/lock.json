@@ -203,17 +203,17 @@
       "id": "yomni.browser",
       "version": "0.1.2",
       "directory": "browser",
-      "package": "yomni.browser-0.1.2-win32-x64-149-5659995218df.yomni.tgz",
+      "package": "yomni.browser-0.1.2-win32-x64-149-99dcc4abfad6.yomni.tgz",
       "packageName": "@yomni/plugin-browser",
-      "sha256": "08c5b151b65b9321e665076726f9021e5fc5f2f5fa834b99791473fb88292ff6",
-      "generation": "5659995218dfa1a0f1ce0054b1d7cfcadf56f07b8a078c4d06480f157e0ffcb1",
+      "sha256": "d1d98b7d8840f486417398124f6f50469d325acb218c030c74065985480a29e1",
+      "generation": "99dcc4abfad685bea2bdfae1ee0126b0441221d68d7e8c72bdf0384b21c5a730",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/browser",
-        "commit": "6a40b40e721a3c0e3d98e22480096f1703c52363",
+        "commit": "d895e815cfef5221745098c04270eaeb534081fd",
         "dirty": true
       }
     },

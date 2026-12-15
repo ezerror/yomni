@@ -37,8 +37,25 @@ export function visibleGate(): Reason | null {
       !node.closest('[hidden],[inert],[aria-hidden="true"]')
     );
   };
-  const any = (selector: string) =>
-    Array.from(document.querySelectorAll(selector)).some(visible);
+  const first = (selector: string) =>
+    Array.from(document.querySelectorAll(selector)).find(visible);
+  const any = (selector: string) => !!first(selector);
+  // Fixed-width sign-in pages can put their form beyond the side panel.
+  // Reveal only a confirmed gate, without focusing or editing a control.
+  const reveal = (reason: Reason, field?: Element) => {
+    const rect = field?.getBoundingClientRect();
+    if (
+      field &&
+      rect &&
+      (rect.left < 0 || rect.right > document.documentElement.clientWidth)
+    )
+      field.scrollIntoView({
+        inline: "center",
+        block: "nearest",
+        behavior: "instant",
+      });
+    return reason;
+  };
   const headings = Array.from(
     document.querySelectorAll("h1,h2,[role=heading],legend"),
   )
@@ -50,24 +67,25 @@ export function visibleGate(): Reason | null {
   const login = /sign[ -]?in|log[ -]?in|登录|登入|登陆|登录后继续|身份验证/i;
   const text = document.body?.innerText ?? "";
   const short = text.length < 1600;
-  if (
-    any(
-      'input[name="otp" i],input[placeholder*="验证码"],input[autocomplete="one-time-code" i]',
+  const code = first(
+    'input[name="otp" i],input[placeholder*="验证码"],input[autocomplete="one-time-code" i]',
+  );
+  if (code) return reveal("verification", code);
+  const challenge = first('input[name*="captcha" i],input[id*="captcha" i]');
+  if (challenge) return reveal("captcha", challenge);
+  if (short || modal) {
+    const frame = first(
+      'iframe[src*="recaptcha/api2/anchor"],iframe[src*="hcaptcha.com"],iframe[src*="challenges.cloudflare.com"]',
+    );
+    if (
+      frame ||
+      /verify (that )?you('re| are) (a )?human|security check|人机验证|请完成安全验证|滑动验证/i.test(
+        title,
+      )
     )
-  )
-    return "verification";
-  if (
-    any('input[name*="captcha" i],input[id*="captcha" i]') ||
-    ((short || modal) &&
-      (any(
-        'iframe[src*="recaptcha/api2/anchor"],iframe[src*="hcaptcha.com"],iframe[src*="challenges.cloudflare.com"]',
-      ) ||
-        /verify (that )?you('re| are) (a )?human|security check|人机验证|请完成安全验证|滑动验证/i.test(
-          title,
-        )))
-  )
-    return "captcha";
-  const password = any(
+      return reveal("captcha", frame);
+  }
+  const password = first(
     'input[type="password"]:not([autocomplete="new-password"])',
   );
   const signInPage =
@@ -79,20 +97,22 @@ export function visibleGate(): Reason | null {
       modal ||
       (short && !any('input[autocomplete="new-password"]')))
   )
-    return "authentication";
+    return reveal("authentication", password);
+  if (!modal && !short) return null;
+  if (signInPage) {
+    const account = first(
+      'input[autocomplete="username"],input[type="email"],input[type="tel"]',
+    );
+    if (account) return reveal("authentication", account);
+  }
   if (
-    (modal || short) &&
-    ((signInPage &&
-      any(
-        'input[autocomplete="username"],input[type="email"],input[type="tel"]',
-      )) ||
-      /扫码登录|扫描二维码登录|scan (the )?qr code to sign in|sign in to continue|请先登录|登录后继续/i.test(
-        headings,
-      ) ||
-      (signInPage &&
-        /扫码登录|扫描二维码登录|scan (the )?qr code|sign in to continue|请先登录|登录后继续/i.test(
-          text,
-        )))
+    /扫码登录|扫描二维码登录|scan (the )?qr code to sign in|sign in to continue|请先登录|登录后继续/i.test(
+      headings,
+    ) ||
+    (signInPage &&
+      /扫码登录|扫描二维码登录|scan (the )?qr code|sign in to continue|请先登录|登录后继续/i.test(
+        text,
+      ))
   )
     return "authentication";
   return null;
