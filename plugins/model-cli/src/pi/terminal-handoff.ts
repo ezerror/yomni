@@ -56,7 +56,7 @@ export async function preparePiHandoff(
       if (!path || isRemotePath(path)) throw terminalHandoffError("TERMINAL_WORKSPACE", "Choose a local workspace for Pi Terminal.");
       await mkdir(directory, { recursive: true, mode: 0o700 });
       const native = PiSessionFile.create(path, directory);
-      binding = { file: native.file, cwd: native.cwd, history, leaf: native.leaf, count: 0 };
+      binding = { file: native.file, cwd: native.cwd, history, leaf: native.leaf, branchHash: native.branchHash(), count: 0 };
       await savePiChatBinding(directory, binding);
     }
     if (!binding || history !== binding.history)
@@ -69,7 +69,9 @@ export async function preparePiHandoff(
     if (!binding.adopted && dirname(file) !== root)
       throw terminalHandoffError("TERMINAL_HISTORY", "Pi conversation session has moved. Reopen it in Chat and retry.");
     const native = PiSessionFile.open(file);
-    if (native.cwd !== binding.cwd || (binding.leaf !== undefined && native.leaf !== binding.leaf))
+    let branchHash = native.branchHash();
+    if (native.cwd !== binding.cwd || (binding.leaf !== undefined && native.leaf !== binding.leaf) ||
+        (binding.branchHash && branchHash !== binding.branchHash))
       throw terminalHandoffError("TERMINAL_HISTORY", "Pi conversation history changed. Reopen it in Chat and retry.");
     let leaf = native.leaf;
     let base = await recordHistoryBase(record.messages);
@@ -77,7 +79,10 @@ export async function preparePiHandoff(
     const sync = () => {
       const task = work.then(async () => {
         const updated = PiSessionFile.open(file);
+        if (updated.branchHash(leaf) !== branchHash)
+          throw terminalHandoffError("TERMINAL_HISTORY", "Pi conversation history changed. Reopen it in Chat and retry.");
         if (updated.leaf === leaf) return;
+        const nextHash = updated.branchHash();
         const imported = recordMessages(updated.entriesAfter(leaf).flatMap((entry) => {
           const message = entry.message;
           if (entry.type !== "message" || !["user", "assistant", "toolResult"].includes(message?.role))
@@ -110,11 +115,13 @@ export async function preparePiHandoff(
             ...initialBinding,
             file,
             leaf: updated.leaf,
+            branchHash: nextHash,
             history: historyKey(messages),
             count: messages.length,
           });
           base = await recordHistoryBase(saved.messages);
           leaf = updated.leaf;
+          branchHash = nextHash;
           return;
         }
         throw new Error("Pi history is busy. Close Terminal and reopen the conversation.");

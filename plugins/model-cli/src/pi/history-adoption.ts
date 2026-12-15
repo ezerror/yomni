@@ -20,7 +20,8 @@ export async function preparePiHistoryAdoption(storage: string, sessionId: strin
   const binding = await readPiChatBinding(directory);
   if (binding && binding.file !== path) throw new Error("The Pi conversation is bound to a different session.");
   await savePiChatBinding(directory, {
-    file: path, cwd, history: historyKey(messages), count: messages.length, leaf: native.leaf, adopted: true,
+    file: path, cwd, history: historyKey(messages), count: messages.length, leaf: native.leaf,
+    branchHash: native.branchHash(), adopted: true,
   });
   return recordMessages(messages);
 }

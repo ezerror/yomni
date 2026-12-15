@@ -450,12 +450,11 @@ export class NativePiRuntime implements AgentRuntime {
         previous.cwd === cwd
       ) {
         try {
-          await readFile(previous.file);
           const manager = PiSessionFile.open(previous.file);
           // An interrupted native turn may have advanced the file past Yomni's confirmed leaf.
           if (
-            previous.leaf === undefined ||
-            manager.leaf === previous.leaf
+            (previous.leaf === undefined || manager.leaf === previous.leaf) &&
+            (!previous.branchHash || manager.branchHash() === previous.branchHash)
           ) {
             for (const message of prior.slice(priorCount))
               manager.append("message", { message: asNative(message) });
@@ -786,6 +785,7 @@ export class NativePiRuntime implements AgentRuntime {
           ...(previous?.adopted ? { adopted: true as const } : {}),
           count: savedHistory.length,
           leaf: savedFile.leaf,
+          branchHash: savedFile.branchHash(),
           inputKey,
           cwd,
         };

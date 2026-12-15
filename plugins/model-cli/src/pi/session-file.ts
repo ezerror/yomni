@@ -9,6 +9,8 @@ export interface PiChatBinding {
   cwd: string;
   count?: number;
   leaf?: string | null;
+  /** Content identity of the confirmed native branch, independent of its file path. */
+  branchHash?: string;
   inputKey?: string;
   adopted?: true;
 }
@@ -42,11 +44,21 @@ interface PiEntry {
 
 /** Pi's documented version 3 session format, used while the CLI is stopped. */
 export class PiSessionFile {
+  private readonly byId = new Map<string, PiEntry>();
+
   private constructor(
     readonly file: string,
     readonly cwd: string,
     private readonly entries: PiEntry[],
-  ) {}
+    private readonly sessionId: string | undefined,
+  ) {
+    for (const entry of entries) {
+      if (typeof entry?.id !== "string" || !entry.id || this.byId.has(entry.id) ||
+          (entry.parentId !== null && (typeof entry.parentId !== "string" || !entry.parentId)))
+        throw new Error("Pi session history has invalid branch entries.");
+      this.byId.set(entry.id, entry);
+    }
+  }
 
   static open(file: string) {
     const [header, ...entries] = readFileSync(file, "utf8")
@@ -55,7 +67,7 @@ export class PiSessionFile {
       .map((line) => JSON.parse(line));
     if (header?.type !== "session" || header.version !== 3 || typeof header.cwd !== "string")
       throw new Error("This Pi session format cannot be resumed by Yomni.");
-    return new PiSessionFile(file, header.cwd, entries);
+    return new PiSessionFile(file, header.cwd, entries, header.id);
   }
 
   static existing(file: string) {
@@ -71,7 +83,7 @@ export class PiSessionFile {
     const id = randomUUID();
     const file = join(directory, `${timestamp.replace(/[:.]/g, "-")}_${id}.jsonl`);
     writeFileSync(file, JSON.stringify({ type: "session", version: 3, id, timestamp, cwd }) + "\n", { flag: "wx", mode: 0o600 });
-    return new PiSessionFile(file, cwd, []);
+    return new PiSessionFile(file, cwd, [], id);
   }
 
   get leaf() {
@@ -79,18 +91,23 @@ export class PiSessionFile {
   }
 
   entriesAfter(id: string | null) {
-    const index = id === null ? -1 : this.entries.findIndex((entry) => entry.id === id);
-    if (id !== null && index === -1) throw new Error("Pi session history is incomplete.");
-    return this.entries.slice(index + 1);
+    // A terminal can select an older fork, then append there. File order
+    // includes abandoned paths and can omit earlier entries on the new path.
+    const confirmed = new Set(this.branch(id).map(entry => entry.id));
+    return this.branch().filter(entry => !confirmed.has(entry.id));
+  }
+
+  branchHash(leaf = this.leaf) {
+    const hash = createHash("sha256").update(JSON.stringify([this.sessionId, this.cwd]));
+    for (const entry of this.branch(leaf)) hash.update("\n").update(JSON.stringify(entry));
+    return hash.digest("hex");
   }
 
   branch(leaf = this.leaf) {
-    const byId = new Map(this.entries.map((entry) => [entry.id, entry]));
     const result: PiEntry[] = [];
     for (let id = leaf; id;) {
-      const entry = byId.get(id);
-      if (!entry) throw new Error("Pi session history is incomplete.");
-      byId.delete(id);
+      const entry = this.byId.get(id);
+      if (!entry || result.length >= this.byId.size) throw new Error("Pi session history is incomplete.");
       result.push(entry);
       id = entry.parentId;
     }
@@ -107,6 +124,7 @@ export class PiSessionFile {
     };
     appendFileSync(this.file, JSON.stringify(entry) + "\n");
     this.entries.push(entry);
+    this.byId.set(entry.id, entry);
     return entry.id;
   }
 }

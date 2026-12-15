@@ -1,4 +1,4 @@
-import { mkdtemp, mkdir, realpath, rm, writeFile } from "node:fs/promises";
+import { appendFile, mkdtemp, mkdir, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { AgentEvent, ChatMessage, ModelRequest, PluginContext, ServiceCallContext } from "@yomni/contracts";
@@ -108,6 +108,10 @@ it("adopts previous Pi data and resumes its original session across Terminal and
       expect(terminal.file).toBe(await realpath(file.file));
       await expect(packages.acquire(sessionId)).rejects.toThrow(/finish/);
       file.append("message", { message: toNative(messages("tui-user", "user", "terminal question")) });
+      await appendFile(file.file, JSON.stringify({
+        type: "message", id: "abandoned", parentId: file.leaf, timestamp: new Date().toISOString(),
+        message: toNative(messages("old", "assistant", "discarded reply")),
+      }) + "\n");
       file.append("message", { message: toNative(messages("tui-assistant", "assistant", "terminal answer")) });
       await Promise.all([terminal.sync(), terminal.sync()]);
       expect(transcript.map(({ content }) => content)).toEqual([
@@ -144,6 +148,7 @@ it("adopts previous Pi data and resumes its original session across Terminal and
       tools: [],
     })) events.push(event);
     expect(events.some(({ type }) => type === "completed")).toBe(true);
+    expect(inferenceHistory).not.toContain("discarded reply");
     expect(inferenceHistory).toEqual(expect.arrayContaining([
       "first question from Chat", "terminal question", "terminal answer", "back in Chat",
     ]));
