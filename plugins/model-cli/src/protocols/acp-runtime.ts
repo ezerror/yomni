@@ -26,11 +26,35 @@ import type { AcpToolFormat } from "./acp-tool-format";
 import { imageInput } from "./image-input";
 import { fileInput } from "./file-input";
 import { pathToFileURL } from "@yomni/plugin-sdk/workspace-path";
-import { cancelUnsent, harnessTurnInput, replacesLastInput, sessionInput } from "./session-input";
+import { cancelUnsent, harnessTurnInput, replacesLastInput } from "./session-input";
 import { acpMcpServers } from "./acp-mcp";
 import { AcpClient } from "./acp-client";
 
 type Tool = Extract<AgentEvent, { type: "external-tool" }>;
+
+function acpTurnInput(request: ModelRequest, stored: ThreadBinding | undefined, resumable: boolean, budget?: number) {
+  // Validate the last delivery even if this worker cannot resume. Starting a
+  // fresh session must not resubmit an already delivered or uncertain input.
+  const checked = harnessTurnInput(request, stored, budget);
+  const latest = request.messages.at(-1)!;
+  if (stored && !checked.binding && latest.contextMode !== "compiled" && !replacesLastInput(request, stored))
+    throw new Error("CLI conversation diverged; start a new conversation");
+  if (stored?.requireSameThread && !resumable)
+    throw new Error("This agent version cannot resume the selected session in chat.");
+  const prior = checked.binding;
+  if (prior) {
+    // The native session owns its own replies and tool results.
+    const start = request.messages.findIndex(message => message.id === prior.lastMessageId);
+    const users = request.messages.slice(start + 1).filter(message => message.role === "user");
+    if (!users.length) throw new Error("This input has already been delivered to the CLI session.");
+    if (!resumable) return harnessTurnInput(request, undefined, budget);
+    return { ...checked, text: users.map(message => message.content).join("\n\n") };
+  }
+  if (!stored && request.messages.length === 1 && latest.role === "user")
+    return { ...checked, text: "user: " + latest.content };
+  return checked;
+}
+
 export interface AcpActivityProvider {
   readonly clientMeta?: Record<string, boolean>;
   open(sessionId: string): {
@@ -86,21 +110,11 @@ export class AcpRuntime implements AgentRuntime {
     try {
       const handshake = await initializeAcp(rpc, true, this.activity?.clientMeta);
       const stored = await this.ports.load(request.sessionId);
-      // Never replay a turn whose result may already have produced side effects.
-      if (stored?.pending) sessionInput(request, stored);
-      const edited = stored && !stored.requireSameThread && replacesLastInput(request, stored);
       const resumable = handshake.agentCapabilities?.loadSession ||
         handshake.agentCapabilities?.sessionCapabilities?.resume;
-      const binding = !edited && resumable ? stored : undefined;
-      if (stored?.requireSameThread && !binding)
-        throw new Error("This agent version cannot resume the selected session in chat.");
-      const replacement = edited
-        ? harnessTurnInput(request, undefined, this.ports.historyInputBudget)
-        : undefined;
-      const input = replacement
-        ? { text: replacement.text, lastMessageId: replacement.checkpoint.lastMessageId }
-        : sessionInput(request, binding);
-      const projected = replacement ? { ...request, messages: replacement.messages } : request;
+      const input = acpTurnInput(request, stored, !!resumable, this.ports.historyInputBudget);
+      const { binding } = input;
+      const projected = binding ? request : { ...request, messages: input.messages };
       const images = await imageInput(projected, this.ports, binding);
       const files = await fileInput(projected, this.ports, binding, request);
       if (
@@ -145,10 +159,10 @@ export class AcpRuntime implements AgentRuntime {
       checkpoint = {
         adapterState: { configOptions: session.configOptions },
         threadId: sessionId,
-        lastMessageId: input.lastMessageId,
+        ...input.checkpoint,
         ...(binding?.requireSameThread ? { requireSameThread: true } : {}),
       };
-      const pending = { ...checkpoint, pending: true, runId: request.runId };
+      const pending = { ...checkpoint, pending: true };
       await this.ports.save(request.sessionId, pending);
       if (request.signal.aborted)
         await cancelUnsent(this.ports, request, pending, stored);

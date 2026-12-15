@@ -113,6 +113,82 @@ async function collect(runtime: AcpRuntime, input = request()) {
   return events;
 }
 describe("ACP adapter lifecycle", () => {
+  it.each([true, false])("blocks duplicate submission after reopening (load supported %s)", async enabled => {
+    const initial = setup(new AcpFixture());
+    await collect(initial.runtime);
+    const rpc = new AcpFixture();
+    rpc.resume = enabled;
+    const next = setup(rpc, initial.saved.at(-1));
+    await expect(collect(next.runtime)).rejects.toThrow(/already been delivered/);
+    expect(rpc.calls.map(call => call.method)).toEqual(["initialize"]);
+    expect(next.saved).toEqual([]);
+  });
+  it.each([true, false])("never sends a lone replayed assistant response (load supported %s)", async enabled => {
+    const rpc = new AcpFixture();
+    rpc.resume = enabled;
+    const { runtime } = setup(rpc, { threadId: "old-thread", lastMessageId: "old" });
+    const value = request();
+    await expect(collect(runtime, { ...value, messages: [
+      value.messages[0]!, { ...value.messages[1]!, role: "assistant", content: "answer" },
+    ] })).rejects.toThrow(/already been delivered/);
+    expect(rpc.calls.map(call => call.method)).toEqual(["initialize"]);
+  });
+  it.each(["content", "attachment", "tool result"])("rejects a changed %s under the same ACP message id", async field => {
+    const initial = setup(new AcpFixture());
+    const value = request();
+    const record = {
+      ...value.messages[0]!, role: "tool" as const, toolCallId: "call", content: "recorded result",
+    };
+    const input = { ...value, messages: [record, value.messages[1]!] };
+    await collect(initial.runtime, input);
+    const rpc = new AcpFixture();
+    const next = setup(rpc, initial.saved.at(-1));
+    const latest = input.messages[1]!;
+    const changed = {
+      ...value, messages: [
+        field === "tool result" ? { ...record, content: "different result" } : record,
+        field === "attachment" ? { ...latest, attachments: [
+          { id: "other", name: "notes.txt", mimeType: "text/plain", size: 123 },
+        ] } : field === "content" ? { ...latest, content: "different" } : latest,
+        { ...latest, id: "third", content: "follow up" },
+      ],
+    };
+    await expect(collect(next.runtime, changed)).rejects.toThrow(/diverged/);
+    expect(rpc.calls.map(call => call.method)).toEqual(["initialize"]);
+    expect(next.saved).toEqual([]);
+  });
+  it("persists one history checkpoint on submission and completion, then sends only the new input", async () => {
+    const initial = setup(new AcpFixture());
+    await collect(initial.runtime);
+    expect(initial.saved[0]?.historyHash).toMatch(/^[a-f0-9]{64}$/);
+    expect(initial.saved[1]?.historyHash).toBe(initial.saved[0]?.historyHash);
+    const rpc = new AcpFixture();
+    const value = request();
+    await collect(setup(rpc, initial.saved.at(-1)).runtime, {
+      ...value, messages: [...value.messages,
+        { ...value.messages[1]!, id: "answer", role: "assistant", content: "previous answer" },
+        { ...value.messages[1]!, id: "third", content: "follow up" }],
+    });
+    expect(rpc.calls.map(call => call.method)).toEqual(["initialize", "session/load", "session/prompt"]);
+    expect(rpc.calls.at(-1)?.params.prompt).toEqual([{ type: "text", text: "follow up" }]);
+  });
+  it.each([true, false])("respects a compiled ACP boundary (pinned %s)", async pinned => {
+    const rpc = new AcpFixture();
+    const { runtime } = setup(rpc, {
+      threadId: "old", lastMessageId: "old", ...(pinned ? { requireSameThread: true as const } : {}),
+    });
+    const value = request();
+    const result = collect(runtime, {
+      ...value, messages: [value.messages[0]!, { ...value.messages[1]!, contextMode: "compiled" }],
+    });
+    if (pinned) {
+      await expect(result).rejects.toThrow(/original CLI session/);
+      expect(rpc.calls.map(call => call.method)).toEqual(["initialize"]);
+    } else {
+      await result;
+      expect(rpc.calls.map(call => call.method)).toEqual(["initialize", "session/new", "session/prompt"]);
+    }
+  });
   it.each(["new", "load", "resume"])("sends without an unadvertised model setter on %s", async (kind) => {
     const rpc = new AcpFixture();
     const original = rpc.request.bind(rpc);
@@ -321,6 +397,9 @@ describe("ACP adapter lifecycle", () => {
       rpc.calls.find((c) => c.method === "session/prompt")?.params.prompt[0]
         .text,
     ).toContain("old question");
+    const text = rpc.calls.at(-1)?.params.prompt[0].text;
+    expect(text).toContain("Read-only conversation history");
+    expect(text).toMatch(/Current user input:\s+new question$/);
   });
   it.each([true, false])(
     "returns only the user's one-time permission decision (%s)",
