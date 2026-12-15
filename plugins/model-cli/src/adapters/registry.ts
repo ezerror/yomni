@@ -6,12 +6,12 @@ import { openCodeActivity } from "../protocols/opencode-activity";
 import { droidActivity } from "../protocols/droid-activity";
 import { openCodeFolderRefusal } from "../protocols/acp-reopen";
 import { kiroLaunch } from "./kiro-launch";
-import { inspectOpenCodeModels, openCodeEnv } from "./opencode-launch";
+import { inspectKiloModels, inspectOpenCodeModels, kiloEnv, openCodeEnv } from "./opencode-launch";
 import { grokExtensions } from "../protocols/grok-acp";
 import { grokActivity } from "../protocols/grok-activity";
 import { clineToolFormat } from "../protocols/cline-acp";
 import { hermesExtensions, hermesToolFormat } from "../protocols/hermes-acp";
-import { clineHome, hermesHome } from "../native-session-home";
+import { clineHome, grokHome, hermesHome, kimiHome, kiroHome, xdgDataHome } from "../native-session-home";
 import { antigravityPrompt, grokRules, instructionFile, kiroSteering } from "../protocols/acp-instructions";
 import { copilotHome, copilotToolFormat, droidToolFormat, factoryHome, qwenExtensions, qwenHome, qwenToolFormat } from "../protocols/vendor-acp";
 import { cursorConfigDir, cursorExtensions, cursorToolFormat } from "../protocols/cursor-acp";
@@ -87,12 +87,13 @@ const acpDefinitions: readonly AcpDefinition[] = [
     name: "Grok",
     executable: "grok",
     args: ["agent", "stdio"],
-    extensions: { ...grokExtensions, instructionMeta: grokRules },
+    extensions: { ...grokExtensions, instructionMeta: grokRules, nativeRoot: grokHome },
     activity: grokActivity,
     providerId: "custom",
   },
   {
     id: "opencode",
+    extensions: { nativeRoot: xdgDataHome },
     env: openCodeEnv,
     inspectModels: inspectOpenCodeModels,
     activity: openCodeActivity,
@@ -119,6 +120,7 @@ const acpDefinitions: readonly AcpDefinition[] = [
   },
   {
     id: "kimi",
+    extensions: { nativeRoot: kimiHome },
     workspaceRule: ".kimi-code/AGENTS.md",
     env: { KIMI_CODE_NO_AUTO_UPDATE: "1" },
     toolFormat: kimiToolFormat,
@@ -129,7 +131,7 @@ const acpDefinitions: readonly AcpDefinition[] = [
   },
   {
     id: "kiro",
-    extensions: {instructionMeta: kiroSteering},
+    extensions: {instructionMeta: kiroSteering, nativeRoot: kiroHome},
     resolveLaunch: kiroLaunch,
     toolFormat: kiroToolFormat,
     name: "Kiro CLI",
@@ -139,8 +141,10 @@ const acpDefinitions: readonly AcpDefinition[] = [
   },
   {
     id: "kilo",
+    extensions: { nativeRoot: xdgDataHome },
     instructionLaunch: instructionFile("kilo"),
-    env: { KILO_ENABLE_QUESTION_TOOL: "false" },
+    env: kiloEnv,
+    inspectModels: inspectKiloModels,
     toolFormat: openCodeToolFormat,
     name: "Kilo Code",
     executable: "kilo",

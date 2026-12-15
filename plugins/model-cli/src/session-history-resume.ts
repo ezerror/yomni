@@ -30,7 +30,7 @@ export function sessionResume(record: HistoryRecord): HistoryResume | undefined 
     case "prime-agent": return { ...base, args: ["--resume", path] };
     case "cursor": return { ...base, executable: "cursor-agent", args: ["--resume", id] };
     case "rovo": return { ...base, executable: "acli", args: ["rovodev", "run", "--restore", id] };
-    case "kimi": return { ...base, args: ["--session", id] };
+    case "kimi": return { ...base, args: ["--session", id], env: { KIMI_CODE_HOME: root } };
     case "muse": return { ...base, args: ["resume", id] };
     case "kiro": return { ...base, executable: "kiro-cli", args: ["chat", "--resume-id", id],
       env: { KIRO_HOME: dirname(dirname(root)) } };

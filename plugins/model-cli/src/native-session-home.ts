@@ -13,14 +13,29 @@ export function claudeHome() {
   return value && isAbsolute(value) ? value : join(homedir(), ".claude");
 }
 
+function accountDirectory(key: string, fallback: string) {
+  const path = process.env[key];
+  return path && isAbsolute(path) ? path : join(homedir(), fallback);
+}
+export const kimiHome = () => accountDirectory("KIMI_CODE_HOME", ".kimi-code");
+export const kiroHome = () => accountDirectory("KIRO_HOME", ".kiro");
+export const grokHome = () => accountDirectory("GROK_HOME", ".grok");
+export const xdgDataHome = () => accountDirectory("XDG_DATA_HOME", ".local/share");
+
 /** Only adapters that bind their native configuration on the next run.
  * Droid's history root is the .factory directory inside its launch home. */
 export function historyNativeHome(record: HistoryRecord) {
   switch (record.entry.agent) {
     case "codex":
     case "claude":
+    case "kimi":
     case "copilot":
       return record.root;
+    case "kiro":
+      return dirname(dirname(record.root));
+    case "opencode":
+      return dirname(dirname(record.path));
+    case "grok":
     case "droid":
       return dirname(record.root);
     case "hermes":

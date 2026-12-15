@@ -147,7 +147,15 @@ export class AcpRuntime implements AgentRuntime {
   ) {}
   async *run(request: ModelRequest): AsyncIterable<AgentEvent> {
     request.signal.throwIfAborted();
-    const nativeRoot = this.dialect.extensions?.nativeRoot?.();
+    const resolveRoot = isRemotePath(request.workspacePath) ? undefined : this.dialect.extensions?.nativeRoot;
+    const nativeRoot = resolveRoot?.();
+    // A launcher can authenticate on startup, even before session/load.
+    // Reject a moved account before starting a process, then check again
+    // after the asynchronous handshake for changes during startup.
+    const stored = await this.ports.load(request.sessionId);
+    request.signal.throwIfAborted();
+    checkNativeHome(stored?.nativeRoot, nativeRoot);
+    checkNativeHome(nativeRoot, resolveRoot?.());
     const opening = this.connect(request.workspacePath, request.signal);
     const rpc = opening instanceof Promise ? await opening : opening;
     if (request.signal.aborted) {
@@ -205,9 +213,7 @@ export class AcpRuntime implements AgentRuntime {
       const handshake = await initializeAcp(rpc, true, extensions?.clientMeta ?? this.dialect.activity?.clientMeta, !!this.ports.ask);
       if (extensions?.authenticate) await extensions.authenticate(rpc, handshake);
       request.signal.throwIfAborted();
-      const stored = await this.ports.load(request.sessionId);
-      checkNativeHome(nativeRoot, extensions?.nativeRoot?.());
-      checkNativeHome(stored?.nativeRoot, nativeRoot);
+      checkNativeHome(nativeRoot, resolveRoot?.());
       const resumable = handshake.agentCapabilities?.loadSession ||
         handshake.agentCapabilities?.sessionCapabilities?.resume;
       const input = acpTurnInput(request, stored, !!resumable, this.ports.historyInputBudget);

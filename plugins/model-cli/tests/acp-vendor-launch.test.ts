@@ -226,6 +226,15 @@ it.each(["1.18.31","2.0.21","unknown","1.0.0"])("selects the OpenCode catalog fo
   }
 });
 
+it("uses Kilo's model catalog without creating a session or leaking OpenCode flags",async()=>{
+  const test=await agent("kilo","",["cloud/large",JSON.stringify({name:"Large",variants:{deep:{},default:{}}})].join("\n"));
+  const info=await test.inspect();
+  expect(info.models.map(model=>model.id)).toEqual(["cloud/large"]);
+  expect(info.models[0]?.reasoningOptions?.map(row=>row.id)).toEqual(["deep","default"]);
+  expect(await test.rows()).toMatchObject([{argv:["models","--verbose"],kilo:"false",client:"terminal"}]);
+  await test.inspect("model-options");
+  expect((await test.rows()).filter(row=>row.method==="session/new")).toHaveLength(1);
+});
 it.each([["kimi", "1", "caller"], ["kilo", "caller", "false"], ["opencode", "caller", "caller"]])(
   "scopes %s startup flags to its own inspection and prompt processes", async (id, kimi, kilo) => {
     const test = await agent(id!, "");
@@ -233,7 +242,10 @@ it.each([["kimi", "1", "caller"], ["kilo", "caller", "false"], ["opencode", "cal
     await test.run();
     const starts = (await test.rows()).filter(r => r.argv && !(id === "opencode" && r.argv[0] === "--version"));
     if (id !== "opencode") expect(starts.every(r => r.client === "terminal" && r.question === "parent")).toBe(true);
-    expect(starts.map(r => [r.argv, r.kimi, r.kilo])).toEqual([[["acp"], kimi, kilo], [["acp"], kimi, kilo]]);
+    expect(starts.map(r => [r.argv, r.kimi, r.kilo])).toEqual([
+      ...(id==="kilo"?[[["models","--verbose"],kimi,kilo]]:[]),
+      [["acp"], kimi, kilo], [["acp"], kimi, kilo],
+    ]);
     expect(process.env.KIMI_CODE_NO_AUTO_UPDATE).toBe("caller");
     expect(process.env.KILO_ENABLE_QUESTION_TOOL).toBe("caller");
   });

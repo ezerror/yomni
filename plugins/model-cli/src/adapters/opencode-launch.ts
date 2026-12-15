@@ -3,6 +3,7 @@ import { z } from "zod";
 import { runCli } from "../transport/probe";
 
 export const openCodeEnv = { OPENCODE_CLIENT: "acp", OPENCODE_ENABLE_QUESTION_TOOL: "false" };
+export const kiloEnv = { KILO_ENABLE_QUESTION_TOOL: "false" };
 
 const metadata = z.object({
   name: z.string().min(1).optional(),
@@ -45,6 +46,14 @@ export function openCodeListing(stdout: string): ConnectionInspection["models"] 
 export async function inspectOpenCodeModels(executable: string) {
   const version = await runCli(executable, ["--version"], openCodeEnv, 3000).catch(() => undefined);
   if (version?.code !== 0 || !/^(?:opencode\s+)?v?1\.\d+\.\d+(?:[-+\s]|$)/i.test(version.stdout.trim())) return [];
-  const listing = await runCli(executable, ["models", "--verbose"], openCodeEnv, 10000).catch(() => undefined);
+  return listModels(executable, openCodeEnv);
+}
+
+export function inspectKiloModels(executable: string) {
+  return listModels(executable, kiloEnv);
+}
+
+async function listModels(executable: string, env: NodeJS.ProcessEnv) {
+  const listing = await runCli(executable, ["models", "--verbose"], env, 10000).catch(() => undefined);
   return listing?.code === 0 ? openCodeListing(listing.stdout) : [];
 }

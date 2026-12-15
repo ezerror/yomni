@@ -56,7 +56,7 @@ import { withWorkspaceOperation } from "@yomni/plugin-sdk/workspace-services";
 import { ConversationWorkspaceClient } from "@yomni/plugin-sdk/workspace-bindings";
 import { conversationRecordsClient, recordMessages, restoreRecordMessages } from "@yomni/plugin-sdk/conversation-records";
 import { codexAccountHome } from "./adapters/codex-launch-environment";
-import { checkNativeHome, claudeHome, clineHome, hermesHome, historyNativeHome, matchesNativeHome, systemCodexHome } from "./native-session-home";
+import { checkNativeHome, claudeHome, clineHome, grokHome, hermesHome, historyNativeHome, kimiHome, kiroHome, matchesNativeHome, systemCodexHome, xdgDataHome } from "./native-session-home";
 import { piHarnessId } from "./pi/identity";
 import { piStoragePath } from "./pi/storage";
 import { preparePiHistoryAdoption } from "./pi/history-adoption";
@@ -517,10 +517,10 @@ export class ModelCliOwner {
         codexAccountHome(this.store.root, connection) ?? systemCodexHome() :
         agent === "claude" ? claudeHome() :
         agent === "cline" ? join(clineHome(), "data", "sessions") :
-        agent === "opencode" ? join(home(process.env.XDG_DATA_HOME, ".local/share"), "opencode") :
-        agent === "kimi" ? home(process.env.KIMI_CODE_HOME, ".kimi-code") :
-        agent === "kiro" ? join(home(process.env.KIRO_HOME, ".kiro"), "sessions", "cli") :
-        agent === "grok" ? join(home(process.env.GROK_HOME, ".grok"), "sessions") :
+        agent === "opencode" ? join(xdgDataHome(), "opencode") :
+        agent === "kimi" ? kimiHome() :
+        agent === "kiro" ? join(kiroHome(), "sessions", "cli") :
+        agent === "grok" ? join(grokHome(), "sessions") :
         agent === "copilot" ? home(process.env.COPILOT_HOME, ".copilot") :
         agent === "droid" ? join(home(process.env.FACTORY_HOME_OVERRIDE, ""), ".factory") :
         agent === "antigravity" ? join(homedir(), ".gemini", "antigravity-cli") :
