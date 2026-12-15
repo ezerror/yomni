@@ -41,7 +41,7 @@ export function sessionResume(record: HistoryRecord): HistoryResume | undefined 
     case "openclaw": return { ...base, args: ["--resume", id] };
     case "cline": return { ...base, args: ["--id", id] };
     case "antigravity": return { ...base, executable: "agy", args: ["--conversation", id] };
-    case "opencode": return { ...base, args: ["--session", id] };
+    case "opencode": return { ...base, args: ["--session", id], env: { XDG_DATA_HOME: dirname(dirname(path)) } };
     case "qoder": return { ...base, executable: "qodercli", args: ["--resume", id] };
     case "gemini":
     case "zcode":

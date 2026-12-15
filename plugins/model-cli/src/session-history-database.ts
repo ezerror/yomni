@@ -1,4 +1,5 @@
 import { DatabaseSync } from "node:sqlite";
+import { readOpenCodeHistory } from "./opencode-history";
 import type { AgentSessionHistoryMessage } from "@yomni/contracts/model-cli";
 import { sessionRecord, type HistoryRecord } from "./session-history";
 
@@ -28,6 +29,7 @@ export function readHistoryDatabase(agent: "opencode" | "hermes" | "zcode", path
   const db = new DatabaseSync(path, { readOnly: true });
   try {
     db.exec("PRAGMA query_only=ON");
+    if (agent === "opencode") return readOpenCodeHistory(db, path, signal);
     const hermes = agent === "hermes";
     const sessions = db.prepare(hermes ? "SELECT * FROM sessions" : "SELECT * FROM session");
     const messages = db.prepare(hermes

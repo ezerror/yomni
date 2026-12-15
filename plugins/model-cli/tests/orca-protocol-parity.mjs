@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { createVitest, startVitest } from "vitest/node";
 import { replayCodexLineage } from "./orca-codex-lineage.mjs";
 import { replayAcpWorker } from "./orca-acp-workers.mjs";
+import { compareOpenCodeHistory } from "./orca-opencode-history.mjs";
 import { openCodeActivity } from "../src/protocols/opencode-activity.ts";
 import { openCodeToolFormat } from "../src/protocols/acp-tool-format.ts";
 import { acpTool } from "../src/protocols/tool-events.ts";
@@ -423,6 +424,7 @@ try {
   assert.deepEqual(actual, baseline, "Different reference and plugin test cases");
   assert.deepEqual(await fingerprints(), inputs, "Test source changed between runs");
   const fixtures = { ...await replayMenus(), childSessions: await replayOpenCode(),
+    openCodeHistory: await compareOpenCodeHistory(root, temp),
     claude: await replayClaude(), codex: await replayCodex(), ...await replayCatalogs(),
     grok: await replayAcpWorker(root, temp, "grok"), opencode: await replayAcpWorker(root, temp, "opencode") };
   console.log(JSON.stringify({ matched: actual.length, inputs, targets: [...redirect.values()], fixtures }));
