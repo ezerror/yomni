@@ -162,6 +162,32 @@ const input = {
   tools: [],
   messages: [{ id: "1", role: "user", content: "hello", createdAt: "" }],
 } as unknown as ModelRequest;
+it("preserves the prior Claude session if stopped while saving an unsent replacement", async () => {
+  const f = fixture();
+  const controller = new AbortController();
+  const prior = { threadId: "original", lastMessageId: "removed" };
+  let stored: ThreadBinding | undefined = prior;
+  const runtime = new ClaudeRuntime("claude", {
+    load: async () => stored,
+    save: async (_, next) => { stored = next; controller.abort(); },
+    restoreUnsent: async (_, pending, previous) => {
+      expect(pending).toEqual(stored);
+      stored = previous;
+    },
+    approve: async () => false,
+  }, { profileId: "profile", model: "sonnet", reasoningEffort: "none" }, f.spawn);
+  const read = async () => {
+    for await (const _ of runtime.run({
+      ...input, signal: controller.signal,
+      messages: [{ ...input.messages[0]!, previousLinkIds: ["removed"] }],
+    })) { /* drain */ }
+  };
+  await expect(read()).rejects.toThrow();
+  expect(controller.signal.aborted).toBe(true);
+  expect(stored).toEqual(prior);
+  expect(f.invocations.some(({ message }) => message.type === "user")).toBe(false);
+});
+
 it("accepts only root Claude title changes for the bound session", async () => {
   const event = { type: "system", subtype: "session_title_changed", session_id: "claude-session" };
   const f = fixture(false, false, [

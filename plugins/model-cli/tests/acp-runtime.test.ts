@@ -113,6 +113,28 @@ async function collect(runtime: AcpRuntime, input = request()) {
   return events;
 }
 describe("ACP adapter lifecycle", () => {
+  it("restores the original ACP session when stopped before dispatching an edited prompt", async () => {
+    const rpc = new AcpFixture();
+    const controller = new AbortController();
+    const prior = { threadId: "original", lastMessageId: "removed" };
+    let stored: ThreadBinding | undefined = prior;
+    const runtime = new AcpRuntime(() => rpc, {
+      load: async () => stored,
+      save: async (_, next) => { stored = next; controller.abort(); },
+      restoreUnsent: async (_, pending, previous) => {
+        expect(pending).toEqual(stored);
+        stored = previous;
+      },
+      approve: async () => false,
+    }, selection);
+    const value = request(controller.signal);
+    await expect(collect(runtime, {
+      ...value, messages: [value.messages[0]!, { ...value.messages[1]!, previousLinkIds: ["removed"] }],
+    })).rejects.toThrow();
+    expect(controller.signal.aborted).toBe(true);
+    expect(stored).toEqual(prior);
+    expect(rpc.calls.some(({ method }) => method === "session/prompt")).toBe(false);
+  });
   it.each(["session/load", "session/resume"])("does not send when %s returns a foreign session", async (resume) => {
     const rpc = new AcpFixture();
     const original = rpc.request.bind(rpc);

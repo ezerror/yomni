@@ -56,6 +56,7 @@ export interface RuntimePorts {
   ): Promise<readonly import("@yomni/contracts").McpServerConfig[]>;
   load(sessionId: string): Promise<ThreadBinding | undefined>;
   save(sessionId: string, binding: ThreadBinding): Promise<void>;
+  restoreUnsent?(sessionId: string, pending: ThreadBinding, previous?: ThreadBinding): Promise<void>;
   approve(input: unknown, context: ToolContext, call?: Pick<ToolCall, "id" | "name">): Promise<boolean>;
 }
 /** Domain operations only. Wire protocols never escape an adapter. */

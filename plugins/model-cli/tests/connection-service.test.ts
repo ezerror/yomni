@@ -13,6 +13,28 @@ import { CodexAdapter } from "../src/adapters/codex-adapter";
 import { ClaudeAdapter } from "../src/adapters/claude-adapter";
 import type { AgentRpc } from "../src/transport/stdio-rpc";
 
+it("rolls back only the unsent checkpoint in its workspace, keeping newer and acknowledged turns", async () => {
+  const root = await mkdtemp(join(tmpdir(), "cli-checkpoint-"));
+  try {
+    const store = new ConnectionStore(root);
+    const previous = { threadId: "original", lastMessageId: "old" };
+    const pending = { threadId: "fresh", lastMessageId: "new", runId: "1", pending: true };
+    const target = { shared: false as const, workspace: "remote" };
+    const rollback = () => store.restoreUnsent("cli", "chat", target, pending, previous);
+    await store.saveBinding("cli", "chat", pending);
+    await store.saveBinding("cli", "chat", pending, "remote");
+    await rollback();
+    expect(await store.loadBinding("cli", "chat", "remote")).toEqual(previous);
+    expect(await store.loadBinding("cli", "chat")).toEqual(pending);
+    for (const next of [{ ...pending, runId: "2" }, { ...pending, pendingTurnId: "accepted" }]) {
+      await Promise.all([store.saveBinding("cli", "chat", next, "remote"), rollback()]);
+      expect(await store.loadBinding("cli", "chat", "remote")).toEqual(next);
+    }
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 it("separates CLI account ownership, persists model capabilities and isolates managed homes", async () => {
   const root = await mkdtemp(join(tmpdir(), "yomni-connections-unit-"));
   const homes: (string | undefined)[] = [];

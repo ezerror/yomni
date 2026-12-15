@@ -13,7 +13,7 @@ import type { AgentRpc, RpcMessage } from "../transport/stdio-rpc";
 import { CodexTurnUsage, codexUsage } from "./usage";
 import { CodexTurnActivity } from "./codex-turn-activity";
 import { recoverCodexInterruption } from "./codex-interruption";
-import { harnessTurnInput } from "./session-input";
+import { cancelUnsent, harnessTurnInput } from "./session-input";
 import { codexApprovalTool, codexTool } from "./tool-events";
 import { completeCodexImage } from "./codex-images";
 import { harnessAttachments } from "./file-input";
@@ -179,7 +179,10 @@ export class CodexRuntime implements AgentRuntime {
         ...(binding?.lastTurnId ? { lastTurnId: binding.lastTurnId } : {}),
         ...(binding?.requireSameThread ? { requireSameThread: true as const } : {}),
       };
+      request.signal.throwIfAborted();
       await this.ports.save(request.sessionId, pending);
+      if (request.signal.aborted)
+        await cancelUnsent(this.ports, request, pending, recovered?.binding ?? stored);
       starting = true;
       const started = await codexWriterRequest<any>(
         rpc,

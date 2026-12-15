@@ -467,6 +467,10 @@ export class ConnectionService {
         save: (session, binding) => sharedSession
           ? this.store.saveConversationBinding(id, session, project, binding)
           : this.store.saveBinding(id, session, binding, remoteWorkspace),
+        restoreUnsent: (session, pending, previous) => this.store.restoreUnsent(
+          id, session, sharedSession ? { shared: true, project } : { shared: false, workspace: remoteWorkspace },
+          pending, previous,
+        ),
         approve: (params, context, call) => this.approve(params, context, call),
         approvalMode: () => this.approvalMode(),
         ...(this.codexSandbox ? {

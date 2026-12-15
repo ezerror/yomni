@@ -48,6 +48,7 @@ import type {
 import { activate } from "../src/index";
 import { AgentInstallation } from "../src/agent-installation";
 import { ConnectionService } from "../src/connection-service";
+import * as bindingFiles from "../src/atomic-json";
 import pkg from "../package.json";
 import manifest from "../yomni-manifest.json";
 
@@ -806,6 +807,33 @@ describe("native CLI owner", () => {
     } finally {
       vi.unstubAllEnvs();
     }
+  });
+  it("can edit after stopping during the first checkpoint, before Codex receives the prompt", async () => {
+    const f = await fixture();
+    const connection = await f.save("complete");
+    const controller = new AbortController();
+    const call = await f.open(connection.id, controller.signal, undefined, "unsent");
+    const write = bindingFiles.writeJson;
+    const checkpoint = vi.spyOn(bindingFiles, "writeJson").mockImplementation(async (path, value) => {
+      await write(path, value);
+      if ((value as { pending?: boolean })?.pending) controller.abort();
+    });
+    try {
+      await expect(drain(call.stream)).rejects.toThrow();
+      expect(controller.signal.aborted).toBe(true);
+    } finally {
+      checkpoint.mockRestore();
+    }
+    await f.runtime.close();
+    expect((await f.logs()).filter((row) => row.method === "turn/start")).toHaveLength(0);
+    const reopened = await fixture(f.root);
+    const next = await reopened.open(
+      connection.id, undefined, call.request.sessionId, "replacement", [], [call.request.messages[0]!.id],
+    );
+    expect((await drain(next.stream)).at(-1)).toMatchObject({ type: "completed" });
+    const turns = (await reopened.logs()).filter((row) => row.method === "turn/start");
+    expect(turns).toHaveLength(1);
+    expect(turns[0].params.input[0].text).toBe("replacement");
   });
   it("stops through the public runtime and replaces the interrupted input after reopening the plugins", async () => {
     const first = await fixture();

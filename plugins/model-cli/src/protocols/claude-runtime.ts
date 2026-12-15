@@ -6,13 +6,13 @@ import type {
   ModelRequest,
   StartRunInput,
 } from "@yomni/contracts";
-import type { RuntimePorts } from "../adapter";
+import type { RuntimePorts, ThreadBinding } from "../adapter";
 import { spawnCli } from "../transport/launch";
 import type { ApiCliRoute } from "../api-harness";
 import { claudeUsage } from "./usage";
 import { claudeToolOrigin, claudeTools } from "./tool-events";
 import { harnessAttachments } from "./file-input";
-import { harnessTurnInput } from "./session-input";
+import { cancelUnsent, harnessTurnInput } from "./session-input";
 import {
   claudeHostToolPrefix,
   hostToolServerName,
@@ -77,13 +77,10 @@ export class ClaudeRuntime implements AgentRuntime {
     private readonly spawn = spawnCli,
   ) {}
   async *run(request: ModelRequest): AsyncIterable<AgentEvent> {
-    const input = harnessTurnInput(
-      request,
-      await this.ports.load(request.sessionId),
-      this.ports.historyInputBudget,
-    );
+    const stored = await this.ports.load(request.sessionId);
+    const input = harnessTurnInput(request, stored, this.ports.historyInputBudget);
     try {
-      yield* this.runTurn(request, input);
+      yield* this.runTurn(request, input, stored);
     } catch (error) {
       if (!input.binding || input.binding.requireSameThread || !(error instanceof MissingClaudeSession))
         throw error;
@@ -91,6 +88,7 @@ export class ClaudeRuntime implements AgentRuntime {
       yield* this.runTurn(
         request,
         harnessTurnInput(request, undefined, this.ports.historyInputBudget),
+        stored,
       );
     }
   }
@@ -98,6 +96,7 @@ export class ClaudeRuntime implements AgentRuntime {
   private async *runTurn(
     request: ModelRequest,
     input: ReturnType<typeof harnessTurnInput>,
+    stored?: ThreadBinding,
   ): AsyncIterable<AgentEvent> {
     const { binding } = input;
     let latest: ReturnType<typeof claudeUsage>;
@@ -186,8 +185,10 @@ export class ClaudeRuntime implements AgentRuntime {
         throw error;
       }
       request.signal.throwIfAborted();
-      await this.ports.save(request.sessionId, { ...checkpoint, pending: true });
-      request.signal.throwIfAborted();
+      const pending = { ...checkpoint, pending: true };
+      await this.ports.save(request.sessionId, pending);
+      if (request.signal.aborted)
+        await cancelUnsent(this.ports, request, pending, stored);
       sent = true;
       channel.send({
         type: "user",

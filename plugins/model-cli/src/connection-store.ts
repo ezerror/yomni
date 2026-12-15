@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from "node:util";
 import { createHash, randomUUID } from "node:crypto";
-import { readdir } from "node:fs/promises";
+import { readdir, unlink } from "node:fs/promises";
 import { join } from "node:path";
 import type {
   AgentConnection,
@@ -155,7 +155,8 @@ export class ConnectionStore {
     );
   }
   saveBinding(id: string, sessionId: string, binding: ThreadBinding, workspace?: string) {
-    return writeJson(this.bindingPath(id, sessionId, workspace), binding);
+    const path = this.bindingPath(id, sessionId, workspace);
+    return this.mutate(() => writeJson(path, binding));
   }
   private conversationBindingPath(id: string, session: string, project?: string) {
     const key = createHash("sha256").update(JSON.stringify([project, session])).digest("hex");
@@ -165,7 +166,26 @@ export class ConnectionStore {
     return readJson<ThreadBinding | undefined>(this.conversationBindingPath(id, session, project), undefined);
   }
   saveConversationBinding(id: string, session: string, project: string | undefined, binding: ThreadBinding) {
-    return writeJson(this.conversationBindingPath(id, session, project), binding);
+    const path = this.conversationBindingPath(id, session, project);
+    return this.mutate(() => writeJson(path, binding));
+  }
+  restoreUnsent(
+    id: string, session: string,
+    target: { shared: true; project: string | undefined } | { shared: false; workspace: string | undefined },
+    pending: ThreadBinding, previous?: ThreadBinding,
+  ) {
+    const path = target.shared
+      ? this.conversationBindingPath(id, session, target.project)
+      : this.bindingPath(id, session, target.workspace);
+    return this.mutate(async () => {
+      // A newer writer or an acknowledged turn owns its checkpoint. Match
+      // the complete on-disk record, including the run and its history.
+      const current = await readJson<ThreadBinding | undefined>(path, undefined);
+      if (!current?.pending || current.pendingTurnId ||
+          !isDeepStrictEqual(current, JSON.parse(JSON.stringify(pending)))) return;
+      if (previous) await writeJson(path, previous);
+      else await unlink(path);
+    });
   }
   async findLegacyConversationBinding(id: string, messageIds: ReadonlySet<string>) {
     if (!messageIds.size) return undefined;

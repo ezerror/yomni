@@ -23,7 +23,7 @@ import type { AcpToolFormat } from "./acp-tool-format";
 import { imageInput } from "./image-input";
 import { fileInput } from "./file-input";
 import { pathToFileURL } from "@yomni/plugin-sdk/workspace-path";
-import { harnessTurnInput, replacesLastInput, sessionInput } from "./session-input";
+import { cancelUnsent, harnessTurnInput, replacesLastInput, sessionInput } from "./session-input";
 import { acpMcpServers } from "./acp-mcp";
 import { AcpClient } from "./acp-client";
 
@@ -130,8 +130,10 @@ export class AcpRuntime implements AgentRuntime {
         lastMessageId: input.lastMessageId,
         ...(binding?.requireSameThread ? { requireSameThread: true } : {}),
       };
-      await this.ports.save(request.sessionId, { ...checkpoint, pending: true });
-      request.signal.throwIfAborted();
+      const pending = { ...checkpoint, pending: true, runId: request.runId };
+      await this.ports.save(request.sessionId, pending);
+      if (request.signal.aborted)
+        await cancelUnsent(this.ports, request, pending, stored);
       streaming = true;
       prompt = rpc
         .request<{ stopReason: string }>(
