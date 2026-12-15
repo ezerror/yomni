@@ -1,5 +1,14 @@
 import { afterEach, beforeEach, it, expect, vi } from "vitest";
-import { mkdtemp, writeFile, readFile, rm, access } from "node:fs/promises";
+import {
+  mkdtemp,
+  writeFile,
+  readFile,
+  rm,
+  access,
+  mkdir,
+  symlink,
+  unlink,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ModelRequest, AgentConnection } from "@yomni/contracts";
@@ -9,6 +18,79 @@ import { executionModeInstructions } from "../src/execution-instructions";
 
 let root: string, log: string, executable: string;
 const goal = executionModeInstructions("goal")!;
+it.each([
+  ["kimi", ".kimi-code/AGENTS.md"],
+  ["qwen-code", "QWEN.md"],
+])(
+  "keeps %s project rules available for the entire native run and restores the exact previous bytes",
+  async (id, path) => {
+    const file = join(root, path!);
+    if (id === "kimi") await mkdir(join(root, ".kimi-code"));
+    const own =
+      "\uFEFFmy rules  \r\n<!-- orca:begin -->\r\nkeep other tools\r\n<!-- orca:end -->\r\n\r\n";
+    await writeFile(file, own);
+    await writeFile(join(root, "rules-path"), file);
+    const run = chat(id!);
+    await run();
+    await run();
+    expect(await readFile(file, "utf8")).toBe(own);
+    await run("default");
+    const seen = await rows();
+    expect(seen.map((r) => r.method)).toEqual([
+      "session/new",
+      "session/prompt",
+      "session/load",
+      "session/prompt",
+      "session/load",
+      "session/prompt",
+    ]);
+    for (const e of seen.slice(0, 4)) {
+      expect(e.rule).toContain(goal);
+      expect(e.rule.startsWith(own)).toBe(true);
+      expect(e.rule).not.toContain("private input");
+    }
+    expect(seen.slice(4).map((r) => r.rule)).toEqual([own, own]);
+  },
+);
+it("cleans a Kimi project rule after a refused open", async () => {
+  const path = join(root, ".kimi-code", "AGENTS.md");
+  await writeFile(join(root, "rules-path"), path);
+  await writeFile(join(root, "fail"), "");
+  await expect(chat("kimi")()).rejects.toThrow();
+  expect((await rows())[0].rule).toContain(goal);
+  await expect(access(join(root, ".kimi-code"))).rejects.toThrow();
+});
+it("keeps edits around a temporary Qwen block", async () => {
+  const path = join(root, "QWEN.md");
+  await writeFile(path, "prior instructions\n");
+  await writeFile(join(root, "rules-path"), path);
+  await writeFile(join(root, "edit"), "");
+  await chat("qwen-code")();
+  expect((await rows())[0].rule).toContain(goal);
+  expect(await readFile(path, "utf8")).toEqual(
+    "prior instructions\nmanual edit\n",
+  );
+});
+it("does not write through a linked project rule directory", async () => {
+  const target = join(root, "elsewhere");
+  const folder = join(root, ".kimi-code");
+  await mkdir(target);
+  await writeFile(join(target, "AGENTS.md"), "original");
+  await symlink(
+    target,
+    folder,
+    process.platform === "win32" ? "junction" : "dir",
+  );
+  try {
+    await expect(chat("kimi")()).rejects.toThrow(/rule/i);
+    expect(await readFile(join(target, "AGENTS.md"), "utf8")).toEqual(
+      "original",
+    );
+    expect(await rows()).toEqual([]);
+  } finally {
+    await unlink(folder);
+  }
+});
 beforeEach(async () => {
   root = await mkdtemp(join(tmpdir(), "cli-instructions-"));
   log = join(root, "log");
@@ -29,6 +111,7 @@ beforeEach(async () => {
     const mode={category:"mode",type:"select",id:"permission",options:["normal","ask","default"].map(value=>({value,name:value}))};
     const session={sessionId:"native",configOptions:[mode]};
     const read=file=>file&&fs.existsSync(file)?fs.readFileSync(file,"utf8"):null;
+    const workspaceRule=()=>read("rules-path")&&read(read("rules-path"));
     require("node:readline").createInterface({input:process.stdin}).on("line",line=>{
       const {id,method,params}=JSON.parse(line);
       if(method==="initialize")return send({id,result:{protocolVersion:1,agentCapabilities:{
@@ -41,13 +124,14 @@ beforeEach(async () => {
         const arg=args.indexOf("--append-system-prompt-file");
         const file=arg>=0?args[arg+1]:dirs.length>1?path.join(dirs.at(-1),".github","instructions","yomni.instructions.md"):
           Array.isArray(parsed?.instructions)&&parsed.instructions.length>1?parsed.instructions.at(-1):null;
-        append({method,meta:params._meta,args,dirs,config,file,body:read(file)});
+        append({method,meta:params._meta,args,dirs,config,file,body:read(file),rule:workspaceRule()});
         if(fs.existsSync("fail"))return send({id,error:{code:-32000,message:"start failed"}});
         return send({id,result:session});
       }
       if(method==="session/set_config_option")return send({id,result:{configOptions:[{...mode,currentValue:params.value}]}});
       if(method==="session/prompt"){
-        append({method,content:params.prompt[0].text});
+        append({method,content:params.prompt[0].text,rule:workspaceRule()});
+        if(fs.existsSync("edit"))fs.appendFileSync(read("rules-path"),"manual edit\\n");
         return send({id,result:{stopReason:"end_turn"}});
       }
       return send({id,result:{}});

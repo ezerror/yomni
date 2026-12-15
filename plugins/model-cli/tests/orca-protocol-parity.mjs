@@ -37,7 +37,22 @@ const dependencies = args[0]?.startsWith("--") ? root : args.shift() ?? root;
 const orcaRequire = createRequire(join(resolve(dependencies), "package.json"));
 const local = canonical(fileURLToPath(new URL("../src/transport/acp/", import.meta.url)));
 const protocol = name => canonical(fileURLToPath(new URL("../src/protocols/" + name + ".ts", import.meta.url)));
+const folderTest = "src/main/acp/launch/acp-folder-context-file.test.ts";
+// These are explicit skipIf(win32) cases in the upstream file. Fail on
+// any other skipped or missing case, and never include skips in matched.
+const win32FolderSkips = process.platform === "win32" ? [
+  "makes a user-written file that others could read private once it carries the text",
+  "makes a file Orca wrote that others could read private once it carries the text",
+  "leaves a symlink and its target alone",
+  "writes nothing through a linked folder",
+  "leaves a dangling symlink alone",
+] : [];
 const reference = [
+  {
+    test: folderTest,
+    imports: ["./acp-folder-context-file"],
+    target: canonical(fileURLToPath(new URL("./orca-folder-context.mjs", import.meta.url))),
+  },
   {
     test: "src/main/acp/session/start/acp-structured-handshake-session-open.test.ts",
     imports: ["../../../cursor/cursor-acp-launch-spec","../../launch/acp-instructions","./acp-structured-handshake"],
@@ -501,10 +516,16 @@ async function run(target, temp, suites = reference) {
   await ctx.close();
   const result = JSON.parse(await readFile(report, "utf8"));
   const names = [];
+  const skipped = [];
   for (const { test, imports } of suites) {
     const file = result.testResults.find(entry => canonical(entry.name) === root + "/" + test);
     assert(file?.assertionResults.length, "Missing tests in " + test);
+    if (test === folderTest) assert.equal(file.assertionResults.length, 10);
     for (const item of file.assertionResults) {
+      if (test === folderTest && item.status === "skipped") {
+        skipped.push(item.title);
+        continue;
+      }
       assert.equal(item.status, "passed", target + " " + item.fullName);
       names.push(test + "::" + item.fullName);
     }
@@ -522,10 +543,11 @@ async function run(target, temp, suites = reference) {
   assert.equal(result.testResults.length, suites.length);
   if (target === "yomni") {
     for (const module of ["transcript-range", "transcript-lines", "session-history", "session-history-service", "cursor-history",
-      "protocols/droid-activity","protocols/opencode-children","protocols/acp-runtime","protocols/cursor-opening-rule"])
+      "protocols/droid-activity","protocols/opencode-children","protocols/acp-runtime","protocols/cursor-opening-rule","protocols/acp-folder-context"])
       assert(transformed.has(canonical(fileURLToPath(new URL("../src/" + module + ".ts", import.meta.url)))));
   }
-  assert.equal(result.numTotalTests, names.length);
+  assert.deepEqual(skipped,suites.some(s=>s.test===folderTest)?win32FolderSkips:[]);
+  assert.equal(result.numTotalTests, names.length + skipped.length);
   assert.equal(result.success, true);
   return names.sort();
 }
@@ -555,7 +577,7 @@ async function compare(temp) {
     ...await compareSharedInputs(root, temp, orcaRequire),
     claude: await replayClaude(), codex: await replayCodex(), ...await replayCatalogs(temp),
     grok: await replayAcpWorker(root, temp, "grok"), opencode: await replayAcpWorker(root, temp, "opencode") };
-  console.log(JSON.stringify({ matched: actual.length, inputs, targets: [...redirect.values()], fixtures }));
+  console.log(JSON.stringify({ matched: actual.length, platformSkips:win32FolderSkips, inputs, targets: [...redirect.values()], fixtures }));
 }
 
 const temp = await mkdtemp(join(tmpdir(), "yomni-acp-compare-"));

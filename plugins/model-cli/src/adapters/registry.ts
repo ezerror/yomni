@@ -25,6 +25,7 @@ const acpDefinitions: readonly AcpDefinition[] = [
   },
   {
     id: "qwen-code", name: "Qwen Code", executable: "qwen", args: ["--acp"], providerId: "custom",
+    workspaceRule: "QWEN.md",
     get env() { return { QWEN_HOME: qwenHome() }; },
     manualCatalog: true, extensions: qwenExtensions, toolFormat: qwenToolFormat,
   },
@@ -102,6 +103,7 @@ const acpDefinitions: readonly AcpDefinition[] = [
   },
   {
     id: "kimi",
+    workspaceRule: ".kimi-code/AGENTS.md",
     env: { KIMI_CODE_NO_AUTO_UPDATE: "1" },
     toolFormat: kimiToolFormat,
     name: "Kimi CLI",

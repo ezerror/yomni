@@ -23,8 +23,10 @@ import {
 import { AcpRuntime, type AcpDialect } from "../protocols/acp-runtime";
 import { executionModeInstructions } from "../execution-instructions";
 import type { InstructionLaunch } from "../protocols/acp-instructions";
+import { workspaceInstructions } from "../protocols/acp-folder-context";
 
 export interface AcpDefinition extends AcpDialect {
+  workspaceRule?: string;
   instructionLaunch?(root:string,text:string):Promise<InstructionLaunch>;
   id: string;
   name: string;
@@ -52,7 +54,7 @@ export class AcpAdapter implements ConnectionAdapter {
       cwd?: string,
     ): AgentRpc => new AcpStdioRpc(executable, args, cwd, env),
   ) {
-    const { toolFormat: _format, activity: _activity, sessionInOtherFolder: _folder, instructionLaunch: _instructions,
+    const { toolFormat: _format, activity: _activity, sessionInOtherFolder: _folder, instructionLaunch: _instructions, workspaceRule: _rule,
       extensions: _extensions, env: _env, resolveLaunch: _resolve, inspectModels: _inspect, manualCatalog, ...descriptor } = definition;
     this.descriptor = {
       ...descriptor,
@@ -162,14 +164,20 @@ export class AcpAdapter implements ConnectionAdapter {
       text,
     );
     const prepare = this.definition.instructionLaunch;
-    if (!prepare || !text) return create();
+    const rule = this.definition.workspaceRule;
+    if (!rule && (!prepare || !text)) return create();
     const root = this.root;
     return {
       async *run(request) {
         request.signal.throwIfAborted();
-        if (isRemotePath(request.workspacePath))
+        const workspace = request.workspacePath;
+        if (isRemotePath(workspace) || (rule && !workspace)) {
+          if (!text) return yield* create().run(request);
           throw new Error("Use a local project for this CLI's file-based goal mode.");
-        const files = await prepare(root, text);
+        }
+        const files = rule && workspace
+          ? await workspaceInstructions(workspace, rule, text, request.signal)
+          : await prepare!(root, text!);
         try {
           yield* create(files).run(request);
         } finally {
