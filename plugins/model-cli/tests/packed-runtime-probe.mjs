@@ -19,6 +19,9 @@ if (mode === "--worker") {
   const publications = [];
   const result = await activate({
     pluginId: "yomni.model-cli",
+    resourcePath: join(root, "package"),
+    catalog: { list: () => [], async *changes() {} },
+    grantedPermissions: new Set(),
     storagePath: join(root, "state"),
     signal: controller.signal,
     lifetime: {
@@ -99,7 +102,7 @@ if (mode === "--worker") {
   assert.equal(events.at(-1)?.type, "completed");
   assert(
     publications
-      .at(-1)
+      .findLast((entry) => entry.id === "connections" && entry.kind === "cli")
       .profiles.some((profile) => profile.id === connection.id),
   );
   controller.abort();

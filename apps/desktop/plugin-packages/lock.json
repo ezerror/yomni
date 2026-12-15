@@ -311,17 +311,17 @@
       "id": "yomni.conversation-workflow",
       "version": "1.0.0",
       "directory": "conversation-workflow",
-      "package": "yomni.conversation-workflow-1.0.0-win32-x64-149-8914a1cc4669.yomni.tgz",
+      "package": "yomni.conversation-workflow-1.0.0-win32-x64-149-28fb66246700.yomni.tgz",
       "packageName": "@yomni/plugin-conversation-workflow",
-      "sha256": "dfcda5e8e91e6e106626eb8997f4d7b7d81d39c6bb192f4bd2cc81df5cf36c19",
-      "generation": "8914a1cc4669adc3cba39e693f0dca01dafa7920749b8247a545858c2b0dc2f3",
+      "sha256": "fcca2ce735c34b04a0ba82e9c9cb3e49abf99693c4cbf5a81549af849dae0603",
+      "generation": "28fb66246700cff50e2d793412536e9cd7b027bfb372de09316b40784ec429d3",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/conversation-workflow",
-        "commit": "36274fdf9e997815183a03ad682554f5c27896ec",
+        "commit": "85869bb0bd07c7856d5e0f2319005c592ea29ee1",
         "dirty": false
       }
     },
@@ -689,17 +689,17 @@
       "id": "yomni.model-cli",
       "version": "1.0.0",
       "directory": "model-cli",
-      "package": "yomni.model-cli-1.0.0-win32-x64-149-766652a1349f.yomni.tgz",
+      "package": "yomni.model-cli-1.0.0-win32-x64-149-7fb085acfe91.yomni.tgz",
       "packageName": "@yomni/plugin-model-cli",
-      "sha256": "1bd6d8272ef33ade6ae15535f177df0600bb95ba5e33f403b4083400a2191e7a",
-      "generation": "766652a1349f6f65076d6875b201be6d76abf3f43d625801df96c7a61f9b6822",
+      "sha256": "2c3722d24c07181836ac7f1c513a808e7cc09a0d31c82da739aec10870062c98",
+      "generation": "7fb085acfe9117cd96211be14a751003acf823b7e1ddbadf5b4d49ab86b3d7dd",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/model-cli",
-        "commit": "d27b2faee1252a48b4ecbb90dbb72cc275c091b0",
+        "commit": "85869bb0bd07c7856d5e0f2319005c592ea29ee1",
         "dirty": false
       }
     },
