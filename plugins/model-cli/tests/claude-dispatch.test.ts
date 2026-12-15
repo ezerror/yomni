@@ -1,0 +1,181 @@
+import { EventEmitter } from "node:events";
+import type { ChildProcessWithoutNullStreams } from "node:child_process";
+import { PassThrough, Writable } from "node:stream";
+import { expect, it, vi } from "vitest";
+import type { ModelRequest } from "@yomni/contracts";
+import type { ThreadBinding } from "../src/adapter";
+import { ClaudeRuntime } from "../src/protocols/claude-runtime";
+
+type Frame = Record<string, any>;
+const session = "previous-thread";
+const prior = { threadId: session, lastMessageId: "one" };
+const queuedCapability = "interrupt_cancel_queued_v1";
+
+function dispatch(options: {
+  modern?: boolean;
+  started?: boolean;
+  foreignQueue?: boolean;
+  receipt?: (id: string) => Frame;
+  cancellation?: boolean;
+  terminal?: (id: string) => Frame | undefined;
+  complete?: boolean;
+  resultFirst?: boolean;
+  newSession?: boolean;
+  onWithdraw?: "started" | "cancelled";
+  hook?: "dropped" | "echoed" | "tool" | "slash";
+} = {}) {
+  const abort = new AbortController();
+  const calls: Frame[] = [];
+  let saved: ThreadBinding | undefined = options.newSession ? undefined : prior;
+  let user: Frame = {};
+  const spawn = () => {
+    const child = new EventEmitter() as ChildProcessWithoutNullStreams;
+    child.stdout = new PassThrough();
+    child.stderr = new PassThrough();
+    child.kill = () => true;
+    const emit = (frame: Frame) => {
+      (child.stdout as PassThrough).write(JSON.stringify(frame) + "\n");
+    };
+    const root = (fields: Frame) => emit({ session_id: user.session_id, ...fields });
+    const lifecycle = (state: string, command_uuid = user.uuid) =>
+      root({ type: "command_lifecycle", command_uuid, state });
+    const finish = () => {
+      const fields = options.terminal
+        ? options.terminal(user.uuid)
+        : { user_message_uuid: user.uuid, user_message_uuids: [user.uuid] };
+      if (fields) root({
+        type: "result", subtype: options.complete ? "success" : "error_during_execution",
+        terminal_reason: options.complete ? "completed" : "aborted_streaming", ...fields,
+      });
+    };
+    child.stdin = new Writable({
+      write(chunk, _, done) {
+        const frame = JSON.parse(String(chunk));
+        calls.push(frame);
+        const reply = (response: Frame) => emit({ type: "control_response", response: {
+          request_id: frame.request_id, subtype: "success", response,
+        } });
+        if (frame.request?.subtype === "initialize") reply({});
+        if (frame.type === "user") {
+          user = frame;
+          lifecycle("queued");
+          if (options.started) lifecycle("started");
+          if (options.foreignQueue) lifecycle("queued", "unrelated");
+          root({ type: "system", subtype: "init", capabilities: options.modern ? [queuedCapability, "msg_lifecycle_v1"] : [] });
+          if (options.complete) finish();
+          else root({ type: "system", subtype: "session_title_changed", title: "Ready" });
+        }
+        if (frame.request?.subtype === "interrupt") {
+          if (options.resultFirst) finish();
+          reply(options.receipt?.(user.uuid) ?? { still_queued: [] });
+          if (options.hook) {
+            if (options.hook === "echoed") root({ type: "user", uuid: user.uuid, isReplay: true, message: user.message });
+            if (options.hook === "tool") root({ type: "assistant", message: { content: [{ type: "tool_use" }] } });
+            root({ type: "user", uuid: "notice", parent_tool_use_id: null,
+              message: { role: "user", content: [{ type: "text", text: "[Request interrupted by user]" }] } });
+          }
+          if (!options.resultFirst) finish();
+          if (options.hook) lifecycle("cancelled");
+        }
+        if (frame.request?.subtype === "cancel_async_message") {
+          if (options.onWithdraw) lifecycle(options.onWithdraw);
+          reply({ cancelled: options.cancellation === true });
+        }
+        done();
+      },
+    });
+    return child;
+  };
+  const restore = vi.fn(async (_session: string, pending: ThreadBinding, previous?: ThreadBinding) => {
+    expect(pending).toEqual(saved);
+    saved = previous;
+  });
+  const runtime = new ClaudeRuntime("fixture", {
+    load: async () => saved, save: async (_, value) => { saved = value; }, restoreUnsent: restore,
+    approve: async () => false,
+  }, { profileId: "p", model: "model", reasoningEffort: "none" }, spawn);
+  const request = {
+    sessionId: "chat", runId: "run", signal: abort.signal, tools: [],
+    messages: [
+      ...(!options.newSession ? [{ id: "one", role: "user", content: "old", createdAt: "" }] : []),
+      { id: "two", role: "user", content: options.hook === "slash" ? "/goal help" : "current", createdAt: "" },
+    ],
+  } as unknown as ModelRequest;
+  const run = async () => {
+    for await (const event of runtime.run(request)) {
+      if (event.type === "session-title") abort.abort();
+    }
+  };
+  return { run, calls, saved: () => saved, restore, uuid: () => user.uuid };
+}
+
+it.each([true, false])("restores the prior binding after atomic queued withdrawal (first %s)", async first => {
+  const f = dispatch({ modern: true, newSession: first, receipt: id => ({ still_queued: [], cancelled: [id] }),
+    terminal: () => undefined });
+  await expect(f.run()).rejects.toThrow();
+  expect(f.uuid()).toMatch(/^[a-f0-9-]{36}$/);
+  expect(f.calls.map(frame => frame.request ?? frame.type))
+    .toEqual([{ subtype: "initialize", hooks: null }, "user", { subtype: "interrupt", cancel_queued: true }]);
+  expect(f.restore).toHaveBeenCalledOnce();
+  expect(f.saved()).toEqual(first ? undefined : prior);
+});
+
+// Same ordering as Orca's claude-replay-turn-resolution.test.ts: the
+// result can precede lifecycle cancellation while a submit hook is running.
+it.each(["dropped", "echoed", "tool", "slash"] as const)("distinguishes a pre-execution hook stop from %s", async hook => {
+  const f = dispatch({ modern: true, started: true, hook });
+  await expect(f.run()).rejects.toThrow();
+  expect(f.restore).toHaveBeenCalledTimes(hook === "dropped" ? 1 : 0);
+  expect(f.saved()?.lastMessageId).toBe(hook === "dropped" ? "one" : "two");
+});
+
+it.each(["confirmed", "refused", "started"])("withdraws just the queued UUID on a legacy CLI (%s)", async reason => {
+  const f = dispatch({ receipt: id => ({ still_queued: [id] }), terminal: () => undefined,
+    cancellation: reason !== "refused", onWithdraw: reason === "started" ? "started" : "cancelled" });
+  await expect(f.run()).rejects.toThrow();
+  expect(f.calls.filter(frame => frame.request?.subtype === "cancel_async_message").map(f => f.request))
+    .toEqual([{ subtype: "cancel_async_message", message_uuid: f.uuid() }]);
+  expect(f.calls.find(frame => frame.request?.subtype === "interrupt")?.request.cancel_queued).toBeUndefined();
+  expect(f.restore).toHaveBeenCalledTimes(reason === "confirmed" ? 1 : 0);
+  expect(f.saved()).toMatchObject(reason === "confirmed" ? prior : { pending: true });
+});
+
+it.each(["foreign", "mixed", "started", "contradictory", "malformed"])("retains uncertainty on %s evidence", async reason => {
+  const f = dispatch({ modern: true, foreignQueue: reason === "foreign", started: reason === "started",
+    receipt: id => {
+      if (reason === "mixed") return { still_queued: [id, "other"] };
+      if (reason === "malformed") return { still_queued: [], cancelled: true };
+      if (reason === "contradictory") return { still_queued: [id], cancelled: [id] };
+      return { still_queued: [], cancelled: [id] };
+    }, terminal: () => undefined });
+  await expect(f.run()).rejects.toThrow();
+  expect(f.restore).not.toHaveBeenCalled();
+  expect(f.saved()?.pending).toBe(true);
+  expect(f.calls.some(frame => frame.request?.subtype === "cancel_async_message")).toBe(false);
+  if (reason === "foreign") expect(f.calls.some(frame => frame.request?.cancel_queued)).toBe(false);
+});
+
+it.each([true, false])("confirms an active interrupt only on the matching input (result first %s)", async resultFirst => {
+  const f = dispatch({ modern: true, started: true, resultFirst });
+  await expect(f.run()).rejects.toThrow();
+  expect(f.calls.at(-1)?.request).toEqual({ subtype: "interrupt", cancel_queued: true });
+  expect(f.saved()?.pending).toBeUndefined();
+  expect(f.saved()?.lastMessageId).toBe("two");
+  expect(f.restore).not.toHaveBeenCalled();
+});
+
+it.each([true, false])("rejects a stale result from the same session (normal completion %s)", async complete => {
+  const f = dispatch({ started: true, complete, terminal: () => ({ user_message_uuid: "stale" }) });
+  await expect(f.run()).rejects.toThrow();
+  expect(f.saved()?.pending).toBe(true);
+});
+
+it.each(["folded", "omitted", "malformed"])("checks membership in Claude's result UUID list (%s)", async kind => {
+  const f = dispatch({ started: true, complete: true, terminal: id => ({
+    user_message_uuid: kind === "folded" ? "other" : id,
+    user_message_uuids: kind === "folded" ? ["other", id] : kind === "omitted" ? ["other"] : "wrong",
+  }) });
+  if (kind === "folded") await f.run();
+  else await expect(f.run()).rejects.toThrow();
+  expect(!!f.saved()?.pending).toBe(kind !== "folded");
+});

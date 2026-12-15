@@ -9,6 +9,7 @@ import { startVitest } from "vitest/node";
 import { openCodeActivity } from "../src/protocols/opencode-activity.ts";
 import { openCodeToolFormat } from "../src/protocols/acp-tool-format.ts";
 import { acpTool } from "../src/protocols/tool-events.ts";
+import { ClaudeDispatch } from "../src/protocols/claude-dispatch.ts";
 import {
   acpReasoningOptions,
   currentAcpModel,
@@ -126,6 +127,66 @@ async function replayOpenCode() {
   return samples;
 }
 
+// These are recorded streams, not extra copies of Orca unit tests. Check
+// attribution separately for every dispatch, including the negative cases.
+async function replayClaude() {
+  const samples = [];
+  const captures = {
+    "adapter-capture-early-steer": [[0, 1]],
+    "adapter-capture-fold": [[0, 1]],
+    "adapter-capture-miss": [[0], [1]],
+    "adapter-capture-slash-goal": [[0]],
+    "lifecycle-capture-auth-failed": [[0]],
+    "lifecycle-capture-cancel-async": [[0]],
+    "lifecycle-capture-interrupt-lost": [[0]],
+  };
+  for (const [name, assignments] of Object.entries(captures)) {
+    const file = "claude-" + name + ".jsonl";
+    const raw = await readFile(join(root, "src/main/claude/__fixtures__", file), "utf8");
+    const rows = raw.trim().split(/\r?\n/).map(line => JSON.parse(line));
+    const sends = rows.filter(row => row.kind === "dispatch");
+    const results = rows.filter(row => row.frame?.type === "result");
+    assert.equal(results.length, assignments.length, file);
+    assert.equal(sends.length, /slash-goal|auth-failed/.test(name) ? 1 : 2, file);
+    const dispatches = sends.map(row => {
+      assert(row.sentUuid && rows[0].providerSessionId);
+      return new ClaudeDispatch(rows[0].providerSessionId, row.sentUuid);
+    });
+    for (const [i, { frame }] of results.entries()) {
+      assert.notEqual(frame.uuid, undefined);
+      assert.deepEqual(dispatches.flatMap((d, index) => d.matchesResult(frame) ? [index] : []),
+        assignments[i], file);
+      assert.equal(new ClaudeDispatch(frame.session_id, frame.uuid).matchesResult(frame), false);
+      assert.equal(new ClaudeDispatch("another-session", dispatches[0].uuid).matchesResult(frame), false);
+    }
+    if (name.endsWith("interrupt-lost") || name.endsWith("cancel-async")) {
+      const target = dispatches[1];
+      const control = rows.find(row => row.kind === "control").request;
+      const response = rows.find(row => row.kind === "control-answer").response;
+      const init = rows.find(row => row.frame?.subtype === "init").frame;
+      const queued = rows.find(row => row.frame?.command_uuid === target.uuid && row.frame.state === "queued");
+      assert(queued);
+      // The async capture records withdrawal only. Supply the legacy
+      // interrupt receipt that routes an older CLI to this control request.
+      if (control.subtype === "interrupt") target.observe(init);
+      target.observe(queued.frame);
+      let matched = 0;
+      const disposition = await target.interrupt({
+        async request(subtype, params) {
+          if (control.subtype !== "interrupt" && subtype === "interrupt") return { still_queued: [target.uuid] };
+          assert.deepEqual({ subtype, ...params }, control);
+          matched++;
+          return response;
+        },
+      });
+      assert.equal(matched, 1);
+      assert.equal(disposition, "withdrawn");
+    }
+    samples.push({ file, sends: sends.length, results: results.length });
+  }
+  return samples;
+}
+
 async function run(target, temp) {
   const report = join(temp, target + ".json");
   const resolved = new Set();
@@ -202,7 +263,7 @@ try {
   const actual = await run("yomni", temp);
   assert.deepEqual(actual, baseline, "Different reference and plugin test cases");
   assert.deepEqual(await fingerprints(), inputs, "Test source changed between runs");
-  const fixtures = { ...await replayMenus(), childSessions: await replayOpenCode() };
+  const fixtures = { ...await replayMenus(), childSessions: await replayOpenCode(), claude: await replayClaude() };
   console.log(JSON.stringify({ matched: actual.length, inputs, targets: [...redirect.values()], fixtures }));
 } finally {
   await rm(temp, { recursive: true, force: true });

@@ -42,6 +42,7 @@ export class ClaudeChannel {
     cwd?: string,
     spawn = spawnCli,
     env?: NodeJS.ProcessEnv,
+    observe?: (message: Record<string, unknown>) => void,
   ) {
     this.child = spawn(
       executable,
@@ -57,6 +58,7 @@ export class ClaudeChannel {
         if (!message || typeof message !== "object")
           throw new Error("Invalid Claude event");
         if (message.type !== "control_response") {
+          observe?.(message);
           this.events.push(message);
           return;
         }
@@ -101,12 +103,6 @@ export class ClaudeChannel {
     return this.request<{ models?: ClaudeModelInfo[] }>("initialize", {
       hooks: null,
     });
-  }
-  async interrupt(): Promise<boolean> {
-    // A successful control response only acknowledges the stop request.
-    // Unsent messages must never be treated as a cancelled execution.
-    const receipt = await this.request<{ still_queued?: unknown }>("interrupt");
-    return Array.isArray(receipt.still_queued) && receipt.still_queued.length === 0;
   }
   send(message: object) {
     if (!this.closed) this.child.stdin.write(JSON.stringify(message) + "\n");

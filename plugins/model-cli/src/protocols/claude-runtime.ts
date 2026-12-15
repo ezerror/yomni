@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { ClaudeChannel } from "./claude-channel";
+import { ClaudeDispatch } from "./claude-dispatch";
 import type {
   AgentEvent,
   AgentRuntime,
@@ -56,16 +57,18 @@ function interruptedResult(message: Record<string, unknown>) {
     message.terminal_reason === "aborted_tools";
 }
 
-async function confirmedStop(channel: ClaudeChannel, threadId: string) {
+async function confirmedStop(channel: ClaudeChannel, dispatch: ClaudeDispatch) {
   // Once the aborted reader has left the queue, drain only the terminal
   // evidence. Never process approvals, tool requests or new output here.
   const deadline = AbortSignal.timeout(1500);
   while (!deadline.aborted) {
     const message = await channel.events.take(deadline);
-    if (message.type === "result")
-      return message.session_id === threadId && interruptedResult(message);
+    if (message.type === "result") {
+      if (message.session_id === dispatch.sessionId && dispatch.matchesResult(message) &&
+          interruptedResult(message)) return message;
+      return;
+    }
   }
-  return false;
 }
 
 /** Claude owns execution; interactive tool permission requests are handled by Yomni. */
@@ -113,6 +116,7 @@ export class ClaudeRuntime implements AgentRuntime {
     const hostTools = this.ports.hostTools;
     const args = [
       "--include-partial-messages",
+      "--replay-user-messages",
       ...(this.ports.apiRoute ? ["--setting-sources", ""] : []),
       "--model",
       this.selection.model,
@@ -141,12 +145,14 @@ export class ClaudeRuntime implements AgentRuntime {
       );
       env = { ...(env ?? process.env), [hostToolTokenEnv]: hostTools.token };
     }
+    const dispatch = new ClaudeDispatch(threadId, randomUUID());
     const channel = new ClaudeChannel(
       this.executable,
       args,
       request.workspacePath,
       this.spawn,
       env,
+      message => dispatch.observe(message),
     );
     const gatewayCalls = new Set<string>();
     const isGatewayTool = (name?: string) =>
@@ -158,13 +164,14 @@ export class ClaudeRuntime implements AgentRuntime {
       ...input.checkpoint,
       ...(binding?.requireSameThread ? { requireSameThread: true as const } : {}),
     };
+    const pending = { ...checkpoint, pending: true };
     let sent = false;
-    let stop: Promise<boolean> | undefined;
+    let stop: ReturnType<ClaudeDispatch["interrupt"]> | undefined;
     let watchdog: ReturnType<typeof setTimeout> | undefined;
     const abort = () => {
       if (!sent) return channel.close();
       watchdog = setTimeout(() => channel.close(), 1500);
-      stop = channel.interrupt().catch(() => false);
+      stop = dispatch.interrupt(channel).catch(() => "unknown" as const);
     };
     request.signal.addEventListener("abort", abort, { once: true });
     const timer = setTimeout(
@@ -185,13 +192,13 @@ export class ClaudeRuntime implements AgentRuntime {
         throw error;
       }
       request.signal.throwIfAborted();
-      const pending = { ...checkpoint, pending: true };
       await this.ports.save(request.sessionId, pending);
       if (request.signal.aborted)
         await cancelUnsent(this.ports, request, pending, stored);
       sent = true;
       channel.send({
         type: "user",
+        uuid: dispatch.uuid,
         session_id: threadId,
         message: {
           role: "user",
@@ -300,6 +307,8 @@ export class ClaudeRuntime implements AgentRuntime {
         }
         if (message.type === "result") {
           sent = false;
+          if (!dispatch.matchesResult(message))
+            throw new Error("Claude returned a result for a different input. Check the last turn before retrying.");
           if (interruptedResult(message))
             throw new Error("Claude interrupted this turn before completion.");
           if (message.is_error || message.subtype !== "success") {
@@ -335,8 +344,15 @@ export class ClaudeRuntime implements AgentRuntime {
       clearTimeout(timer);
       request.signal.removeEventListener("abort", abort);
       try {
-        if (stop && await stop && await confirmedStop(channel, threadId).catch(() => false))
-          await this.ports.save(request.sessionId, checkpoint);
+        const outcome = await stop;
+        if (outcome === "withdrawn" && dispatch.canRestore)
+          await this.ports.restoreUnsent?.(request.sessionId, pending, stored);
+        if (outcome === "accepted") {
+          const result = await confirmedStop(channel, dispatch).catch(() => undefined);
+          if (result && dispatch.droppedBeforeExecution(result, input.current))
+            await this.ports.restoreUnsent?.(request.sessionId, pending, stored);
+          else if (result) await this.ports.save(request.sessionId, checkpoint);
+        }
       } finally {
         if (watchdog) clearTimeout(watchdog);
         channel.close();
