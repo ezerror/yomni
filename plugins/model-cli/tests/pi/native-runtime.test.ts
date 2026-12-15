@@ -57,6 +57,114 @@ function request(
   };
 }
 describe("full Pi Coding Agent RPC", () => {
+  it.each(["recovered", "exhausted"] as const)(
+    "tracks a Pi bridge connection error through native retry (%s)",
+    async (outcome) => {
+      const testAssets = await mkdtemp(join(tmpdir(), "pi-retry-"));
+      const source = await readFile(join(assets, "yomni-bridge.mjs"), "utf8");
+      // Only the isolated Pi child sees this fault. On recovery it reaches the real loopback bridge.
+      await writeFile(join(testAssets, "yomni-bridge.mjs"), `
+        const localFetch = globalThis.fetch;
+        let attempts = 0;
+        globalThis.fetch = async (url, init) => {
+          if (String(url).endsWith("/model") && (++attempts === 1 || ${outcome === "exhausted"}))
+            throw new TypeError("fetch failed", {
+              cause: Object.assign(new Error("private-connection-detail"), { code: "ECONNREFUSED" })
+            });
+          return localFetch(url, init);
+        };
+        ${source}
+      `);
+      const diagnostics: unknown[] = [];
+      let calls = 0;
+      const fx = await fixture({
+        model: {
+          async *stream() {
+            calls++;
+            yield { type: "text-delta", text: "recovered" };
+            yield { type: "completed" };
+          },
+        },
+      }, {
+        assets: testAssets,
+        diagnostic: (event, session) => {
+          diagnostics.push({ ...event, session });
+        },
+      });
+      await writeFile(join(fx.packages.home, "settings.json"), JSON.stringify({
+        retry: { enabled: true, maxRetries: 1, baseDelayMs: 10 },
+      }));
+      const input = request();
+      const run = async () => {
+        const events: AgentEvent[] = [];
+        for await (const event of fx.runtime.run(input)) events.push(event);
+        return events;
+      };
+      if (outcome === "recovered") {
+        expect((await run()).filter((e) => e.type === "completed")).toHaveLength(1);
+        expect(calls).toBe(1);
+      } else {
+        await expect(run()).rejects.toThrow("MODEL_CONNECTION_UNAVAILABLE");
+        await expect(run()).rejects.toThrow("unconfirmed result");
+        expect(calls).toBe(0);
+      }
+      const failure = expect.objectContaining({
+        operation: "cli.pi.bridge.connect", code: "ECONNREFUSED", session: "native-test",
+      });
+      expect(diagnostics).toEqual([
+        failure,
+        expect.objectContaining({ operation: "cli.pi.retry.start", attempt: 1 }),
+        ...(outcome === "exhausted" ? [failure] : []),
+        expect.objectContaining({ operation: "cli.pi.retry." + outcome, attempt: 1 }),
+      ]);
+      expect(JSON.stringify(diagnostics)).not.toContain("private-connection-detail");
+    }, 30000,
+  );
+
+  it.each([
+    ["http", 'new Response(JSON.stringify({ error: "rejected" }), { status: 503 })', { status: 503 }],
+    ["read", 'new Response("")', { code: "Error" }],
+    ["decode", 'new Response("private-malformed-record\\n")', { code: "SyntaxError" }],
+  ] as const)("distinguishes Pi bridge %s failure before model invocation", async (stage, response, expected) => {
+    const testAssets = await mkdtemp(join(tmpdir(), "pi-bridge-"));
+    const source = await readFile(join(assets, "yomni-bridge.mjs"), "utf8");
+    await writeFile(join(testAssets, "yomni-bridge.mjs"), `
+      const localFetch = globalThis.fetch;
+      globalThis.fetch = async (url, init) =>
+        String(url).endsWith("/model") ? ${response} : localFetch(url, init);
+      ${source}
+    `);
+    const diagnostics: unknown[] = [];
+    const fx = await fixture({
+      model: { async *stream() { throw new Error("unexpected invocation"); } },
+    }, { assets: testAssets, diagnostic: (event) => diagnostics.push(event) });
+    await writeFile(join(fx.packages.home, "settings.json"), JSON.stringify({ retry: { enabled: false } }));
+    await expect(async () => {
+      for await (const _ of fx.runtime.run(request())) { /* consume */ }
+    }).rejects.toThrow(stage === "http" ? "rejected" : "MODEL_CONNECTION_UNAVAILABLE");
+    expect(diagnostics).toEqual([expect.objectContaining({ operation: "cli.pi.bridge." + stage, ...expected })]);
+    expect(JSON.stringify(diagnostics)).not.toContain("private-malformed-record");
+  }, 30000);
+
+  it("keeps upstream Pi failures separate from local transport and redacts their details", async () => {
+    const diagnostics: unknown[] = [];
+    const fx = await fixture({
+      model: {
+        async *stream() {
+          throw Object.assign(new Error("private-model-detail"), { status: 403, code: "MODEL_CONNECTION_AUTH" });
+        },
+      },
+    }, { diagnostic: (event) => diagnostics.push(event) });
+    const run = async () => {
+      for await (const _ of fx.runtime.run(request())) { /* consume */ }
+    };
+    await expect(run()).rejects.toThrow("private-model-detail");
+    expect(diagnostics).toEqual([expect.objectContaining({
+      operation: "cli.pi.model.request", status: 403, code: "MODEL_CONNECTION_AUTH",
+    })]);
+    expect(JSON.stringify(diagnostics)).not.toContain("private-model-detail");
+  }, 30000);
+
   it("retains the originating public interaction handle after window focus changes", async () => {
     const fx = await fixture({
       model: {

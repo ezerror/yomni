@@ -116,6 +116,8 @@ export default async function (pi) {
           stopReason: "pending",
           timestamp: Date.now(),
         };
+        let stage;
+        let status;
         try {
           const original = {
             messages: context.messages,
@@ -128,20 +130,27 @@ export default async function (pi) {
             ...((await options.onPayload?.(original, model)) ?? original),
             purpose: original.purpose,
           };
+          const body = JSON.stringify(payload);
+          stage = "connect";
           const response = await fetch(config.endpoint + "/model", {
             method: "POST",
             headers,
-            body: JSON.stringify(payload),
+            body,
             signal: options.signal,
           });
+          stage = undefined;
           await options.onResponse?.(
             { status: response.status, headers: response.headers },
             model,
           );
-          if (!response.ok)
+          if (!response.ok) {
+            stage = "http";
+            status = response.status;
             throw new Error(
               (await response.json()).error ?? "Yomni model request failed",
             );
+          }
+          stage = "read";
           let buffer = "";
           for await (const part of response.body.pipeThrough(
             new TextDecoderStream(),
@@ -152,11 +161,14 @@ export default async function (pi) {
               const line = buffer.slice(0, boundary);
               buffer = buffer.slice(boundary + 1);
               if (!line) continue;
+              stage = "decode";
               const event = JSON.parse(line);
+              stage = undefined;
               await options.onProviderStreamEvent?.(event, model);
               partial =
                 event.partial ?? event.message ?? event.error ?? partial;
               stream.push(event);
+              stage = "read";
             }
           }
           if (
@@ -168,11 +180,24 @@ export default async function (pi) {
               "The model stream was interrupted. Retry to continue.",
             );
         } catch (error) {
+          // Keep Pi's errorMessage intact for its retry policy. Never persist a
+          // raw socket exception, endpoint, or response body in the extra fields.
+          const code = error?.cause?.code ?? error?.code ?? error?.name;
           partial = {
             ...partial,
+            ...(stage && !options.signal?.aborted ? {
+              yomniBridgeFailure: {
+                stage,
+                status,
+                code: typeof code === "string" && /^(?:ECONNRESET|ECONNREFUSED|EPIPE|ETIMEDOUT|UND_ERR_(?:CONNECT_TIMEOUT|HEADERS_TIMEOUT|BODY_TIMEOUT|SOCKET)|SyntaxError|TypeError|Error)$/.test(code)
+                  ? code : "Other",
+              },
+            } : {}),
             stopReason: options.signal?.aborted ? "aborted" : "error",
             errorMessage:
-              error instanceof Error
+              stage === "decode"
+                ? "Invalid model stream record."
+                : error instanceof Error
                 ? error.message
                 : "Yomni model request failed",
           };

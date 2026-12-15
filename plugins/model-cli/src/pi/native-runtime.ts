@@ -14,11 +14,12 @@ import type {
   AgentRuntime,
   AgentRuntimeDependencies,
   ChatMessage,
+  DiagnosticEvent,
   ModelRequest,
   ToolCall,
   TokenUsage,
 } from "@yomni/contracts";
-import { serializePromptDocument } from "@yomni/contracts";
+import { diagnosticCode, diagnosticError, serializePromptDocument } from "@yomni/contracts";
 import { abortable } from "@yomni/plugin-sdk";
 import { RuntimeChannel } from "./channel";
 import { NativePiProcess, type RpcRecord } from "./native-process";
@@ -37,6 +38,7 @@ import { PiSessionFile, piConversationDirectory, readPiChatBinding, savePiChatBi
 import { toolResultImages } from "../protocols/tool-result-images";
 
 export interface NativePiOptions {
+  diagnostic?(event: DiagnosticEvent, sessionId: string): void;
   readImage?: (id: string) => Promise<import("@yomni/contracts").ToolImage>;
   storage: string;
   assets: string;
@@ -87,6 +89,7 @@ export class NativePiRuntime implements AgentRuntime {
       options = this.options,
       signal = request.signal;
     signal.throwIfAborted();
+    const record = (event: DiagnosticEvent) => options.diagnostic?.(event, request.sessionId);
     const key = createHash("sha256").update(request.sessionId).digest("hex");
     const sessionDir = piConversationDirectory(options.storage, request.sessionId);
     const cwd =
@@ -269,6 +272,13 @@ export class NativePiRuntime implements AgentRuntime {
             : {}),
         },
         {
+          onFailure(error) {
+            record({
+              operation: compacting ? "cli.pi.model.compaction" : "cli.pi.model.request",
+              level: "warn",
+              ...diagnosticError(error),
+            });
+          },
           projectTool(event) {
             const visible = tools.some((tool) => tool.id === event.name);
             const canRoute =
@@ -506,7 +516,18 @@ export class NativePiRuntime implements AgentRuntime {
         externalToolsAllowed: deps.externalToolsAllowed === true,
       };
       const nativeEvent = async (event: RpcRecord) => {
-        if (event.type === "extension_ui_request") {
+        if (event.type === "auto_retry_start" || event.type === "auto_retry_end") {
+          const start = event.type === "auto_retry_start";
+          const cancelled = signal.aborted || event.finalError === "Retry cancelled";
+          const state = start ? "start" : cancelled ? "cancelled" :
+            event.success === true ? "recovered" : "exhausted";
+          record({
+            operation: "cli.pi.retry." + state,
+            level: state === "exhausted" ? "error" : start ? "warn" : "info",
+            ...(Number.isSafeInteger(event.attempt) && event.attempt > 0 && event.attempt <= 100
+              ? { attempt: event.attempt } : {}),
+          });
+        } else if (event.type === "extension_ui_request") {
           const value = await options.interaction(event, request);
           if (["select", "confirm", "input", "editor"].includes(event.method))
             await proc!.send({
@@ -538,6 +559,17 @@ export class NativePiRuntime implements AgentRuntime {
           event.message?.role === "assistant"
         ) {
           lastAssistant = event.message;
+          const failure = lastAssistant.yomniBridgeFailure;
+          if (lastAssistant.stopReason === "error" && lastAssistant.provider === "yomni" &&
+              ["connect", "http", "read", "decode"].includes(failure?.stage)) {
+            record({
+              operation: "cli.pi.bridge." + failure.stage,
+              level: "warn",
+              code: diagnosticCode(failure.code),
+              ...(Number.isInteger(failure.status) && failure.status >= 400 && failure.status <= 599
+                ? { status: failure.status } : {}),
+            });
+          }
           if (["error", "aborted"].includes(lastAssistant.stopReason)) return;
           const item = fromNative(lastAssistant);
           if (item.toolCalls?.length) {
@@ -717,11 +749,15 @@ export class NativePiRuntime implements AgentRuntime {
         if (
           lastAssistant &&
           ["error", "aborted"].includes(lastAssistant.stopReason)
-        )
+        ) {
+          const stage = lastAssistant.yomniBridgeFailure?.stage;
+          if (lastAssistant.provider === "yomni" && ["connect", "read", "decode"].includes(stage))
+            throw new Error("MODEL_CONNECTION_UNAVAILABLE");
           throw new Error(
             lastAssistant.errorMessage ||
               "Pi could not finish. Retry the conversation.",
           );
+        }
         const queued = (await deps.takeInput?.(true)) ?? [];
         if (!queued.length) break;
         const saved = [...(pendingFinal ? [pendingFinal] : []), ...queued];

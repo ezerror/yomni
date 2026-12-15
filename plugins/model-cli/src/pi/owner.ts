@@ -6,6 +6,7 @@ import type {
   ServiceCallContext,
   ToolCall,
 } from "@yomni/contracts";
+import { DiagnosticsClient } from "@yomni/plugin-sdk";
 import { AttachmentClient } from "@yomni/plugin-sdk/attachments";
 import { AgentToolsClient } from "@yomni/plugin-sdk/agent-tools";
 import { NativePiRuntime } from "./native-runtime";
@@ -47,7 +48,10 @@ export class PiOwner {
   ) {
     // Bind interaction ownership before an approval popup can change window focus.
     const publicApi = this.host.public?.(this.scope(request));
+    const diagnostics = this.host.services?.diagnostics &&
+      new DiagnosticsClient(this.host.services.diagnostics);
     return new NativePiRuntime(dependencies, {
+      diagnostic: (event, sessionId) => void diagnostics?.record(event, sessionId),
       storage: this.storage,
       assets: this.assets,
       packages: this.packages,

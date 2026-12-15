@@ -107,6 +107,7 @@ interface PiStreamOptions {
   readonly modelId?: string;
   projectTool?(event: PiToolCall): { name: string; input: unknown };
   onEvent?(event: ModelStreamEvent): Promise<void>;
+  onFailure?(error: unknown): void;
   onUsage?(usage: TokenUsage | undefined, totalTokens: number): void;
   onToolRound?(message: ChatMessage): Promise<void>;
 }
@@ -239,6 +240,7 @@ export async function writePiModelStream(
     emit({ type: "done", reason: partial.stopReason, message: partial });
   } catch (error) {
     partial.stopReason = request.signal.aborted ? "aborted" : "error";
+    if (!request.signal.aborted) options.onFailure?.(error);
     partial.errorMessage =
       error instanceof ModelLimitError && error.kind === "context"
         ? "context_length_exceeded: " + error.message
