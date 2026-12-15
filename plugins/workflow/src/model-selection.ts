@@ -1,3 +1,4 @@
+import { cliReasoningLevel } from "@yomni/model-catalog";
 import type { ModelSelection, PluginSchedulingApi } from "@yomni/contracts";
 import type { WorkflowGraph, WorkflowNode } from "./graph";
 
@@ -47,10 +48,8 @@ export function resolveWorkflowNodeSelection(
     node.cliReasoning !== undefined
       ? node.cliReasoning || undefined
       : inheritedCliReasoning;
-  return candidate !== undefined &&
-    nativeOptions.some((option) => option.id === candidate)
-    ? { ...resolved, cliReasoning: candidate }
-    : resolved;
+  const cliReasoning = cliReasoningLevel(nativeOptions, candidate);
+  return cliReasoning ? { ...resolved, cliReasoning } : resolved;
 }
 
 /** Keep API and native reasoning separate while preserving implicit inheritance. */

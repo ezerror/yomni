@@ -1,4 +1,5 @@
 import * as React from "react";
+import * as ReactDOM from "react-dom";
 import { createRoot } from "react-dom/client";
 import * as uiFull from "@yomni/ui";
 import * as uiMarkdown from "@yomni/ui/markdown";
@@ -9,11 +10,19 @@ import type {
 
 globalThis.__yomniTrustedRenderer = {
   react: React,
+  reactDom: ReactDOM,
   uiFull,
   uiMarkdown,
   uiMarkdownCss: "",
 };
-const { default: Workbench } = await import("/workbench.js");
+const { createYomniFrontendModule } = await import("/workbench.js");
+const { default: Workbench, __yomniModuleStyles } =
+  createYomniFrontendModule(globalThis);
+for (const css of __yomniModuleStyles) {
+  const style = document.createElement("style");
+  style.textContent = css;
+  document.head.append(style);
+}
 const listeners = new Set<() => void>();
 const themeListeners = new Set<(theme: PluginSurfaceTheme) => void>();
 const stream = new EventSource("/changes");

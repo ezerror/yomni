@@ -131,6 +131,18 @@ export function validateModelHeaders(
   }
 }
 
+/** Native IDs need not belong to the API effort enum. */
+export function cliReasoningLevel(
+  options: AgentModel["reasoningOptions"],
+  selected?: string,
+) {
+  return (
+    options?.find((option) => option.id === selected)?.id ??
+    options?.find((option) => option.isDefault)?.id ??
+    (options?.length === 1 ? options[0]?.id : undefined)
+  );
+}
+
 /** The catalog for the active connection owns both the row summary and its controls. */
 export function modelPickerCapabilities(
   profile: ModelProfile | undefined,

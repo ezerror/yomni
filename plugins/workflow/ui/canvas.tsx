@@ -79,8 +79,8 @@ import flowCss from "@xyflow/react/dist/style.css";
 import css from "./workflow.css";
 import markdownCss from "@yomni/ui/markdown.css";
 import {
-  FOLLOW_CLI_VALUE,
   workflowNativeValue,
+  nativeOptionLabel,
   workflowNativeLabel,
 } from "./model-options";
 
@@ -1267,29 +1267,24 @@ function CanvasContent({
                           {cliModel ? (
                             <Select
                               label={t("Node reasoning effort", "节点思考等级")}
+                              placeholder={t("Choose effort", "选择思考等级")}
                               value={
                                 node.cliReasoning === undefined
                                   ? "inherit"
-                                  : workflowNativeValue(
-                                      resolvedSelection?.cliReasoning,
-                                    )
+                                  : resolvedSelection?.cliReasoning
+                                    ? workflowNativeValue(resolvedSelection.cliReasoning)
+                                    : undefined
                               }
                               options={[
                                 {
                                   value: "inherit",
-                                  label: `${t("Use workflow effort", "使用工作流等级")} (${workflowNativeLabel(inheritedSelection?.cliReasoning, cliOptions, locale)})`,
-                                },
-                                {
-                                  value: FOLLOW_CLI_VALUE,
-                                  label: workflowNativeLabel(
-                                    undefined,
-                                    [],
-                                    locale,
-                                  ),
+                                  label: inheritedSelection?.cliReasoning
+                                    ? `${t("Use workflow effort", "使用工作流等级")} (${workflowNativeLabel(inheritedSelection.cliReasoning, cliOptions, locale)})`
+                                    : t("Use workflow effort", "使用工作流等级"),
                                 },
                                 ...cliOptions.map((option) => ({
                                   value: workflowNativeValue(option.id),
-                                  label: option.label,
+                                  label: nativeOptionLabel(option, locale),
                                 })),
                               ]}
                               onValueChange={(value) =>
@@ -1298,13 +1293,9 @@ function CanvasContent({
                                   cliReasoning:
                                     value === "inherit"
                                       ? undefined
-                                      : value === FOLLOW_CLI_VALUE
-                                        ? ""
-                                        : cliOptions.find(
-                                            (option) =>
-                                              workflowNativeValue(option.id) ===
-                                              value,
-                                          )?.id,
+                                      : cliOptions.find(
+                                          (option) => workflowNativeValue(option.id) === value,
+                                        )?.id,
                                 })
                               }
                             />

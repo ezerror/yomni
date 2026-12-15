@@ -44,7 +44,7 @@ const configuration = z
     cliFiles: z.boolean().optional(),
     supportsFastMode: z.boolean().optional(),
     cliReasoningOptions: z
-      .array(z.object({ id, label: id }).strict())
+      .array(z.object({ id, label: id, isDefault: z.boolean().optional() }).strict())
       .max(32)
       .optional(),
     alias: z.string().max(200).optional(),

@@ -26,7 +26,7 @@ export interface WorkflowNode {
   model?: string;
   /** API reasoning override; CLI tasks use cliReasoning instead. */
   reasoningEffort?: ModelSelection["reasoningEffort"];
-  /** Empty string explicitly follows the CLI default; omission inherits the workflow. */
+  /** Omission inherits the workflow. Legacy empty overrides use the model’s initial level. */
   cliReasoning?: string;
   position: { x: number; y: number };
 }

@@ -1,3 +1,4 @@
+import { cliReasoningLevel } from "./model-configuration";
 import type {
   ModelProfile,
   ModelSelection,
@@ -54,7 +55,14 @@ export function pickerEngines(
       if (!target) return;
       const harness = engine || undefined;
       const efforts = harnessEfforts(target, selection.model, harness);
+      const cliReasoning = target.connection?.kind === "agent"
+        ? cliReasoningLevel(
+            target.modelConfigurations?.[selection.model]?.cliReasoningOptions,
+            target.id === selection.profileId ? selection.cliReasoning : undefined,
+          )
+        : undefined;
       return {
+        ...(cliReasoning ? { cliReasoning } : {}),
         profileId: target.id,
         model: selection.model,
         harness,

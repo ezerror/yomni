@@ -138,7 +138,7 @@ const graph = (nodes: WorkflowPayloadNode[] = [task()]) => ({
   })),
 });
 
-async function fixture() {
+async function fixture(profile: ModelProfile = cliProfile) {
   const directory = await mkdtemp(join(tmpdir(), "yomni-workflow-cli-runtime-"));
   const controller = new AbortController();
   cleanups.push(async () => {
@@ -173,7 +173,7 @@ async function fixture() {
   const results = new Map<string, ScheduledRunSnapshot>();
   // This is the actual host producer, not a plugin-specific reimplementation of model metadata.
   const models = [
-    publicModelOption(cliProfile, cliProfile.models),
+    publicModelOption(profile, profile.models),
     publicModelOption(reasoningOptionProfile, reasoningOptionProfile.models),
   ];
   const scheduling: Partial<RunSchedulingOperations> = {
@@ -419,31 +419,30 @@ describe("workflow CLI selections reach native Codex turn requests", () => {
         apiDefinition.graph.nodes.find((node) => node.id === "api-grade"),
       ).toHaveProperty("reasoningEffort", apiEffort);
 
-      const followCli: ModelSelection = {
+      const unconfigured: ModelSelection = {
         profileId: cliProfile.id,
         model: cliModel,
         reasoningEffort: apiEffort,
       };
-      await f.update(id, followCli, nodes);
-      const followDefinition = await f.reopen(id);
+      await f.update(id, unconfigured, nodes);
+      const initialDefinition = await f.reopen(id);
       await f.run(id);
       expect(f.turns()[0]).toMatchObject({ model: cliModel });
       expect(f.turns()[0]).not.toHaveProperty("effort");
-      const inherited = followDefinition.graph.nodes.find(
+      const inherited = initialDefinition.graph.nodes.find(
         (node) => node.id === "api-grade",
       );
       expect(inherited).not.toHaveProperty("reasoningEffort");
       expect(inherited).not.toHaveProperty("cliReasoning");
 
-      // Forward the actual reopened payload. Missing native selection must stay
-      // inherited, rather than becoming an explicit empty-string Follow choice.
-      const reopenedNodes = followDefinition.graph.nodes
+      // Reopening must preserve inheritance for subsequent changes.
+      const reopenedNodes = initialDefinition.graph.nodes
         .filter((node) => node.kind === "agent")
         .map((node) => ({ ...task(node.id), ...node, kind: "agent" as const }));
       await f.update(
         id,
         {
-          ...followCli,
+          ...unconfigured,
           reasoningEffort: nativeChoice,
           cliReasoning: nativeChoice,
         },
@@ -462,6 +461,30 @@ describe("workflow CLI selections reach native Codex turn requests", () => {
       });
     },
   );
+
+  it("saves the advertised native default and sends it on the first turn after reopening", async () => {
+    const f = await fixture({
+      ...cliProfile,
+      modelConfigurations: {
+        ...cliProfile.modelConfigurations,
+        "high-model": {
+          ...cliProfile.modelConfigurations!["high-model"],
+          cliReasoningOptions: [
+            { id: "high", label: "High" },
+            { id: "xhigh", label: "Extra high", isDefault: true },
+          ],
+        },
+      },
+    });
+    const id = await f.create({
+      profileId: cliProfile.id,
+      model: "high-model",
+      reasoningEffort: "high",
+    });
+    expect((await f.reopen(id)).selection.cliReasoning).toBe("xhigh");
+    await f.run(id);
+    expect(f.turns()[0]).toMatchObject({ model: "high-model", effort: "xhigh" });
+  });
 
   it("clears an unsupported global low choice on model change, then executes a newly saved xhigh choice", async () => {
     const f = await fixture();
@@ -547,7 +570,7 @@ describe("workflow CLI selections reach native Codex turn requests", () => {
   );
 
   it.each(["default", "max"] as const)(
-    "keeps an explicit native %s distinct from following CLI defaults after save and reopen",
+    "keeps an explicit native %s distinct from an omitted value after save and reopen",
     async (native) => {
       const f = await fixture();
       const selection: ModelSelection = {
@@ -565,7 +588,7 @@ describe("workflow CLI selections reach native Codex turn requests", () => {
     },
   );
 
-  it("omits turn effort for follow-CLI selections, including an explicit node reset of inherited low", async () => {
+  it("omits unknown effort and resolves a legacy empty override to the only available level", async () => {
     const f = await fixture();
     const id = await f.create({
       profileId: cliProfile.id,
@@ -576,15 +599,15 @@ describe("workflow CLI selections reach native Codex turn requests", () => {
     await f.run(id);
     expect(f.turns()[0]).not.toHaveProperty("effort");
     const resetId = await f.create(lowSelection, [
-      task("follow-cli", { cliReasoning: "" }),
+      task("legacy-empty", { cliReasoning: "" }),
     ]);
     expect(
       (await f.reopen(resetId)).graph.nodes.find(
-        (node) => node.id === "follow-cli",
+        (node) => node.id === "legacy-empty",
       ),
-    ).toHaveProperty("cliReasoning", "");
+    ).toHaveProperty("cliReasoning", "low");
     await f.run(resetId);
-    expect(f.turns()[1]).not.toHaveProperty("effort");
+    expect(f.turns()[1]).toHaveProperty("effort", "low");
   });
 
   it("removes stale native choices when global or node model selection changes from CLI to API", async () => {

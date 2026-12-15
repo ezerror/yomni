@@ -36,7 +36,7 @@ const models: readonly WorkflowModelOption[] = [
         "max",
         "custom native id",
         "inherit",
-        "follow-cli",
+        "native-auto",
       ].map((id) => ({ id, label: `Native ${id}` })),
       B: [{ id: "high", label: "Native high" }],
       "low-only": [{ id: "low", label: "Native low" }],
@@ -91,8 +91,8 @@ it.each(["custom native id", ""])(
   },
 );
 
-it.each(["default", "max", "custom native id", "inherit", "follow-cli"])(
-  "keeps explicit native %s distinct from Follow CLI",
+it.each(["default", "max", "custom native id", "inherit", "native-auto"])(
+  "keeps explicit native %s distinct from legacy empty values",
   (id) => {
     expect(
       resolveWorkflowNodeSelection(base, { cliReasoning: id }, models)
@@ -108,7 +108,7 @@ it.each(["default", "max", "custom native id", "inherit", "follow-cli"])(
   },
 );
 
-it("distinguishes workflow inheritance, explicit Follow CLI and native IDs after model changes", () => {
+it("distinguishes workflow inheritance, legacy empty overrides and native IDs after model changes", () => {
   expect(resolveWorkflowNodeSelection(base, {}, models).cliReasoning).toBe(
     "low",
   );
@@ -116,8 +116,8 @@ it("distinguishes workflow inheritance, explicit Follow CLI and native IDs after
     resolveWorkflowNodeSelection(base, { cliReasoning: "" }, models),
   ).not.toHaveProperty("cliReasoning");
   expect(
-    resolveWorkflowNodeSelection(base, { model: "B" }, models),
-  ).not.toHaveProperty("cliReasoning");
+    resolveWorkflowNodeSelection(base, { model: "B" }, models).cliReasoning,
+  ).toBe("high");
   expect(
     resolveWorkflowNodeSelection(base, { model: "empty" }, models),
   ).toEqual({ profileId: "cli", model: "empty", reasoningEffort: "none" });
@@ -130,9 +130,9 @@ it.each(["default", "high"] as const)(
   "does not turn an API node's %s grade into a native override when the workflow switches to CLI",
   (reasoningEffort) => {
     const configured = graph({ reasoningEffort });
-    const { cliReasoning: _native, ...followCli } = base;
+    const { cliReasoning: _native, ...unconfigured } = base;
     const selections: ModelSelection[] = [
-      followCli,
+      unconfigured,
       { ...base, cliReasoning: "max" },
     ];
     for (const selection of selections) {
@@ -168,7 +168,7 @@ it.each(["default", "high"] as const)(
   },
 );
 
-it("ignores API reasoning grades when resolving native inheritance and explicit Follow CLI", () => {
+it("ignores API reasoning grades when resolving native inheritance and legacy empty overrides", () => {
   expect(
     resolveWorkflowNodeSelection(base, { reasoningEffort: "default" }, models)
       .cliReasoning,
@@ -178,8 +178,8 @@ it("ignores API reasoning grades when resolving native inheritance and explicit 
       base,
       { model: "B", reasoningEffort: "xhigh" },
       models,
-    ),
-  ).not.toHaveProperty("cliReasoning");
+    ).cliReasoning,
+  ).toBe("high");
   expect(
     resolveWorkflowNodeSelection(
       base,
@@ -237,7 +237,7 @@ it("clears native state on API selections and does not guess a native ID from an
   ).not.toHaveProperty("cliReasoning");
 });
 
-it("keeps node inheritance implicit, persists explicit Follow CLI", () => {
+it("keeps node inheritance implicit, persists legacy empty overrides", () => {
   expect(
     normalizeWorkflowNodeSelections(graph(), base, models).nodes[1],
   ).not.toHaveProperty("cliReasoning");
@@ -340,11 +340,11 @@ it("normalizes global selections before target validation and preserves global/n
       },
       context,
     );
-    expect(service.store.workflow(saved.id)?.selection).not.toHaveProperty(
-      "cliReasoning",
+    expect(service.store.workflow(saved.id)?.selection.cliReasoning).toBe(
+      "high",
     );
     expect(service.store.workflow(saved.id)?.graph.nodes[1]?.cliReasoning).toBe(
-      "",
+      "high",
     );
   } finally {
     service.dispose();

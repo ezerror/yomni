@@ -59,6 +59,28 @@ it("offers Pi Direct chat for the Pi preset without a native CLI connection", ()
   ).toBeUndefined();
 });
 
+it("uses the native default before opening a new tab's model picker", () => {
+  const native: ModelProfile = {
+    ...profile,
+    id: "native",
+    connection: { kind: "agent", adapterId: "test", instanceId: "native" },
+    modelConfigurations: {
+      model: {
+        cliReasoningOptions: [
+          { id: "low", label: "Low" },
+          { id: "high", label: "High", isDefault: true },
+        ],
+      },
+    },
+  };
+  const agent = { id: "test", adapterId: "test", chatReady: true };
+  const runtimes = tabLaunchRuntimes([native]);
+  expect(tabChatOptions(agent, runtimes, preferred).initialModel).toMatchObject({
+    profileId: "native",
+    cliReasoning: "high",
+  });
+});
+
 it("only forwards a selected model on the terminal's own route", () => {
   const pi = { terminalHarnessId: piChatHarness };
   expect(tabTerminalSelection(pi, [profile], preferred)).toEqual(preferred);

@@ -1,6 +1,7 @@
 import { useComposerServices } from "../../services";
 import {
   modelLabel,
+  cliReasoningLevel,
   pickerEngines,
   modelHarnesses,
   modelSupportsFastMode,
@@ -79,6 +80,11 @@ export function ModelMenu({
     nativeModel,
   );
   const nativeOptions = currentCapabilities.nativeOptions ?? [];
+  const initialLevel = cliReasoningLevel(nativeOptions);
+  useEffect(() => {
+    if (!initialLevel || selection.cliReasoning) return;
+    onChange({ ...selection, cliReasoning: initialLevel });
+  }, [initialLevel, selection, onChange]);
   const hasFastMode = isCli
     ? currentCapabilities.fastMode
     : profile?.connection?.kind === "account" &&
@@ -91,20 +97,15 @@ export function ModelMenu({
   const reasoningOptions = !currentCapabilities.reasoning
     ? []
     : isCli
-      ? nativeOptions.length
-        ? [
-            { value: "", label: t("connections.followCli") },
-            ...nativeOptions.map((option) => ({
-              value: option.id,
-              label:
-                option.label === option.id
-                  ? t(`model.reasoning.${option.id}`, {
-                      defaultValue: option.label,
-                    })
-                  : option.label,
-            })),
-          ]
-        : []
+      ? nativeOptions.map((option) => ({
+          value: option.id,
+          label:
+            option.label === option.id
+              ? t(`model.reasoning.${option.id}`, {
+                  defaultValue: option.label,
+                })
+              : option.label,
+        }))
       : (efforts.length === 1 && efforts[0] === "none" ? [] : efforts).map(
           (id) => ({
             value: id,
@@ -177,13 +178,13 @@ export function ModelMenu({
       reasoningOptions={reasoningOptions}
       defaultReasoningValue={
         isCli
-          ? ""
+          ? initialLevel
           : profile
             ? harnessDefaultEffort(profile, selection.model, selection.harness)
             : undefined
       }
       reasoningValue={
-        isCli ? (selection.cliReasoning ?? "") : selection.reasoningEffort
+        isCli ? (selection.cliReasoning ?? initialLevel ?? "") : selection.reasoningEffort
       }
       disabled={disabled}
       nextTurn={nextTurn}
@@ -206,6 +207,7 @@ export function ModelMenu({
         if (!next) return;
         setOptionError("");
         try {
+          let cliReasoning: string | undefined;
           if (next.profile.connection?.kind === "agent") {
             const info = await services.connections.modelOptions(
               next.profile.id,
@@ -216,6 +218,12 @@ export function ModelMenu({
               },
             );
             if (currentScope.current !== scopeKey) return;
+            cliReasoning = cliReasoningLevel(
+              info.reasoningOptions,
+              next.profile.id === selection.profileId && next.model === selection.model
+                ? selection.cliReasoning
+                : undefined,
+            );
             setNativeCache((values) => ({
               ...values,
               [modelKey(next.profile.id, next.model)]: info,
@@ -226,6 +234,7 @@ export function ModelMenu({
           )?.id;
           onChange({
             ...(nextHarness ? { harness: nextHarness } : {}),
+            ...(cliReasoning ? { cliReasoning } : {}),
             profileId: next.profile.id,
             model: next.model,
             reasoningEffort: harnessDefaultEffort(
@@ -253,7 +262,7 @@ export function ModelMenu({
       onReasoningChange={(value) =>
         onChange(
           isCli
-            ? { ...selection, cliReasoning: value || undefined }
+            ? { ...selection, cliReasoning: value }
             : {
                 ...selection,
                 reasoningEffort: value as ModelSelection["reasoningEffort"],

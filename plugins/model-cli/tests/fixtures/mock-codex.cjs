@@ -109,6 +109,7 @@ readline.createInterface({ input: process.stdin }).on("line", (line) => {
           displayName: "Fixture",
           inputModalities: ["text", "image"],
           serviceTiers: [{ id: "priority", name: "Fast" }],
+          defaultReasoningEffort: "high",
           supportedReasoningEfforts: [
             { reasoningEffort: "low" },
             { reasoningEffort: "high" },

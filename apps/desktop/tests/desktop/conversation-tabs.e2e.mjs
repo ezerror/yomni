@@ -801,8 +801,8 @@ try {
   const efforts = configurationPanel.getByRole("radiogroup", {
     name: "Reasoning effort",
   });
-  await expect(efforts.getByRole("radio", { name: "Follow CLI" })).toHaveCount(0);
-  await expect(efforts.getByRole("radio", { checked: true })).toHaveCount(0);
+  await expect(efforts.getByRole("radio")).toHaveCount(2);
+  await expect(efforts.getByRole("radio", { name: "High", exact: true })).toBeChecked();
   const low = efforts.getByRole("radio", { name: "Low", exact: true });
   await low.press("Space");
   await expect(low).toBeChecked();

@@ -193,6 +193,7 @@ function tabRuntimeDefault(
   const profile = runtime.profiles.find(
     ({ id }) => id === selection.profileId,
   )!;
+  if (profile.connection?.kind === "agent") return selection;
   const sameRoute =
     preferred.profileId === selection.profileId &&
     preferred.model === selection.model &&

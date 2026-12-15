@@ -23,6 +23,7 @@
   },
   "devDependencies": {
     "@yomni/contracts": "0.1.0",
+    "@yomni/model-catalog": "0.1.0",
     "@yomni/plugin-build": "0.1.0",
     "@yomni/plugin-sdk": "0.1.0",
     "@yomni/ui": "0.1.0",

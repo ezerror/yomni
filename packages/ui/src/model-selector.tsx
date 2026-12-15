@@ -218,7 +218,7 @@ export function ModelSelector({
     (option) => option.value === reasoningValue,
   );
   const follow = reasoningOptions.find((option) => option.value === "");
-  const resetValue = defaultReasoningValue ?? follow?.value ?? levels[0]?.value;
+  const resetValue = defaultReasoningValue ?? follow?.value;
   const canReason =
     current?.capabilities?.reasoning !== false &&
     levels.some((level) => level.value !== "none") &&
@@ -699,7 +699,7 @@ export function ModelSelector({
                     <span className="yomni-picker-field-label">
                       {zh ? "思考" : "Reasoning"}
                     </span>
-                    <strong>{reasoning?.label ?? levels[0]?.label}</strong>
+                    <strong>{reasoning?.label ?? "—"}</strong>
                     <ChevronDown size={10} />
                   </Button>
                 ) : (
@@ -715,7 +715,18 @@ export function ModelSelector({
           {canAdjust && reasoningOpen && (
             <div className="yomni-picker-effort">
               <div className="yomni-picker-effort-rail">
-                {levels.length > 1 ? (
+                {!reasoning ? (
+                  <Menu
+                    label={text.reasoning}
+                    size="compact"
+                    disabled={disabled || busy}
+                    triggerContent={zh ? "选择思考等级" : "Choose reasoning effort"}
+                    items={levels.map((option) => ({
+                      label: option.label,
+                      onSelect: () => onReasoningChange?.(option.value),
+                    }))}
+                  />
+                ) : levels.length > 1 ? (
                   <ModelEffortSlider
                     options={levels}
                     value={reasoningValue}
@@ -736,16 +747,17 @@ export function ModelSelector({
                   </Button>
                 )}
                 {resetValue !== undefined && (
-                  <Button
-                    size="icon"
-                    variant="quiet"
-                    disabled={disabled || busy || reasoningValue === resetValue}
-                    title={zh ? "恢复默认思考强度" : "Reset reasoning"}
-                    aria-label={zh ? "恢复默认思考强度" : "Reset reasoning"}
-                    onClick={() => onReasoningChange?.(resetValue)}
-                  >
-                    <RotateCcw size={13} />
-                  </Button>
+                  <Tooltip content={zh ? "恢复默认思考强度" : "Reset reasoning"}>
+                    <Button
+                      size="icon"
+                      variant="quiet"
+                      disabled={disabled || busy || reasoningValue === resetValue}
+                      aria-label={zh ? "恢复默认思考强度" : "Reset reasoning"}
+                      onClick={() => onReasoningChange?.(resetValue)}
+                    >
+                      <RotateCcw size={13} />
+                    </Button>
+                  </Tooltip>
                 )}
               </div>
               {follow && (
@@ -847,7 +859,7 @@ export function ModelSelector({
           </Popover.Content>
         </Popover.Portal>
       </Popover.Root>
-      {separateReasoning && canReason && reasoning && (
+      {separateReasoning && canReason && (
         <Menu
           label={text.reasoning}
           size="compact"
@@ -856,13 +868,13 @@ export function ModelSelector({
           triggerContent={
             <span className="yomni-effort-trigger">
               <Signal size={15} />
-              <span>{reasoning.label}</span>
+              <span>{reasoning?.label ?? text.reasoning}</span>
               <ChevronDown size={11} />
             </span>
           }
           items={reasoningOptions.map((option) => ({
             label: option.label,
-            checked: option.value === reasoning.value,
+            checked: option.value === reasoning?.value,
             onSelect: () => onReasoningChange?.(option.value),
           }))}
         />

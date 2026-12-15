@@ -1,14 +1,22 @@
-import { workflowText } from "./i18n";
+import { workflowEffort, workflowText } from "./i18n";
 
-export const FOLLOW_CLI_VALUE = "follow-cli";
-export const workflowNativeValue = (id: string | undefined) =>
-  id === undefined ? FOLLOW_CLI_VALUE : JSON.stringify(["native", id]);
+export function nativeOptionLabel(
+  { id, label }: { id: string; label: string },
+  locale: string,
+) {
+  return label === id ? workflowEffort(id, locale, label) : label;
+}
+
+export const workflowNativeValue = (id: string) =>
+  JSON.stringify(["native", id]);
 export const workflowNativeLabel = (
   id: string | undefined,
   options: readonly { id: string; label: string }[],
   locale: string,
-) =>
-  id === undefined
-    ? workflowText(locale)("Follow CLI default", "跟随 CLI 默认")
-    : (options.find((option) => option.id === id)?.label ??
-      workflowText(locale)("Option unavailable", "选项不可用"));
+) => {
+  if (id === undefined) return "—";
+  const option = options.find((item) => item.id === id);
+  return option
+    ? nativeOptionLabel(option, locale)
+    : workflowText(locale)("Option unavailable", "选项不可用");
+};

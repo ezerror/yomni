@@ -3,11 +3,7 @@ import type { ModelSelection } from "@yomni/contracts";
 import { Select } from "@yomni/ui";
 import type { WorkflowModelOption } from "../src/model-selection";
 import { workflowEffort, workflowText } from "./i18n";
-import {
-  FOLLOW_CLI_VALUE,
-  workflowNativeLabel,
-  workflowNativeValue,
-} from "./model-options";
+import { nativeOptionLabel } from "./model-options";
 
 /** Workflow defaults are edited on the trigger; tasks may override them. */
 export function WorkflowModelDefaults({
@@ -76,27 +72,16 @@ export function WorkflowModelDefaults({
       {profile?.cliReasoningOptions !== undefined ? (
         <Select
           label={t("Workflow reasoning effort", "工作流思考等级")}
-          value={workflowNativeValue(selection.cliReasoning)}
-          options={[
-            {
-              value: FOLLOW_CLI_VALUE,
-              label: workflowNativeLabel(undefined, [], locale),
-            },
-            ...native.map((option) => ({
-              value: workflowNativeValue(option.id),
-              label: option.label,
-            })),
-          ]}
-          onValueChange={(value) => {
-            const { cliReasoning: _previous, ...base } = selection;
-            const id = native.find(
-              (option) => workflowNativeValue(option.id) === value,
-            )?.id;
-            onChange({
-              ...base,
-              ...(id !== undefined ? { cliReasoning: id } : {}),
-            });
-          }}
+          value={selection.cliReasoning}
+          placeholder={t("Choose effort", "选择思考等级")}
+          disabled={!native.length}
+          options={native.map((option) => ({
+            value: option.id,
+            label: nativeOptionLabel(option, locale),
+          }))}
+          onValueChange={(cliReasoning) =>
+            onChange({ ...selection, cliReasoning })
+          }
         />
       ) : (
         <Select

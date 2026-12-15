@@ -22,6 +22,7 @@ createInterface({ input: process.stdin }).on("line", (line) => {
       data: Object.entries(options).map(([model, efforts]) => ({
         model,
         displayName: model,
+        defaultReasoningEffort: model === "workflow-cli-a" ? "high" : undefined,
         supportedReasoningEfforts: efforts.map((reasoningEffort) => ({
           reasoningEffort,
         })),

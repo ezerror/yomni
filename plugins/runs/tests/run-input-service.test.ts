@@ -162,7 +162,7 @@ describe("RunInputService", () => {
     }
   });
 
-  it("allows follow CLI when native reasoning metadata is empty or missing", async () => {
+  it("allows omitted reasoning when native reasoning metadata is empty or missing", async () => {
     const { service, profile } = harness("text/plain", { cli: true });
     for (const modelConfigurations of [
       { model: { reasoningEfforts: [], cliReasoningOptions: [] } },

@@ -515,13 +515,13 @@ try {
       .click();
   };
   await choose("Workflow model configuration", "Workflow CLI fixture");
-  await choose("Workflow reasoning effort", "low");
+  await choose("Workflow reasoning effort", "Low");
   await page.locator('.react-flow__node[data-id="task-1"]').click();
   await page
     .getByLabel("Prompt", { exact: true })
     .fill("Report the chosen CLI reasoning setting.");
   await choose("Node model", "workflow-cli-b");
-  await choose("Node reasoning effort", "xhigh");
+  await choose("Node reasoning effort", "Extra high");
   const saveReopenRun = async (expectedModel, expectedEffort, name) => {
     await page
       .getByRole("button", { name: "Save workflow", exact: true })
@@ -594,7 +594,7 @@ try {
 
   await choose("Node model", "Use workflow model");
   await choose("Node reasoning effort", /^Use workflow effort/);
-  await choose("Workflow reasoning effort", "default");
+  await choose("Workflow reasoning effort", "Model default");
   const defaultSaved = await saveReopenRun(
     "workflow-cli-a",
     "default",
@@ -602,22 +602,11 @@ try {
   );
   assert.equal(defaultSaved.selection.cliReasoning, "default");
 
-  await choose("Node reasoning effort", "max");
+  await choose("Node reasoning effort", "Maximum");
   const maxSaved = await saveReopenRun("workflow-cli-a", "max", "max");
   assert.equal(
     maxSaved.graph.nodes.find((node) => node.id === "task-1").cliReasoning,
     "max",
-  );
-
-  await choose("Node reasoning effort", /Follow CLI/);
-  const followSaved = await saveReopenRun(
-    "workflow-cli-a",
-    undefined,
-    "follow",
-  );
-  assert.equal(
-    followSaved.graph.nodes.find((node) => node.id === "task-1").cliReasoning,
-    "",
   );
 
   await choose("Node reasoning effort", "native:auto");
@@ -694,10 +683,10 @@ try {
         name: "Node reasoning effort",
         exact: true,
       }),
-    ).toContainText("Use workflow effort (Follow CLI default)");
+    ).toContainText("Use workflow effort (High)");
     const inherited = await saveReopenRun(
       "workflow-cli-a",
-      undefined,
+      "high",
       `api-${storedEffort}-to-cli`,
     );
     const inheritedNode = inherited.graph.nodes.find(
@@ -705,7 +694,7 @@ try {
     );
     assert(!Object.hasOwn(inheritedNode, "reasoningEffort"));
     assert(!Object.hasOwn(inheritedNode, "cliReasoning"));
-    await choose("Workflow reasoning effort", "max");
+    await choose("Workflow reasoning effort", "Maximum");
     const updated = await saveReopenRun(
       "workflow-cli-a",
       "max",

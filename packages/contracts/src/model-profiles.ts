@@ -5,6 +5,8 @@ export type ModelProtocol =
 export interface CliReasoningOption {
   id: string;
   label: string;
+  /** The configured or model-reported initial level, when available. */
+  isDefault?: boolean;
 }
 export type ReasoningEffort =
   | "none"
@@ -26,7 +28,7 @@ export interface PluginModelOption {
   readonly defaultEfforts?: Readonly<Record<string, ReasoningEffort>>;
   readonly modelLifecycle?: Readonly<Record<string, ModelLifecycle>>;
   /** Presence selects CLI-native reasoning semantics, including an empty option list.
-   * IDs are opaque provider values. Omit selection.cliReasoning to follow the CLI default. */
+   * IDs are opaque provider values. Only send a supported native ID. */
   readonly cliReasoningOptions?: Readonly<
     Record<string, readonly CliReasoningOption[]>
   >;

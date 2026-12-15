@@ -24,10 +24,11 @@ interface CodexModelListItem {
   inputModalities?: string[];
   serviceTiers?: { id: string }[];
   additionalSpeedTiers?: string[];
+  defaultReasoningEffort?: string;
   supportedReasoningEfforts?: { reasoningEffort: string }[];
 }
 
-async function readModels(rpc: AgentRpc) {
+async function readModels(rpc: AgentRpc, configured?: string) {
   const models: ConnectionInspection["models"][number][] = [];
   let cursor: string | null = null;
   do {
@@ -39,6 +40,9 @@ async function readModels(rpc: AgentRpc) {
       });
     for (const item of page.data ?? []) {
       const reasoning = item.supportedReasoningEfforts ?? [];
+      const initial = reasoning.some((entry) => entry.reasoningEffort === configured)
+        ? configured
+        : item.defaultReasoningEffort;
       models.push({
         id: item.model,
         name: item.displayName,
@@ -49,6 +53,7 @@ async function readModels(rpc: AgentRpc) {
         reasoningOptions: reasoning.map(({ reasoningEffort }) => ({
           id: reasoningEffort,
           label: reasoningEffort,
+          ...(reasoningEffort === initial ? { isDefault: true } : {}),
         })),
         reasoningEfforts: reasoning
           .map(({ reasoningEffort }) => reasoningEffort)
@@ -175,7 +180,12 @@ export class CodexAdapter implements ConnectionAdapter {
       const account = await rpc.request("account/read", {
         refreshToken: false,
       });
-      const models = await readModels(rpc);
+      const settings = await rpc
+        .request<{ config?: { model_reasoning_effort?: string } }>(
+          "config/read", { includeLayers: false }, 1500,
+        )
+        .catch(() => undefined);
+      const models = await readModels(rpc, settings?.config?.model_reasoning_effort);
       const quota = await rpc.request("account/rateLimits/read", {}).catch(() => undefined);
       const status = codexAccountStatus(account, quota);
       const reset = isRemotePath(workspace) ? undefined : await this.resetCredits.inspect(connection, account, quota);

@@ -1058,7 +1058,6 @@ export const en: Record<keyof typeof zhCN, string> &
   "connections.cliAuth": "Use CLI login",
   "connections.managedAuth": "Isolated CLI login",
   "connections.loadingOptions": "Reading CLI model options…",
-  "connections.followCli": "Follow CLI",
   "connections.scan": "Detect local CLIs",
   "connections.scanning": "Detecting…",
   "connections.scanFailed":

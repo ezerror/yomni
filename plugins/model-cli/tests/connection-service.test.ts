@@ -29,6 +29,7 @@ it("separates CLI account ownership, persists model capabilities and isolates ma
               account: { type: "chatgpt", email: "fixture@example.test" },
               requiresOpenaiAuth: true,
             } as T;
+          if (method === "config/read") return { config: { model_reasoning_effort: "high" } } as T;
           if (method === "model/list")
             return {
               data: [
@@ -36,6 +37,7 @@ it("separates CLI account ownership, persists model capabilities and isolates ma
                   model: "fixture",
                   displayName: "Fixture",
                   serviceTiers: [{ id: "priority", name: "Fast" }],
+                  defaultReasoningEffort: "low",
                   supportedReasoningEfforts: [
                     { reasoningEffort: "low" },
                     { reasoningEffort: "high" },
@@ -90,6 +92,10 @@ it("separates CLI account ownership, persists model capabilities and isolates ma
     expect(profiles[0]?.modelConfigurations?.fixture?.reasoningEfforts).toEqual(
       ["low", "high"],
     );
+    expect(profiles[0]?.modelConfigurations?.fixture?.cliReasoningOptions).toEqual([
+      { id: "low", label: "low" },
+      { id: "high", label: "high", isDefault: true },
+    ]);
     expect(profiles[0]?.modelConfigurations?.fixture?.supportsFastMode).toBe(true);
     expect(JSON.stringify(profiles)).not.toContain("accessToken");
     await expect(

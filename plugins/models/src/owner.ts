@@ -10,6 +10,7 @@ import type {
 } from "@yomni/contracts/model-profiles";
 import {
   catalogEfforts,
+  cliReasoningLevel,
   withCatalogModels,
   withCatalogBudgets,
   modelEfforts,
@@ -315,9 +316,19 @@ export class ModelsOwner {
   }
   getDefault(): Promise<ModelSelection | null> {
     // Keep profile refreshes and settings updates ordered while replacing the file on Windows.
-    const pending = this.selectionQueue.then(() =>
-      readJson<ModelSelection | null>(this.selectionPath, null),
-    );
+    const pending = this.selectionQueue.then(async () => {
+      const saved = await readJson<ModelSelection | null>(this.selectionPath, null);
+      if (!saved || saved.cliReasoning) return saved;
+      const profile = this.providers.profiles().find((item) => item.id === saved.profileId);
+      if (profile?.connection?.kind !== "agent") return saved;
+      const cliReasoning = cliReasoningLevel(
+        profile.modelConfigurations?.[saved.model]?.cliReasoningOptions,
+      );
+      if (!cliReasoning) return saved;
+      const initialized = { ...saved, cliReasoning };
+      await writeJson(this.selectionPath, initialized);
+      return initialized;
+    });
     this.selectionQueue = pending.catch(() => {});
     return pending;
   }

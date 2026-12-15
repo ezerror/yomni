@@ -43,6 +43,42 @@ it("retains the global choice during loading and reconciles removed models", () 
   ).toEqual({ ...selection, profileId: "replacement", model: "first" });
 });
 
+it("initializes a native model once, retaining valid manual choices across refreshes", () => {
+  const profile = {
+    ...catalogProfile,
+    connection: { kind: "agent", instanceId: "native", adapterId: "test" },
+    models: ["first"],
+    defaultModel: "first",
+    modelConfigurations: {
+      first: {
+        cliReasoningOptions: [
+          { id: "low", label: "Low" },
+          { id: "high", label: "High", isDefault: true },
+        ],
+      },
+    },
+  } as ModelProfile;
+  const initial = reconcileModel(
+    { profileId: "", model: "", reasoningEffort: "none" },
+    [profile],
+  );
+  expect(initial.cliReasoning).toBe("high");
+  const edited = { ...initial, cliReasoning: "low" };
+  expect(reconcileModel(edited, [profile])).toBe(edited);
+  const unknown = {
+    ...profile,
+    modelConfigurations: {
+      first: {
+        cliReasoningOptions: [
+          { id: "a", label: "A" },
+          { id: "b", label: "B" },
+        ],
+      },
+    },
+  };
+  expect(reconcileModel(edited, [unknown]).cliReasoning).toBeUndefined();
+});
+
 it("reconciles missing or unsupported global reasoning choices to the catalog default", () => {
   const profile = withCatalogModels(
     catalogProfile,

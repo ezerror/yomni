@@ -1,5 +1,6 @@
 import {
   harnessEfforts,
+  cliReasoningLevel,
   harnessDefaultEffort,
   modelDefaultEffort,
   modelSupportsFastMode,
@@ -58,12 +59,11 @@ export function reconcileModel(
         ? harnessDefaultEffort(profile, model, value.harness)
         : modelDefaultEffort(profile, model);
   const cliReasoning =
-    retained &&
-    profile.connection?.kind === "agent" &&
-    profile.modelConfigurations?.[model]?.cliReasoningOptions?.some(
-      (option) => option.id === value.cliReasoning,
-    )
-      ? value.cliReasoning
+    profile.connection?.kind === "agent"
+      ? cliReasoningLevel(
+          profile.modelConfigurations?.[model]?.cliReasoningOptions,
+          retained ? value.cliReasoning : undefined,
+        )
       : undefined;
   const fastMode =
     retained && modelSupportsFastMode(profile, model, value.harness)

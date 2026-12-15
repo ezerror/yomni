@@ -999,7 +999,6 @@ export const zhCN = {
   "connections.cliAuth": "使用 CLI 现有登录",
   "connections.managedAuth": "独立 CLI 登录环境",
   "connections.loadingOptions": "正在读取 CLI 模型选项…",
-  "connections.followCli": "跟随 CLI",
   "connections.scan": "检测本机 CLI",
   "connections.scanning": "正在检测…",
   "connections.scanFailed":

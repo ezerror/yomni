@@ -72,7 +72,11 @@ export function acpReasoningOptions(session: AcpSession) {
   );
   return (config?.options ?? [])
     .flatMap((option) => ("group" in option ? option.options : [option]))
-    .map((option) => ({ id: option.value, label: option.name }));
+    .map((option) => ({
+      id: option.value,
+      label: option.name,
+      ...(config?.currentValue === option.value ? { isDefault: true } : {}),
+    }));
 }
 export async function selectAcpReasoning(
   rpc: AgentRpc,

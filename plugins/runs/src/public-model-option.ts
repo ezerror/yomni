@@ -24,7 +24,11 @@ export function publicModelOption(
               model,
               (
                 profile.modelConfigurations?.[model]?.cliReasoningOptions ?? []
-              ).map(({ id, label }) => ({ id, label })),
+              ).map(({ id, label, isDefault }) => ({
+                id,
+                label,
+                ...(isDefault ? { isDefault } : {}),
+              })),
             ]),
           ),
         }

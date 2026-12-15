@@ -320,7 +320,7 @@
                 "cliReasoning": {
                   "type": "string",
                   "maxLength": 100,
-                  "description": "Native CLI reasoning option ID. Empty string explicitly follows the CLI default; omit to inherit the workflow selection. Native IDs such as default and max are explicit values."
+                  "description": "Native CLI reasoning option ID. Omit to inherit the workflow selection. Native IDs such as default and max are explicit values."
                 }
               },
               "required": [

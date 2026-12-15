@@ -64,8 +64,12 @@ const modelOptions = [
         "default",
         "max",
         "custom native id",
-      ].map((id) => ({ id, label: `Native ${id}` })),
-      "Native B": [{ id: "high", label: "Native high" }],
+      ].map((id) => ({
+        id,
+        label: id === "high" ? id : `Native ${id}`,
+        isDefault: id === "high",
+      })),
+      "Native B": [{ id: "high", label: "high" }],
     },
   },
 ];
@@ -93,6 +97,62 @@ const context = {
   runId: "ui",
   signal: controller.signal,
 };
+const scheduling = {
+  options: async () => ({
+    conversations: [],
+    models: modelOptions,
+  }),
+  target: async (projectId, sessionId, chosen) => ({
+    projectId,
+    sessionId,
+    // IPC schema parsing changes object key order without changing the selection.
+    selection: {
+      ...(chosen.cliReasoning !== undefined
+        ? { cliReasoning: chosen.cliReasoning }
+        : {}),
+      profileId: chosen.profileId,
+      model: chosen.model,
+      reasoningEffort: chosen.reasoningEffort,
+    },
+  }),
+  prepare: async (target) => ({
+    ...target,
+    sessionId: target.sessionId || randomUUID(),
+  }),
+  start: async (target, prompt, signal, options) => {
+    signal.throwIfAborted();
+    const profile = modelOptions.find(
+      (item) => item.profileId === target.selection.profileId,
+    );
+    if (profile.cliReasoningOptions !== undefined) {
+      assert(
+        target.selection.cliReasoning === undefined ||
+          profile.cliReasoningOptions[target.selection.model].some(
+            (option) => option.id === target.selection.cliReasoning,
+          ),
+      );
+    } else
+      assert(
+        profile.efforts[target.selection.model].includes(
+          target.selection.reasoningEffort,
+        ),
+        "The runner must pass a supported effort for the final node model",
+      );
+    if (options?.executor && !available)
+      throw new Error("Selected executor unavailable");
+    dispatched.push({
+      prompt,
+      executor: options?.executor,
+      selection: target.selection,
+    });
+    return { runId: randomUUID() };
+  },
+  snapshot: async () => ({
+    outcome: "completed",
+    text: "<handoff>Reviewed the project.</handoff>",
+  }),
+  stop: async () => {},
+};
 const plugin = await pluginModule.activate({
   pluginId: "yomni.workflow",
   storagePath,
@@ -106,73 +166,53 @@ const plugin = await pluginModule.activate({
     "yomni.runs.observe",
     "yomni.process.spawn",
   ]),
+  withCallPolicy: (_policy, run) => run(),
+  lifetime: {
+    signal: controller.signal,
+    defer: (close) =>
+      controller.signal.addEventListener("abort", () => close(), {
+        once: true,
+      }),
+    finalize: (close) =>
+      controller.signal.addEventListener("abort", () => close(), {
+        once: true,
+      }),
+  },
   invalidateUi: changed,
   resources: { signal: () => controller.signal },
-  services: { executors: { call: async () => catalog() } },
-  runBackground: (_context, run) => {
-    const job = Promise.resolve().then(() => run(controller.signal));
-    background.add(job);
-    job.finally(() => background.delete(job));
-    return { id: randomUUID() };
-  },
-  scheduling: {
-    options: async () => ({
-      conversations: [],
-      models: modelOptions,
-    }),
-    target: async (projectId, sessionId, chosen) => ({
-      projectId,
-      sessionId,
-      // IPC schema parsing changes object key order without changing the selection.
-      selection: {
-        ...(chosen.cliReasoning !== undefined
-          ? { cliReasoning: chosen.cliReasoning }
-          : {}),
-        profileId: chosen.profileId,
-        model: chosen.model,
-        reasoningEffort: chosen.reasoningEffort,
+  services: {
+    executors: { call: async () => catalog() },
+    runScheduling: {
+      call(method, { args }, { signal }) {
+        if (method === "startScheduledRun")
+          return scheduling.start(args[0], args[1], signal, args[2]);
+        const key = {
+          schedulingOptions: "options",
+          scheduledTarget: "target",
+          prepareScheduled: "prepare",
+          scheduledRunSnapshot: "snapshot",
+          stopScheduledRun: "stop",
+        }[method];
+        if (!key) throw new Error("Unexpected scheduling call " + method);
+        return scheduling[key](...args);
       },
-    }),
-    prepare: async (target) => ({
-      ...target,
-      sessionId: target.sessionId || randomUUID(),
-    }),
-    start: async (target, prompt, signal, options) => {
-      signal.throwIfAborted();
-      const profile = modelOptions.find(
-        (item) => item.profileId === target.selection.profileId,
-      );
-      if (profile.cliReasoningOptions !== undefined) {
-        assert(
-          target.selection.cliReasoning === undefined ||
-            profile.cliReasoningOptions[target.selection.model].some(
-              (option) => option.id === target.selection.cliReasoning,
-            ),
-        );
-      } else
-        assert(
-          profile.efforts[target.selection.model].includes(
-            target.selection.reasoningEffort,
-          ),
-          "The runner must pass a supported effort for the final node model",
-        );
-      if (options?.executor && !available)
-        throw new Error("Selected executor unavailable");
-      dispatched.push({
-        prompt,
-        executor: options?.executor,
-        selection: target.selection,
-      });
-      return { runId: randomUUID() };
+      async *subscribe() {},
     },
-    snapshot: async () => ({
-      outcome: "completed",
-      text: "<handoff>Reviewed the project.</handoff>",
-    }),
-    stop: async () => {},
+  },
+  tasks: {
+    start({ run }) {
+      const job = Promise.resolve().then(() =>
+        run({ signal: controller.signal }),
+      );
+      background.add(job);
+      job.finally(() => background.delete(job));
+      return { id: randomUUID() };
+    },
   },
 });
-const ui = plugin.renderers.find((entry) => entry.id === "yomni.workflow.workbench");
+const ui = plugin.renderers.find(
+  (entry) => entry.id === "yomni.workflow.workbench",
+);
 assert(ui);
 assert(!plugin.renderers.some((entry) => entry.id === "yomni.workflow.panel"));
 const request = { id: ui.id, projectId: "default", sessionId: "", locale };
@@ -600,7 +640,7 @@ try {
       name: "Workflow reasoning effort",
       exact: true,
     }),
-  ).toHaveText("Follow CLI default");
+  ).toHaveText("High");
   await choose("Workflow reasoning effort", "Native default");
   await save();
   await inspect();
@@ -610,7 +650,6 @@ try {
   await runNative("default");
   for (const [label, id] of [
     ["Native max", "max"],
-    ["Follow CLI default", ""],
     ["Native custom native id", "custom native id"],
   ]) {
     await inspect();
@@ -644,7 +683,7 @@ try {
     .getByRole("combobox", { name: "节点思考等级", exact: true })
     .click();
   await expect(
-    page.getByRole("option", { name: "跟随 CLI 默认", exact: true }),
+    page.getByRole("option", { name: "高", exact: true }),
   ).toBeVisible();
   await capture("workflow-cli-native-picker-dark-zh");
   await page.keyboard.press("Escape");
@@ -656,11 +695,11 @@ try {
       name: "Workflow reasoning effort",
       exact: true,
     }),
-  ).toHaveText("Follow CLI default");
+  ).toHaveText("High");
   await save();
   assert.equal(
     (await snapshot()).view.data.workflows[0].selection.cliReasoning,
-    undefined,
+    "high",
   );
   await choose("Workflow model configuration", "Local");
   await save();
@@ -677,7 +716,7 @@ try {
   await choose("Node model configuration", "Native CLI");
   await expect(
     page.getByRole("combobox", { name: "Node reasoning effort", exact: true }),
-  ).toHaveText("Use workflow effort (Follow CLI default)");
+  ).toHaveText("Use workflow effort (High)");
   await choose("Node model configuration", "Use workflow configuration");
   await choose("Node model", "Use workflow model");
   for (const [apiModel, apiEffort] of [
@@ -696,7 +735,7 @@ try {
         name: "Node reasoning effort",
         exact: true,
       }),
-    ).toHaveText("Use workflow effort (Follow CLI default)");
+    ).toHaveText("Use workflow effort (High)");
     await save();
     const node = (await snapshot()).view.data.workflows[0].graph.nodes.find(
       (item) => item.kind === "agent",
@@ -715,8 +754,8 @@ try {
         name: "Node reasoning effort",
         exact: true,
       }),
-    ).toHaveText("Use workflow effort (Follow CLI default)");
-    await runNative(undefined);
+    ).toHaveText("Use workflow effort (High)");
+    await runNative("high");
     await choose("Workflow reasoning effort", "Native max");
     await save();
     await runNative("max");

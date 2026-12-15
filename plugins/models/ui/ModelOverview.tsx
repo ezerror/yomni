@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import type { ModelProfile, ModelSelection } from "@yomni/contracts";
 import {
   modelLabel,
+  cliReasoningLevel,
   harnessEfforts,
   harnessDefaultEffort,
 } from "@yomni/model-catalog";
@@ -28,7 +29,11 @@ function choice(
     ? profile.defaultModel
     : profile.models[0]!,
 ): ModelSelection {
+  const cliReasoning = profile.connection?.kind === "agent"
+    ? cliReasoningLevel(profile.modelConfigurations?.[model]?.cliReasoningOptions)
+    : undefined;
   return {
+    ...(cliReasoning ? { cliReasoning } : {}),
     profileId: profile.id,
     model,
     reasoningEffort: harnessDefaultEffort(profile, model),
@@ -217,15 +222,15 @@ export function ModelOverview({
     source && active
       ? harnessEfforts(source, active.model, active.harness)
       : [];
+  const native = cli && active
+    ? source?.modelConfigurations?.[active.model]?.cliReasoningOptions ?? []
+    : [];
   const options =
-    cli && source && active
-      ? [
-          { value: "", label: t("connections.followCli") },
-          ...(
-            source.modelConfigurations?.[active.model]?.cliReasoningOptions ??
-            []
-          ).map((o) => ({ value: o.id, label: o.label })),
-        ]
+    cli
+      ? native.map(({ id, label }) => ({
+          value: id,
+          label: label === id ? t("model.reasoning." + id, { defaultValue: label }) : label,
+        }))
       : efforts.map((id) => ({ value: id, label: t("model.reasoning." + id) }));
   const pending = loading || saved === undefined;
   const currentLabel = zh ? "当前会话" : "Current conversation";
@@ -347,14 +352,13 @@ export function ModelOverview({
               <StudioEffort
                 label={reasoningLabel}
                 value={
-                  (cli ? active.cliReasoning : active.reasoningEffort) ?? ""
+                  (cli ? cliReasoningLevel(native, active.cliReasoning) : active.reasoningEffort) ?? ""
                 }
                 options={options}
                 disabled={busy || pending || reasoningLocked}
                 onValueChange={(id) => {
                   if (cli) {
-                    const { cliReasoning, ...rest } = active;
-                    changeEffort(id ? { ...rest, cliReasoning: id } : rest);
+                    changeEffort({ ...active, cliReasoning: id });
                   } else {
                     const effort = efforts.find((e) => e === id);
                     if (effort)

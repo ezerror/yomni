@@ -369,15 +369,15 @@ try {
   );
   await expect(engine).toHaveCount(0);
   const reasoning = menu.getByRole("button", { name: "思考强度", exact: true });
-  await expect(reasoning).toContainText("跟随 CLI");
+  await expect(reasoning).toContainText("高");
   await reasoning.click();
   const slider = menu.getByRole("slider");
-  await slider.press("End");
-  await expect(slider).toHaveAttribute("aria-valuetext", "高");
+  await slider.press("Home");
+  await expect(slider).toHaveAttribute("aria-valuetext", "低");
   await menu
     .getByRole("button", { name: "恢复默认思考强度", exact: true })
     .click();
-  await expect(slider).toHaveAttribute("aria-valuetext", "跟随 CLI");
+  await expect(slider).toHaveAttribute("aria-valuetext", "高");
   await reasoning.click();
   const fast = menu.getByRole("button", { name: "快速模式", exact: true });
   await fast.click();
