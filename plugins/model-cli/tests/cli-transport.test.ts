@@ -9,6 +9,8 @@ import type {
 } from "@yomni/contracts";
 import { CodexRpc } from "../src/adapters/codex-rpc";
 import { AcpAdapter } from "../src/adapters/acp-adapter";
+import { AcpRuntime } from "../src/protocols/acp-runtime";
+import type { ThreadBinding } from "../src/adapter";
 import { StdioRpc } from "../src/transport/stdio-rpc";
 import { workspaceUri } from "@yomni/plugin-sdk/workspace-path";
 import { installRemoteWorkspaceTransport } from "@yomni/plugin-sdk/workspace-transport";
@@ -151,6 +153,71 @@ it("inspects and runs a real ACP subprocess with interleaved replies and client 
     await rm(root, { recursive: true, force: true });
   }
 });
+
+it("waits for a delayed ACP cancellation receipt across child process restarts", async () => {
+  const root = await mkdtemp(join(tmpdir(), "yomni-acp-edit-"));
+  const entry = join(root, "peer.cjs");
+  try {
+    await writeFile(entry, `
+      let prompt;
+      const send = data => process.stdout.write(JSON.stringify({jsonrpc:"2.0", ...data}) + '\\n');
+      require("node:readline").createInterface({input:process.stdin}).on("line", line => {
+        const {id,method,params} = JSON.parse(line);
+        if (method === "initialize")
+          send({id,result:{protocolVersion:1,agentCapabilities:{loadSession:true}}});
+        else if (method === "session/new") send({id,result:{sessionId:String(process.pid)}});
+        else if (method === "session/cancel")
+          setTimeout(() => send({id:prompt,result:{stopReason:"cancelled"}}), 30);
+        else if (method === "session/prompt") {
+          prompt = id;
+          const text = params.prompt[0].text;
+          send({method:"session/update",params:{sessionId:params.sessionId,
+            update:{sessionUpdate:"agent_message_chunk",content:{type:"text",text}}}});
+          if (text === "edited") send({id,result:{stopReason:"end_turn"}});
+        } else if (method === "session/set_model") send({id,result:{}});
+        else send({id,error:{code:-32601,message:"unexpected request"}});
+      });
+    `);
+    const controller = new AbortController();
+    const saves: ThreadBinding[] = [];
+    const runtime = new AcpRuntime(
+      () => new StdioRpc(process.execPath, [entry]),
+      {
+        load: async () => saves.at(-1),
+        save: async (_, binding) => { saves.push(binding); },
+        approve: async () => false,
+      },
+      { profileId: "fixture", model: "fixture-model", reasoningEffort: "none" },
+    );
+    const run = async (edit: boolean) => {
+      const text: string[] = [];
+      for await (const event of runtime.run({
+        sessionId: "chat" as ModelRequest["sessionId"],
+        runId: (edit ? "retry" : "start") as ModelRequest["runId"],
+        workspacePath: root,
+        tools: [],
+        signal: edit ? AbortSignal.timeout(3500) : AbortSignal.any([controller.signal, AbortSignal.timeout(3500)]),
+        messages: [{
+          id: edit ? "new" : "old", role: "user", createdAt: "",
+          content: edit ? "edited" : "original",
+          ...(edit ? { previousLinkIds: ["old"] } : {}),
+        }],
+      })) {
+        if (event.type !== "text-delta") continue;
+        text.push(event.text);
+        if (!edit) controller.abort();
+      }
+      return text;
+    };
+    await expect(run(false)).rejects.toThrow();
+    expect(controller.signal.aborted).toBe(true);
+    expect(saves.at(-1)?.pending).toBeUndefined();
+    expect(await run(true)).toEqual(["edited"]);
+    expect(saves.map(({ lastMessageId }) => lastMessageId)).toEqual(["old", "old", "new", "new"]);
+  } finally {
+    await rm(root, { recursive: true, force: true, maxRetries: 3 });
+  }
+}, 10_000);
 
 it("performs stdio RPC against a real child and rejects disconnected requests", async () => {
   const root = await mkdtemp(join(tmpdir(), "yomni-rpc-"));

@@ -266,6 +266,63 @@ const priorTurn = {
   status: "interrupted",
   items: [{ type: "userMessage", content: [{ type: "text", text: "hello" }] }],
 };
+const edited: ModelRequest = {
+  ...request,
+  runId: "edited-run" as ModelRequest["runId"],
+  messages: [
+    { ...request.messages[0]!, id: "earlier", content: "keep me" },
+    { ...request.messages[0]!, id: "replacement", previousLinkIds: ["failed-edit", "user-1"], content: "new request" },
+  ],
+};
+const stopped: ThreadBinding = {
+  threadId: "old-thread",
+  ...harnessTurnInput({ ...request, messages: [edited.messages[0]!, ...request.messages] }).checkpoint,
+  pending: true,
+  pendingTurnId: priorTurn.id,
+};
+function editFixture(binding: ThreadBinding, status = "interrupted") {
+  const rpc = new FixtureRpc();
+  rpc.turnPage = { data: [{ ...priorTurn, status }] };
+  const saves: ThreadBinding[] = [];
+  const runtime = new CodexRuntime({
+    connect: async () => rpc,
+    load: async () => binding,
+    save: async (_, next) => { saves.push(next); },
+    approve: async () => false,
+  }, selection);
+  return { runtime, rpc, saves };
+}
+
+it.each([true, false])("starts a clean thread for an explicit edit (interrupted: %s)", async (pending) => {
+  const { runtime, rpc, saves } = editFixture({ ...stopped, pending });
+  await collect(runtime, edited);
+  expect(rpc.calls.map(({ method }) => method)).toEqual([
+    ...(pending ? ["thread/turns/list"] : []), "thread/start", "turn/start",
+  ]);
+  if (pending) expect(rpc.calls[0]?.params.threadId).toBe("old-thread");
+  const text = rpc.calls.at(-1)?.params.input[0].text;
+  expect(text).toContain("keep me");
+  expect(text).toContain("Current user input:\n\nnew request");
+  expect(text).not.toContain("hello");
+  expect(saves[0]).toMatchObject({ pending: true, threadId: "thread-1", lastMessageId: "replacement" });
+  expect(saves.at(-1)?.pending).toBeUndefined();
+});
+
+it.each([
+  ["active", {}, "inProgress"],
+  ["completed outside Yomni", {}, "completed"],
+  ["failed", {}, "failed"],
+  ["different turn", { pendingTurnId: "foreign" }, "interrupted"],
+  ["unacknowledged", { pendingTurnId: "" }, "interrupted"],
+  ["pinned", { requireSameThread: true }, "interrupted"],
+  ["unrelated edit", { lastMessageId: "different" }, "interrupted"],
+] as const)("does not resend an edit after an uncertain or incompatible turn (%s)", async (_, changes, status) => {
+  const { runtime, rpc, saves } = editFixture({ ...stopped, ...changes }, status);
+  await expect(collect(runtime, edited)).rejects.toThrow(/unconfirmed/);
+  expect(saves).toEqual([]);
+  expect(rpc.calls.every(({ method }) => method === "thread/turns/list")).toBe(true);
+});
+
 const followUp: ModelRequest = {
   ...request,
   runId: "next-run" as ModelRequest["runId"],

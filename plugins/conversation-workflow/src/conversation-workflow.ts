@@ -107,6 +107,17 @@ function messageLinkFingerprint(content: string, attachments: readonly string[])
     .digest("hex");
 }
 
+function linkReplacement(
+  message: ChatMessage,
+  pending: Conversation["pendingMessageLinkReplacement"],
+): ChatMessage {
+  if (!pending || message.role !== "user" || message.delegationReport) return message;
+  return pending.fingerprint === messageLinkFingerprint(
+    message.content,
+    message.attachments?.map(({ id }) => id) ?? [],
+  ) ? { ...message, previousLinkIds: pending.ids } : message;
+}
+
 const unstartedRunError = "任务启动状态未完整保存；模型尚未执行。";
 
 type RecordHistoryWrite = "unchanged" | { readonly append: readonly ChatMessage[] };
@@ -1397,13 +1408,16 @@ export class ConversationWorkflow implements ConversationWorkflowOperations {
         stored.messages.length
       )
         throw new Error("对话已改变，请重新创建对话后发送");
+      // Preparation persists the first input before beginRun sees it as queued.
+      const { pendingMessageLinkReplacement, ...record } = stored;
+      const staged = linkReplacement(message, pendingMessageLinkReplacement);
       const next: Conversation = {
-        ...stored,
+        ...record,
         ...firstMessageTitle(stored, message),
-        messages: [message],
+        messages: [staged],
         updatedAt: message.createdAt,
       };
-      await this.writeRecord(next, { append: [message] });
+      await this.writeRecord(next, { append: [staged] });
       this.emitCreated(next);
       this.drafts.remove(id);
     });
@@ -1627,15 +1641,9 @@ export class ConversationWorkflow implements ConversationWorkflowOperations {
         messages: [],
       };
       const { pendingMessageLinkReplacement, ...record } = current;
-      const original = pendingMessageLinkReplacement && !queuedMessageId &&
-        message.role === "user" && !message.delegationReport &&
-        pendingMessageLinkReplacement.fingerprint === messageLinkFingerprint(
-          message.content,
-          message.attachments?.map((attachment) => attachment.id) ?? [],
-        );
-      const savedMessage = original
-        ? { ...message, previousLinkIds: pendingMessageLinkReplacement.ids }
-        : message;
+      const savedMessage = queuedMessageId
+        ? message
+        : linkReplacement(message, pendingMessageLinkReplacement);
       const pendingInputs = current.pendingInputs ?? [];
       const queuedIndex = queuedMessageId && queuedMessageId === message.id
         ? pendingInputs.findIndex((item) => item.id === queuedMessageId)

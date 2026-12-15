@@ -363,6 +363,39 @@ it.each([
   },
 );
 
+it.each([false, true])("edits a Claude turn without replay or uncertain resume (stop: %s)", async (stop) => {
+  const f = fixture();
+  let binding: ThreadBinding | undefined;
+  const runtime = new ClaudeRuntime("fixture", {
+    load: async () => binding,
+    save: async (_, next) => { binding = next; },
+    approve: async () => false,
+  }, { profileId: "p", model: "sonnet", reasoningEffort: "none" }, f.spawn);
+  const controller = new AbortController();
+  const initial = async () => {
+    for await (const event of runtime.run({ ...input, signal: controller.signal })) {
+      if (stop && event.type === "text-delta") controller.abort();
+    }
+  };
+  if (stop) await expect(initial()).rejects.toThrow();
+  else await initial();
+  const send = async () => {
+    const events = [];
+    for await (const event of runtime.run({
+      ...input,
+      messages: [{ ...input.messages[0]!, id: "replacement", previousLinkIds: ["1"], content: "edited" }],
+    })) events.push(event);
+    return events.at(-1)?.type;
+  };
+  if (stop) await expect(send()).rejects.toThrow("unconfirmed");
+  else expect(await send()).toBe("completed");
+  const submitted = f.invocations.filter(({ message }) => message.type === "user");
+  expect(submitted.map(({ message }) => message.message.content)).toEqual(
+    stop ? ["hello"] : ["hello", "edited"],
+  );
+  expect(submitted.some(({ args }) => args.some((arg) => arg.startsWith("--resume=")))).toBe(false);
+});
+
 it("preserves an unconfirmed Claude binding before sending a budgeted handoff", async () => {
   const f = fixture();
   const save = vi.fn(async () => {});

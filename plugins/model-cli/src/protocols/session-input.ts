@@ -3,6 +3,15 @@ import type { ChatMessage, ModelRequest } from "@yomni/contracts";
 import { countTextTokens } from "@yomni/model-catalog/token-counter";
 import type { ThreadBinding } from "../adapter";
 
+// The workflow links an explicit replacement to the deleted turn. A missing
+// checkpoint by itself is not evidence that the user requested an edit.
+export function replacesLastInput(request: ModelRequest, stored: ThreadBinding) {
+  const latest = request.messages.at(-1);
+  return latest?.role === "user" && !latest.delegationReport &&
+    Array.isArray(latest.previousLinkIds) && latest.previousLinkIds.includes(stored.lastMessageId) &&
+    !request.messages.some(({ id }) => id === stored.lastMessageId);
+}
+
 export function sessionInput(request: ModelRequest, binding?: ThreadBinding) {
   request.signal.throwIfAborted();
   if (binding?.pending)

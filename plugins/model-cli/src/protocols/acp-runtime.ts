@@ -9,7 +9,7 @@ import type {
   ModelRequest,
   StartRunInput,
 } from "@yomni/contracts";
-import type { RuntimePorts } from "../adapter";
+import type { RuntimePorts, ThreadBinding } from "../adapter";
 import type { AgentRpc, RpcMessage } from "../transport/stdio-rpc";
 import { EventQueue } from "../transport/event-queue";
 import {
@@ -22,7 +22,7 @@ import { acpTool } from "./tool-events";
 import { imageInput } from "./image-input";
 import { fileInput } from "./file-input";
 import { pathToFileURL } from "@yomni/plugin-sdk/workspace-path";
-import { sessionInput } from "./session-input";
+import { harnessTurnInput, replacesLastInput, sessionInput } from "./session-input";
 import { acpMcpServers } from "./acp-mcp";
 import { AcpClient } from "./acp-client";
 
@@ -38,6 +38,8 @@ export class AcpRuntime implements AgentRuntime {
     const queue = new EventQueue<RpcMessage>();
     let sessionId = "";
     let streaming = false;
+    let prompt: Promise<{ stopReason: string }> | undefined;
+    let checkpoint: ThreadBinding | undefined;
     let configuration: Partial<AcpSession> = {};
     const client = new AcpClient(
       request.workspacePath ?? process.cwd(),
@@ -60,8 +62,8 @@ export class AcpRuntime implements AgentRuntime {
       )) queue.push(message);
     });
     const abort = () => {
-      if (sessionId) rpc.notify("session/cancel", { sessionId });
-      rpc.close();
+      if (streaming) rpc.notify("session/cancel", { sessionId });
+      else rpc.close();
     };
     request.signal.addEventListener("abort", abort, { once: true });
     try {
@@ -69,16 +71,21 @@ export class AcpRuntime implements AgentRuntime {
       const stored = await this.ports.load(request.sessionId);
       // Never replay a turn whose result may already have produced side effects.
       if (stored?.pending) sessionInput(request, stored);
-      const binding =
-        handshake.agentCapabilities?.loadSession ||
-        handshake.agentCapabilities?.sessionCapabilities?.resume
-          ? stored
-          : undefined;
+      const edited = stored && !stored.requireSameThread && replacesLastInput(request, stored);
+      const resumable = handshake.agentCapabilities?.loadSession ||
+        handshake.agentCapabilities?.sessionCapabilities?.resume;
+      const binding = !edited && resumable ? stored : undefined;
       if (stored?.requireSameThread && !binding)
         throw new Error("This agent version cannot resume the selected session in chat.");
-      const input = sessionInput(request, binding);
-      const images = await imageInput(request, this.ports, binding);
-      const files = await fileInput(request, this.ports, binding);
+      const replacement = edited
+        ? harnessTurnInput(request, undefined, this.ports.historyInputBudget)
+        : undefined;
+      const input = replacement
+        ? { text: replacement.text, lastMessageId: replacement.checkpoint.lastMessageId }
+        : sessionInput(request, binding);
+      const projected = replacement ? { ...request, messages: replacement.messages } : request;
+      const images = await imageInput(projected, this.ports, binding);
+      const files = await fileInput(projected, this.ports, binding, request);
       if (
         images.length &&
         !handshake.agentCapabilities?.promptCapabilities?.image
@@ -115,15 +122,16 @@ export class AcpRuntime implements AgentRuntime {
       session = await selectAcpModel(rpc, session, this.selection.model);
       await selectAcpReasoning(rpc, session, this.selection.cliReasoning);
       request.signal.throwIfAborted();
-      await this.ports.save(request.sessionId, {
+      checkpoint = {
         adapterState: { configOptions: session.configOptions },
         threadId: sessionId,
         lastMessageId: input.lastMessageId,
         ...(binding?.requireSameThread ? { requireSameThread: true } : {}),
-        pending: true,
-      });
+      };
+      await this.ports.save(request.sessionId, { ...checkpoint, pending: true });
+      request.signal.throwIfAborted();
       streaming = true;
-      void rpc
+      prompt = rpc
         .request<{ stopReason: string }>(
           "session/prompt",
           {
@@ -149,11 +157,11 @@ export class AcpRuntime implements AgentRuntime {
             ],
           },
           30 * 60_000,
-        )
-        .then(
-          (result) => queue.push({ method: "yomni/completed", params: result }),
-          (error) => queue.fail(error),
         );
+      void prompt.then(
+        (result) => queue.push({ method: "yomni/completed", params: result }),
+        (error) => queue.fail(error),
+      );
       while (true) {
         const message = await queue.take(request.signal);
         const params = message.params ?? {};
@@ -204,12 +212,7 @@ export class AcpRuntime implements AgentRuntime {
         if (message.method === "yomni/completed") {
           if (params.stopReason !== "end_turn")
             throw new Error(`ACP turn ended: ${params.stopReason}`);
-          await this.ports.save(request.sessionId, {
-            adapterState: { configOptions: session.configOptions },
-            threadId: sessionId,
-            lastMessageId: input.lastMessageId,
-            ...(binding?.requireSameThread ? { requireSameThread: true } : {}),
-          });
+          await this.ports.save(request.sessionId, checkpoint);
           yield { type: "completed" };
           return;
         }
@@ -218,7 +221,24 @@ export class AcpRuntime implements AgentRuntime {
       client.close();
       request.signal.removeEventListener("abort", abort);
       unsubscribe();
-      rpc.close();
+      // A notification has no receipt. Only the matching prompt response can
+      // confirm cancellation. A timeout or disconnect leaves pending intact.
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      try {
+        if (request.signal.aborted && prompt && checkpoint) {
+          const result = await Promise.race([
+            prompt.catch(() => undefined),
+            new Promise<undefined>((resolve) => {
+              timer = setTimeout(() => resolve(undefined), 1500);
+            }),
+          ]);
+          if (result?.stopReason === "cancelled")
+            await this.ports.save(request.sessionId, checkpoint);
+        }
+      } finally {
+        if (timer) clearTimeout(timer);
+        rpc.close();
+      }
     }
   }
 }

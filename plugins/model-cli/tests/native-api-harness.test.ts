@@ -8,10 +8,11 @@ import { ConnectionService } from "../src/connection-service";
 import { ConnectionStore } from "../src/connection-store";
 
 // Real CLI processes against private mock API endpoints, without using a personal account.
-for (const adapter of ["claude", "codex"] as const) {
+for (const [adapter, edit] of [["claude", false], ["codex", false], ["codex", true]] as const) {
   const executable = process.env[`YOMNI_TEST_${adapter.toUpperCase()}_BINARY`];
   it.runIf(executable)(
-    `sends a real ${adapter} turn to the selected API using its run-scoped credential`,
+    edit ? "stops a real Codex turn and sends only its replacement to a local API" :
+      `sends a real ${adapter} turn to the selected API using its run-scoped credential`,
     async () => {
       const storage = await mkdtemp(join(tmpdir(), "yomni-api-harness-"));
       const service = new ConnectionService(
@@ -24,10 +25,18 @@ for (const adapter of ["claude", "codex"] as const) {
         model: string;
         tools: string[];
       }[] = [];
+      const stop = new AbortController();
+      const inputs: string[] = [];
       const server = createServer(async (req, res) => {
         const chunks: Buffer[] = [];
         for await (const data of req) chunks.push(Buffer.from(data));
         const body = JSON.parse(Buffer.concat(chunks).toString());
+        inputs.push(JSON.stringify(body.input ?? []));
+        if (edit && inputs.length === 1) {
+          // Hold the response until the runtime interrupts the active turn.
+          stop.abort();
+          return;
+        }
         received.push({
           ...(req.url ? { url: req.url } : {}),
           ...(req.headers.authorization
@@ -155,6 +164,25 @@ for (const adapter of ["claude", "codex"] as const) {
           },
           "test-endpoint",
         );
+        if (edit) {
+          const interrupted = async () => {
+            for await (const _event of runtime.run({
+              sessionId,
+              projectId: "private",
+              runId: "stopped" as RunId,
+              workspacePath: storage,
+              tools: [],
+              signal: AbortSignal.any([signal, stop.signal]),
+              messages: [{
+                id: "original", role: "user",
+                createdAt: new Date().toISOString(), content: "OBSOLETE_TURN",
+              }],
+            })) { /* Drain until cancellation. */ }
+          };
+          await expect(interrupted()).rejects.toThrow();
+          expect(stop.signal.aborted).toBe(true);
+          expect(inputs[0]).toContain("OBSOLETE_TURN");
+        }
         const events = [];
         for await (const event of runtime.run({
           sessionId,
@@ -166,6 +194,7 @@ for (const adapter of ["claude", "codex"] as const) {
           messages: [
             {
               id: "one",
+              ...(edit ? { previousLinkIds: ["original"] } : {}),
               role: "user",
               createdAt: new Date().toISOString(),
               content: "Test the native API route",
@@ -174,6 +203,11 @@ for (const adapter of ["claude", "codex"] as const) {
         }))
           events.push(event);
         expect(events.at(-1)?.type).toBe("completed");
+        if (edit) {
+          expect(inputs).toHaveLength(2);
+          expect(inputs[1]).toContain("Test the native API route");
+          expect(inputs[1]).not.toContain("OBSOLETE_TURN");
+        }
         expect(
           events
             .filter((event) => event.type === "text-delta")

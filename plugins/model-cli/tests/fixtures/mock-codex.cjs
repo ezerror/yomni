@@ -121,8 +121,18 @@ readline.createInterface({ input: process.stdin }).on("line", (line) => {
   if (input.method === "thread/start" || input.method === "thread/resume")
     result = { thread: { id: "fixture-thread", turns: [] } };
   if (input.method === "turn/start") result = { turn: { id: "fixture-turn" } };
+  if (mode === "edit" && input.method === "thread/turns/list") {
+    const interrupted = fs.readFileSync(log, "utf8").trim().split("\n")
+      .map((line) => JSON.parse(line))
+      .some(({ method, params }) => method === "turn/interrupt" && params.turnId === "fixture-turn");
+    result = { data: [{ id: "fixture-turn", status: interrupted ? "interrupted" : "inProgress" }] };
+  }
   send({ id: input.id, result });
   if (input.method === "turn/start") {
+    if (mode === "edit" && input.params.input[0].text === "obsolete") {
+      notify("item/agentMessage/delta", { delta: "partial" });
+      return;
+    }
     if (mode === "stall") return;
     if (mode === "mcp") {
       void callHostTool().catch(() => process.exit(1));

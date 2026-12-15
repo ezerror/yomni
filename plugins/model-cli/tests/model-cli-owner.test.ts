@@ -382,6 +382,7 @@ async function fixture(root?: string, options: { spawn?: boolean } = {}) {
     session: string = randomUUID(),
     content = "Hello",
     previous: readonly ChatMessage[] = [],
+    previousLinkIds?: readonly string[],
   ) => {
     await client.modelOptions(id, "fixture");
     const selection = {
@@ -407,6 +408,7 @@ async function fixture(root?: string, options: { spawn?: boolean } = {}) {
         id: randomUUID(),
         role: "user" as const,
         content,
+        ...(previousLinkIds ? { previousLinkIds } : {}),
         createdAt: new Date().toISOString(),
       },
     ];
@@ -801,6 +803,31 @@ describe("native CLI owner", () => {
       vi.unstubAllEnvs();
     }
   });
+  it("stops through the public runtime and replaces the interrupted input after reopening the plugins", async () => {
+    const first = await fixture();
+    const connection = await first.save("edit");
+    const controller = new AbortController();
+    const call = await first.open(connection.id, controller.signal, undefined, "obsolete");
+    const reading = async () => {
+      for await (const event of call.stream) {
+        if (event.type === "text-delta") controller.abort();
+      }
+    };
+    await expect(reading()).rejects.toThrow();
+    expect(controller.signal.aborted).toBe(true);
+    await first.runtime.close();
+    const reopened = await fixture(first.root);
+    const next = await reopened.open(
+      connection.id, undefined, call.request.sessionId, "replacement", [], [call.request.messages[0]!.id],
+    );
+    expect((await drain(next.stream)).at(-1)).toMatchObject({ type: "completed" });
+    const calls = await reopened.logs("edit");
+    expect(calls.filter((row) => row.method === "turn/interrupt")).toHaveLength(1);
+    expect(calls.filter((row) => row.method === "thread/turns/list")).toHaveLength(1);
+    expect(calls.filter((row) => row.method === "thread/start")).toHaveLength(2);
+    expect(calls.filter((row) => row.method === "turn/start")
+      .map((row) => row.params.input[0].text)).toEqual(["obsolete", "replacement"]);
+  }, 15_000);
   it("resumes only its own confirmed thread after closing and reopening the actual owners", async () => {
     const first = await fixture();
     const connection = await first.save();

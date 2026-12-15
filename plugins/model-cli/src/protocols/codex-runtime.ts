@@ -87,7 +87,7 @@ export class CodexRuntime implements AgentRuntime {
       const recovered = stored?.pending
         ? await recoverCodexInterruption(rpc, request, stored, historyInputBudget)
         : undefined;
-      if (recovered) await this.ports.save(request.sessionId, recovered.binding);
+      if (recovered?.binding) await this.ports.save(request.sessionId, recovered.binding);
       let input = recovered ?? harnessTurnInput(request, stored, historyInputBudget);
       let { binding } = input;
       const approval = codexApproval(this.ports.approvalMode?.() ?? "ask", request.workspaceGuard);

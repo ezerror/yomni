@@ -1315,12 +1315,16 @@ it("keeps a failed first message from becoming an empty durable workflow record"
   expect(record).toMatchObject({ cursor: 1, messages: [{ id: "retry" }] });
 });
 
-it("retains the original user link after edit, resend and reopening the conversation", async () => {
+it.each([
+  ["completed", false],
+  ["cancelled", false],
+  ["cancelled", true],
+] as const)("retains the original user link after %s, edit, resend and reopen (workspace setup: %s)", async (status, setup) => {
   const first = await harness();
   const draft = await first.workflow.create(undefined);
   const original = run();
   await first.workflow.beginRun(draft.id, undefined, message("original-user"), original);
-  await first.workflow.finishRun(draft.id, undefined, original.runId, "completed", message("old-reply", "assistant"));
+  await first.workflow.finishRun(draft.id, undefined, original.runId, status, message("old-reply", "assistant"));
   const preview = await first.workflow.previewMessageDeletion(draft.id, undefined, "original-user");
   await first.workflow.deleteMessageTurn(draft.id, undefined, "original-user", preview.revision, {
     content: "edited content",
@@ -1331,7 +1335,15 @@ it("retains the original user link after edit, resend and reopening the conversa
   const second = await harness(first.root);
   const edited = { ...message("edited-user"), content: "edited content" };
   const retry = run();
-  await second.workflow.beginRun(draft.id, undefined, edited, retry);
+  if (setup) await second.workflow.stageSetup(draft.id, undefined, {
+    ...edited,
+    setupActivity: {
+      runId: retry.runId, owner: "example.setup", title: "Setup", completedTitle: "Ready",
+      status: "running", steps: [],
+    },
+  });
+  const started = await second.workflow.beginRun(draft.id, undefined, edited, retry, setup ? edited.id : undefined);
+  expect(started.messages[0]?.previousLinkIds).toEqual(["original-user"]);
   await second.workflow.finishRun(draft.id, undefined, retry.runId, "completed", message("new-reply", "assistant"));
   await second.runtime.close();
 

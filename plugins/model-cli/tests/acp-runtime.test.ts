@@ -222,6 +222,49 @@ describe("ACP adapter lifecycle", () => {
     expect(rpc.calls.some((c) => c.method === "session/prompt")).toBe(false);
     expect(rpc.closed).toBe(true);
   });
+  it.each(["cancelled", "end_turn", "unavailable"])(
+    "only allows an edit after a confirmed ACP stop (%s)",
+    async (stopReason) => {
+      const rpc = new AcpFixture();
+      rpc.wait = true;
+      const controller = new AbortController();
+      const { runtime, saved } = setup(rpc);
+      const notify = rpc.notify.bind(rpc);
+      rpc.notify = (method, params) => {
+        notify(method, params);
+        if (stopReason !== "unavailable")
+          setTimeout(() => rpc.finish?.({ stopReason }), 10);
+      };
+      const running = collect(runtime, request(controller.signal));
+      const rejection = expect(running).rejects.toThrow();
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      controller.abort();
+      await rejection;
+      expect(rpc.calls.filter(({ method }) => method === "session/cancel")).toHaveLength(1);
+      expect(rpc.closed).toBe(true);
+      const next = new AcpFixture();
+      const edit = collect(setup(next, saved.at(-1)).runtime, {
+        ...request(),
+        messages: [
+          request().messages[0]!,
+          { ...request().messages[1]!, id: "edited", content: "replacement", previousLinkIds: ["new"] },
+        ],
+      });
+      if (stopReason === "cancelled") {
+        await edit;
+        expect(next.calls.some(({ method }) => method === "session/load")).toBe(false);
+        expect(next.calls.some(({ method }) => method === "session/new")).toBe(true);
+        const prompts = next.calls.filter(({ method }) => method === "session/prompt");
+        expect(prompts).toHaveLength(1);
+        expect(prompts[0]?.params.prompt[0].text).toContain("old question");
+        expect(prompts[0]?.params.prompt[0].text).toContain("replacement");
+        expect(prompts[0]?.params.prompt[0].text).not.toContain("new question");
+      } else {
+        await expect(edit).rejects.toThrow("unconfirmed");
+        expect(next.calls.some(({ method }) => method === "session/prompt")).toBe(false);
+      }
+    },
+  );
   it("cancels a waiting prompt and releases the connection", async () => {
     const rpc = new AcpFixture();
     rpc.wait = true;

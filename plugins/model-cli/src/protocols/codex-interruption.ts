@@ -1,7 +1,7 @@
 import type { ModelRequest } from "@yomni/contracts";
 import type { ThreadBinding } from "../adapter";
 import type { AgentRpc } from "../transport/stdio-rpc";
-import { harnessTurnInput } from "./session-input";
+import { harnessTurnInput, replacesLastInput } from "./session-input";
 
 interface CodexTurnPage {
   data?: readonly {
@@ -24,7 +24,8 @@ export async function recoverCodexInterruption(
   if (!stored.historyHash) return;
   const { pending: _pending, pendingTurnId, ...previous } = stored;
   const input = harnessTurnInput(request, previous, historyInputBudget);
-  if (input.binding !== previous) return;
+  const edited = !!pendingTurnId && !stored.requireSameThread && replacesLastInput(request, stored);
+  if (input.binding !== previous && !edited) return;
 
   const page = await rpc
     .request<CodexTurnPage>(
@@ -49,6 +50,9 @@ export async function recoverCodexInterruption(
 
   if (pendingTurnId) {
     if (latest.id !== pendingTurnId) return;
+    // The stopped prompt is still in the native thread. Only use the retained
+    // Yomni transcript in a fresh thread, never resume or mutate the old one.
+    if (edited) return input;
   } else {
     // Older bindings lack the acknowledged ID. Require the expected position
     // in this thread and the exact submitted text before adopting the turn.
