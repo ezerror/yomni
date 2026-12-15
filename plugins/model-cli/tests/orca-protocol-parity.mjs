@@ -10,6 +10,7 @@ import { openCodeActivity } from "../src/protocols/opencode-activity.ts";
 import { openCodeToolFormat } from "../src/protocols/acp-tool-format.ts";
 import { acpTool } from "../src/protocols/tool-events.ts";
 import { ClaudeDispatch } from "../src/protocols/claude-dispatch.ts";
+import { ClaudeUsageLimits } from "../src/protocols/claude-usage-limits.ts";
 import {
   acpReasoningOptions,
   currentAcpModel,
@@ -24,6 +25,11 @@ const root = canonical(await realpath(source));
 const local = canonical(fileURLToPath(new URL("../src/transport/acp/", import.meta.url)));
 const protocol = name => canonical(fileURLToPath(new URL("../src/protocols/" + name + ".ts", import.meta.url)));
 const reference = [
+  {
+    test: "src/main/claude/structured/journal/claude-usage-limits.test.ts",
+    imports: ["./claude-usage-limits"],
+    target: protocol("claude-usage-limits"),
+  },
   {
     test: "src/main/claude/structured/startup/claude-structured-init-proof.test.ts",
     imports: ["./claude-structured-init-proof"],
@@ -161,6 +167,17 @@ async function replayClaude() {
     const rows = raw.trim().split(/\r?\n/).map(line => JSON.parse(line));
     const sends = rows.filter(row => row.kind === "dispatch");
     const results = rows.filter(row => row.frame?.type === "result");
+    if (name === "lifecycle-capture-auth-failed") {
+      const limits = new ClaudeUsageLimits();
+      for (const { frame } of rows) {
+        if (!frame) continue;
+        limits.observe(frame);
+        if (frame.type === "assistant") limits.assistant(frame);
+      }
+      assert.deepEqual(limits.failure(results[0].frame), {
+        level: "error", operation: "cli.claude.auth", code: "MODEL_CONNECTION_AUTH",
+      });
+    }
     assert.equal(results.length, assignments.length, file);
     assert.equal(sends.length, /slash-goal|auth-failed/.test(name) ? 1 : 2, file);
     const dispatches = sends.map(row => {
@@ -207,9 +224,15 @@ async function run(target, temp) {
   const resolved = new Set();
   const transformed = new Set();
   const plugin = {
-    name: "compare-acp-transport",
+    name: "compare-cli-protocols",
     enforce: "pre",
     resolveId(id, importer) {
+      // Orca assertion helpers stay on Zod 4 on both runs. Yomni's
+      // transport keeps its own version, even inside a reference suite.
+      if (id === "zod" && importer) {
+        const spec = canonical(importer).startsWith(root + "/") ? "zod/v4" : "zod";
+        return fileURLToPath(import.meta.resolve(spec));
+      }
       if (target !== "yomni" || !importer) return;
       const path = redirect.get(canonical(importer) + "::" + id);
       if (path) {
@@ -240,7 +263,6 @@ async function run(target, temp) {
       // tree uses the v4 API bundled with this plugin's Zod dependency.
       alias: [
         { find: /^vitest$/, replacement: fileURLToPath(import.meta.resolve("vitest")) },
-        { find: /^zod$/, replacement: fileURLToPath(import.meta.resolve(target === "orca" ? "zod/v4" : "zod")) },
       ],
     },
   });

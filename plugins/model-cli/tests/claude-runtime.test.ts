@@ -230,6 +230,44 @@ it.each(["quiet", "stream", "next", "wrong-tool", "no-recorder", "sibling", "com
     }
   },
 );
+it.each([
+  { error: "authentication_failed", status: undefined, text: "You've hit your limit · resets 3pm",
+    code: "MODEL_CONNECTION_AUTH", operation: "auth" },
+  { error: "rate_limit", status: 429, text: "You've hit your weekly limit · resets 3pm (America/New_York)",
+    code: "MODEL_CONNECTION_RATE_LIMIT", operation: "quota.weekly" },
+  { error: "rate_limit", status: 429, text: "overloaded",
+    code: "MODEL_CONNECTION_RATE_LIMIT", operation: "rate-limit" },
+  { error: "rate_limit", status: 429, text: "All available accounts have exhausted a shared session or weekly usage limit.",
+    code: "MODEL_CONNECTION_RATE_LIMIT", operation: "quota" },
+  { error: "rate_limit", status: 401, text: "You've hit your weekly limit · resets 3pm",
+    code: "MODEL_CONNECTION_AUTH", operation: "auth" },
+])("reports Claude $operation through the model error contract without emitting its error as a reply", async test => {
+  const diagnostic = vi.fn();
+  const save = vi.fn();
+  const f = fixture(false, false, [
+    { type: "assistant", error: test.error, message: { content: [{ type: "text", text: test.text }] } },
+    { type: "result", subtype: "success", is_error: true, api_error_status: test.status,
+      terminal_reason: "api_error", result: test.text },
+  ]);
+  const runtime = new ClaudeRuntime("fixture", {
+    load: async () => undefined, save, approve: async () => false, diagnostic,
+  }, { profileId: "p", model: "fixture", reasoningEffort: "none" }, f.spawn);
+  const events: unknown[] = [];
+  await expect((async () => {
+    for await (const event of runtime.run(input)) events.push(event);
+  })()).rejects.toThrow(test.code);
+  expect(events).toEqual([]);
+  expect(diagnostic).toHaveBeenCalledOnce();
+  const [event, scope] = diagnostic.mock.calls[0]!;
+  expect(scope).toBe(input.sessionId);
+  expect(event).toMatchObject({ operation: "cli.claude." + test.operation, level: "error", code: test.code });
+  expect(JSON.stringify(event)).not.toContain(test.text);
+  if (test.operation === "quota.weekly") expect(event.durationMs).toBeGreaterThan(0);
+  expect(save).toHaveBeenCalledTimes(1);
+  expect(save.mock.calls[0]?.[1]).toMatchObject({ pending: true });
+  expect(f.invocations.filter(row => row.message.type === "user")).toHaveLength(1);
+});
+
 it("preserves the prior Claude session if stopped while saving an unsent replacement", async () => {
   const f = fixture();
   const controller = new AbortController();

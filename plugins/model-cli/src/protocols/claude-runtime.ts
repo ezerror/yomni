@@ -4,6 +4,7 @@ import { ClaudeDispatch } from "./claude-dispatch";
 import { claudeEditBase, claudeEntryId, claudeReplacement } from "./claude-edit";
 import { ClaudeStartup, MissingClaudeSession, missingSession } from "./claude-startup";
 import { claudeToolWait } from "./claude-tool-wait";
+import { ClaudeUsageLimits } from "./claude-usage-limits";
 import type {
   AgentEvent,
   AgentRuntime,
@@ -151,6 +152,7 @@ export class ClaudeRuntime implements AgentRuntime {
     }
     const dispatch = new ClaudeDispatch(threadId, randomUUID());
     const startup = new ClaudeStartup(threadId, !!binding, fork?.entryId);
+    const limits = new ClaudeUsageLimits();
     const wait = claudeToolWait(request, threadId, this.ports);
     const channel = new ClaudeChannel(
       this.executable,
@@ -236,6 +238,17 @@ export class ClaudeRuntime implements AgentRuntime {
       while (true) {
         const message = await channel.events.take(request.signal);
         if (startup.error) throw startup.error;
+        if (message.type === "rate_limit_event") {
+          if (!message.session_id || message.session_id === threadId) limits.observe(message);
+          continue;
+        }
+        if (message.type === "assistant" && (message.error || message.api_error)) {
+          // Synthetic provider errors are not assistant replies. Wait for
+          // the matching terminal receipt before classifying a failed turn.
+          beganWork = true;
+          if (!message.session_id || message.session_id === threadId) limits.assistant(message);
+          continue;
+        }
         if (message.type === "system" && message.subtype === "session_title_changed" &&
             !message.parent_tool_use_id && message.session_id === threadId &&
             typeof message.title === "string" && message.title.trim()) {
@@ -330,6 +343,11 @@ export class ClaudeRuntime implements AgentRuntime {
           if (interruptedResult(message))
             throw new Error("Claude interrupted this turn before completion.");
           if (message.is_error || message.subtype !== "success") {
+            const failure = (!message.session_id || message.session_id === threadId) && limits.failure(message);
+            if (failure) {
+              this.ports.diagnostic?.(failure, request.sessionId);
+              throw new Error(failure.code);
+            }
             const reason = JSON.stringify([message.result, message.errors]);
             if (binding && !beganWork && missingSession.test(reason))
               throw new MissingClaudeSession(
