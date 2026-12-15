@@ -74,6 +74,7 @@ export interface AcpDialect {
   name?: string;
   extensions?: {
     clientMeta?: Record<string, boolean>;
+    nativeRoot?(): string;
     settle?(method: string, params: unknown): { reply: object; text?: string } | undefined;
     authenticate?(rpc: AgentRpc, handshake: AcpHandshake): Promise<void>;
     catalog?(rpc: AgentRpc, handshake: AcpHandshake): Promise<ConnectionInspection["models"]>;
@@ -156,6 +157,9 @@ export class AcpRuntime implements AgentRuntime {
         handshake.agentCapabilities?.sessionCapabilities?.resume;
       const input = acpTurnInput(request, stored, !!resumable, this.ports.historyInputBudget);
       const { binding } = input;
+      const nativeRoot = extensions?.nativeRoot?.();
+      if (binding?.nativeRoot && binding.nativeRoot !== nativeRoot)
+        throw new Error("Reconnect the original CLI configuration before continuing this chat.");
       const projected = binding ? request : { ...request, messages: input.messages };
       const images = await imageInput(projected, this.ports, binding);
       const files = await fileInput(projected, this.ports, binding, request);
@@ -218,6 +222,7 @@ export class AcpRuntime implements AgentRuntime {
       ));
       request.signal.throwIfAborted();
       checkpoint = {
+        ...(nativeRoot && { nativeRoot }),
         adapterState: { configOptions: session.configOptions },
         threadId: sessionId,
         ...input.checkpoint,

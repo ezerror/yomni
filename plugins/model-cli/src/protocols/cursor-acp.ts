@@ -86,6 +86,7 @@ export function cursorSelection(session:AcpSession, requested:string, effort?:st
 }
 
 export const cursorExtensions: NonNullable<AcpDialect["extensions"]> = {
+  nativeRoot:cursorConfigDir,
   clientMeta:{parameterizedModelPicker:true},
   selection:cursorSelection,
   question:cursorQuestion,

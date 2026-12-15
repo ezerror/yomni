@@ -36,6 +36,7 @@ export interface ThreadBinding {
     };
   };
   adapterState?: unknown;
+  nativeRoot?: string;
   threadId: string;
   lastMessageId: string;
   pending?: boolean;

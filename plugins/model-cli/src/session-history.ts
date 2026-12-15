@@ -28,6 +28,7 @@ export interface HistoryRecord {
   hasCompressedTwin?: true;
   codexAncestors?: readonly string[];
   database?: true;
+  ownedChat?: { projectId: string; sessionId: string; profileId: string };
   antigravityOpeningAt?: number;
   skippedRecords?: ReturnType<typeof transcriptCursor>["skippedRecords"];
 }
@@ -558,7 +559,7 @@ export async function scanSessionHistory(
     ["prime-agent", [join(home, ".prime", "agent")], ["sessions"]],
     ["openclaw", [openclawHome, join(home, ".clawdbot")], ["agents"]],
     ["droid", [join(home, ".factory")], ["sessions", "projects"]],
-    ["cursor", [join(home, ".cursor")], ["projects", "chats", "acp-sessions"]],
+    ["cursor", [join(home, ".cursor")], ["projects", "chats"]],
     ["kimi", [configured(env.KIMI_CODE_HOME, ".kimi-code")], ["sessions"]],
     ["muse", [configured(env.MUSE_HOME, ".local/share/muse")], ["sessions"]],
   ] as const;

@@ -156,7 +156,11 @@ export class SessionHistory {
     },
   };
 
-  constructor(private readonly scan = scanSessionHistory, private readonly onChanged?: () => void) {}
+  constructor(
+    private readonly scan = scanSessionHistory,
+    private readonly onChanged?: () => void,
+    private readonly ownedChats?: (signal: AbortSignal, agents: ReadonlySet<string>) => Promise<HistoryRecord[]>,
+  ) {}
 
   private enqueue<T>(operation: () => Promise<T>) {
     const pending = this.tail.then(operation);
@@ -249,6 +253,11 @@ export class SessionHistory {
         }
       });
       context.signal.throwIfAborted();
+      if (this.ownedChats) {
+        try { result.records.push(...await this.ownedChats(context.signal, selected)); }
+        catch { context.signal.throwIfAborted(); result.partial = true; }
+        context.signal.throwIfAborted();
+      }
       // Keep the other agents available to already-open panels.
       const replacement = new Map<string, HistoryRecord>();
       for (const record of result.records)
@@ -297,6 +306,7 @@ export class SessionHistory {
     const results: { entry: AgentSessionHistoryEntry; rank: number }[] = [];
     for (const record of this.records.values()) {
       const { entry } = record;
+      if (record.ownedChat && record.ownedChat.projectId !== context.projectId && !context.canNavigate) continue;
       if (record.parentId || candidates && !candidates.has(entry.key) ||
         !selected.has(entry.agent) || query.hideEmpty && entry.messageCount === 0) continue;
       const location = locate(entry, { ...context, workspaces });
@@ -355,6 +365,12 @@ export class SessionHistory {
 
   private actions(record: HistoryRecord, context?: HistoryContext): AgentSessionHistoryAction[] {
     const actions: AgentSessionHistoryAction[] = ["copy-id", "copy-path"];
+    if (record.ownedChat) {
+      if (record.ownedChat.projectId === context?.projectId || context?.canNavigate)
+        actions.unshift("continue","resume-chat");
+      actions.push("reveal-log");
+      return actions;
+    }
     const target = historyDestination(record, context);
     const current = context && locate(record.entry, context).currentWorktree;
     const canSwitch = context?.canBindWorkspace && !!target?.resourceId;
@@ -437,6 +453,11 @@ export class SessionHistory {
       readingLog && record.logPath ? { ...record, path: record.logPath } : record,
     );
     const projectId = destination?.projectId ?? context.projectId;
+    if (record.ownedChat && (action === "continue" || action === "resume-chat")) {
+      const owner = record.ownedChat;
+      return {conversation:record,existingChat:{record,projectId:owner.projectId},
+        conversationWorkspace:{projectId:owner.projectId,path:record.entry.cwd!,projectName:""}};
+    }
     const existingChat = (action === "continue" || action === "resume") && projectId && !record.parentId ? { record, projectId } : undefined;
     const chatWorkspace = actions.includes("resume-chat") ? historyChatWorkspace(record, context) : undefined;
     if (action === "resume" || action === "fork-terminal") return {

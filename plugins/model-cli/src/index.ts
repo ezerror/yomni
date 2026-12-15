@@ -37,10 +37,12 @@ import {
 export const activate: PluginModule["activate"] = async (host) => {
   workspaceServices(host);
   const owner = new ModelCliOwner(host);
-  const history = new SessionHistory(undefined, () => host.invalidateUi?.());
   const pendingPresentations = new Map<string, { presentation: AgentSessionHistoryPresentation; projectId: string; expires: number }>();
   const projects = (signal: AbortSignal) =>
     host.services?.historyProjects?.call("list", {}, { signal }) as Promise<ProjectSnapshot> | undefined;
+  const history = new SessionHistory(undefined, () => host.invalidateUi?.(), async (signal, agents) =>
+    agents.has("cursor") ? owner.cursorHistory(signal, async () =>
+      (await projects(signal))?.items.filter(project => project.source === "local").map(project => project.id) ?? []) : []);
   const pi = piContributions(host, new PiOwner(
     host,
     (signal) => owner.findManagedTerminalExecutable("pi", signal),

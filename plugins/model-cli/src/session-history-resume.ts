@@ -17,7 +17,7 @@ export function hasNativeTarget(record: HistoryRecord) {
 /** Launches use these argument arrays directly. Shell formatting is only for the clipboard. */
 export function sessionResume(record: HistoryRecord): HistoryResume | undefined {
   const { entry, id, path, root } = record;
-  if (!hasNativeTarget(record)) return;
+  if (record.ownedChat || !hasNativeTarget(record)) return;
   if (!entry.cwd || !isAbsolute(entry.cwd) || !entry.messageCount || !/^[\w.][\w.:@-]*$/.test(id)) return;
   const base = { agentId: entry.agent, executable: entry.agent, cwd: entry.cwd };
   switch (entry.agent) {

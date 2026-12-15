@@ -107,7 +107,11 @@ it("loads an adopted project through a fresh service and sends only unseen messa
   expect(trace.some(r=>r.method==="session/new")).toBe(false);
   expect(trace.filter(r=>r.method==="session/load").map(r=>r.params.sessionId)).toEqual(["stable","stable"]);
   expect(trace.filter(r=>r.method==="session/prompt").map(r=>r.params.prompt[0].text)).toEqual(["next","final"]);
-  expect(await store.loadConversationBinding(id,sessionId,"p")).toMatchObject({lastMessageId:"final",requireSameThread:true});
+  expect(await store.loadConversationBinding(id,sessionId,"p")).toMatchObject({
+    lastMessageId:"final",requireSameThread:true,nativeRoot:join(root,"profile")});
+  vi.stubEnv("CURSOR_CONFIG_DIR",join(root,"other-account"));
+  await expect(send(["old","next","final","different"])).rejects.toThrow(/original CLI configuration/);
+  expect((await rows()).filter(r=>r.method==="session/load")).toHaveLength(2);
 });
 
 it("discovers Cursor models without creating a chat or authenticating",async()=>{

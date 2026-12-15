@@ -33,6 +33,11 @@ const local = canonical(fileURLToPath(new URL("../src/transport/acp/", import.me
 const protocol = name => canonical(fileURLToPath(new URL("../src/protocols/" + name + ".ts", import.meta.url)));
 const reference = [
   {
+    test: "src/main/ai-vault/scanners/cursor/session-scanner-cursor-acp-sessions.test.ts",
+    imports: ["../../session-scanner"],
+    target: canonical(fileURLToPath(new URL("./orca-cursor-history.mjs", import.meta.url))),
+  },
+  {
     test: "src/main/ai-vault/scanners/claude/session-scanner-claude-unicode-scope.test.ts",
     imports: ["../../session-scanner"],
     target: canonical(fileURLToPath(new URL("./orca-workspace-scope.mjs", import.meta.url))),
@@ -454,7 +459,7 @@ async function run(target, temp) {
   }
   assert.equal(result.testResults.length, reference.length);
   if (target === "yomni") {
-    for (const module of ["transcript-lines", "session-history", "session-history-service"])
+    for (const module of ["transcript-lines", "session-history", "session-history-service", "cursor-history"])
       assert(transformed.has(canonical(fileURLToPath(new URL("../src/" + module + ".ts", import.meta.url)))));
   }
   assert.equal(result.numTotalTests, names.length);

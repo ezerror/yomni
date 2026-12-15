@@ -61,6 +61,8 @@ import { piStoragePath } from "./pi/storage";
 import { preparePiHistoryAdoption } from "./pi/history-adoption";
 import { piConversationDirectory, readPiChatBinding } from "./pi/session-file";
 import type { HistoryRecord } from "./session-history";
+import { readCursorHistory, type CursorOwner } from "./cursor-history";
+import { cursorConfigDir } from "./protocols/cursor-acp";
 import { readCodexHistory, repairCodexHistory } from "./protocols/codex-history-items";
 import { historyChatWorkspace, matchesHistoryChatSource, type HistoryChatSource, type HistoryContext } from "./session-history-service";
 import type { ResourceProcessEntry } from "@yomni/contracts/resource-usage";
@@ -542,9 +544,54 @@ export class ModelCliOwner {
     }
     return sources;
   }
+  async cursorHistory(signal: AbortSignal, projects: () => Promise<string[]>) {
+    const { recordsQuery: query, recordsWrite: write } = this.host.services ?? {};
+    if (!query || !write) return [];
+    const profiles = new Set((await this.store.list()).filter(item => item.adapterId === "cursor").map(item => item.id));
+    if (!profiles.size) return [];
+    const records = conversationRecordsClient({query,write});
+    const configDir = cursorConfigDir();
+    const owners: CursorOwner[] = [];
+    for (const projectId of new Set(await projects())) {
+      signal.throwIfAborted();
+      const scope = {projectId,signal};
+      for (const row of await records.list({projectId},scope)) {
+        signal.throwIfAborted();
+        const profileId = row.preferences.modelSelection?.profileId;
+        if (row.deletedAt || row.projectId !== projectId || typeof profileId !== "string" || !profiles.has(profileId)) continue;
+        const binding = await this.store.loadConversationBinding(profileId,row.id,projectId);
+        if (binding?.nativeRoot !== configDir) continue;
+        const current = await records.get({id:row.id},scope);
+        if (!current || current.deletedAt || current.projectId !== projectId ||
+            current.preferences.modelSelection?.profileId !== profileId) continue;
+        const messages: HistoryRecord["messages"] = [];
+        for (let i = current.messages.length - 1; i >= 0; i--) {
+          const {role,content} = current.messages[i]!;
+          if (role === "user" || (role === "assistant" && content.trim() && !messages.length))
+            messages.unshift({role,text:content});
+          if (role === "user") break;
+        }
+        owners.push({id:binding.threadId, configDir, messages, chat:{projectId,profileId,sessionId:row.id}});
+      }
+    }
+    return readCursorHistory(owners,signal);
+  }
   async findHistoryChat(record: HistoryRecord, projectId: string, signal: AbortSignal) {
     const { recordsQuery: query, recordsWrite: write } = this.host.services ?? {};
     if (!query || !write || record.parentId) return;
+    if (record.ownedChat) {
+      const {sessionId,profileId} = record.ownedChat;
+      if (projectId !== record.ownedChat.projectId) return;
+      const current = await conversationRecordsClient({query,write}).get({id:sessionId},{projectId,signal});
+      if (!current || current.deletedAt || current.projectId !== projectId ||
+          current.preferences.modelSelection?.profileId !== profileId) return;
+      const profile = (await this.store.list()).find(row => row.id === profileId);
+      if (profile?.adapterId !== record.entry.agent) return;
+      const binding = await this.store.loadConversationBinding(profileId,sessionId,projectId);
+      if (binding?.threadId === record.id && binding.nativeRoot === cursorConfigDir() &&
+          !relative(join(binding.nativeRoot,"acp-sessions",record.id),record.root)) return sessionId;
+      return;
+    }
     const pi = record.entry.agent === "pi";
     const profileIds = new Set(pi ? [] : this.historyChatConnections(await this.store.list(), true)
       .filter((source) => matchesHistoryChatSource(record, source)).map(({ connection }) => connection.id));
@@ -598,6 +645,11 @@ export class ModelCliOwner {
     const { projectId, signal } = context;
     const { recordsQuery: query, recordsWrite: write } = this.host.services ?? {};
     if (!query || !write || !projectId) throw new Error("Open a project before creating a chat");
+    if (record.ownedChat) {
+      const owner = resume && await this.findHistoryChat(record,projectId,signal);
+      if (!owner) throw new Error("This chat is no longer linked. Refresh session history.");
+      return owner;
+    }
     const records = conversationRecordsClient({ query, write });
     const scope = { projectId, signal };
     const messages = record.messages.map<{ id: string; role: "user" | "assistant"; content: string; createdAt: string }>((message) => ({
