@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { AgentEvent, ModelRequest } from "@yomni/contracts";
 import { AcpRuntime } from "../src/protocols/acp-runtime";
+import { AcpStdioRpc } from "../src/transport/acp-stdio-rpc";
 import type { RuntimePorts, ThreadBinding } from "../src/adapter";
 import type { AgentRpc, RpcMessage } from "../src/transport/stdio-rpc";
 
@@ -115,6 +116,136 @@ async function collect(runtime: AcpRuntime, input = request()) {
   return events;
 }
 describe("ACP adapter lifecycle", () => {
+  const exampleForm = { mode: "form", message: "Configure", sessionId: "remote-session", requestedSchema: {
+    properties: { region: { type: "string", enum: ["us", "eu"] } }, required: ["region"],
+  } };
+  describe.each(["approval", "form"])("pending ACP %s", kind => {
+    it.each(["stop", "disconnect", "receipt", "foreign"])("withdraws on %s without waiting for the UI", async end => {
+      const rpc = new AcpFixture();
+      if (kind === "approval") rpc.permission = true;
+      else rpc.form = exampleForm;
+      const saved: ThreadBinding[] = [];
+      const controller = new AbortController();
+      let release!: () => void;
+      const waiting = new Promise<void>(resolve => { release = resolve; });
+      let started!: (signal: AbortSignal | undefined) => void;
+      const entered = new Promise<AbortSignal | undefined>(resolve => { started = resolve; });
+      const runtime = new AcpRuntime(() => rpc, {
+        load: async () => undefined, save: async (_, value) => { saved.push(value); },
+        approve: async (_, context) => { started(context.signal); await waiting; return true; },
+        ask: async (_, __, signal) => { started(signal); await waiting; return null; },
+      }, selection);
+      const result = collect(runtime, request(controller.signal)).then(() => "done", error => String(error));
+      const signal = await entered;
+      if (end === "disconnect") rpc.emit({ method: "connection/closed", params: { message: "pipe lost" } });
+      else if (end === "stop") {
+        controller.abort();
+        rpc.finish?.({ stopReason: "cancelled" });
+      } else rpc.finish?.({ stopReason: "end_turn", ...(end === "foreign" && { sessionId: "other" }) });
+      const status = await Promise.race([result, new Promise(resolve => setImmediate(() => resolve("blocked")))]);
+      release();
+      await result;
+      expect(status).not.toBe("blocked");
+      expect(signal?.aborted).toBe(true);
+      expect(rpc.replies).toEqual([]);
+      expect(rpc.closed).toBe(true);
+      expect(saved.at(-1)?.pending === true).toBe(end === "disconnect" || end === "foreign");
+      if (end === "receipt") expect(status).toBe("done");
+      else expect(status).toContain(end === "disconnect" ? "pipe lost" : end === "foreign" ? "different session" : "Abort");
+    });
+
+    it("honors an ACP withdrawal and permits id reuse in the same process", async () => {
+      let rpc!: AcpStdioRpc;
+      const seen: (AbortSignal | undefined)[] = [];
+      let release!: () => void;
+      const waiting = new Promise<void>(resolve => { release = resolve; });
+      async function decide(signal?: AbortSignal) {
+        seen.push(signal);
+        if (seen.length === 1) {
+          rpc.notify("test/ready");
+          await waiting;
+        }
+      }
+      const action = kind === "form"
+        ? { method: "elicitation/create", params: exampleForm }
+        : { method: "session/request_permission", params: { sessionId: "remote-session", toolCall: { title: "Edit" },
+          options: [{ kind: "allow_once", optionId: "yes" }] } };
+      const script = `
+        const send = m => console.log(JSON.stringify({jsonrpc:"2.0", ...m}));
+        const issue = () => send({id:0, ...${JSON.stringify(action)}});
+        let prompt, first;
+        require("node:readline").createInterface({input:process.stdin}).on("line", line => {
+          const m = JSON.parse(line);
+          if (m.method === "initialize") send({id:m.id, result:{protocolVersion:1}});
+          else if (m.method === "session/new") send({id:m.id,result:{sessionId:"remote-session"}});
+          else if (m.method === "session/prompt") { prompt=m.id; issue(); }
+          else if (m.method === "test/ready") send({method:"$/cancel_request",params:{requestId:0}});
+          else if (!m.method && m.id === 0) {
+            if (!first) { first=m; issue(); }
+            else {
+              send({method:"session/update",params:{sessionId:"remote-session", update:{
+                sessionUpdate:"agent_message_chunk",content:{type:"text",text:JSON.stringify([first,m])}}}});
+              send({id:prompt,result:{stopReason:"end_turn"}});
+            }
+          } else if (m.id != null) send({id:m.id,result:{}});
+        });`;
+      const runtime = new AcpRuntime(() => rpc = new AcpStdioRpc(process.execPath, ["-e", script]), {
+        load: async () => undefined, save: async () => {},
+        approve: async (_, context) => { await decide(context.signal); return true; },
+        ask: async (_, __, signal) => {
+          await decide(signal);
+          return { kind: "answers", answers: [{ questionId: "q1", optionIds: ["o1"] }] };
+        },
+      }, selection);
+      const fallback = setTimeout(release, 2000);
+      try {
+        const events = await collect(runtime, request(AbortSignal.timeout(4000)));
+        const chunk = events.find(e => e.type === "text-delta");
+        const [first, second] = JSON.parse(chunk!.text);
+        expect(seen).toHaveLength(2);
+        expect(seen[0]?.aborted).toBe(true);
+        expect(first.result).toEqual(kind === "form" ? {action:"cancel"} : {outcome:{outcome:"cancelled"}});
+        expect(second.result).toEqual(kind === "form" ? {action:"accept",content:{region:"us"}}
+          : {outcome:{outcome:"selected",optionId:"yes"}});
+      } finally {
+        clearTimeout(fallback);
+        release();
+      }
+    });
+  });
+
+  it.each(["envelope", "update"])("ignores replay %s during a live turn", async kind => {
+    const rpc = new AcpFixture();
+    const original = rpc.chunk.bind(rpc);
+    rpc.chunk = text => {
+      const meta = { _meta: { isReplay: true } };
+      for (const update of [
+        { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "old" } },
+        { sessionUpdate: "agent_thought_chunk", content: { type: "text", text: "hidden" } },
+        { sessionUpdate: "session_info_update", title: "old title" },
+        { sessionUpdate: "config_option_update", configOptions: [{ id: "old" }] },
+        { sessionUpdate: "tool_call", toolCallId: "old", title: "historical command" },
+      ]) rpc.emit({ method: "session/update", params: { sessionId: "remote-session",
+        ...(kind === "envelope" ? meta : {}), update: { ...update, ...(kind === "update" ? meta : {}) } } });
+      original(text);
+    };
+    const {runtime, saved} = setup(rpc);
+    expect(await collect(runtime)).toEqual([{type:"text-delta",text:"new answer"},{type:"completed"}]);
+    expect(saved.at(-1)?.adapterState).toEqual({ configOptions: undefined });
+  });
+  it("never accepts a replayed approval in full access mode", async () => {
+    const rpc = new AcpFixture();
+    const original = rpc.chunk.bind(rpc);
+    rpc.chunk = text => {
+      rpc.emit({ method: "session/request_permission", id: 1, params: {
+        sessionId: "remote-session", _meta: { isReplay: true }, toolCall: { title: "Edit" },
+        options: [{ optionId: "yes", kind: "allow_once" }],
+      } });
+      original(text);
+    };
+    await collect(setup(rpc).runtime, { ...request(), workspaceGuard: "allow" });
+    expect(rpc.replies).toEqual([]);
+  });
   it.each(["valid", "skip-required", "cancel"])("answers ACP forms using the active session (%s)", async scenario => {
     const rpc = new AcpFixture();
     rpc.form = { mode: "form", message: "Configure", sessionId: "remote-session", requestedSchema: {

@@ -5,6 +5,8 @@ import { createInterface } from "node:readline";
 
 export type RpcId = number | string | null;
 export interface RpcMessage {
+  /** Local lifetime of an incoming request, supplied by the ACP peer. */
+  requestSignal?: AbortSignal;
   id?: RpcId;
   method?: string;
   params?: Record<string, any>;

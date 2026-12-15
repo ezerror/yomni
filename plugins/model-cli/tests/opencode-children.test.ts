@@ -198,6 +198,7 @@ it("isolates late actions, replay, changed owners, foreign roots and thought chu
   });
   task.send({ type: "status", status: "completed", _meta: { isReplay: true } });
   task.send({ type: "status", status: "completed", rootSessionId: "other" });
+  task.send({ type: "status", status: "completed", sessionId: "other" });
   task.send({
     type: "status",
     status: "completed",

@@ -17,13 +17,13 @@ export class AcpStdioRpc implements AgentRpc {
   constructor(executable: string, args: readonly string[], cwd?: string, env?: NodeJS.ProcessEnv) {
     const child = spawnCli(executable, args, { ...(cwd !== undefined && { cwd }), ...(env && { env }) });
     this.peer = new AcpJsonRpcPeer(child.stdout, child.stdin, {
-      onRequest: (method, params, { id }) => {
+      onRequest: (method, params, { id, signal }) => {
         if (!this.listeners.size)
           throw new AcpRpcError(-32601, "ACP client action is unavailable");
         return new Promise((resolve, reject) => {
           this.replies.set(id, { resolve, reject });
           try {
-            this.publish({ id, method }, params);
+            this.publish({ id, method, requestSignal: signal }, params);
           } catch (error) {
             this.replies.delete(id);
             reject(error);

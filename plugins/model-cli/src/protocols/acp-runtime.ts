@@ -42,6 +42,22 @@ import { listedAcpFolder, type AcpFolderRefusal } from "./acp-reopen";
 type Tool = Extract<AgentEvent, { type: "external-tool" }>;
 const promptTimeoutMs = 30 * 60_000;
 
+// Host dialogs can outlive the RPC that opened them. Keep consuming the
+// stream even if a host ignores cancellation or rejects its answer later.
+async function decision<T>(signal: AbortSignal, ask: () => Promise<T>) {
+  if (signal.aborted) return;
+  let cancel!: () => void;
+  const withdrawn = new Promise<undefined>(resolve => { cancel = () => resolve(undefined); });
+  signal.addEventListener("abort", cancel, { once: true });
+  try {
+    return await Promise.race([withdrawn, ask()]);
+  } catch (error) {
+    if (!signal.aborted) throw error;
+  } finally {
+    signal.removeEventListener("abort", cancel);
+  }
+}
+
 function acpTurnInput(request: ModelRequest, stored: ThreadBinding | undefined, resumable: boolean, budget?: number) {
   // Validate the last delivery even if this worker cannot resume. Starting a
   // fresh session must not resubmit an already delivered or uncertain input.
@@ -122,6 +138,8 @@ export class AcpRuntime implements AgentRuntime {
       request.signal.throwIfAborted();
     }
     const queue = new EventQueue<RpcMessage>();
+    const ended = new AbortController();
+    const active = AbortSignal.any([request.signal, ended.signal]);
     let sessionId = "";
     let streaming = false;
     let parentEnded = false;
@@ -144,9 +162,10 @@ export class AcpRuntime implements AgentRuntime {
     );
     const unsubscribe = rpc.subscribe((message) => {
       if (!streaming) configurations.receive(message);
-      if (message.method === "connection/closed")
+      if (message.method === "connection/closed") {
+        ended.abort();
         queue.fail(new Error(String(message.params?.message)));
-      else if (message.id !== undefined && message.method && !streaming)
+      } else if (message.id !== undefined && message.method && !streaming)
         rpc.reject(message.id, "Session setup cannot request client actions");
       else if (streaming && message.method !== "yomni/completed") queue.push(message);
       else if (message.method === "session/update" &&
@@ -159,7 +178,7 @@ export class AcpRuntime implements AgentRuntime {
     });
     const abort = () => {
       if (parentEnded) closing = stopChildren?.();
-      else if (streaming) rpc.notify("session/cancel", { sessionId });
+      else if (streaming && !ended.signal.aborted) rpc.notify("session/cancel", { sessionId });
       else rpc.close();
     };
     request.signal.addEventListener("abort", abort, { once: true });
@@ -299,8 +318,14 @@ export class AcpRuntime implements AgentRuntime {
           return result;
         });
       void prompt.then(
-        (result) => queue.push({ method: "yomni/completed", params: result }),
-        (error) => queue.fail(error),
+        (result) => {
+          ended.abort();
+          queue.push({ method: "yomni/completed", params: result });
+        },
+        (error) => {
+          ended.abort();
+          queue.fail(error);
+        },
       );
       while (true) {
         const message = await queue.take(request.signal).catch(error => {
@@ -309,13 +334,21 @@ export class AcpRuntime implements AgentRuntime {
           throw error;
         });
         const params = message.params ?? {};
+        if (message.method !== "yomni/completed" && (
+          params.sessionId != null && params.sessionId !== sessionId ||
+          promptId && params._meta?.promptId != null && params._meta.promptId !== promptId ||
+          params._meta?.isReplay === true || params.update?._meta?.isReplay === true
+        )) {
+          if (message.id !== undefined) rpc.reject(message.id, "Inactive session or replay");
+          continue;
+        }
+        if (message.id !== undefined && active.aborted) {
+          rpc.reject(message.id, "The prompt has already ended");
+          continue;
+        }
         // Once the parent has a receipt, accept only trailing tool updates
         // for its existing children. Never reopen the turn for new actions.
         if (activity?.children?.waiting) {
-          if (message.id !== undefined) {
-            rpc.reject(message.id, "The prompt has already ended");
-            continue;
-          }
           if (children?.accepts?.(message.method ?? "")) {
             activity.observe(message.method ?? "",params);
             yield* children.drain?.() ?? [];
@@ -329,13 +362,13 @@ export class AcpRuntime implements AgentRuntime {
           if (message.method !== "session/update" || params.sessionId !== sessionId ||
               params.update?.sessionUpdate !== "tool_call_update") continue;
         }
-        if (params.sessionId && params.sessionId !== sessionId ||
-            promptId && params._meta?.promptId != null && params._meta.promptId !== promptId) {
-          if (message.id !== undefined)
-            rpc.reject(message.id, "Unknown session");
-          continue;
-        }
         if (message.id !== undefined && message.method) {
+          const signal = message.requestSignal ? AbortSignal.any([active, message.requestSignal]) : active;
+          if (signal.aborted && message.method !== "session/request_permission" &&
+              message.method !== "elicitation/create") {
+            rpc.reject(message.id, "Request cancelled");
+            continue;
+          }
           if (client.accepts(message)) {
             // A wait request must not block a subsequent kill request.
             void client.handle(rpc, message, sessionId, movedTo);
@@ -359,22 +392,25 @@ export class AcpRuntime implements AgentRuntime {
             continue;
           }
           if (form) {
-            const reply = await this.ports.ask?.("acp:" + JSON.stringify(message.id), form.body.questions) ?? null;
-            request.signal.throwIfAborted();
+            const { questions } = form.body;
+            const reply = await decision(signal, () =>
+              this.ports.ask?.("acp:" + JSON.stringify(message.id), questions, signal) ?? Promise.resolve(null));
+            if (active.aborted) continue;
             let result;
-            try { result = form.reply(reply); } catch { result = form.reply(null); }
+            try { result = form.reply(signal.aborted ? null : reply ?? null); } catch { result = form.reply(null); }
             rpc.reply(message.id, result);
           } else if (message.method === "session/request_permission") {
             const options: Array<{ optionId: string; kind: string }> =
               params.options ?? [];
             const allowed =
               request.workspaceGuard === "allow" ||
-              (await this.ports.approve(params.toolCall, request));
+              (await decision(signal, () => this.ports.approve(params.toolCall, { ...request, signal })));
+            if (active.aborted) continue;
             const option = options.find(
               (o) => o.kind === (allowed ? "allow_once" : "reject_once"),
             );
             rpc.reply(message.id, {
-              outcome: option
+              outcome: !signal.aborted && option
                 ? { outcome: "selected", optionId: option.optionId }
                 : { outcome: "cancelled" },
             });
@@ -408,7 +444,6 @@ export class AcpRuntime implements AgentRuntime {
           if (update?.content?.type === "text") {
             if (extensions?.replyNotice && update.sessionUpdate === "agent_message_chunk" &&
                 typeof update.content.text === "string") {
-              if (params._meta?.isReplay === true || update._meta?.isReplay === true) continue;
               const outcome = extensions.replyNotice(update.content.text);
               if (outcome === "retry") {
                 if (!retrying) retry++;
@@ -457,6 +492,7 @@ export class AcpRuntime implements AgentRuntime {
       this.ports.diagnostic?.(diagnostic, request.sessionId);
       throw new Error(diagnostic.code);
     } finally {
+      ended.abort();
       if (childTimer) clearTimeout(childTimer);
       client.close();
       request.signal.removeEventListener("abort", abort);
