@@ -3,6 +3,7 @@ import type { AcpDialect } from "./acp-runtime";
 import { acpModels, acpReasoningOptions, currentAcpModel, modelMenu, type AcpSession } from "./acp-session";
 import { commandResult, type AcpToolFormat } from "./acp-tool-format";
 import { acpFormElicitationPresentation, checkedAnswers } from "./native-questions";
+import { antigravityNotice, antigravityRpcFailure } from "./antigravity-notices";
 
 const levels = ["none", "minimal", "low", "medium", "high", "xhigh", "max"];
 const suffix = new RegExp("^(.+)-(" + levels.join("|") + ")$");
@@ -56,6 +57,8 @@ const question = z.object({
 });
 
 export const antigravityExtensions: NonNullable<AcpDialect["extensions"]> = {
+  replyNotice: antigravityNotice,
+  rpcFailure: antigravityRpcFailure,
   sessionModels: catalog,
   selection(session, model, effort) {
     const menu = catalog(session);

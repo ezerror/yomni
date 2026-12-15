@@ -8,6 +8,7 @@ import type {
   AgentEvent,
   AgentRuntime,
   ConnectionInspection,
+  DiagnosticEvent,
   ModelRequest,
   StartRunInput,
 } from "@yomni/contracts";
@@ -69,12 +70,15 @@ export interface AcpActivityProvider {
 }
 
 export interface AcpDialect {
+  name?: string;
   extensions?: {
     authenticate?(rpc: AgentRpc, handshake: AcpHandshake): Promise<void>;
     catalog?(rpc: AgentRpc, handshake: AcpHandshake): Promise<ConnectionInspection["models"]>;
     sessionModels?(session: AcpSession): ConnectionInspection["models"];
     selection?(session: AcpSession, model: string, effort?: string): { model: string; effort?: string | undefined };
     promptIdentity?: boolean;
+    replyNotice?(text: string): DiagnosticEvent | "retry" | undefined;
+    rpcFailure?(error: unknown, sessionId: string): DiagnosticEvent | undefined;
     question?(method: string, params: unknown): {
       body: ReturnType<typeof acpFormElicitationPresentation>["body"];
       reply(response: NativeAnswers | null): object;
@@ -108,6 +112,9 @@ export class AcpRuntime implements AgentRuntime {
     let configurations = new AcpOptionUpdates();
     const titles = new Map<string, string>();
     let movedTo: string | undefined;
+    let failure: DiagnosticEvent | undefined;
+    let retry = 0;
+    let retrying = false;
     const toolImages = new AcpToolImages(this.ports.inspectImage);
     const client = new AcpClient(
       request.workspacePath ?? process.cwd(),
@@ -258,7 +265,11 @@ export class AcpRuntime implements AgentRuntime {
         (error) => queue.fail(error),
       );
       while (true) {
-        const message = await queue.take(request.signal);
+        const message = await queue.take(request.signal).catch(error => {
+          // Losing the receipt after a notice must not confirm delivery.
+          if (failure && !request.signal.aborted) throw new Error(failure.code);
+          throw error;
+        });
         const params = message.params ?? {};
         if (params.sessionId && params.sessionId !== sessionId ||
             promptId && params._meta?.promptId != null && params._meta.promptId !== promptId) {
@@ -322,6 +333,24 @@ export class AcpRuntime implements AgentRuntime {
           const tool = update ? acpTool(update, this.dialect.toolFormat) : undefined;
           if (tool) yield await toolImages.apply(activity?.tool(tool, update) ?? tool, update, request.signal);
           if (update?.content?.type === "text") {
+            if (extensions?.replyNotice && update.sessionUpdate === "agent_message_chunk" &&
+                typeof update.content.text === "string") {
+              if (params._meta?.isReplay === true || update._meta?.isReplay === true) continue;
+              const outcome = extensions.replyNotice(update.content.text);
+              if (outcome === "retry") {
+                if (!retrying) retry++;
+                retrying = true;
+                yield { type:"activity-message", kind:"commentary", id:"provider-retry:" + retry,
+                  order:retry, done:false, text:(this.dialect.name ?? "CLI") + " ↻" };
+                continue;
+              }
+              retrying = false;
+              if (outcome) {
+                if (!failure) this.ports.diagnostic?.(outcome, request.sessionId);
+                failure ??= outcome;
+                continue;
+              }
+            }
             if (update.sessionUpdate === "agent_message_chunk")
               yield { type: "text-delta", text: update.content.text };
             if (update.sessionUpdate === "agent_thought_chunk")
@@ -329,6 +358,12 @@ export class AcpRuntime implements AgentRuntime {
           }
         }
         if (message.method === "yomni/completed") {
+          if (failure) {
+            // The provider can report an error as text and still end the
+            // prompt normally. Only its validated receipt settles the input.
+            if (params.stopReason === "end_turn") await this.ports.save(request.sessionId, checkpoint);
+            throw new Error(failure.code);
+          }
           if (params.stopReason !== "end_turn")
             throw new Error(`ACP turn ended: ${params.stopReason}`);
           await this.ports.save(request.sessionId, checkpoint);
@@ -336,6 +371,11 @@ export class AcpRuntime implements AgentRuntime {
           return;
         }
       }
+    } catch (error) {
+      const diagnostic = !request.signal.aborted && this.dialect.extensions?.rpcFailure?.(error, sessionId);
+      if (!diagnostic) throw error;
+      this.ports.diagnostic?.(diagnostic, request.sessionId);
+      throw new Error(diagnostic.code);
     } finally {
       client.close();
       request.signal.removeEventListener("abort", abort);

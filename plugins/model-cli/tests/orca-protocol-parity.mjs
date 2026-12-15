@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import { createVitest, startVitest } from "vitest/node";
 import { replayCodexLineage } from "./orca-codex-lineage.mjs";
 import { replayAcpWorker } from "./orca-acp-workers.mjs";
-import { compareOpenCodeHistory } from "./orca-opencode-history.mjs";
+import { compareSharedInputs } from "./orca-shared-inputs.mjs";
 import { openCodeActivity } from "../src/protocols/opencode-activity.ts";
 import { openCodeToolFormat } from "../src/protocols/acp-tool-format.ts";
 import { acpTool } from "../src/protocols/tool-events.ts";
@@ -23,7 +23,7 @@ import {
 } from "../src/protocols/acp-session.ts";
 
 const source = process.argv[2];
-assert(source, "Usage: node tests/orca-protocol-parity.mjs <local-orca-root>");
+assert(source, "Usage: node tests/orca-protocol-parity.mjs <local-orca-root> [reference-dependency-root]");
 const canonical = path => path.replaceAll("\\", "/");
 const root = canonical(await realpath(source));
 const orcaRequire = createRequire(join(resolve(process.argv[3] ?? root), "package.json"));
@@ -360,13 +360,12 @@ async function run(target, temp) {
     name: "compare-cli-protocols",
     enforce: "pre",
     resolveId(id, importer) {
-      if (id === "smol-toml" && importer && canonical(importer).startsWith(root + "/"))
+      if (["smol-toml","zod"].includes(id) && importer && canonical(importer).startsWith(root + "/"))
         return orcaRequire.resolve(id);
       // Orca assertion helpers stay on Zod 4 on both runs. Yomni's
       // transport keeps its own version, even inside a reference suite.
       if (id === "zod" && importer) {
-        const spec = canonical(importer).startsWith(root + "/") ? "zod/v4" : "zod";
-        return fileURLToPath(import.meta.resolve(spec));
+        return fileURLToPath(import.meta.resolve("zod"));
       }
       if (target !== "yomni" || !importer) return;
       const path = redirect.get(canonical(importer) + "::" + id);
@@ -394,8 +393,7 @@ async function run(target, temp) {
     esbuild: { tsconfigRaw: "{}" },
     cacheDir: join(temp, target),
     resolve: {
-      // Both sides run under this workspace's Vitest. A source-only reference
-      // tree uses the v4 API bundled with this plugin's Zod dependency.
+      // Both sides run under this workspace's Vitest.
       alias: [
         { find: /^vitest$/, replacement: fileURLToPath(import.meta.resolve("vitest")) },
       ],
@@ -436,7 +434,7 @@ try {
   assert.deepEqual(actual, baseline, "Different reference and plugin test cases");
   assert.deepEqual(await fingerprints(), inputs, "Test source changed between runs");
   const fixtures = { ...await replayMenus(), childSessions: await replayOpenCode(),
-    openCodeHistory: await compareOpenCodeHistory(root, temp),
+    ...await compareSharedInputs(root, temp, orcaRequire),
     claude: await replayClaude(), codex: await replayCodex(), ...await replayCatalogs(),
     grok: await replayAcpWorker(root, temp, "grok"), opencode: await replayAcpWorker(root, temp, "opencode") };
   console.log(JSON.stringify({ matched: actual.length, inputs, targets: [...redirect.values()], fixtures }));

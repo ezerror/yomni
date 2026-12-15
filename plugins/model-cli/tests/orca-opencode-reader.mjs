@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { appendFileSync } from "node:fs";
-import * as orca from "orca:history";
+import * as orca from "orca:original";
 import { readHistoryDatabase } from "../src/session-history-database.ts";
 
 const pending = new Map();
@@ -24,7 +24,7 @@ export function readOpenCodeTranscriptPage(args) {
   else {
     pending.delete(key);
     assert.deepEqual(read(args.dbPath, args.sessionId).messages, rows);
-    appendFileSync(__YOMNI_HISTORY_PROOF__, "text-" + rows.length + "\n");
+    appendFileSync(__YOMNI_INPUT_PROOF__, "text-" + rows.length + "\n");
   }
   return page;
 }
@@ -32,6 +32,6 @@ export function readOpenCodeTranscriptPage(args) {
 export function readOpenCodeTranscriptSignal(path, id) {
   const signal = orca.readOpenCodeTranscriptSignal(path, id);
   assert.equal(read(path, id).entry.cwd, signal.cwd);
-  appendFileSync(__YOMNI_HISTORY_PROOF__, "cwd\n");
+  appendFileSync(__YOMNI_INPUT_PROOF__, "cwd\n");
   return signal;
 }

@@ -35,7 +35,7 @@ const interaction = { id:0, method:"session/request_permission", params:{ sessio
 function update(data: object, sessionId = "stable") {
   return { method:"session/update", params:{sessionId, update:data} };
 }
-async function fixture(messages: object[] = [], state: object = live) {
+async function fixture(messages: object[] = [], state: object = live, error?: object) {
   const executable = join(root, "agy.cjs");
   const path = join(root, "trace");
   await writeFile(executable, `
@@ -56,6 +56,8 @@ async function fixture(messages: object[] = [], state: object = live) {
       if(method==="session/prompt") {
         prompt=id;
         frames.forEach(send);
+        const error = ${JSON.stringify(error ?? null)};
+        if(error) return send({id,error});
         if(frames.some(f=>f.id!==undefined)) return;
       }
       if(!method || method==="session/prompt") return send({id:prompt,result:{stopReason:"end_turn"}});
@@ -161,4 +163,71 @@ it.each(["snake","camel","pascal"])("maps %s command fields without hiding a non
   await test.run();
   expect(test.events[0]).toMatchObject({type:"external-tool",name:"execute",input:{command:"sample",cwd:"repo"},
     commandOutcome:{exitCode:2},output:"oops",status:"failed"});
+});
+
+const keyRejected = "⚠ agent executor error: generating and executing: Error 400, Message: API key not valid., Status: INVALID_ARGUMENT, Details: [reason:API_KEY_INVALID private-debug]";
+const chunk = (text: string, sessionId = "stable") => update({
+  sessionUpdate:"agent_message_chunk",content:{type:"text",text},
+}, sessionId);
+
+it.each([
+  [keyRejected + "\n","auth.key","MODEL_CONNECTION_AUTH",400],
+  [keyRejected.replace("API_KEY_INVALID","API_KEY_EXPIRED"),"auth.key","MODEL_CONNECTION_AUTH",400],
+  ["⚠ agent executor error: Error 403, Message: Please use API Key, Status: PERMISSION_DENIED","auth","MODEL_CONNECTION_AUTH",403],
+  ["⚠ agent executor error: Error 429, Message: too many, Status: RESOURCE_EXHAUSTED","rate-limit","MODEL_CONNECTION_RATE_LIMIT",429],
+  ["⚠ agent executor error: Error 500, Message: outage, Status: UNAVAILABLE","provider","MODEL_CONNECTION_UNAVAILABLE",500],
+  ["⚠ UNAUTHENTICATED (code 401): expired","auth","MODEL_CONNECTION_AUTH",401],
+  ["API key not valid. Please pass a valid API key.","auth.key","MODEL_CONNECTION_AUTH",undefined],
+  ["Agent execution error: failed to create Gemini client: failed to find default credentials","auth","MODEL_CONNECTION_AUTH",undefined],
+  ["Agent connection was lost and could not be re-established: Failed to rebuild agent: private-debug\nnext line","session-lost","MODEL_CONNECTION_UNAVAILABLE",undefined],
+  ["⚠ agent executor error: unclassified private-debug","executor","MODEL_CONNECTION_UNAVAILABLE",undefined],
+] as const)("does not present a failure notification as a successful end_turn (%s)", async (text, kind, code, status) => {
+  const test = await fixture([chunk(text)]);
+  await expect(test.run()).rejects.toThrow(code);
+  expect(test.events).toEqual([]);
+  expect(test.diagnostic).toHaveBeenCalledTimes(1);
+  expect(test.diagnostic).toHaveBeenCalledWith({level:"error",operation:"cli.antigravity."+kind,code,
+    ...(status && {status})},"chat");
+  expect(test.saved.map(row=>!!row.pending)).toEqual([true,false]);
+  expect((await test.rows()).filter(row=>row.method==="session/prompt")).toHaveLength(1);
+});
+
+it("separates provider retries from the answer without resending", async () => {
+  const retry = "⚠ Model produced invalid output.";
+  const test = await fixture([chunk(retry),chunk(retry),chunk("final")]);
+  await test.run();
+  expect(test.events.map(e=>e.type)).toEqual(["activity-message","activity-message","text-delta","completed"]);
+  expect(test.events[0]).toMatchObject({id:"provider-retry:1"});
+  expect(test.events[1]).toMatchObject({id:"provider-retry:1"});
+  expect(test.events[2]).toMatchObject({text:"final"});
+  expect((await test.rows()).filter(row=>row.method==="session/prompt")).toHaveLength(1);
+});
+
+it("ignores replay or foreign notices and preserves ordinary replies quoting an error", async () => {
+  const replay = chunk(keyRejected);
+  const test = await fixture([chunk(keyRejected,"different"), {...replay,params:{...replay.params,_meta:{isReplay:true}}},
+    chunk("Explaining " + keyRejected),chunk("final")]);
+  await test.run();
+  expect(test.events).toEqual([{type:"text-delta",text:"Explaining " + keyRejected},
+    {type:"text-delta",text:"final"},{type:"completed"}]);
+  expect(test.diagnostic).not.toHaveBeenCalled();
+});
+
+it.each([
+  ["Cloud Code Assist API error (429): {\"error\":{\"message\":\"private-debug\"}}","MODEL_CONNECTION_RATE_LIMIT"],
+  ["Session not found: stable","MODEL_CONNECTION_UNAVAILABLE"],
+  ["Failed to rebuild agent: private-debug","MODEL_CONNECTION_UNAVAILABLE"],
+])("redacts provider RPC failures without confirming delivery (%s)", async (data, code) => {
+  const test = await fixture([], live, {code:-32001,message:"private-debug",data});
+  await expect(test.run()).rejects.toThrow(code);
+  expect(test.saved.map(s=>!!s.pending)).toEqual([true]);
+  expect(test.diagnostic).toHaveBeenCalledOnce();
+  expect(JSON.stringify(test.diagnostic.mock.calls)).not.toContain("private-debug");
+});
+
+it("does not confirm a failure notice when the matching end_turn receipt is absent", async () => {
+  const test = await fixture([chunk(keyRejected)], live, {code:-32001,message:"unconfirmed"});
+  await expect(test.run()).rejects.toThrow("MODEL_CONNECTION_AUTH");
+  expect(test.saved.map(s=>!!s.pending)).toEqual([true]);
+  expect(test.events).toEqual([]);
 });
