@@ -84,7 +84,7 @@ function acpTurnInput(request: ModelRequest, stored: ThreadBinding | undefined, 
 
 export interface AcpActivityProvider {
   readonly clientMeta?: Record<string, boolean>;
-  open(sessionId: string): {
+  open(sessionId: string, promptId?: string): {
     observe(method: string, params: Record<string, any>): Extract<AgentEvent, { type: "activity-message" }> | undefined;
     tool(event: Tool, update: Record<string, any>, params: Record<string, any>): Tool | undefined;
     children?: {
@@ -93,6 +93,7 @@ export interface AcpActivityProvider {
       accepts?(method:string):boolean;
       drain?():Tool[];
       live?():string[];
+      stop?(rpc: Pick<AgentRpc, "request">): Promise<DiagnosticEvent | undefined>;
     };
   };
 }
@@ -277,9 +278,14 @@ export class AcpRuntime implements AgentRuntime {
       await this.ports.save(request.sessionId, pending);
       if (request.signal.aborted)
         await cancelUnsent(this.ports, request, pending, stored);
-      const activity = this.dialect.activity?.open(sessionId);
+      const promptId = extensions?.promptIdentity ? randomUUID() : undefined;
+      const activity = this.dialect.activity?.open(sessionId, promptId);
       const children = activity?.children;
-      if (handshake.agentCapabilities?.sessionCapabilities?.close && children?.live)
+      if (children?.stop) stopChildren = async () => {
+        const diagnostic = await children.stop?.(rpc);
+        if (diagnostic) this.ports.diagnostic?.(diagnostic, request.sessionId);
+      };
+      else if (handshake.agentCapabilities?.sessionCapabilities?.close && children?.live)
         stopChildren = () => Promise.allSettled((children.live?.() ?? []).map(id =>
           rpc.request("session/close", {sessionId:id}, 1500)));
       const title = titles.get(sessionId);
@@ -287,7 +293,6 @@ export class AcpRuntime implements AgentRuntime {
         sessionId, update: { sessionUpdate: "session_info_update", title },
       } });
       streaming = true;
-      const promptId = extensions?.promptIdentity ? randomUUID() : undefined;
       const observeTurn = extensions?.turn?.({ session, handshake, promptId });
       let context: ContextUsage | undefined;
       prompt = rpc

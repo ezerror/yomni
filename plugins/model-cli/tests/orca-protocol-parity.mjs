@@ -12,6 +12,7 @@ import { compareCursor } from "./orca-cursor.mjs";
 import { compareVendorAcp } from "./orca-vendor-acp.mjs";
 import { replayOpenCodeTurns } from "./orca-opencode-turns.mjs";
 import { compareGrokTurns } from "./orca-grok-turns.mjs";
+import { compareGrokTasks } from "./orca-grok-tasks.mjs";
 import { compareCodexChildren } from "./orca-codex-children.mjs";
 import { replayCodexLineage } from "./orca-codex-lineage.mjs";
 import { replayAcpWorker } from "./orca-acp-workers.mjs";
@@ -421,6 +422,7 @@ async function replayCatalogs(temp) {
         (await local.import("/src/protocols/opencode-activity.ts")).openCodeActivity),
       openCodeTurns:await replayOpenCodeTurns(root,local,temp),
       grokTurns:await compareGrokTurns(root,upstream,local),
+      grokTasks:await compareGrokTasks(upstream,local),
       cursor:await compareCursor(upstream,local),
       vendors:await compareVendorAcp(upstream,local),
       codexChildren:await compareCodexChildren(upstream,local),

@@ -52,6 +52,15 @@ async function agent(adapterId: string, version: string, listing?: unknown) {
         if (method==="x.ai/models/list") return send({id,result:{result:modelState}});
         if (method==="session/prompt") {
           global.prompt=id;
+          if (${JSON.stringify(version)} === "background") {
+            const update = body => send({method:"_x.ai/session_notification", params:{
+              sessionId:params.sessionId, _meta:params._meta, update:body,
+            }});
+            update({sessionUpdate:"subagent_spawned",subagent_id:"child",parent_prompt_id:params._meta.promptId});
+            send({id,result:{stopReason:"end_turn",_meta:params._meta}});
+            return setTimeout(()=> update({sessionUpdate:"subagent_finished",subagent_id:"child",
+              status:"completed",output:params.prompt[0].text}), 25);
+          }
           send({method:"session/update",params:{sessionId:"sess_local",_meta:{promptId:"prior"},update:{
             sessionUpdate:"agent_message_chunk",content:{type:"text",text:"stale"}
           }}});
@@ -104,6 +113,18 @@ async function agent(adapterId: string, version: string, listing?: unknown) {
     rows: async () => (await readFile(log, "utf8")).trim().split("\n").map(row => JSON.parse(row)),
   };
 }
+
+it("keeps the registered Grok transport open for trailing replies on new and restored sessions", async () => {
+  const test = await agent("grok", "background");
+  for (const followup of [false, true]) {
+    const events = await test.run(followup);
+    expect(events.filter(e => e.type === "external-tool")).toMatchObject([
+      {name:"subAgent",status:"running"},
+      {name:"subAgent",status:"completed",output:followup ? "two" : "user: one"},
+    ]);
+  }
+  expect((await test.rows()).filter(r => r.method === "session/load")).toHaveLength(1);
+});
 
 it.each(["initialize", "fallback"])("uses Grok's session-free %s model list and configured effort IDs", async method => {
   const test = await agent("grok", method);

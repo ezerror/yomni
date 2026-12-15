@@ -8,6 +8,7 @@ import { openCodeFolderRefusal } from "../protocols/acp-reopen";
 import { kiroLaunch } from "./kiro-launch";
 import { inspectOpenCodeModels, openCodeEnv } from "./opencode-launch";
 import { grokExtensions } from "../protocols/grok-acp";
+import { grokActivity } from "../protocols/grok-activity";
 import { copilotHome, copilotToolFormat, droidToolFormat, factoryHome, qwenExtensions, qwenHome, qwenToolFormat } from "../protocols/vendor-acp";
 import { cursorConfigDir, cursorExtensions, cursorToolFormat } from "../protocols/cursor-acp";
 import { antigravityExtensions, antigravityToolFormat } from "../protocols/antigravity-acp";
@@ -67,6 +68,7 @@ const acpDefinitions: readonly AcpDefinition[] = [
     executable: "grok",
     args: ["agent", "stdio"],
     extensions: grokExtensions,
+    activity: grokActivity,
     providerId: "custom",
   },
   {
