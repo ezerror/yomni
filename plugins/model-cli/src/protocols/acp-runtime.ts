@@ -21,6 +21,7 @@ import {
   type AcpSession,
 } from "./acp-session";
 import { acpTool } from "./tool-events";
+import { AcpToolImages } from "./acp-tool-images";
 import type { AcpToolFormat } from "./acp-tool-format";
 import { imageInput } from "./image-input";
 import { fileInput } from "./file-input";
@@ -45,6 +46,7 @@ export class AcpRuntime implements AgentRuntime {
     let prompt: Promise<{ stopReason: string }> | undefined;
     let checkpoint: ThreadBinding | undefined;
     const configurations = new AcpOptionUpdates();
+    const toolImages = new AcpToolImages(this.ports.inspectImage);
     const client = new AcpClient(
       request.workspacePath ?? process.cwd(),
       this.ports,
@@ -217,7 +219,7 @@ export class AcpRuntime implements AgentRuntime {
             continue;
           }
           const tool = update ? acpTool(update, this.toolFormat) : undefined;
-          if (tool) yield tool;
+          if (tool) yield await toolImages.apply(tool, update, request.signal);
           if (update?.content?.type === "text") {
             if (update.sessionUpdate === "agent_message_chunk")
               yield { type: "text-delta", text: update.content.text };

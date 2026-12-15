@@ -177,14 +177,12 @@ export function acpTool(update: Record<string, any>, format?: AcpToolFormat): To
     })
     .filter(Boolean)
     .join("\n");
-  const cliActivity = update.kind === "read" ? viewedImage(update.rawInput?.file_path ?? update.rawInput?.path) : undefined;
   return {
     type: "external-tool",
     id: update.toolCallId,
     ...(result?.exitCode !== undefined ? { commandOutcome: { exitCode: result.exitCode } } : {}),
     name: update.title ?? update.kind ?? "tool",
     input: update.rawInput,
-    ...(cliActivity ? { cliActivity } : {}),
     status: update.status === "failed" || (result?.exitCode !== undefined && result.exitCode !== 0)
       ? "failed"
       : update.status === "completed" ? "completed" : "running",
