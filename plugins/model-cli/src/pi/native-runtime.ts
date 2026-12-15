@@ -23,6 +23,7 @@ import { diagnosticCode, diagnosticError, serializePromptDocument } from "@yomni
 import { abortable } from "@yomni/plugin-sdk";
 import { RuntimeChannel } from "./channel";
 import { NativePiProcess, type RpcRecord } from "./native-process";
+import { PiAssistantBlocks } from "./assistant-blocks";
 import { fromNative, toNative, historyKey } from "./native-messages";
 import {
   piModelMessages,
@@ -128,7 +129,7 @@ export class NativePiRuntime implements AgentRuntime {
     let usage: TokenUsage | undefined,
       knownUsage = true;
     let lastAssistant: any;
-    let nativeProvider = "yomni";
+    let nativeBlocks: PiAssistantBlocks | undefined;
     let pendingFinal: ChatMessage | undefined;
     let nativeSessionFile: string | undefined;
     let settle: (() => void) | undefined;
@@ -544,21 +545,19 @@ export class NativePiRuntime implements AgentRuntime {
           event.type === "message_start" &&
           event.message?.role === "assistant"
         ) {
-          nativeProvider = event.message.provider;
+          nativeBlocks = event.message.provider === "yomni" ? undefined : new PiAssistantBlocks();
         } else if (
           event.type === "message_update" &&
-          nativeProvider !== "yomni"
+          nativeBlocks
         ) {
-          const delta = event.assistantMessageEvent;
-          if (delta?.type === "text_delta")
-            await send({ type: "text-delta", text: delta.delta });
-          if (delta?.type === "thinking_delta")
-            await send({ type: "thinking-delta", text: delta.delta });
+          for (const delta of nativeBlocks.update(event.assistantMessageEvent)) await send(delta);
         } else if (
           event.type === "message_end" &&
           event.message?.role === "assistant"
         ) {
           lastAssistant = event.message;
+          const blocks = nativeBlocks;
+          nativeBlocks = undefined;
           const failure = lastAssistant.yomniBridgeFailure;
           if (lastAssistant.stopReason === "error" && lastAssistant.provider === "yomni" &&
               ["connect", "http", "read", "decode"].includes(failure?.stage)) {
@@ -571,6 +570,10 @@ export class NativePiRuntime implements AgentRuntime {
             });
           }
           if (["error", "aborted"].includes(lastAssistant.stopReason)) return;
+          if (lastAssistant.provider !== "yomni") {
+            for (const delta of (blocks ?? new PiAssistantBlocks()).finish(lastAssistant.content))
+              await send(delta);
+          }
           const item = fromNative(lastAssistant);
           if (item.toolCalls?.length) {
             if (!prepared.has(item.id)) await prepareToolRound(item);
