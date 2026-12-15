@@ -1585,6 +1585,7 @@ export function ChatWorkspace({
     });
     const observer = new ResizeObserver(scrollToPending);
     observer.observe(content);
+    observer.observe(element);
     return () => {
       current = false;
       observer.disconnect();

@@ -1,15 +1,17 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { observeVirtualTurn } from "./virtual-turn-observer";
 import "./virtual-turn.css";
-/** Shared observers per viewport. User messages remain available to navigation. */
+/** Keep a lightweight navigation anchor when the turn is outside the viewport. */
 export function VirtualTurn({
   children,
+  placeholder,
   pinned,
   initialVisible,
   estimate = 160,
   toolCallId,
 }: {
   children: ReactNode;
+  placeholder?: ReactNode;
   pinned: boolean;
   initialVisible: boolean;
   estimate?: number;
@@ -57,7 +59,7 @@ export function VirtualTurn({
       onPointerDownCapture={() => setInteracted(true)}
       onFocusCapture={() => setInteracted(true)}
     >
-      {rendered ? children : null}
+      {rendered ? children : placeholder}
     </div>
   );
 }

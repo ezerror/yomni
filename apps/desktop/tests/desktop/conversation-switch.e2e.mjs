@@ -71,25 +71,31 @@ try {
   );
   assert.ok(project);
   const conversations = [];
-  const multipleTurns = matched || process.env.YOMNI_SWITCH_MULTITURN === "1";
+  const longHistory = process.env.YOMNI_SWITCH_LONG === "1";
+  const multipleTurns = longHistory || matched || process.env.YOMNI_SWITCH_MULTITURN === "1";
+  const count = longHistory ? 240 : 24;
   for (const title of ["Switch Alpha", "Switch Beta"]) {
     const conversation = await write("create", project.id);
     const marker = crypto.randomUUID();
     await write("update", conversation.id, { title });
-    for (let index = 0; index < 24; index++) {
+    const batch = [];
+    for (let index = 0; index < count; index++) {
       const message = {
-        id: index === 23 ? marker : crypto.randomUUID(),
+        id: index === count - 1 ? marker : crypto.randomUUID(),
         role: multipleTurns && index % 2 === 0 ? "user" : "assistant",
         content:
-          index === 23
+          index === count - 1
             ? `${title} visible reply`
             : `### ${title} — turn ${index}\n\nAn example with **Markdown**.\n\n\`\`\`ts\nconst value = ${index};\n\`\`\``,
         createdAt: new Date().toISOString(),
       };
-      if (multipleTurns)
+      if (longHistory) batch.push(message);
+      else if (multipleTurns)
         await write("appendMessage", conversation.id, message, project.id);
       else await write("appendUiMessage", conversation.id, project.id, message);
     }
+    if (longHistory)
+      await call("workflowRuns", "appendToolTurn", { args: [conversation.id, batch] });
     if (multipleTurns) await write("update", conversation.id, { title });
     conversations.push({ id: conversation.id, marker, title });
   }
@@ -105,6 +111,13 @@ try {
   await sidebar(alpha.id).click();
   await expect(message(alpha.marker)).toBeVisible();
   await expect(page.locator(".workbench-chat .composer:visible").first()).toBeVisible();
+  // Complete first-use setup in the isolated project before timing ordinary
+  // switches. The permission card otherwise displaces the last message.
+  const access = page.locator(".conversation-pane[data-conversation-visible=true] .project-access-dialog");
+  await access.locator("[aria-pressed]").first().click();
+  await access.locator("footer button").last().click();
+  await expect(access).toHaveCount(0);
+  await expect(message(alpha.marker)).toBeInViewport();
   const draftOwner = await page.evaluateHandle(() => {
     const links = globalThis.__yomniTrustedRenderer?.composerDraftLinks;
     return [...(links?.values() ?? [])].find((link) => link.current)?.current;
@@ -163,6 +176,7 @@ try {
                 attributes: true,
               });
               let last;
+              let interactive;
               const sample = () => {
                 totalFrames++;
                 const elapsed = performance.now() - start;
@@ -242,6 +256,8 @@ try {
                 if (!hasVisibleMessage || blanks) frames.push(elapsed);
                 if (visible(next)) {
                   first ??= elapsed;
+                  if (editor?.querySelector('textarea:enabled:not([readonly]), [contenteditable="true"]'))
+                    interactive ??= elapsed;
                   last ??= next.y;
                   if (Math.abs(last - next.y) > 1) {
                     last = next.y;
@@ -254,6 +270,7 @@ try {
                   resolve({
                     ms: first === undefined ? undefined : stable,
                     firstTargetMs: first,
+                    interactiveMs: interactive,
                     commitMs: commit,
                     frames: totalFrames,
                     missingEditorFrames,
@@ -315,6 +332,7 @@ try {
       console.log(artifacts, JSON.stringify(state));
     }
     assert.ok(sample.ms !== undefined, "The target reply must render");
+    assert.ok(sample.interactiveMs !== undefined, "The selected editor must be usable with the target reply");
     samples.push({ via, firstVisit: index === 0, ...sample });
     await writeFile(
       join(artifacts, "result.json"),
@@ -390,6 +408,15 @@ try {
     if (multipleTurns) await expect.poll(scrollTop).toBeCloseTo(120, 0);
     await sidebar(alpha.id).click();
     await expect(editor).toHaveValue("Draft for Alpha");
+    if (longHistory) {
+      const pane = page.locator('.conversation-pane[data-conversation-visible="true"]');
+      const ticks = pane.locator(".yomni-message-scroller-ticks button");
+      await expect(ticks).toHaveCount(count / 2);
+      await expect(ticks.first()).toHaveAccessibleName(/Switch Alpha.*turn 0/);
+      await ticks.first().click();
+      await expect(pane.locator(".conversation-turn").first().locator(".message-row.user")).toBeInViewport();
+      await expect(editor).toHaveValue("Draft for Alpha");
+    }
     await page.getByRole("button", { name: /^(Search chats|搜索对话)$/i }).click();
     const search = page.getByRole("combobox", {
       name: /搜索对话或运行命令|Search chats or run a command/i,

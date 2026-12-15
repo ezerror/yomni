@@ -460,7 +460,7 @@ export function useConversations(
     const reusable = !retrying && !signal && !loaded && cached && matchesSummary(cached, summary)
       ? cached : undefined;
     const preparation = stageSelection ? undefined : prepareSelection?.(id, signal);
-    const showCached = !!cached && !preparation && (!stageSelection || view.isReady(cached));
+    const showCached = !!cached && !preparation && (!stageSelection || view.canPresent(cached));
     const showRestore = !cached && !activeRef.current;
     const scoped = keepWorkspace && showCached && !restoring;
     if (!scoped) setRestoring(showRestore);

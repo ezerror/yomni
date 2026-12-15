@@ -1,4 +1,5 @@
 import { useInputPreferences } from "@yomni/ui-runtime/preference-storage";
+import { displayMessageContent } from "@yomni/plugin-sdk/conversation-content";
 import { applicationServices } from "@yomni/plugin-sdk/application-clients";
 import type { ConversationWorkflowSnapshot as Conversation } from "@yomni/contracts/conversation-workflow";
 import { committedDraft } from "./process-render-identity";
@@ -142,34 +143,19 @@ export const ConversationMessages = memo(function ConversationMessages({
     <ConversationDisclosureContext.Provider value={disclosure}>
       {turns.map((turn, index) => (
         <section className="conversation-turn" key={turn.id}>
-          {turn.user && (
-            <div>
-              <MessageView
-                canEdit={index === turns.length - 1 && !running}
-                message={turn.user}
-                sourceTarget={turn.user.id === sourceMessageId}
-                onQuote={onQuote}
-                bookmarks={bookmarks}
-                deletion={deletion}
-              />
-            </div>
-          )}
-          {turn.user && turn.user.setupActivity && (
-            <SetupActivityCard activity={turn.user.setupActivity} />
-          )}
-          {turn.user &&
-            (turn.user.id === goal?.startMessageId ||
-              (!goal?.startMessageId &&
-                turn.user.executionMode === "goal" &&
-                turn.user.content === goal?.objective)) && (
-              <div className="goal-message-marker">
-                ◎ {isChinese(i18n.language) ? "设为目标" : "Set as goal"}
+          <VirtualTurn
+            estimate={turn.user ? 260 : 160}
+            placeholder={turn.user && (
+              <div data-message-id={turn.user.id} data-message-role="user">
+                <span data-slot="message-content" hidden>
+                  {displayMessageContent(turn.user).slice(0, 256)}
+                </span>
               </div>
             )}
-          <VirtualTurn
             initialVisible={index >= turns.length - 4}
             pinned={
               index === turns.length - 1 ||
+              (!!sourceMessageId && turn.user?.id === sourceMessageId) ||
               (!!readingMessageId && turn.user?.id === readingMessageId) ||
               turn.steps.some(
                 (message) =>
@@ -178,6 +164,30 @@ export const ConversationMessages = memo(function ConversationMessages({
               )
             }
           >
+            {turn.user && (
+              <div>
+                <MessageView
+                  canEdit={index === turns.length - 1 && !running}
+                  message={turn.user}
+                  sourceTarget={turn.user.id === sourceMessageId}
+                  onQuote={onQuote}
+                  bookmarks={bookmarks}
+                  deletion={deletion}
+                />
+              </div>
+            )}
+            {turn.user && turn.user.setupActivity && (
+              <SetupActivityCard activity={turn.user.setupActivity} />
+            )}
+            {turn.user &&
+              (turn.user.id === goal?.startMessageId ||
+                (!goal?.startMessageId &&
+                  turn.user.executionMode === "goal" &&
+                  turn.user.content === goal?.objective)) && (
+                <div className="goal-message-marker">
+                  ◎ {isChinese(i18n.language) ? "设为目标" : "Set as goal"}
+                </div>
+              )}
             <ProcessTurn
               sessionId={sessionId}
               turnId={turn.id}
@@ -215,17 +225,17 @@ export const ConversationMessages = memo(function ConversationMessages({
               compaction={index === turns.length - 1 ? compaction : undefined}
               liveResults={index === turns.length - 1 ? liveResults : undefined}
             />
+            {goal?.status === "complete" &&
+              goal.endMessageId &&
+              turn.steps.some((message) => message.id === goal.endMessageId) && (
+                <div className="goal-completion-marker" role="status">
+                  ✓ {isChinese(i18n.language) ? "目标已完成" : "Goal completed"}
+                  {goal.startedAt && goal.completedAt
+                    ? ` · ${formatGoalDuration(goal.startedAt, goal.completedAt, i18n.language)}`
+                    : ""}
+                </div>
+              )}
           </VirtualTurn>
-          {goal?.status === "complete" &&
-            goal.endMessageId &&
-            turn.steps.some((message) => message.id === goal.endMessageId) && (
-              <div className="goal-completion-marker" role="status">
-                ✓ {isChinese(i18n.language) ? "目标已完成" : "Goal completed"}
-                {goal.startedAt && goal.completedAt
-                  ? ` · ${formatGoalDuration(goal.startedAt, goal.completedAt, i18n.language)}`
-                  : ""}
-              </div>
-            )}
         </section>
       ))}
     </ConversationDisclosureContext.Provider>

@@ -2617,6 +2617,11 @@ function ProjectApp({
                 <ConversationPanes
                   key={JSON.stringify([accountKey, projectId, conversations.draftGeneration])}
                   view={conversations.view}
+                  projectId={projectId}
+                  accountKey={accountKey}
+                  recentIds={conversations.items.filter((item) =>
+                    item.projectId === domainProjectId(projectId) && !item.deletedAt && !item.hidden && !item.archived
+                  ).slice(0, 5).map((item) => item.id)}
                   render={(snapshot, retained) => renderConversationPane(snapshot, presentation, retained)}
                 />
               ) : (

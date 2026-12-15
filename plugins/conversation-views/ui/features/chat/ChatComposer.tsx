@@ -1,6 +1,8 @@
 import {
+  createContext,
   Fragment,
   useCallback,
+  useContext,
   useEffect,
   useImperativeHandle,
   useLayoutEffect,
@@ -49,6 +51,25 @@ export type RestoredComposer = Readonly<{
   contribution: ReturnType<typeof useChatComposer>;
 }>;
 
+const PreparedComposer = createContext<RestoredComposer | undefined>(undefined);
+
+/** Resolve only the slot and component, without mounting an editor or reading a draft. */
+export function ComposerSlot({
+  projectId, accountKey, sessionId, children,
+}: {
+  projectId: string;
+  accountKey: string;
+  sessionId: string;
+  children?: React.ReactNode;
+}) {
+  const contribution = useChatComposer(projectId, sessionId, accountKey, !!sessionId);
+  return (
+    <PreparedComposer.Provider value={sessionId ? { sessionId, contribution } : undefined}>
+      {children}
+    </PreparedComposer.Provider>
+  );
+}
+
 function ComposerScope({
   active,
   editorKey,
@@ -65,13 +86,15 @@ function ComposerScope({
   rendered: boolean;
 }) {
   const ui = usePluginUi();
+  const slot = useContext(PreparedComposer);
+  const prepared = slot?.sessionId === props.sessionId ? slot : undefined;
   const current = useChatComposer(
     props.projectId,
     props.sessionId,
     props.accountKey,
-    !restored,
+    !restored && !prepared,
   );
-  const contribution = restored?.contribution ?? current;
+  const contribution = restored?.contribution ?? prepared?.contribution ?? current;
   const id = props.sessionId;
   const { ready, error, prepare } = contribution;
   const handles = JSON.stringify(contribution.items.map((item) => item.handle));

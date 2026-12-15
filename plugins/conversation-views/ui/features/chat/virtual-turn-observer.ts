@@ -50,6 +50,8 @@ function observerGroup(root: Element): Group {
   const cached = groups.get(root);
   if (cached) return cached;
   const pane = root.closest(".conversation-pane");
+  const suspended = () => pane?.getAttribute("data-conversation-visible") === "false" &&
+    pane.hasAttribute("data-conversation-geometry") && !!root.closest(".conversation-scroller");
   const show = (target: Element) => {
     const entry = group.entries.get(target);
     if (!entry || entry.shown) return;
@@ -105,6 +107,9 @@ function observerGroup(root: Element): Group {
           if (!entry.retained)
             entry.release = setTimeout(() => {
               entry.release = undefined;
+              // A retained transcript loses intersections when its layout is
+              // suspended. Keep the previously visible rows for the return frame.
+              if (suspended()) return;
               if (!entry.retained && !entry.near) {
                 entry.shown = false;
                 startTransition(() => entry.visible(false));
@@ -115,6 +120,7 @@ function observerGroup(root: Element): Group {
       { root, rootMargin: `${RETAIN}px 0px` },
     ),
     size: new ResizeObserver((records) => {
+      if (suspended()) return;
       for (const record of records) {
         const height =
           record.borderBoxSize[0]?.blockSize ?? record.contentRect.height;

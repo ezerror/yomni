@@ -19,6 +19,7 @@ export function createConversationView() {
   const stageListeners = new Set<() => void>();
   const readyListeners = new Set<() => void>();
   const chatReadiness = new Map<string, ConversationWorkflowSnapshot>();
+  const transcripts = new Map<string, ConversationWorkflowSnapshot>();
   const statusReadiness = new Set<string>();
   const subscribe = (set: Set<() => void>, listener: () => void) => {
     set.add(listener);
@@ -57,14 +58,25 @@ export function createConversationView() {
           clearStage();
           // The shell can keep the status bar mounted while a terminal replaces the chat.
           chatReadiness.clear();
+          transcripts.clear();
         }
       };
     },
     canPrepare: () => surfaceOwners > 0,
     isReady: ready,
+    canPresent: (active: ConversationWorkflowSnapshot) =>
+      transcripts.get(active.id) === active || ready(active),
     getPreparedChat: (id: string) => chatReadiness.get(id),
     cancelPreparation: clearStage,
+    // Only the staged snapshot may advance selection. Controls and the status
+    // bar continue preparing in their own scopes before the pane is reusable.
+    presentTranscript(active: ConversationWorkflowSnapshot) {
+      if (!active.messages.length || (stage?.active !== active && snapshot.active !== active)) return;
+      transcripts.set(active.id, active);
+      if (stage?.active === active) preparation?.finish();
+    },
     forgetChat(active: ConversationWorkflowSnapshot) {
+      if (transcripts.get(active.id) === active) transcripts.delete(active.id);
       if (chatReadiness.get(active.id) === active) chatReadiness.delete(active.id);
     },
     settleChat(active: ConversationWorkflowSnapshot, error?: unknown) {

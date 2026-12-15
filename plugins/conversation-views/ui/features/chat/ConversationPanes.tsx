@@ -10,6 +10,7 @@ import {
   type ReactNode,
 } from "react";
 import { SurfacePreparation } from "@yomni/ui-runtime";
+import { ComposerSlot } from "./ChatComposer";
 import type { ConversationView, ConversationViewStore } from "./conversation-view";
 
 const PaneVisibility = createContext<{
@@ -28,8 +29,14 @@ type Entry = {
 export function ConversationPanes({
   view,
   render,
+  projectId,
+  accountKey,
+  recentIds,
 }: {
   view: ConversationViewStore;
+  projectId: string;
+  accountKey: string;
+  recentIds: readonly string[];
   render(snapshot: ConversationView, retained: boolean): ReactNode;
 }) {
   const [shown, setShown] = useState(view.getSnapshot);
@@ -39,7 +46,6 @@ export function ConversationPanes({
     render: typeof render;
     entries: readonly Entry[];
     shown: ConversationView;
-    preparing: boolean;
   } | undefined>(undefined);
 
   useLayoutEffect(() => view.attachSurface(), [view]);
@@ -54,12 +60,12 @@ export function ConversationPanes({
       const active = next.active;
       const panes = host.current?.children;
       const prepared = active && previous?.entries.some((entry) => entry.view.active === active);
-      if (!active || !prepared || !previous || previous.preparing || !panes ||
-          !view.isReady(active) || previous.shown.active?.id === active.id) {
+      if (!active || !prepared || !previous || !panes ||
+          !view.canPresent(active) || previous.shown.active?.id === active.id) {
         setShown(next);
         return;
       }
-      // Cached panes already own their draft, controls, and scroll viewport.
+      // Both cached and staged panes already own their editor and scroll viewport.
       // Present the selected pane before scheduling its React visibility effects.
       for (const pane of panes) {
         if (pane instanceof HTMLElement)
@@ -92,19 +98,21 @@ export function ConversationPanes({
     entry.view.active.id !== pending?.view.active?.id);
   const inactive = previousInactive ? keep(previousInactive.view) : undefined;
   const entries = [primary, pending, inactive].filter((entry) => entry !== undefined);
+  const panes = new Map(entries.map((entry) => [entry.view.active?.id ?? "", entry]));
+  const ids = new Set([...panes.keys(), ...recentIds]);
   useLayoutEffect(() => {
-    recent.current = { render, entries, shown, preparing: !!pending };
+    recent.current = { render, entries, shown };
   });
   return (
     <div ref={host} className="conversation-panes">
-      {[...entries].sort((a, b) => (a.view.active?.id ?? "").localeCompare(b.view.active?.id ?? "")).map((entry) => (
-        <ConversationPane
-          key={entry.view.active?.id ?? ""}
-          view={view}
-          entry={entry}
-          visible={entry === primary}
-        />
-      ))}
+      {[...ids].sort().map((id) => {
+        const entry = panes.get(id);
+        return (
+          <ComposerSlot key={id} sessionId={id} projectId={projectId} accountKey={accountKey}>
+            {entry && <ConversationPane view={view} entry={entry} visible={entry === primary} />}
+          </ComposerSlot>
+        );
+      })}
     </div>
   );
 }
@@ -127,50 +135,51 @@ const ConversationPane = memo(function ConversationPane({
   const snapshot = entry.view.active;
   useLayoutEffect(() => {
     if (!snapshot) return;
-    let frame: number;
-    let prior = "";
-    let steadySince = 0;
+    let frame: number | undefined;
+    let disposed = false;
+    const root = pane.current;
+    let presented = false;
     const alignLatest = (viewport: HTMLElement) => {
       if (reading.current || !viewport.closest("[data-prepare-follow-latest]")) return;
       const end = viewport.scrollHeight - viewport.clientHeight;
       if (Math.abs(end - viewport.scrollTop) > 1) viewport.scrollTop = end;
     };
-    const check = (now: number) => {
-      const root = pane.current;
+    const check = () => {
+      if (disposed) return;
       const viewport = root?.querySelector<HTMLElement>(".conversation-scroller .messages");
-      const composer = root?.querySelector<HTMLElement>(".composer");
-      if (viewport && (composer || root?.querySelector("[data-composer-unavailable]"))) {
+      if (viewport && root?.querySelector(".composer, [data-composer-unavailable]")) {
         alignLatest(viewport);
-        const bounds = viewport.getBoundingClientRect();
-        const missing = [...viewport.querySelectorAll('.virtual-turn-body[data-rendered="false"]')].some((element) => {
-          const range = element.getBoundingClientRect();
-          return Math.min(range.bottom, bounds.bottom + 48) - Math.max(range.top, bounds.top - 48) > 2;
-        });
-        const ready = bounds.height > 0 && !missing &&
-          (!snapshot.messages.length || !!viewport.querySelector("[data-message-id]"));
-        const signature = ready
-          ? `${viewport.scrollTop}:${viewport.scrollHeight}:${bounds.width}:${bounds.height}:${composer?.offsetHeight}`
-          : "";
-        if (signature !== prior) {
-          prior = signature;
-          steadySince = now;
-        } else if (signature && preparationReady.current && now - steadySince >= 80) {
-          if (root) root.dataset.conversationGeometry = "ready";
+        if (!presented && viewport.clientHeight > 0 &&
+            (!snapshot.messages.length || viewport.querySelector('[data-message-id]:not(.virtual-turn-body[data-rendered="false"] *)'))) {
+          const bounds = viewport.getBoundingClientRect();
+          const missing = [...viewport.querySelectorAll('.virtual-turn-body[data-rendered="false"]')].some((element) => {
+            const range = element.getBoundingClientRect();
+            return Math.min(range.bottom, bounds.bottom) - Math.max(range.top, bounds.top) > 2;
+          });
+          if (!missing) {
+            presented = true;
+            view.presentTranscript(snapshot);
+          }
+        }
+        if (presented && preparationReady.current) {
+          root.dataset.conversationGeometry = "ready";
           view.settleChat(snapshot);
           return;
         }
       }
       frame = requestAnimationFrame(check);
     };
-    frame = requestAnimationFrame(check);
+    // Child layout effects and scroll restoration run before this microtask.
+    queueMicrotask(check);
     return () => {
-      cancelAnimationFrame(frame);
+      disposed = true;
+      if (frame !== undefined) cancelAnimationFrame(frame);
       if (pane.current) delete pane.current.dataset.conversationGeometry;
       view.forgetChat(snapshot);
     };
   }, [snapshot, view]);
   useLayoutEffect(() => {
-    if (!visible || !snapshot || !prepared) return;
+    if (!visible || !snapshot) return;
     const node = pane.current;
     const frame = requestAnimationFrame(() => {
       const focused = document.activeElement;
@@ -190,7 +199,7 @@ const ConversationPane = memo(function ConversationPane({
       data-conversation-prepared={prepared}
       onScrollCapture={(event) => {
         const viewport = event.target;
-        if (pane.current?.dataset.conversationGeometry === "ready" && isVisible() &&
+        if (isVisible() &&
             viewport instanceof HTMLElement && viewport.matches(".conversation-scroller .messages") &&
             viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop > 2) {
           reading.current = true;
@@ -201,7 +210,10 @@ const ConversationPane = memo(function ConversationPane({
         if ((event.target as Element).closest(".messages")) reading.current = true;
       }}
       onWheelCapture={(event) => {
-        if ((event.target as Element).closest(".messages")) reading.current = true;
+        if ((event.target as Element).closest(".messages")) {
+          reading.current = true;
+          if (pane.current) pane.current.dataset.conversationReading = "true";
+        }
       }}
       onKeyDownCapture={(event) => {
         if (["ArrowUp", "PageUp", "Home"].includes(event.key) &&

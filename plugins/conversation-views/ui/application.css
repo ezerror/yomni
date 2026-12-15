@@ -198,6 +198,12 @@
   pointer-events: none;
 }
 
+/* Only suspend a measured transcript. Staged panes still need real layout
+   to restore their scroll position before the first visible frame. */
+.conversation-pane[data-conversation-visible="false"][data-conversation-geometry="ready"] .conversation-scroller {
+  content-visibility: hidden;
+}
+
 .native-records-inline {
   display: contents;
 }

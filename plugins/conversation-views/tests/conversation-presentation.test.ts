@@ -10,7 +10,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-it("keeps the previous conversation selected until the transcript and status bar have both prepared", async () => {
+it("waits for all controls when no saved transcript can be shown", async () => {
   const view = createConversationView();
   const first = saved("first");
   const next = saved("next");
@@ -18,6 +18,7 @@ it("keeps the previous conversation selected until the transcript and status bar
   const ready = vi.fn();
   const preparing = view.prepare(next).then(ready);
   expect(view.getStage()?.active).toBe(next);
+  view.presentTranscript(next);
   view.settleChat(next);
   await Promise.resolve();
   expect(ready).not.toHaveBeenCalled();
@@ -29,6 +30,33 @@ it("keeps the previous conversation selected until the transcript and status bar
   view.publish(next, true, true);
   expect(view.getStage()).toBeUndefined();
   expect(view.getSnapshot().active).toBe(next);
+});
+
+it("presents a usable transcript before optional controls without marking the pane reusable", async () => {
+  const view = createConversationView();
+  const next = {
+    ...saved("next"),
+    messages: [{ id: "m", role: "user" as const, content: "Saved", createdAt: "" }],
+  };
+  const ready = vi.fn();
+  const preparing = view.prepare(next).then(ready);
+  const stale = { ...next };
+  view.presentTranscript(stale);
+  expect(view.canPresent(stale)).toBe(false);
+  await Promise.resolve();
+  expect(ready).not.toHaveBeenCalled();
+  view.presentTranscript(next);
+  await preparing;
+  view.publish(next, true, false);
+  expect(view.getSnapshot().active).toBe(next);
+  expect(view.canPresent(next)).toBe(true);
+  expect(view.isReady(next)).toBe(false);
+  view.settleStatus(next.id);
+  expect(view.isReady(next)).toBe(false);
+  view.settleChat(next);
+  expect(view.isReady(next)).toBe(true);
+  view.forgetChat(next);
+  expect(view.canPresent(next)).toBe(false);
 });
 
 it("drops a cancelled preparation and ignores readiness from the older snapshot", async () => {
