@@ -2,7 +2,7 @@ import { namedUiOwner } from "./fixtures/named-ui-owner";
 import { PUBLIC_COMMAND_DEFINITIONS } from "@yomni/contracts";
 import { registerFileNavigation } from "../src/main/plugins/navigation/file-navigation-service";
 import { PluginRuntime, parsePluginManifest } from "@yomni/plugin-host";
-import { readPluginManifest } from "@yomni/plugin-host/testing";
+import { terminalModelPermissions } from "./fixtures/terminal-model-permissions";
 import { builtOwnerSource } from "../../../tools/test-fixtures/agent-tools-runtime";
 import { ProcessCommandService } from "../src/main/processes/process-command-service";
 import { nativeWorkspaceSource } from "../src/main/platform/native-workspace-source";
@@ -51,30 +51,7 @@ async function terminalRuntime(transport: {
   );
   runtime.add(namedUiOwner("conversation-views"));
   runtime.add(nativeWorkspaceSource());
-  const models = readPluginManifest(
-    new URL("../../../plugins/models/", import.meta.url),
-  );
-  const modelPermissions =
-    models.declarations?.provides?.permissions?.filter(
-      (permission) =>
-        permission.id === "yomni.models.use" ||
-        permission.id === "yomni.models.generate",
-    ) ?? [];
-  runtime.add({
-    manifest: {
-      id: models.id,
-      name: models.name,
-      version: models.version,
-      apiVersion: models.apiVersion,
-      main: "test",
-      permissions: [],
-      contributions: ["permissions"],
-      declarations: { provides: { permissions: modelPermissions } },
-    },
-    load: async () => ({
-      activate: async () => ({ permissions: modelPermissions }),
-    }),
-  });
+  runtime.add(terminalModelPermissions());
   runtime.add(builtOwnerSource("terminal"));
   runtime.add({
     manifest: parsePluginManifest({

@@ -8,12 +8,19 @@ import {
 } from "../../../tools/test-fixtures/agent-tools-runtime";
 import { ProcessCommandService } from "../src/main/processes/process-command-service";
 import { nativeWorkspaceSource } from "../src/main/platform/native-workspace-source";
+import { namedUiOwner } from "./fixtures/named-ui-owner";
+import { terminalModelPermissions } from "./fixtures/terminal-model-permissions";
 
 it("runs a command through the terminal package and the public tools owner", async () => {
   const root = await mkdtemp(join(tmpdir(), "yomni-terminal-standalone-"));
   const account = new AbortController();
   const f = await agentToolsRuntime({
-    sources: [builtOwnerSource("terminal"), nativeWorkspaceSource()],
+    sources: [
+      namedUiOwner("conversation-views"),
+      terminalModelPermissions(),
+      nativeWorkspaceSource(),
+      builtOwnerSource("terminal"),
+    ],
     root,
     configure(runtime) {
       new ProcessCommandService(runtime, () => account.signal).register();
