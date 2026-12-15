@@ -206,6 +206,30 @@ it.each([true, false])("rejects a stale result from the same session (normal com
   expect(f.saved()?.pending).toBe(true);
 });
 
+it.each(["verified", "mixed", "unknown", "tool", "output", "later", "other", "queued", "slash"])(
+  "only settles a single verified Claude rejection before work (%s)", async scenario => {
+    const f = dispatch({
+      complete: true, foreignQueue: scenario === "queued",
+      ...(scenario === "slash" ? { hook: "slash" as const } : {}),
+      afterSend: scenario === "tool"
+        ? [{ type: "assistant", message: { content: [{ type: "tool_use", id: "t" }] } }]
+        : scenario === "output" ? [{ type: "stream_event", event: { type: "message_start" } }] : [],
+      terminal: id => ({
+        is_error: true, api_error_status: 429, terminal_reason: "api_error",
+        num_turns: scenario === "later" ? 2 : 1,
+        ...(scenario === "unknown" ? {} : {
+          user_message_uuid: id, user_message_uuids: scenario === "mixed" ? [id, "folded"] : [id],
+        }),
+        ...(scenario === "other" ? { session_id: "another" } : {}),
+      }),
+    });
+    await expect(f.run()).rejects.toThrow(scenario === "other" ? /different input/ : /MODEL_CONNECTION_RATE_LIMIT/);
+    expect(!!f.saved()?.pending).toBe(scenario !== "verified");
+    expect(f.restore).not.toHaveBeenCalled();
+    expect(f.calls.filter(call => call.type === "user")).toHaveLength(1);
+  },
+);
+
 it.each(["folded", "omitted", "malformed"])("checks membership in Claude's result UUID list (%s)", async kind => {
   const f = dispatch({ started: true, complete: true, terminal: id => ({
     user_message_uuid: kind === "folded" ? "other" : id,

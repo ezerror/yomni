@@ -346,6 +346,10 @@ export class ClaudeRuntime implements AgentRuntime {
             const failure = (!message.session_id || message.session_id === threadId) && limits.failure(message);
             if (failure) {
               this.ports.diagnostic?.(failure, request.sessionId);
+              // The CLI persisted the rejected prompt. Keep its checkpoint
+              // for deduplication and an explicit edit, never resend it here.
+              if (dispatch.confirmedRejection(message, input.current))
+                await this.ports.save(request.sessionId, checkpoint);
               throw new Error(failure.code);
             }
             const reason = JSON.stringify([message.result, message.errors]);

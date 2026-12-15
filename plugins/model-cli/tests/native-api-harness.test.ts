@@ -15,7 +15,7 @@ for (const adapter of ["claude", "codex"] as const) {
   const scenarios = [
     "send", "stop-edit", "stop-continue", "complete-edit", "prior-stop-edit", "prior-complete-edit",
     ...(adapter === "codex" ? ["lost-stop-edit", "prior-lost-complete-edit"] as const
-      : ["prior-missing-edit"] as const),
+      : ["prior-missing-edit", "auth-error", "rate-limit", "prior-rate-limit"] as const),
   ] as const;
   it.runIf(executable).each(scenarios)(
     `real ${adapter} with isolated credentials and local API (%s)`,
@@ -23,6 +23,8 @@ for (const adapter of ["claude", "codex"] as const) {
       const edit = scenario.endsWith("-edit");
       const interruptedFirst = scenario.includes("stop-");
       const prior = scenario.startsWith("prior-");
+      const rejected = scenario === "auth-error" || scenario.endsWith("rate-limit");
+      const rejectionIndex = prior ? 2 : 1;
       const storage = await mkdtemp(join(tmpdir(), "yomni-api-harness-"));
       const store = new ConnectionStore(storage);
       const saved = vi.spyOn(store, "saveBinding");
@@ -30,6 +32,8 @@ for (const adapter of ["claude", "codex"] as const) {
         store,
         async () => {},
       );
+      const diagnostic = vi.fn();
+      service.diagnostic = diagnostic;
       const received: {
         url?: string;
         auth?: string;
@@ -38,11 +42,33 @@ for (const adapter of ["claude", "codex"] as const) {
       }[] = [];
       const stop = new AbortController();
       const inputs: string[] = [];
+      const route = adapter === "codex" ? "/v1/responses" : "/v1/messages";
+      let invalidRequests = 0;
       const server = createServer(async (req, res) => {
+        if (req.method !== "POST" || req.url?.split("?")[0] !== route) {
+          res.writeHead(404).end();
+          return;
+        }
         const chunks: Buffer[] = [];
-        for await (const data of req) chunks.push(Buffer.from(data));
-        const body = JSON.parse(Buffer.concat(chunks).toString());
+        let body;
+        try {
+          for await (const data of req) chunks.push(Buffer.from(data));
+          body = JSON.parse(Buffer.concat(chunks).toString());
+          if (!body || typeof body !== "object") throw new Error("Expected an API request");
+        } catch {
+          invalidRequests++;
+          res.writeHead(400).end();
+          return;
+        }
         inputs.push(JSON.stringify(body.input ?? body.messages ?? []));
+        if (rejected && inputs.length === rejectionIndex) {
+          const auth = scenario === "auth-error";
+          res.writeHead(auth ? 401 : 429, { "content-type": "application/json", "x-should-retry": "false" });
+          res.end(JSON.stringify({ type: "error", error: {
+            type: auth ? "authentication_error" : "rate_limit_error", message: "synthetic-error-marker",
+          } }));
+          return;
+        }
         if (interruptedFirst && inputs.length === (prior ? 2 : 1)) {
           // Hold the response until the runtime interrupts the active turn.
           stop.abort();
@@ -236,11 +262,42 @@ for (const adapter of ["claude", "codex"] as const) {
             },
           ],
         };
+        const delivered: unknown[] = [];
         const submit = async () => {
           const events = [];
-          for await (const event of runtime.run(next)) events.push(event);
+          for await (const event of runtime.run(next)) {
+            events.push(event);
+            if (rejected) delivered.push(event);
+          }
           return events;
         };
+        if (rejected) {
+          const code = scenario === "auth-error" ? "MODEL_CONNECTION_AUTH" : "MODEL_CONNECTION_RATE_LIMIT";
+          await expect(submit()).rejects.toThrow(code);
+          expect(inputs).toHaveLength(rejectionIndex);
+          expect(diagnostic).toHaveBeenCalledWith(expect.objectContaining({ level: "error", code }), sessionId);
+          expect(JSON.stringify([delivered, diagnostic.mock.calls])).not.toContain("synthetic-error-marker");
+          // The provider has recovered. A duplicate delivery is still blocked,
+          // but an explicit edit can start again without the rejected prompt.
+          await expect(submit()).rejects.toThrow(/already been delivered/);
+          expect(inputs).toHaveLength(rejectionIndex);
+          const edited = [];
+          for await (const event of runtime.run({
+            ...next, runId: "after-rejection" as RunId,
+            messages: [...before, { ...original, id: "resend", previousLinkIds: ["one"], content: "Edited after rejection" }],
+          })) edited.push(event);
+          expect(edited.at(-1)?.type).toBe("completed");
+          expect(inputs).toHaveLength(rejectionIndex + 1);
+          expect(inputs.at(-1)).toContain("Edited after rejection");
+          expect(inputs.at(-1)).not.toContain("Test the native API route");
+          if (prior) {
+            expect(inputs.at(-1)?.match(/KEPT_CONTEXT/g)).toHaveLength(1);
+            expect(inputs.at(-1)).toContain("Native API route confirmed.");
+            expect(inputs.at(-1)).not.toContain("synthetic-error-marker");
+          }
+          expect(saved.mock.calls.at(-1)?.[2].pending).toBeUndefined();
+          return;
+        }
         let events;
         if (scenario.includes("lost-")) {
           const release = service.acquireCodexConversation(sessionId);
@@ -346,9 +403,7 @@ for (const adapter of ["claude", "codex"] as const) {
         ).toContain("Native API route confirmed.");
         expect(received.length).toBeGreaterThan(0);
         for (const request of received) {
-          expect(request.url?.split("?")[0]).toBe(
-            adapter === "codex" ? "/v1/responses" : "/v1/messages",
-          );
+          expect(request.url?.split("?")[0]).toBe(route);
           expect(request).toMatchObject({
             auth: "Bearer local-test-lease",
             model,
@@ -366,6 +421,7 @@ for (const adapter of ["claude", "codex"] as const) {
           maxRetries: 5,
           retryDelay: 200,
         });
+        expect(invalidRequests).toBe(0);
       }
     },
     60_000,

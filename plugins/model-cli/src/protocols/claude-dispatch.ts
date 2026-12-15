@@ -14,6 +14,7 @@ export class ClaudeDispatch {
   private interruptNotice = false;
   private conflict = false;
   private resultSeen = false;
+  private workObserved = false;
   private unstartedCancellation = false;
 
   readonly sessionId: string;
@@ -38,6 +39,13 @@ export class ClaudeDispatch {
 
   // Observe on receipt: the streaming reader may already have been aborted.
   observe(message: Record<string, unknown>) {
+    // A replay of this input and the provider's error row are expected on a
+    // first-request rejection. Any actual output/tool activity rules it out.
+    const blocks = (message.message as { content?: unknown } | undefined)?.content;
+    if (message.parent_tool_use_id || message.type === "control_request" || message.type === "stream_event" ||
+        (message.type === "user" && message.uuid !== this.uuid) ||
+        (message.type === "assistant" && ((!message.error && !message.api_error) ||
+          (Array.isArray(blocks) && blocks.some(block => block?.type !== "text"))))) this.workObserved = true;
     if (message.parent_tool_use_id) return;
     if (message.type === "result") this.resultSeen = true;
     if (message.session_id !== this.sessionId) return;
@@ -56,9 +64,8 @@ export class ClaudeDispatch {
       if (message.state === "cancelled" && !this.started) this.unstartedCancellation = true;
     }
     if (message.type === "user" && message.uuid !== this.uuid) {
-      const content = (message.message as { content?: unknown } | undefined)?.content;
-      if (Array.isArray(content) && content.length === 1 &&
-          content[0]?.type === "text" && content[0].text === "[Request interrupted by user]")
+      if (Array.isArray(blocks) && blocks.length === 1 &&
+          blocks[0]?.type === "text" && blocks[0].text === "[Request interrupted by user]")
         this.interruptNotice = true;
       else this.acceptedInput = true;
     }
@@ -67,6 +74,15 @@ export class ClaudeDispatch {
       this.started = true;
       this.acceptedInput = true;
     }
+  }
+
+  confirmedRejection(message: Record<string, unknown>, input: string) {
+    if (this.workObserved || this.conflict || input.trimStart().startsWith("/")) return false;
+    return message.type === "result" && message.is_error === true && message.terminal_reason === "api_error" &&
+      (message.api_error_status === 401 || message.api_error_status === 403 || message.api_error_status === 429) &&
+      message.num_turns === 1 && message.session_id === this.sessionId && message.user_message_uuid === this.uuid &&
+      uuidList(message.user_message_uuids) && message.user_message_uuids.length === 1 &&
+      message.user_message_uuids[0] === this.uuid;
   }
 
   /** During UserPromptSubmit the CLI can report started, then abort before
