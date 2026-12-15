@@ -13,9 +13,9 @@ export default function ApprovalSettings() {
   return (
     <SettingsPanel title={zh ? "操作确认" : "Action approvals"}>
       <Form>
-        <FormItem variant="inline" label={zh ? "批准模式" : "Approval mode"}>
+        <FormItem variant="inline" label={zh ? "默认批准模式" : "Default approval mode"}>
           <Select
-            label={zh ? "批准模式" : "Approval mode"}
+            label={zh ? "默认批准模式" : "Default approval mode"}
             width="compact"
             value={approval.mode}
             disabled={approval.busy}

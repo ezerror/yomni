@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Button, Textarea, ToolExecution } from "@yomni/ui";
+import { AgentStepPreview, Button, Textarea, ToolExecution } from "@yomni/ui";
 import { MessageSquarePlus, X } from "@yomni/ui/icons";
 import type { PluginToolRendererProps } from "@yomni/plugin-sdk/agent";
 import type { ConversationExecutorCatalog } from "@yomni/contracts";
@@ -8,6 +8,31 @@ import { normalizeGraph } from "../src/graph";
 import type { WorkflowGraph } from "../src/graph";
 import { WorkflowCanvas, type WorkflowModelOption } from "./canvas";
 import { workflowError, workflowText } from "./i18n";
+
+function StepPreview({
+  graph,
+  states,
+}: {
+  graph: WorkflowGraph;
+  states?: FlowRecord["nodes"];
+}) {
+  const next = new Map<string, string[]>();
+  for (const edge of graph.edges) {
+    if (!next.has(edge.source)) next.set(edge.source, []);
+    next.get(edge.source)!.push(edge.target);
+  }
+  return (
+    <AgentStepPreview
+      steps={graph.nodes.map((node) => ({
+        id: node.id,
+        label: node.label,
+        detail: states?.[node.id]?.output || node.description || node.prompt,
+        completed: states?.[node.id]?.status === "completed",
+        next: next.get(node.id) ?? [],
+      }))}
+    />
+  );
+}
 
 export default function WorkflowTool({
   call,
@@ -88,6 +113,7 @@ export default function WorkflowTool({
     >
       {flow && graph ? (
         <div className="yomni-wf-result">
+          <StepPreview graph={graph} states={flow.nodes} />
           <WorkflowCanvas
             graph={graph}
             models={snapshot?.models}
@@ -229,6 +255,7 @@ export default function WorkflowTool({
             {previewGraph.nodes.length} {t("nodes", "节点")},{" "}
             {previewGraph.edges.length} {t("connections", "连线")})
           </div>
+          <StepPreview graph={previewGraph} />
           <WorkflowCanvas
             graph={previewGraph}
             locale={locale}

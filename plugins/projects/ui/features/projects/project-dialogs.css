@@ -231,3 +231,8 @@
     padding: 16px;
   }
 }
+
+.project-studio .yomni-dialog-body > .yomni-project-access[data-compact="true"] {
+  margin-top: 0;
+  padding: 14px clamp(16px, 4vw, 26px) 16px;
+}

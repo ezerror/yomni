@@ -114,3 +114,5 @@
   display: block;
   padding: 7px 9px;
 }
+
+.approval-mode-readonly.approval-project-trigger{cursor:pointer}.approval-project-trigger:hover{background:var(--yomni-soft);color:var(--yomni-ink)}

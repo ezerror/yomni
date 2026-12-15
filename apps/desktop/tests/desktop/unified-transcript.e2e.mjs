@@ -204,6 +204,20 @@ try {
   await appearance("light");
   await resizeNativeWorkbench(app, page, 1150, 820);
   async function inspect(spec, openScreenshot, collapsedScreenshot) {
+    if (spec === specs[0]) {
+      const dialog = page.locator(".project-access-dialog:visible").first();
+      await expect(dialog).toBeVisible({ timeout: 15000 });
+      await capture("first-access.png");
+      await dialog
+        .locator(".yomni-project-access [role=group] button")
+        .first()
+        .click();
+      await dialog
+        .locator(".yomni-dialog-footer .yomni-button-primary")
+        .last()
+        .click();
+      await expect(dialog).not.toBeVisible();
+    }
     await page
       .locator(`.app-sidebar [data-sidebar-session="${spec.id}"]:visible`)
       .last()
@@ -407,8 +421,18 @@ try {
   await expect(current.locator(".yomni-agent-tool-group-toggle")).toHaveCount(
     0,
   );
+  await approval.getByRole("button", { name: /^After$|^修改后$/ }).click();
+  await expect(approval.locator(".yomni-diff-after")).toContainText(
+    "Plugin rendering evidence",
+  );
+  await approval.getByRole("button", { name: /^Diff$|^差异$/ }).click();
   await capture("yomni-approval.png");
-  await approval.getByRole("button", { name: /^(Allow|允许)$/ }).click();
+  await expect(
+    approval.getByRole("button", { name: /Always allow|确认始终允许/i }),
+  ).toBeVisible();
+  await approval
+    .getByRole("button", { name: /^(Allow once|允许一次)$/i })
+    .click();
   await expect(current.locator(".yomni-agent-activity")).toHaveAttribute(
     "data-status",
     "complete",
@@ -438,11 +462,14 @@ try {
   await expect(diff).toContainText("Plugin rendering evidence");
   await diff.evaluate((element) => element.scrollIntoView({ block: "center" }));
   await expect(diff).toBeInViewport();
+  await expect(
+    current.locator(".yomni-decision-receipt").first(),
+  ).toContainText(/Allowed once|已允许本次/);
   await capture("yomni-plugin-diff.png");
   console.log("Yomni local tool, approval, file and plugin diff passed");
   await input.fill("Transcript question check");
   await input.press("Enter");
-  const question = current.locator(
+  const question = yomni.locator(
     ".yomni-question-interaction[data-status=waiting]",
   );
   await expect(question).toBeVisible({ timeout: 16000 });
@@ -453,11 +480,100 @@ try {
   await expect(question.locator(".yomni-question-prompt")).toBeHidden();
   await capture("yomni-question.png");
   await question.getByRole("radio").filter({ hasText: "Keep changes" }).click();
+  await yomni
+    .getByRole("button", { name: /Show in conversation|放在对话中/ })
+    .click();
+  await expect(current.locator(".yomni-decision")).toBeVisible();
+  await capture("inline-question.png");
+  await yomni
+    .getByRole("button", { name: /Pin to composer|固定到输入框/ })
+    .click();
+  await expect(
+    yomni.locator("[data-decision-dock] .yomni-decision"),
+  ).toBeVisible();
+  await yomni.getByRole("button", { name: /Review later|稍后处理/ }).click();
+  await yomni.locator(".yomni-decision-resume").click();
+  await expect(question.getByRole("radio").first()).toHaveAttribute(
+    "aria-checked",
+    "true",
+  );
+  await question
+    .getByRole("button", { name: /Submit answers|提交回答/ })
+    .click();
   await expect(
     current.getByText("Answer recorded.", { exact: true }),
   ).toHaveCount(1, { timeout: 16000 });
   console.log(
     "Interactive plugin was exposed and its answer returned to the model",
+  );
+  // First action used Allow once. The second must ask, the third should reuse the saved rule.
+  for (const file of ["remembered", "repeated", "revoked"]) {
+    await input.fill("Transcript plugin check " + file);
+    await input.press("Enter");
+    await expect(
+      current.getByText("Transcript plugin check " + file, { exact: true }),
+    ).toBeVisible();
+    if (file === "remembered") {
+      await expect(approval).toBeVisible({ timeout: 15000 });
+      await approval
+        .getByRole("button", { name: /Always allow|确认始终允许/ })
+        .click();
+    }
+    if (file === "revoked") {
+      await expect(approval).toBeVisible({ timeout: 15000 });
+      await approval.getByRole("button", { name: /^Deny$|^拒绝$/ }).click();
+    }
+    await expect(
+      current.getByText("Checked " + file + ".", { exact: true }).last(),
+    ).toBeVisible({ timeout: 15000 });
+    const content = await readFile(
+      join(workspace, file + ".txt"),
+      "utf8",
+    ).catch(() => "");
+    assert.equal(
+      content.trim(),
+      file === "revoked" ? "" : "Plugin rendering evidence",
+    );
+    if (file === "repeated") {
+      const { remembered } = await call("toolsCatalog", "approvals");
+      assert.equal(remembered.length, 1);
+      await call("toolsManagement", "revokeApproval", { id: remembered[0].id });
+    }
+  }
+  console.log("Always allow, reuse, revoke and deny passed");
+  await yomni.locator(".approval-project-trigger:visible").last().click();
+  const access = page.locator(".project-access-dialog:visible").first();
+  const choices = access.locator(".yomni-project-access [role=group] button");
+  await choices.last().click();
+  const full = page
+    .getByRole("dialog")
+    .filter({ hasText: /Enable full access\?|确认开启完全访问/ })
+    .last();
+  await expect(full).toBeVisible();
+  await capture("confirm-full.png");
+  await full.getByRole("button", { name: /^Back$|^返回$/ }).click();
+  await expect(choices.first()).toHaveAttribute("aria-pressed", "true");
+  await choices.nth(1).click();
+  await access
+    .locator(".yomni-dialog-footer .yomni-button-primary")
+    .last()
+    .click();
+  await expect(access).toBeHidden();
+  await input.fill("Transcript plugin check automatically");
+  await input.press("Enter");
+  await expect
+    .poll(
+      async () =>
+        readFile(join(workspace, "automatic.txt"), "utf8").catch(() => ""),
+      { timeout: 15000 },
+    )
+    .toContain("Plugin rendering evidence");
+  await expect(approval).toBeHidden();
+  await expect(
+    current.getByText("Local file ready.", { exact: true }),
+  ).toBeVisible();
+  console.log(
+    "Project edit mode applied the verified file change without a prompt",
   );
   const parentToolCallId = randomUUID();
   const child = await write(
@@ -545,6 +661,92 @@ try {
   await expect(panel.locator(".yomni-tool-execution-summary")).toBeVisible();
   await capture("child.png");
   console.log("Child navigation and tool expansion passed");
+  // Replay search and browser history without visiting any of the sources.
+  const searchId = randomUUID(),
+    browserId = randomUUID();
+  const sources = ["guide", "design", "api", "examples"].map((name) => ({
+    title: "Workspace " + name,
+    source: name + ".example.org",
+    url: "https://" + name + ".example.org/",
+    snippet: "Saved excerpt from " + name + ".",
+  }));
+  await append(session, {
+    role: "user",
+    content: "Review the workspace documentation.",
+  });
+  await append(session, {
+    role: "assistant",
+    content: "",
+    toolCalls: [
+      {
+        id: searchId,
+        name: "web_search",
+        input: { query: "Workspace permissions" },
+      },
+      {
+        id: browserId,
+        name: "browser_navigate",
+        input: { url: sources[0].url },
+      },
+    ],
+  });
+  for (const [toolCallId, result] of [
+    [
+      searchId,
+      {
+        engine: "bing",
+        query: "Workspace permissions",
+        status: "ok",
+        results: sources,
+      },
+    ],
+    [browserId, { title: sources[0].title, url: sources[0].url }],
+  ])
+    await append(session, {
+      role: "tool",
+      toolCallId,
+      content: JSON.stringify(result),
+      outcome: "completed",
+    });
+  await append(session, {
+    role: "assistant",
+    content: "Sources reviewed.",
+    phase: "final_answer",
+  });
+  await page.reload();
+  await page
+    .locator('.app-sidebar [data-sidebar-session="' + session + '"]:visible')
+    .last()
+    .click();
+  await expect(current.getByText("Sources reviewed.")).toBeVisible();
+  for (const selector of [
+    ".yomni-agent-activity-toggle",
+    ".yomni-agent-tool-group-toggle",
+    ".yomni-tool-execution-summary",
+  ]) {
+    const buttons = current.locator(selector);
+    await expect(buttons.first()).toBeVisible();
+    for (const button of (await buttons.all()).reverse()) {
+      if ((await button.getAttribute("aria-expanded")) !== "true")
+        await button.click();
+    }
+  }
+  const results = current.locator(".yomni-agent-web-results");
+  const reader = results.locator(".yomni-source-reader");
+  await expect(reader).toContainText(sources[0].snippet);
+  await results.locator(".yomni-source-grid button").nth(1).click();
+  await expect(reader).toContainText(sources[1].snippet);
+  await reader.getByRole("button", { name: /Next source|下一条来源/ }).click();
+  await expect(reader).toContainText(sources[2].snippet);
+  await reader.getByRole("button", { name: /All sources|全部来源/ }).click();
+  await expect(results.locator(".yomni-source-grid button")).toHaveCount(4);
+  await current.locator(".yomni-browser-page summary").click();
+  await expect(current.locator(".yomni-browser-page details")).toContainText(
+    sources[0].url,
+  );
+  await reader.evaluate((node) => node.scrollIntoView({ block: "center" }));
+  await capture("research.png");
+  console.log("Search source switching and browser history passed");
   assert.deepEqual(
     rendererErrors,
     [],
@@ -579,9 +781,16 @@ async function respond(request, response) {
   );
   const answered =
     last?.role === "tool" && JSON.stringify(last).includes("Keep changes");
+  const replay = JSON.stringify(
+    body.messages?.findLast((m) => m.role === "user") ?? "",
+  ).match(/Transcript plugin check (remembered|repeated|revoked)/)?.[1];
   const delta = {
     role: "assistant",
-    content: answered ? "Answer recorded." : "Local file ready.",
+    content: replay
+      ? "Checked " + replay + "."
+      : answered
+        ? "Answer recorded."
+        : "Local file ready.",
   };
   if (
     last?.role === "user" &&
@@ -624,7 +833,9 @@ async function respond(request, response) {
         function: {
           name: write.function.name,
           arguments: JSON.stringify({
-            path: "review.txt",
+            path: JSON.stringify(last).includes("automatically")
+              ? "automatic.txt"
+              : (replay ?? "review") + ".txt",
             content: "Plugin rendering evidence\n",
           }),
         },

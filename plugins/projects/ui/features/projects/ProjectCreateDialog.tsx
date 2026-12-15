@@ -21,7 +21,8 @@ import {
   FolderPreview,
   AppearanceShortcuts,
 } from "@yomni/ui/icon-appearance";
-import { Tabs, TabsList, TabsTrigger } from "@yomni/ui";
+import { useLabel } from "@yomni/ui/provider";
+import { ProjectAccessPicker, Tabs, TabsList, TabsTrigger } from "@yomni/ui";
 import { ProjectIdentityField } from "./ProjectIdentityField";
 import "./project-dialogs.css";
 
@@ -36,6 +37,8 @@ export function ProjectCreateDialog({
   const platform = useApplicationPlatform();
   const services = useApplicationServices();
   const text = useProjectDialogText();
+  const [access, setAccess] =
+    useState<import("@yomni/contracts/agent-tools").ProjectAccess>("edit");
   const [kind, setKind] = useState<ProjectKind>("create");
   const [appearance, setAppearance] = useState({ ...defaultIconAppearance });
   const [createName, setCreateName] = useState("");
@@ -59,11 +62,31 @@ export function ProjectCreateDialog({
     });
     return () => cancelAnimationFrame(timer);
   }, [kind]);
-  const notifyAdded = async () => {
-    const next = await services.projects.list();
-    added?.(next.activeId);
+  const label = useLabel();
+  const [unsaved, setUnsaved] = useState("");
+  const failedAccess = useRef("");
+  const finish = () => {
+    if (failedAccess.current) setUnsaved(failedAccess.current);
+    else close();
   };
-  const clone = useProjectClone(notifyAdded, close, appearance);
+  const saveAccess = async (
+    project?: import("@yomni/plugin-sdk/projects").ProjectReceipt,
+  ) => {
+    if (project?.created) {
+      try {
+        await services.tools.setProjectAccess(project.id, access);
+      } catch {
+        failedAccess.current = project.id;
+      }
+    }
+  };
+  const notifyAdded = async (
+    project?: import("@yomni/plugin-sdk/projects").ProjectReceipt,
+  ) => {
+    await saveAccess(project);
+    added?.(project?.id ?? (await services.projects.list()).activeId);
+  };
+  const clone = useProjectClone(notifyAdded, finish, appearance, saveAccess);
   const pick = async (method = kind) => {
     if (pending.current) return;
     pending.current = true;
@@ -114,22 +137,22 @@ export function ProjectCreateDialog({
     setBusy(true);
     setError("");
     try {
-      if (kind === "create")
-        await services.projects.createDirectory(
-          parent.trim(),
-          name.trim(),
-          undefined,
-          appearance,
-        );
-      else
-        await services.projects.importDirectory(
-          folder.trim(),
-          name.trim(),
-          undefined,
-          appearance,
-        );
-      await notifyAdded();
-      close();
+      const created =
+        kind === "create"
+          ? await services.projects.createDirectory(
+              parent.trim(),
+              name.trim(),
+              undefined,
+              appearance,
+            )
+          : await services.projects.importDirectory(
+              folder.trim(),
+              name.trim(),
+              undefined,
+              appearance,
+            );
+      await notifyAdded(created);
+      finish();
     } catch (cause) {
       console.warn("Project creation failed", cause);
       setError(
@@ -151,10 +174,48 @@ export function ProjectCreateDialog({
   };
   const preview =
     kind === "clone" ? clone.name : kind === "import" ? importName : createName;
+  if (unsaved)
+    return (
+      <Dialog
+        open
+        size="form"
+        title={label("项目已添加", "Project added")}
+        onOpenChange={(open) => {
+          if (!open) close();
+        }}
+        footer={
+          <>
+            <Button variant="secondary" disabled={busy} onClick={close}>
+              {label("关闭", "Close")}
+            </Button>
+            <Button
+              variant="primary"
+              loading={busy}
+              onClick={async () => {
+                setBusy(true);
+                failedAccess.current = "";
+                await saveAccess({ id: unsaved, created: true });
+                setBusy(false);
+                finish();
+              }}
+            >
+              {label("重试保存权限", "Retry saving permissions")}
+            </Button>
+          </>
+        }
+      >
+        <DialogNotice tone="error">
+          {label(
+            "项目权限尚未保存。请检查工具插件后重试，或在输入框旁选择权限。",
+            "Project permissions were not saved. Check the tools plugin and retry, or choose permissions by the composer.",
+          )}
+        </DialogNotice>
+      </Dialog>
+    );
   return (
     <SshProjectForm
       active={kind === "ssh"}
-      close={close}
+      close={finish}
       added={notifyAdded}
       appearance={appearance}
       onAppearanceChange={setAppearance}
@@ -383,6 +444,12 @@ export function ProjectCreateDialog({
                 )}
               </div>
             </div>
+            <ProjectAccessPicker
+              compact
+              value={access}
+              disabled={working}
+              onChange={setAccess}
+            />
           </Dialog>
         );
       }}

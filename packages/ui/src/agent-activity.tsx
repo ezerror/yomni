@@ -5,6 +5,7 @@ import { cx, useLabel, useUi, useUiMotion } from "./provider.js";
 import { AnimatePresence, motion } from "motion/react";
 import type { ExecutionStyle } from "./appearance.js";
 import { ActivityInteractionContext, ExecutionStyleContext, isLiveTerminalReading, useActivityInteraction, useExecutionStyle } from "./execution-style.js";
+import { DecisionSurface } from "./decision-surface.js";
 import { AgentDisclosure } from "./agent-disclosure.js";
 import { ToolExecution } from "./tool-execution.js";
 import { Button } from "./primitives.js";
@@ -211,7 +212,22 @@ export function AgentToolApproval({ title, warning, tool, arguments: args, onApp
   const style = useExecutionStyle(variant);
   const t = useLabel();
   if (status !== "pending") return null;
-  return <section ref={regionRef} className="yomni-agent-tool-approval" data-variant={style} role="region" aria-label={title}><header><ShieldAlert size={18} /><div><strong>{title}</strong><p>{warning}</p></div></header><div className="yomni-agent-tool-approval-body"><label>{t("工具", "Tool")}</label><code>{tool}</code>{args !== undefined && <><label>{t("参数", "Arguments")}</label><pre>{JSON.stringify(args, null, 2)}</pre></>}{children}<footer><Button disabled={busy} variant="secondary" onClick={onDeny}>{t("拒绝", "Deny")}</Button><Button disabled={busy} onClick={onApprove}>{t("允许", "Allow")}</Button>{onAlwaysApprove && <Button disabled={busy} onClick={onAlwaysApprove}>{alwaysLabel ?? t("始终允许", "Always allow")}</Button>}</footer></div></section>;
+  return <DecisionSurface kind="approval" title={title} summary={tool}>
+    <section ref={regionRef} className="yomni-agent-tool-approval" data-variant={style} role="region" aria-label={title}>
+      <div className="yomni-agent-tool-approval-body yomni-decision-scroll">
+        <h3>{tool}</h3>
+        {warning&&<p className="yomni-decision-warning">{warning}</p>}
+        {args!==undefined&&<pre>{JSON.stringify(args,null,2)}</pre>}
+        {children}
+      </div>
+      <footer>
+       <Button disabled={busy} variant="quiet" onClick={onDeny}>{t("拒绝","Deny")}</Button>
+       <span style={{flex:1}}/>
+       {onAlwaysApprove&&<Button disabled={busy} variant="outline" onClick={onAlwaysApprove}>{alwaysLabel??t("确认始终允许","Always allow")}</Button>}
+       <Button variant="primary" disabled={busy} onClick={onApprove}>{t("允许一次","Allow once")}</Button>
+      </footer>
+    </section>
+  </DecisionSurface>;
 }
 
 export function AgentToolGroup({

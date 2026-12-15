@@ -6,7 +6,10 @@ import {
 } from "@yomni/contracts/preference-scope";
 import type { ApprovalMode, ToolDefinition } from "@yomni/contracts";
 import type { ToolLoadingMode } from "@yomni/contracts";
-import type { AgentToolsRememberedApproval } from "@yomni/contracts/agent-tools";
+import type {
+  AgentToolsRememberedApproval,
+  ProjectAccess,
+} from "@yomni/contracts/agent-tools";
 import { readJson, writeJson } from "./private-json";
 type Scope = {
   tools: Record<string, ToolLoadingMode>;
@@ -22,6 +25,7 @@ interface ToolPreferenceState {
 }
 export type Remembered = AgentToolsRememberedApproval & { key: string };
 interface Data {
+  projects?: Record<string, ProjectAccess>;
   mode: ApprovalMode;
   scopes: Record<string, Scope>;
   remembered: Remembered[];
@@ -82,6 +86,36 @@ export class ToolPreferences {
           });
       }
       data.enabled[key] = values;
+    });
+  }
+  access(projectId?: string) {
+    return projectId &&
+      this.data.projects &&
+      Object.hasOwn(this.data.projects, projectId)
+      ? this.data.projects[projectId]
+      : undefined;
+  }
+  effectiveMode(projectId?: string): ApprovalMode {
+    const access = this.access(projectId);
+    return access === "full" ? "full" : access ? "smart" : this.mode;
+  }
+  setAccess(projectId: string, access: ProjectAccess | null) {
+    if (
+      typeof projectId !== "string" ||
+      !projectId.trim() ||
+      (access !== null && !["review", "edit", "full"].includes(access))
+    )
+      throw new Error("Choose a project and permission level");
+    return this.write((data) => {
+      const projects = { ...data.projects };
+      if (access === null) delete projects[projectId];
+      else
+        Object.defineProperty(projects, projectId, {
+          value: access,
+          enumerable: true,
+          configurable: true,
+        });
+      data.projects = projects;
     });
   }
   get mode() {
@@ -174,7 +208,17 @@ export class ToolPreferences {
     return true;
   }
   remembered() {
-    return this.data.remembered.map(({ key: _key, ...value }) => value);
+    return this.data.remembered.map(({ key, ...value }) => {
+      // Pre-scope rules cannot safely be reused for newly scoped actions.
+      try {
+        const parts = JSON.parse(key);
+        if (parts[5] === "grant-v2" || parts[5] === "content-version")
+          return value;
+      } catch {
+        /* Older opaque keys remain revocable. */
+      }
+      return { ...value, kind: "legacy" as const };
+    });
   }
   has(key: string) {
     return this.data.remembered.some((value) => value.key === key);

@@ -155,6 +155,12 @@ export class AgentToolsClient {
       this.scope,
     ) as Promise<void>;
   }
+  projectApprovals(projectId: string): Promise<AgentToolsApprovalSnapshot> {
+    return this.handle("catalog").call("approvals", { projectId }, this.scope) as Promise<AgentToolsApprovalSnapshot>;
+  }
+  setProjectAccess(projectId: string, access: import("@yomni/contracts/agent-tools").ProjectAccess | null): Promise<void> {
+    return this.handle("management").call("setApprovalMode", { projectId, access }, this.scope) as Promise<void>;
+  }
   setApprovalMode(mode: AgentToolsApprovalSnapshot["mode"]): Promise<void> {
     return this.handle("management").call(
       "setApprovalMode",

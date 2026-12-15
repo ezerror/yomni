@@ -22,7 +22,7 @@ export function SshProjectForm({
 }: {
   active: boolean;
   close(): void;
-  added(): Promise<void>;
+  added(project?: import("@yomni/plugin-sdk/projects").ProjectReceipt): Promise<void>;
   appearance: ProjectAppearance;
   onAppearanceChange(value: ProjectAppearance): void;
   children(state: {
@@ -135,13 +135,13 @@ export function SshProjectForm({
       }
       onClick={() =>
         void perform(async () => {
-          await services.projects.importDirectory(
+          const project = await services.projects.importDirectory(
             workspaceUri(selected, selectedPath),
             name,
             undefined,
             appearance,
           );
-          await added();
+          await added(project);
           close();
         })
       }

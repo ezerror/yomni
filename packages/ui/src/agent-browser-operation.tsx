@@ -1,5 +1,6 @@
 "use client";
 import { Camera, CheckCircle2, Code2, ExternalLink, Fingerprint, Globe2, Keyboard, Lock, MousePointerClick, Timer } from "./icons.js";
+import { Tooltip } from "./tooltip.js";
 import { AgentBrowserResult } from "./agent-structured-result.js";
 import { AgentResultLink } from "./agent-result-link.js";
 
@@ -15,10 +16,14 @@ export function AgentBrowserOperationResult({ name, input, value, zh }: { name: 
   const t = (cn: string, en: string) => zh ? cn : en;
   const id = data.instanceId ?? args.instanceId;
   const url = string(data.url ?? args.url);
-  const chip = id ? <span className="yomni-browser-instance" title={string(id)}><Fingerprint size={10} />{short(id)}</span> : null;
-  const external = /^https?:\/\//.test(url) ? <AgentResultLink href={url} data-open-external="true" className="yomni-browser-external" aria-label={t("在系统浏览器打开", "Open in system browser")} title={t("在系统浏览器打开", "Open in system browser")}><ExternalLink size={11} /></AgentResultLink> : null;
-  const page = url ? <div className="yomni-browser-page"><div className="yomni-browser-page-title"><Globe2 size={13} /><span title={string(data.title) || url}>{string(data.title) || host(url)}</span></div><div className="yomni-browser-page-row"><AgentResultLink href={url} title={url}>{host(url)}</AgentResultLink>{external}{chip}</div></div> : null;
-  const address = args.url ? <div className="yomni-browser-address" title={string(args.url)}>{string(args.url).startsWith("https:") ? <Lock size={11} /> : <Globe2 size={11} />}<span>{string(args.url).match(/^\w+:\/\//)?.[0]}</span><code>{string(args.url).replace(/^\w+:\/\//, "")}</code></div> : null;
+  const chip = id ? <span className="yomni-browser-instance"><Fingerprint size={10} />{short(id)}</span> : null;
+  const external = /^https?:\/\//.test(url) ? <Tooltip content={t("在系统浏览器打开", "Open in system browser")}><span className="yomni-source-open"><AgentResultLink href={url} data-open-external="true" aria-label={t("在系统浏览器打开", "Open in system browser")}><ExternalLink size={13} /></AgentResultLink></span></Tooltip> : null;
+  const page = url ? <section className="yomni-source-reader yomni-browser-page">
+    <header><Globe2 size={13}/><span>{host(url)}</span>{external}</header>
+    <div><strong>{string(data.title)||host(url)}</strong>
+    <details><summary>{t("浏览记录","Browsing details")}</summary>{!!args.url&&args.url!==url&&<code>{string(args.url)}</code>}<AgentResultLink href={url}>{url}</AgentResultLink>{chip}</details></div>
+  </section> : null;
+  const address = !page&&args.url ? <div className="yomni-browser-address"><Globe2 size={11}/><code>{string(args.url)}</code></div>:null;
   const tag = (label: string) => <span className="yomni-browser-tag" key={label}>{label}</span>;
   const status = (label: string) => <div className="yomni-browser-status"><CheckCircle2 size={13} /><strong>{label}</strong>{chip}</div>;
   const targetValue = args.selector ?? args.ref ?? args.targetText ?? (name !== "browser_type" ? args.text : undefined);
@@ -43,7 +48,7 @@ export function AgentBrowserOperationResult({ name, input, value, zh }: { name: 
     case "browser_get_tab_content": body = <>{page}<AgentBrowserResult value={{ ...data, url: undefined, title: undefined }} zh={zh} /></>; break;
     case "browser_list": {
       const tabs = Array.isArray(value) ? value : Array.isArray(data.tabs) ? data.tabs : [];
-      body = <div className="yomni-browser-tab-list">{tabs.length ? tabs.filter(record).map((tab, i) => <div key={string(tab.instanceId) || i} className="yomni-browser-tab-card" data-active={tab.active === true || tab.isActive === true}><span className="yomni-browser-tab-dot" /><Globe2 size={13} /><strong>{string(tab.title) || host(string(tab.url)) || t("浏览器标签", "Browser tab")}</strong>{(tab.active === true || tab.isActive === true) && tag(t("当前", "Active"))}<span title={string(tab.instanceId)}>{short(tab.instanceId)}</span></div>) : <small>{t("没有打开的标签", "No open tabs")}</small>}</div>;
+      body = <div className="yomni-browser-tab-list">{tabs.length ? tabs.filter(record).map((tab, i) => <div key={string(tab.instanceId) || i} className="yomni-browser-tab-card" data-active={tab.active === true || tab.isActive === true}><span className="yomni-browser-tab-dot" /><Globe2 size={13} /><strong>{string(tab.title) || host(string(tab.url)) || t("浏览器标签", "Browser tab")}</strong>{(tab.active === true || tab.isActive === true) && tag(t("当前", "Active"))}</div>) : <small>{t("没有打开的标签", "No open tabs")}</small>}</div>;
       break;
     }
     case "browser_devtools": body = <>{page}<div className="yomni-browser-tags">{tag(string(args.action ?? "snapshot"))}{data.masked === true && tag(t("值已隐藏", "Values masked"))}</div><AgentBrowserResult value={record(value) ? { ...data, url: undefined, title: undefined } : value} input={input} zh={zh} /></>; break;

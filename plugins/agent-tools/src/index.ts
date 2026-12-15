@@ -75,7 +75,13 @@ export const activate: PluginModule["activate"] = async (host) => {
           ),
           approvals: method("yomni.agent-tools.read", (input, context) => {
             const runId = (input as {runId?: unknown} | undefined)?.runId;
-            if (runId === undefined) return owner.approvals.snapshot();
+            if (runId === undefined) {
+              const id = (input as {projectId?: unknown} | undefined)?.projectId;
+              if (id === undefined) return owner.approvals.snapshot();
+              if (typeof id !== "string" || !id.trim()) throw new Error("Choose a project");
+              const access = owner.preferences.access(id);
+              return {mode:owner.preferences.effectiveMode(id), ...(access ? {projectAccess: access} : {}),pending:[],remembered:[]};
+            }
             if (typeof runId !== "string" || !runId || !context.sessionId)
               throw new Error("Choose a conversation and run before reading its approvals.");
             return owner.approvals.snapshot({
@@ -113,7 +119,7 @@ export const activate: PluginModule["activate"] = async (host) => {
                 typeof value.profileId === "string" && value.profileId
                 ? await owner.runApprovalMode(context, value.runId, value.profileId)
                 : undefined;
-              return mode ?? owner.preferences.mode;
+              return mode ?? owner.preferences.effectiveMode(context.projectId);
             },
           ),
         },
@@ -131,12 +137,13 @@ export const activate: PluginModule["activate"] = async (host) => {
           setToolsEnabled: method("yomni.agent-tools.manage", (input) =>
             owner.setToolsEnabled(input),
           ),
-          setApprovalMode: method("yomni.agent-tools.manage", (input) =>
-            owner.approvals.mode(
-              (input as { mode: Parameters<typeof owner.approvals.mode>[0] })
-                .mode,
-            ),
-          ),
+          setApprovalMode: method("yomni.agent-tools.manage", (input) => {
+            const value = input as {projectId?: string; access?: import("@yomni/contracts/agent-tools").ProjectAccess | null; mode?: import("@yomni/contracts").ApprovalMode};
+            if (value.projectId !== undefined && value.access !== undefined)
+              return owner.approvals.project(value.projectId, value.access);
+            if (!value.mode || value.projectId !== undefined || value.access !== undefined) throw new Error("Choose a permission level");
+            return owner.approvals.mode(value.mode);
+          }),
           resolveApproval: method("yomni.agent-tools.manage", (input) => {
             const value = input as {
               id: string;

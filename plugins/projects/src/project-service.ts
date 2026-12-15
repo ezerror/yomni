@@ -115,23 +115,27 @@ export class ProjectService {
     displayName?: string,
     signal?: AbortSignal,
     appearance?: ProjectAppearance,
-  ): Promise<void> {
+  ): Promise<{ id: string; created: boolean }> {
     this.assertOpen(signal);
     const resource = await this.workspaces.register({ path }, { signal });
-    await this.importResource(resource, displayName, signal, appearance);
+    return this.importResource(resource, displayName, signal, appearance);
   }
 
-  private importResource(
+  private async importResource(
     resource: WorkspaceResource,
     displayName?: string,
     signal?: AbortSignal,
     appearance?: ProjectAppearance,
-  ): Promise<void> {
-    return this.update((state) => {
+  ): Promise<{ id: string; created: boolean }> {
+    let receipt!: { id: string; created: boolean };
+    await this.update((state) => {
       const existing = state.items.find(
         (item) => item.resourceId === resource.id,
       );
-      if (existing) return { ...state, activeId: existing.id };
+      if (existing) {
+        receipt = { id: existing.id, created: false };
+        return { ...state, activeId: existing.id };
+      }
       const project: ProjectRecord = {
         id: randomUUID(),
         name: displayName
@@ -142,12 +146,14 @@ export class ProjectService {
         source: resource.path.startsWith("ssh://") ? "ssh" : "local",
         ...(appearance ? { appearance: { ...appearance } } : {}),
       };
+      receipt = { id: project.id, created: true };
       return {
         ...state,
         activeId: project.id,
         items: [...state.items, project],
       };
     }, signal);
+    return receipt;
   }
 
   async createDirectory(
@@ -155,14 +161,14 @@ export class ProjectService {
     name: string,
     signal?: AbortSignal,
     appearance?: ProjectAppearance,
-  ): Promise<void> {
+  ): Promise<{ id: string; created: boolean }> {
     this.assertOpen(signal);
     const segment = this.name(name);
     const resource = await this.workspaces.create(
       { parent, name: segment },
       { signal },
     );
-    await this.importResource(resource, undefined, signal, appearance);
+    return this.importResource(resource, undefined, signal, appearance);
   }
 
   async assertLocalDirectory(id: string): Promise<void> {

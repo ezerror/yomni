@@ -14,8 +14,10 @@ export interface ProjectCloneInput {
   locale?: string;
   appearance?: ProjectAppearance;
 }
+export interface ProjectReceipt {id:string;created:boolean}
 export interface ProjectCloneStatus extends Omit<TaskSnapshot, "error"> {
   path?: string;
+  project?: ProjectReceipt;
   failure?:
     | "targetExists"
     | "gitUnavailable"
@@ -72,8 +74,8 @@ export class ProjectsClient {
     displayName?: string,
     scope?: ServiceCallScope,
     appearance?: ProjectAppearance,
-  ): Promise<void> {
-    await this.operations.call(
+  ): Promise<ProjectReceipt | undefined> {
+    return this.operations.call(
       "importDirectory",
       {
         path,
@@ -81,19 +83,19 @@ export class ProjectsClient {
         ...(appearance ? { appearance } : {}),
       },
       scope,
-    );
+    ) as Promise<ProjectReceipt | undefined>;
   }
   async createDirectory(
     parent: string,
     name: string,
     scope?: ServiceCallScope,
     appearance?: ProjectAppearance,
-  ): Promise<void> {
-    await this.operations.call(
+  ): Promise<ProjectReceipt | undefined> {
+    return this.operations.call(
       "createDirectory",
       { parent, name, ...(appearance ? { appearance } : {}) },
       scope,
-    );
+    ) as Promise<ProjectReceipt | undefined>;
   }
   cloneRepository(
     input: ProjectCloneInput,

@@ -7,6 +7,7 @@ import {
   MessageCircleQuestion,
   Pencil,
 } from "./icons.js";
+import { DecisionSurface } from "./decision-surface.js";
 import { IconButton } from "./primitives.js";
 import {
   AskUserQuestions,
@@ -47,6 +48,7 @@ export function QuestionInteraction({
   pickAttachments,
   draftAnswer,
 }: QuestionInteractionProps) {
+  const [reviewOpen, setReviewOpen] = useState(false);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
@@ -78,7 +80,7 @@ export function QuestionInteraction({
         : status === "failed"
           ? t("问答失败", "Questions failed")
           : t("问答已中断", "Questions interrupted");
-  return (
+  const interaction = (
     <section
       className={["yomni-question-interaction", className]
         .filter(Boolean)
@@ -97,6 +99,7 @@ export function QuestionInteraction({
             </p>
           )}
           <AskUserQuestions
+            decision={!embedded}
             questions={questions}
             className={formClassName}
             headingLevel={embedded ? 2 : 3}
@@ -134,11 +137,24 @@ export function QuestionInteraction({
         </>
       ) : status === "answered" ? (
         <>
-          <p className="yomni-question-prompt" role="status">
-            <Check size={15} aria-hidden="true" />
-            {label}
-          </p>
+          {embedded ? (
+            <p className="yomni-question-prompt" role="status">
+              <Check size={15} />
+              {label}
+            </p>
+          ) : (
+            <button
+              type="button"
+              className="yomni-decision-receipt"
+              aria-expanded={reviewOpen}
+              onClick={() => setReviewOpen(!reviewOpen)}
+            >
+              <Check size={14} aria-hidden="true" />
+              {label}
+            </button>
+          )}
           <div
+            hidden={!embedded && !reviewOpen}
             className="yomni-question-readonly"
             tabIndex={0}
             aria-label={t(
@@ -221,5 +237,33 @@ export function QuestionInteraction({
         </p>
       )}
     </section>
+  );
+  if (status !== "waiting" || embedded) return interaction;
+  return (
+    <DecisionSurface
+      kind="question"
+      title={t("需要你选择", "Your input is needed")}
+      summary={questions[currentIndex]?.title ?? ""}
+      pages={
+        questions.length > 1 ? (
+          <nav className="yomni-decision-pages">
+            {questions.map((q, i) => (
+              <button
+                key={q.id ?? i}
+                type="button"
+                disabled={busy || submitting}
+                aria-label={t(`第 ${i + 1} 题`, `Question ${i + 1}`)}
+                aria-current={i === currentIndex}
+                onClick={() => setCurrentIndex(i)}
+              >
+                {i + 1}
+              </button>
+            ))}
+          </nav>
+        ) : null
+      }
+    >
+      {interaction}
+    </DecisionSurface>
   );
 }

@@ -48,3 +48,11 @@ export function ToolApprovalSessionScope({ sessionId, liveCalls, children }: Sco
 export function usePendingToolCalls() {
   return useContext(PendingToolCalls);
 }
+
+export function useDecisionReceipts(sessionId?: string) {
+  const scope=useContext(ToolApprovalContext);
+  const decisions=scope?.approvals.decisions;
+  const id=sessionId??scope?.sessionId;
+  return useMemo(() => new Map(decisions?.filter(item=>item.sessionId===id)
+    .map(item=>[item.callId,item.action] as const)),[decisions,id]);
+}

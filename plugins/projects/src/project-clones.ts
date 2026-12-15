@@ -184,7 +184,7 @@ export async function cloneProjectDirectory(
 export class ProjectClones {
   private readonly tasks = new Map<
     string,
-    { task: TaskHandle; path?: string; error?: CloneFailure }
+    { task: TaskHandle; path?: string; project?: import("@yomni/plugin-sdk/projects").ProjectReceipt; error?: CloneFailure }
   >();
   constructor(
     private readonly host: PluginContext,
@@ -197,7 +197,7 @@ export class ProjectClones {
       !this.host.grantedPermissions.has("yomni.fs.write")
     )
       throw new Error("CLONE_PERMISSION_REQUIRED");
-    const entry: { task: TaskHandle; path?: string; error?: CloneFailure } = {
+    const entry: { task: TaskHandle; path?: string; project?: import("@yomni/plugin-sdk/projects").ProjectReceipt; error?: CloneFailure } = {
       task: undefined!,
     };
     const task = this.host.tasks.start({
@@ -228,7 +228,7 @@ export class ProjectClones {
           );
           entry.path = path;
           signal.throwIfAborted();
-          await this.projects.importDirectory(
+          entry.project = await this.projects.importDirectory(
             path,
             input.name,
             signal,
@@ -261,6 +261,7 @@ export class ProjectClones {
     return {
       ...safe,
       ...(entry.path ? { path: entry.path } : {}),
+      ...(entry.project ? { project:entry.project }:{}),
       ...(entry.error && snapshot.status === "failed"
         ? { failure: entry.error }
         : {}),

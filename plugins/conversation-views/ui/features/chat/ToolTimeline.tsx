@@ -27,7 +27,7 @@ import { toolExecutionOrigin } from "./tool-execution-origin";
 import type { ConversationFindMatch } from "./conversation-find-documents";
 import { ConversationDisclosureContext } from "./conversation-disclosure";
 import { ConversationTerminalOutputContext } from "./terminal-find-output";
-import { usePendingToolCalls } from "./ToolApprovalScope";
+import { useDecisionReceipts, usePendingToolCalls } from "./ToolApprovalScope";
 import { toolGroupSummary } from "./tool-group-counts";
 export function ToolTimeline({
   sessionId,
@@ -63,6 +63,7 @@ export function ToolTimeline({
   const choices = useContext(ConversationDisclosureContext);
   const pendingApprovalCalls = usePendingToolCalls();
   const { tools, toolsReady, sessionId: slotSessionId } = usePluginUi();
+  const receipts = useDecisionReceipts(sessionId ?? slotSessionId);
   const [localGroupOpen, setLocalGroupOpen] = useState(groupOpen);
   const [showEarlier, setShowEarlier] = useState(false);
   const [dismissedReveal, setDismissedReveal] = useState<typeof revealTool>();
@@ -246,6 +247,7 @@ export function ToolTimeline({
             fallback={fallback}
           />
         );
+        const receipt=receipts.get(call.id);
         const row = (
           <VirtualTurn
             key={call.id}
@@ -254,6 +256,9 @@ export function ToolTimeline({
             initialVisible={index >= calls.length - 4}
             pinned={!message || open || pinned}
           >
+            {receipt && !awaitingApproval && <button type="button" className="yomni-decision-receipt" data-activity-review aria-expanded={open} onClick={()=>toggle(call.id,!open)}>
+              {receipt==="deny"?label("已拒绝","Denied"):receipt==="remember"?label("已允许并记住","Allowed and remembered"):label("已允许本次操作","Allowed once")}
+            </button>}
             {contributedTerminal ? (
               <TerminalToolSource callId={call.id} label={source}>{card}</TerminalToolSource>
             ) : (

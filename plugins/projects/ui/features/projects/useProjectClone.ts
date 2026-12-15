@@ -11,9 +11,14 @@ import {
 import type { ProjectDialogTextKey } from "./project-dialog-text";
 
 export function useProjectClone(
-  added: () => Promise<void>,
+  added: (
+    project?: import("@yomni/plugin-sdk/projects").ProjectReceipt,
+  ) => Promise<void>,
   close: () => void,
   appearance: ProjectAppearance,
+  saveAccess: (
+    project?: import("@yomni/plugin-sdk/projects").ProjectReceipt,
+  ) => Promise<void>,
 ) {
   const services = useApplicationServices();
   const platform = useApplicationPlatform();
@@ -31,47 +36,43 @@ export function useProjectClone(
   const running = Boolean(
     task && ["queued", "running", "cancelling"].includes(task.status),
   );
+  const mounted = useRef(true);
   useEffect(() => {
-    if (!task?.id) return;
-    let alive = true;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const poll = async () => {
-      try {
-        const next = await services.projects.cloneStatus(task.id);
-        if (!alive) return;
-        setTask(next);
-        if (next.status === "succeeded") {
-          await callbacks.current.added();
-          if (alive) callbacks.current.close();
-          return;
-        }
-        if (next.status === "failed" || next.status === "cancelled") {
-          setError(
-            next.status === "cancelled"
-              ? "cloneCancelled"
-              : (next.failure ?? "cloneFailed"),
-          );
-          return;
-        }
-        timer = setTimeout(() => {
-          void poll();
-        }, 300);
-      } catch (cause) {
-        console.warn("Clone progress unavailable", cause);
-        if (alive) {
-          setError("cloneStatusFailed");
-          timer = setTimeout(() => {
-            void poll();
-          }, 1000);
-        }
-      }
-    };
-    void poll();
+    mounted.current = true;
     return () => {
-      alive = false;
-      clearTimeout(timer);
+      mounted.current = false;
     };
-  }, [task?.id, services]);
+  }, []);
+  // Keep the initiating choice bound to the task, even after "Continue in background".
+  async function follow(initial: ProjectCloneStatus) {
+    let current = initial;
+    while (["queued", "running", "cancelling"].includes(current.status)) {
+      await new Promise((resolve) =>
+        setTimeout(resolve, mounted.current ? 300 : 1200),
+      );
+      try {
+        current = await services.projects.cloneStatus(initial.id);
+        if (mounted.current) setError("");
+      } catch {
+        if (!mounted.current) return;
+        setError("cloneStatusFailed");
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+        continue;
+      }
+      if (mounted.current) setTask(current);
+    }
+    if (current.status === "succeeded") {
+      if (!mounted.current) return saveAccess(current.project);
+      await callbacks.current.added(current.project);
+      if (mounted.current) callbacks.current.close();
+    } else if (mounted.current) {
+      setError(
+        current.status === "cancelled"
+          ? "cloneCancelled"
+          : (current.failure ?? "cloneFailed"),
+      );
+    }
+  }
   return {
     repository,
     parent,
@@ -126,16 +127,17 @@ export function useProjectClone(
       setStarting(true);
       setError("");
       try {
-        setTask(
-          await services.projects.cloneRepository({
-            repository: repository.trim(),
-            parent: parent.trim(),
-            name: name.trim(),
-            locale: i18n.language,
-            appearance,
-          }),
-        );
+        const initial = await services.projects.cloneRepository({
+          repository: repository.trim(),
+          parent: parent.trim(),
+          name: name.trim(),
+          locale: i18n.language,
+          appearance,
+        });
+        if (mounted.current) setTask(initial);
+        await follow(initial);
       } catch (cause) {
+        if (!mounted.current) return;
         console.warn("Clone could not start", cause);
         setError(
           String(cause).includes("CLONE_PERMISSION_REQUIRED")
@@ -144,7 +146,7 @@ export function useProjectClone(
         );
       } finally {
         pending.current = false;
-        setStarting(false);
+        if (mounted.current) setStarting(false);
       }
     },
     async cancel() {

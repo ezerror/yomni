@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
-import { UiProvider } from "@yomni/ui";
+import { AgentToolApproval } from "@yomni/ui/agent-activity";
+import { AgentFileChange, AgentStepPreview, UiProvider } from "@yomni/ui";
 import QuestionResult from "../../../plugins/interaction/ui/question-result";
 import TodoPanel from "../../../plugins/todo/ui/todo-panel";
 import {
@@ -147,4 +148,25 @@ function Preview() {
     </UiProvider>
   );
 }
-createRoot(document.getElementById("root")!).render(<Preview />);
+function DecisionPreview() {
+  const [done, setDone] = useState("");
+  return <UiProvider locale="en" theme="dark">
+    <main style={{ maxWidth:720,margin:"auto",padding:12,background:"var(--yomni-page)",color:"var(--yomni-ink)" }}>
+      <AgentStepPreview steps={[
+        {id:"review",label:"Review",detail:"Check both changes",next:["edit"],completed:true},
+        {id:"edit",label:"Edit",detail:"Save the project files"}
+      ]}/>
+      {done ? <p role="status">{done}</p> :
+        <AgentToolApproval title="Project permissions" tool="Edit two files?" warning=""
+          onApprove={()=>setDone("Once")} onAlwaysApprove={()=>setDone("Remembered")} onDeny={()=>setDone("Denied")}>
+          <AgentFileChange locale="en" value={{approval:true,files:[
+            {path:"permissions.ts",before:"review()",after:"review(files)"},
+            {path:"search.ts",before:"find(title)",after:"find(title, content)"}
+          ]}}/>
+        </AgentToolApproval>}
+    </main>
+  </UiProvider>
+}
+createRoot(document.getElementById("root")!).render(
+  new URLSearchParams(window.location.search).has("approvals") ? <DecisionPreview /> : <Preview />
+);

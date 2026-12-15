@@ -32,18 +32,31 @@ export function ToolApprovalSettings(): React.JSX.Element {
           Object.fromEntries(snapshot.items.map((p) => [p.id, p.name])),
         );
       })
-      .catch((e) => active && setError(String(e)));
+      .catch(
+        () =>
+          active &&
+          setError(
+            zh
+              ? "请重新打开设置以加载授权记录。"
+              : "Reopen settings to load saved approvals.",
+          ),
+      );
     return () => {
       active = false;
     };
   }, []);
   async function revoke(id: string): Promise<void> {
+    setError("");
     setBusy(true);
     try {
       await services.tools.revokeApproval(id);
       setGrants((value) => value.filter((grant) => grant.id !== id));
-    } catch (e) {
-      setError(String(e));
+    } catch {
+      setError(
+        zh
+          ? "撤销未完成，请重试。"
+          : "Could not revoke this approval. Try again.",
+      );
     } finally {
       setBusy(false);
     }
@@ -120,6 +133,19 @@ export function ToolApprovalSettings(): React.JSX.Element {
                         {t(`tools.scope.${grant.scope}`)} ·{" "}
                         {projects[grant.scopeId] ??
                           t(`tools.scope.${grant.scope}`)}
+                        {grant.kind === "legacy" &&
+                          (zh
+                            ? " · 已过期，需重新确认"
+                            : " · Expired, confirm again")}
+                        {grant.kind === "workspace" &&
+                          (zh ? " · 项目内普通文件" : " · Project files")}
+                        {grant.kind === "command" &&
+                          (zh
+                            ? " · 相同目录与命令"
+                            : " · Same directory and command")}
+                        {grant.kind === "exact" &&
+                          (zh ? " · 相同参数" : " · Matching arguments")}
+                        {grant.target && ` · ${grant.target}`}
                       </p>
                     </div>
                     <Button

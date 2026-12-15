@@ -80,7 +80,9 @@ it("only reports pending approvals for the exact project, conversation and run",
   const decision = f.approvals.request(f.call, f.context);
   expect(f.approvals.snapshot(f.context).pending).toHaveLength(1);
   for (const key of ["projectId", "sessionId", "runId"] as const)
-    expect(f.approvals.snapshot({ ...f.context, [key]: "unrelated" }).pending).toHaveLength(0);
+    expect(
+      f.approvals.snapshot({ ...f.context, [key]: "unrelated" }).pending,
+    ).toHaveLength(0);
   await f.decide(true);
   expect(await decision).toBe(true);
   expect(f.approvals.snapshot(f.context).pending).toHaveLength(0);
@@ -104,18 +106,35 @@ it("requires explicit approval for new content versions even in full mode", asyn
   const first = "1".repeat(64);
   const next = "2".repeat(64);
   await f.approvals.mode("full");
-  const pending = f.approvals.request(f.call, f.context, { approvalVersion: first });
-  expect(f.approvals.snapshot().pending[0]).toMatchObject({ rememberVersion: true, rememberScope: "project" });
+  const pending = f.approvals.request(f.call, f.context, {
+    approvalVersion: first,
+  });
+  expect(f.approvals.snapshot().pending[0]).toMatchObject({
+    rememberVersion: true,
+    rememberScope: "project",
+  });
   await f.approvals.mode("smart");
   expect(f.approvals.snapshot().pending).toHaveLength(1);
   await f.decide(true, true);
   expect(await pending).toBe(true);
-  expect(await f.approvals.request(f.call, { ...f.context, sessionId: "later" }, { approvalVersion: first })).toBe(true);
-  const newVersion = f.approvals.request(f.call, f.context, { approvalVersion: next });
+  expect(
+    await f.approvals.request(
+      f.call,
+      { ...f.context, sessionId: "later" },
+      { approvalVersion: first },
+    ),
+  ).toBe(true);
+  const newVersion = f.approvals.request(f.call, f.context, {
+    approvalVersion: next,
+  });
   expect(f.approvals.snapshot().pending).toHaveLength(1);
   await f.decide(false);
   expect(await newVersion).toBe(false);
-  const other = f.approvals.request(f.call, { ...f.context, projectId: "other" }, { approvalVersion: first });
+  const other = f.approvals.request(
+    f.call,
+    { ...f.context, projectId: "other" },
+    { approvalVersion: first },
+  );
   expect(f.approvals.snapshot().pending).toHaveLength(1);
   f.controller.abort();
   expect(await other).toBe(false);
@@ -154,10 +173,12 @@ it("Inbox decisions validate the original conversation and run and never remembe
 it("requires a fresh one-time decision for a reopened approval even in full mode", async () => {
   const f = await fixture();
   await f.approvals.mode("full");
-  await expect(f.approvals.request(f.call, f.context, {
-    reopening: true,
-    park: async () => undefined,
-  })).rejects.toThrow("pending action changed");
+  await expect(
+    f.approvals.request(f.call, f.context, {
+      reopening: true,
+      park: async () => undefined,
+    }),
+  ).rejects.toThrow("pending action changed");
   let claimed = false;
   const pending = f.approvals.request(f.call, f.context, {
     reopening: true,
@@ -169,17 +190,27 @@ it("requires a fresh one-time decision for a reopened approval even in full mode
       },
     }),
   });
-  await vi.waitFor(() => expect(f.approvals.snapshot().pending[0]?.id).toBe("restored-approval"));
+  await vi.waitFor(() =>
+    expect(f.approvals.snapshot().pending[0]?.id).toBe("restored-approval"),
+  );
   expect(f.approvals.snapshot().pending[0]?.rememberScope).toBeUndefined();
   await f.approvals.mode("smart");
   await f.approvals.mode("full");
   expect(f.approvals.snapshot().pending).toHaveLength(1);
-  await expect(f.approvals.resolve("restored-approval", true, true)).rejects.toThrow("cannot be remembered");
+  await expect(
+    f.approvals.resolve("restored-approval", true, true),
+  ).rejects.toThrow("cannot be remembered");
   const settled = await Promise.allSettled([
     f.approvals.resolve("restored-approval", true, false),
-    f.approvals.respondRequest({ id: "restored-approval", runId: f.context.runId, value: false }, f.context as never),
+    f.approvals.respondRequest(
+      { id: "restored-approval", runId: f.context.runId, value: false },
+      f.context as never,
+    ),
   ]);
-  expect(settled.map((result) => result.status)).toEqual(["fulfilled", "rejected"]);
+  expect(settled.map((result) => result.status)).toEqual([
+    "fulfilled",
+    "rejected",
+  ]);
   await expect(pending).resolves.toBe(true);
 });
 
@@ -212,7 +243,9 @@ it("keeps fixed session approvals independent of changes to the global mode", as
   await f.approvals.mode("full");
   expect(f.approvals.snapshot().mode).toBe("full");
   expect(f.approvals.snapshot().pending).toHaveLength(1);
-  expect(await f.approvals.request(f.call, { ...f.context, sessionId: "regular" })).toBe(true);
+  expect(
+    await f.approvals.request(f.call, { ...f.context, sessionId: "regular" }),
+  ).toBe(true);
   await f.decide(false);
   expect(await fixed).toBe(false);
 });
@@ -227,10 +260,7 @@ it("persists remembered approvals for one project and revokes them through the o
   await reloaded.initialize();
   const approvals = f.create(reloaded);
   expect(
-    await approvals.request(
-      { ...f.call, input: { note: "another" } },
-      { ...f.context, sessionId: "another" },
-    ),
+    await approvals.request(f.call, { ...f.context, sessionId: "another" }),
   ).toBe(true);
   expect(approvals.snapshot().remembered[0]).toMatchObject({
     scope: "project",
@@ -248,7 +278,7 @@ it("persists remembered approvals for one project and revokes them through the o
   expect(await revoked).toBe(false);
 });
 
-it("ask still prompts after remembering, while one-time approval leaves no stored decision", async () => {
+it("ask honors an explicit matching grant, while one-time approval leaves no stored decision", async () => {
   const f = await fixture();
   const oneTime = f.approvals.request(f.call, f.context);
   await f.decide(true);
@@ -258,9 +288,8 @@ it("ask still prompts after remembering, while one-time approval leaves no store
   await f.decide(true, true);
   expect(await remembered).toBe(true);
   const again = f.approvals.request(f.call, f.context);
-  expect(f.approvals.snapshot().pending).toHaveLength(1);
-  await f.decide(false);
-  expect(await again).toBe(false);
+  expect(f.approvals.snapshot().pending).toHaveLength(0);
+  expect(await again).toBe(true);
 });
 
 it("keeps projectless remembered decisions in their conversation and releases cancelled requests", async () => {
@@ -281,4 +310,118 @@ it("keeps projectless remembered decisions in their conversation and releases ca
   await expect(f.approvals.resolve("unknown", true, true)).rejects.toThrow(
     "no longer pending",
   );
+});
+
+it("confines project edits to validated targets, including copies, with no global escalation", async () => {
+  const f = await fixture(),
+    root = join(f.root, "app");
+  const context = { ...f.context, workspacePath: root };
+  await f.approvals.project("project", "edit");
+  const reloaded = new ToolPreferences(f.path);
+  await reloaded.initialize();
+  expect(reloaded.access("project")).toBe("edit");
+  expect(reloaded.effectiveMode("another")).toBe("ask");
+  const file = join(root, "index.ts");
+  const call = { ...f.call, approvalPreview: { approvalTargets: [file] } };
+  expect(await f.approvals.request(call, context)).toBe(true);
+  for (const targets of [
+    [],
+    [join(root, ".env")],
+    [join(f.root, "app-other", "index.ts")],
+    [file, join(f.root, "external.ts")],
+  ]) {
+    const request = f.approvals.request(
+      { ...call, approvalPreview: { approvalTargets: targets } },
+      context,
+    );
+    expect(f.approvals.snapshot().pending[0]?.rememberKind).toBe("exact");
+    await f.decide(false);
+    expect(await request).toBe(false);
+  }
+  await f.approvals.project("project", "review");
+  const pending = f.approvals.request(call, context);
+  await f.approvals.mode("full");
+  expect(f.approvals.snapshot().pending).toHaveLength(1);
+  await f.decide(true, true);
+  expect(await pending).toBe(true);
+  expect(
+    await f.approvals.request(
+      {
+        ...call,
+        approvalPreview: { approvalTargets: [join(root, "other.ts")] },
+      },
+      context,
+    ),
+  ).toBe(true);
+  const outside = f.approvals.request(
+    {
+      ...call,
+      approvalPreview: { approvalTargets: [join(f.root, "other.ts")] },
+    },
+    context,
+  );
+  await f.decide(false);
+  expect(await outside).toBe(false);
+});
+it("limits saved commands to their execution directory and arguments", async () => {
+  const f = await fixture();
+  f.registry.register("fixture.terminal", {
+    definition: {
+      id: "shell",
+      title: "Shell",
+      description: "Run",
+      requiredPermissions: ["yomni.process.spawn"],
+      inputSchema: { type: "object" },
+    },
+    execute: async () => ({}),
+  });
+  const cmd = (command: string, cwd: string) => ({
+    ...f.call,
+    name: "shell",
+    input: { command },
+    approvalPreview: { command, cwd },
+  });
+  const request = f.approvals.request(cmd("npm test", "app"), f.context);
+  await f.decide(true, true);
+  await request;
+  expect(await f.approvals.request(cmd("npm test", "app"), f.context)).toBe(
+    true,
+  );
+  for (const next of [cmd("npm run build", "app"), cmd("npm test", "other")]) {
+    const check = f.approvals.request(next, f.context);
+    await f.decide(false);
+    expect(await check).toBe(false);
+  }
+});
+it("remembers a web origin without extending it to other hosts, schemes or ports", async () => {
+  const f = await fixture();
+  f.registry.register("fixture.web", {
+    definition: {
+      id: "fetch",
+      title: "Fetch",
+      description: "Fetch",
+      presentation: { kind: "web" },
+      requiredPermissions: ["yomni.network.fetch"],
+      inputSchema: { type: "object" },
+    },
+    execute: async () => ({}),
+  });
+  const fetch = (url: string) =>
+    f.approvals.request(
+      { ...f.call, name: "fetch", input: { url } },
+      f.context,
+    );
+  const first = fetch("https://example.test/start");
+  await f.decide(true, true);
+  await first;
+  expect(await fetch("https://example.test/next")).toBe(true);
+  for (const url of [
+    "http://example.test",
+    "https://example.test:4000",
+    "https://sub.example.test",
+  ]) {
+    const next = fetch(url);
+    await f.decide(false);
+    expect(await next).toBe(false);
+  }
 });

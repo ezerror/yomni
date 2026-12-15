@@ -344,6 +344,7 @@ export class WorkspaceWriter {
     });
     return {
       status: "preview",
+      approvalTargets: observed.map((file) => file.target),
       previewId,
       ...result,
       ...(kind === "create" &&

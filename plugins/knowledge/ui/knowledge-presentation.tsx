@@ -14,7 +14,7 @@ export default function KnowledgePresentation({ context, presentation }: Props) 
   const query = context.tool.input && typeof context.tool.input === "object" && "query" in context.tool.input ? String(context.tool.input.query) : "";
   const zh = context.locale.startsWith("zh");
   return <ToolExecution kind="search" name={context.tool.name} title={zh ? "搜索知识库" : "Search knowledge"} target={query} {...(presentation.state === "done" ? { metric: zh ? `${matches.length} 条来源` : `${matches.length} sources` } : {})} tone="blue" state={presentation.state} input={context.tool.input} output={output} open={presentation.open} onOpenChange={presentation.onOpenChange} locale={zh ? "zh" : "en"}>
-    {matches.length ? <ol style={{ margin: 0, paddingLeft: "1.4em", display: "grid", gap: 12 }}>{matches.map((match, index) => <li key={index}>
+    {matches.length ? <ol className="yomni-source-quotes">{matches.map((match, index) => <li key={index}>
       <strong>{match.libraryName ? `${match.libraryName} · ` : ""}{match.title}</strong><span> · {match.sourceLocation || (zh ? `第 ${match.line} 行` : `Line ${match.line}`)}</span>
       <div style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere", marginTop: 4 }}>{match.excerpt}</div>
     </li>)}</ol> : <p>{typeof value?.message === "string" ? value.message : presentation.state === "running" ? (zh ? "正在检索…" : "Searching…") : (zh ? "没有找到来源。" : "No sources found.")}</p>}

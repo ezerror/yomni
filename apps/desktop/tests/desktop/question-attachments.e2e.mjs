@@ -273,7 +273,7 @@ async function answer(form, label, inspectDraft) {
   await choose(form, textFile);
   await inspectDraft?.();
   await snap(label + "-first");
-  await form.getByRole("button", { name: /^Continue$|^继续$/ }).click();
+  await form.getByRole("button", { name: /^Continue$|^继续$|^Next$|^下一题$/ }).click();
   await expect(
     form.getByText(secondTitle, { exact: true }).first(),
   ).toBeVisible();
@@ -282,7 +282,7 @@ async function answer(form, label, inspectDraft) {
   );
   await choose(form, imageFile);
   await snap(label + "-second");
-  await form.getByRole("button", { name: /^Finish$|^完成$/ }).click();
+  await form.getByRole("button", { name: /^Finish$|^完成$|^Submit answers$|^提交回答$/ }).click();
 }
 try {
   app = await _electron.launch({
@@ -307,6 +307,7 @@ try {
     (p) => p.name === "Attachment QA",
   );
   await call("projectOperations", "select", { id: project.id });
+  await call("toolsManagement", "setApprovalMode", {projectId:project.id,access:"review"});
   const model = await call("modelOperations", "save", {
     name: "Attachment fixture",
     protocol: "openai-chat",
@@ -448,13 +449,13 @@ try {
   });
   await choose(design, textFile);
   await snap("group-first");
-  await design.getByRole("button", { name: /^Finish$|^完成$/ }).click();
+  await design.getByRole("button", { name: /^Finish$|^完成$|^Submit answers$|^提交回答$/ }).click();
   const windowQuestion = groupQuestions.filter({
     has: page.getByRole("heading", { name: secondTitle, exact: true }),
   });
   await choose(windowQuestion, imageFile);
   await snap("group-second");
-  await windowQuestion.getByRole("button", { name: /^Finish$|^完成$/ }).click();
+  await windowQuestion.getByRole("button", { name: /^Finish$|^完成$|^Submit answers$|^提交回答$/ }).click();
   await expect.poll(() => delivered.length, { timeout: 30000 }).toBe(3);
   for (const messages of delivered) {
     assert.ok(JSON.stringify(messages).includes("design-notes.txt"));

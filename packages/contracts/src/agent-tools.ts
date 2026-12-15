@@ -1,6 +1,6 @@
 import type { AgentToolExecutor } from "./agent-runtime";
 import type { ToolCall } from "./session";
-import type { ApprovalMode, ToolApprovalRequest } from "./mcp";
+import type { ApprovalMode, ToolApprovalRequest, RememberedToolApproval } from "./mcp";
 import type { ToolDefinition, ToolInputPreview } from "./plugins";
 import type { ToolProviderContext } from "./tool-provider";
 import type {
@@ -72,13 +72,8 @@ export interface AgentToolsPreviewRequest {
   };
 }
 export type AgentToolsPreview = ToolInputPreview | undefined;
-export interface AgentToolsRememberedApproval {
-  readonly id: string;
+export interface AgentToolsRememberedApproval extends RememberedToolApproval {
   readonly scopeKey: string;
-  readonly name: string;
-  readonly title: string;
-  readonly scope: "project" | "session";
-  readonly scopeId: string;
 }
 export interface AgentToolViewInput {
   readonly sessionId: string;
@@ -110,7 +105,10 @@ export interface AgentToolsPresentation {
   readonly preview?: ToolCall;
   readonly completed?: { readonly call: ToolCall; readonly content: string };
 }
+export type ProjectAccess = "review" | "edit" | "full";
 export interface AgentToolsApprovalSnapshot {
+  /** Omitted until the user chooses a policy for this project. */
+  readonly projectAccess?: ProjectAccess;
   readonly mode: ApprovalMode;
   readonly pending: readonly (ToolApprovalRequest & {
     readonly scopeKey: string;

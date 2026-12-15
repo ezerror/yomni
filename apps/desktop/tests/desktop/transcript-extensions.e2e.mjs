@@ -183,6 +183,12 @@ try {
   const project = (await call("projects", "list")).items.find(
     (p) => p.path === workspace,
   );
+  await call("toolsManagement", "setApprovalMode", {
+    projectId: project.id,
+    access: "review",
+  });
+  await page.reload();
+  await expect(page.locator(editor).last()).toBeVisible({ timeout: 30000 });
   async function open(title, harness) {
     const session = await write("create", project.id);
     await write(
@@ -359,11 +365,21 @@ try {
   await expect(approval).toContainText(/查询演示状态|Showcase state/i, {
     timeout: 14000,
   });
-  await approval.getByRole("button", { name: /^(Allow|允许)$/ }).click();
+  await approval
+    .getByRole("button", { name: /^(Allow once|允许一次)$/ })
+    .click();
   const turn = main.locator(".conversation-turn").last();
   await expect(
     turn.getByText("Counter verified.", { exact: true }),
   ).toBeVisible({ timeout: 16000 });
+  await expect(turn.locator(".yomni-agent-activity")).toHaveAttribute(
+    "data-status",
+    "complete",
+  );
+  await expect(turn.locator(".yomni-agent-activity-toggle")).toHaveAttribute(
+    "aria-expanded",
+    "false",
+  );
   await expand(turn, true);
   await turn
     .getByTestId("showcase-tool-result")
@@ -462,6 +478,9 @@ try {
   if (embedded) await expect(surface).toHaveAttribute("data-phase", "waiting");
   await capture("question");
   await question.getByRole("radio").filter({ hasText: "Keep changes" }).click();
+  await question
+    .getByRole("button", { name: /Submit answers|提交回答/ })
+    .click();
   await expect(
     embedded ? surface : main.locator(".conversation-stage-transcript"),
   ).toContainText("Answer recorded.", { timeout: 16000 });
@@ -473,11 +492,13 @@ try {
     timeout: 14000,
   });
   await approval
-    .getByRole("button", { name: /^(Allow|允许)$/ })
+    .getByRole("button", { name: /^(Allow once|允许一次)$/ })
     .scrollIntoViewIfNeeded();
   if (embedded) await expect(surface).toHaveAttribute("data-phase", "waiting");
   await capture("stage-approval");
-  await approval.getByRole("button", { name: /^(Allow|允许)$/ }).click();
+  await approval
+    .getByRole("button", { name: /^(Allow once|允许一次)$/ })
+    .click();
   await expect
     .poll(() => requests.filter((x) => x.counter).length, { timeout: 13000 })
     .toBe(2);

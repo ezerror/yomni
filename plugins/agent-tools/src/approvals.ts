@@ -9,6 +9,7 @@ import type {
 } from "@yomni/contracts";
 import type { ToolRegistry } from "@yomni/tool-runtime";
 import type { AgentToolsApprovalSnapshot } from "@yomni/contracts/agent-tools";
+import { approvalBoundary } from "./approval-boundary";
 import { ToolPreferences } from "./preferences";
 interface Pending {
   external: boolean;
@@ -45,10 +46,13 @@ export class ToolApprovals {
           request: {
             id: item.request.id,
             runId: item.context.runId,
-            detail: JSON.stringify(item.approvalVersion ? item.request.call.approvalPreview : item.request.call.input, null, 2)?.slice(
-              0,
-              32000,
-            ),
+            detail: JSON.stringify(
+              item.approvalVersion
+                ? item.request.call.approvalPreview
+                : item.request.call.input,
+              null,
+              2,
+            )?.slice(0, 32000),
           },
         },
       }));
@@ -79,15 +83,20 @@ export class ToolApprovals {
     private readonly changed: () => void,
     private readonly readOnlyPermission: (permission: string) => boolean,
   ) {}
-  snapshot(scope?: Pick<ToolContext, "projectId" | "sessionId" | "runId">): AgentToolsApprovalSnapshot {
-    const pending = [...this.pending.values()].filter(item => !scope ||
-      (!item.context.signal.aborted && item.context.projectId === scope.projectId &&
-        item.context.sessionId === scope.sessionId && item.context.runId === scope.runId));
+  snapshot(
+    scope?: Pick<ToolContext, "projectId" | "sessionId" | "runId">,
+  ): AgentToolsApprovalSnapshot {
+    const pending = [...this.pending.values()].filter(
+      (item) =>
+        !scope ||
+        (!item.context.signal.aborted &&
+          item.context.projectId === scope.projectId &&
+          item.context.sessionId === scope.sessionId &&
+          item.context.runId === scope.runId),
+    );
     return {
-      mode: this.preferences.mode,
-      pending: pending.map((value) =>
-        structuredClone(value.request),
-      ),
+      mode: this.preferences.effectiveMode(scope?.projectId),
+      pending: pending.map((value) => structuredClone(value.request)),
       remembered: scope ? [] : this.preferences.remembered(),
     };
   }
@@ -111,6 +120,11 @@ export class ToolApprovals {
   ) {
     const tool = registry?.get(call.name);
     if (!tool) return undefined;
+    const boundary = approvalBoundary(
+      call,
+      context,
+      tool.contribution.definition,
+    );
     return JSON.stringify([
       consumer,
       scopeKey,
@@ -121,17 +135,31 @@ export class ToolApprovals {
       createHash("sha256")
         .update(JSON.stringify(tool.contribution.definition))
         .digest("hex"),
-      ...(approvalVersion ? ["content-version", approvalVersion] : []),
+      ...(approvalVersion
+        ? ["content-version", approvalVersion]
+        : ["grant-v2", boundary.kind, boundary.key]),
     ]);
+  }
+  async project(
+    projectId: string,
+    access: import("@yomni/contracts/agent-tools").ProjectAccess | null,
+  ) {
+    await this.preferences.setAccess(projectId, access);
+    // Changing project preferences is not consent to a pending operation.
+    this.changed();
   }
   async mode(mode: AgentToolsApprovalSnapshot["mode"]) {
     await this.preferences.setMode(mode);
     for (const item of this.pending.values())
       if (
-        !item.fixedMode && !item.approvalVersion && !item.decide &&
+        !this.preferences.access(item.context.projectId) &&
+        !item.fixedMode &&
+        !item.approvalVersion &&
+        !item.decide &&
         (mode === "full" ||
           (mode === "smart" &&
-            ((!item.external && this.lowRisk(item.request.call, item.registry)) ||
+            ((!item.external &&
+              this.lowRisk(item.request.call, item.registry)) ||
               (!!item.key && this.preferences.has(item.key)))))
       )
         item.finish(true);
@@ -148,26 +176,43 @@ export class ToolApprovals {
       approvalVersion?: string;
       fixedMode?: ApprovalMode;
       reopening?: boolean;
-      park?: () => Promise<{
-        id: string;
-        decide(allow: boolean): Promise<void>;
-      } | undefined>;
+      park?: () => Promise<
+        | {
+            id: string;
+            decide(allow: boolean): Promise<void>;
+          }
+        | undefined
+      >;
     } = {},
   ): Promise<boolean> {
     if (context.signal.aborted) return Promise.resolve(false);
     const version = options.approvalVersion;
     if (version !== undefined && !/^[a-f0-9]{64}$/.test(version))
       throw new Error("The tool did not publish a valid approval version");
-    const key = options.external
-      ? undefined
-      : this.key(call, context, undefined, undefined, undefined, version);
+    const key =
+      options.external || (!version && options.fixedMode === "ask")
+        ? undefined
+        : this.key(call, context, undefined, undefined, undefined, version);
     const remembered = Boolean(key && this.preferences.has(key));
-    const mode = options.fixedMode ?? this.preferences.mode;
-    const automatic = version !== undefined
-      ? remembered
-      : mode === "full" ||
-        (mode === "smart" &&
-          ((!options.external && this.lowRisk(call)) || remembered));
+    const mode =
+      options.fixedMode ?? this.preferences.effectiveMode(context.projectId);
+    const boundary = approvalBoundary(
+      call,
+      context,
+      this.registry()?.get(call.name)?.contribution.definition,
+    );
+    const editable =
+      !options.fixedMode &&
+      !options.external &&
+      boundary.kind === "workspace" &&
+      this.preferences.access(context.projectId) === "edit";
+    const automatic =
+      version !== undefined
+        ? remembered
+        : mode === "full" ||
+          editable ||
+          (remembered && (!options.fixedMode || mode === "smart")) ||
+          (mode === "smart" && !options.external && this.lowRisk(call));
     if (!options.reopening && automatic) return true;
     const parked = options.park ? await options.park() : undefined;
     context.signal.throwIfAborted();
@@ -225,6 +270,8 @@ export class ToolApprovals {
             : { rememberVersion: true as const }),
           ...(key && !options.reopening
             ? {
+                rememberKind: boundary.kind,
+                ...(boundary.target ? { rememberTarget: boundary.target } : {}),
                 rememberScope: context.projectId
                   ? ("project" as const)
                   : ("session" as const),
@@ -242,7 +289,8 @@ export class ToolApprovals {
     if (!item) throw new Error("Approval request is no longer pending");
     if (remember && !allow)
       throw new Error("Only an allowed decision can be remembered");
-    if (remember && !item.key) throw new Error("This tool cannot be remembered");
+    if (remember && !item.key)
+      throw new Error("This tool cannot be remembered");
     if (item.decide) await item.decide(allow);
     if (remember) {
       await this.preferences.remember(
@@ -252,6 +300,12 @@ export class ToolApprovals {
           scopeKey: item.request.scopeKey,
           name: item.request.call.name,
           title: item.request.title,
+          ...(item.request.rememberKind && !item.approvalVersion
+            ? { kind: item.request.rememberKind }
+            : {}),
+          ...(item.request.rememberTarget
+            ? { target: item.request.rememberTarget }
+            : {}),
           scope: item.context.projectId ? "project" : "session",
           scopeId: item.context.projectId ?? item.context.sessionId,
         },

@@ -9,6 +9,7 @@ import {
   type AskUserQuestion as OriginalQuestion,
 } from "./reference/ask/registry/default/ask-user-questions.js";
 import type { Attachment } from "@yomni/contracts";
+import { DecisionQuestions } from "./decision-questions.js";
 import { QuestionAttachments } from "./question-attachments.js";
 export type { AskUserOption } from "./reference/ask/registry/default/ask-user-questions.js";
 
@@ -16,6 +17,7 @@ export interface AskUserQuestion extends OriginalQuestion { attachmentDraftId?: 
 export interface AskUserAnswer extends OriginalAnswer { attachments?: readonly Attachment[] }
 type Answers = Record<string, AskUserAnswer>;
 export interface AskUserQuestionsProps extends Omit<OriginalProps, "hasSupplement" | "answerSupplement" | "questions" | "answers" | "defaultAnswers" | "onComplete" | "onAnswersChange"> {
+  decision?: boolean;
   questions: AskUserQuestion[];
   answers?: Answers;
   defaultAnswers?: Answers;
@@ -108,6 +110,7 @@ export const AskUserQuestions = forwardRef<
         freeTextPlaceholder: "输入你的回答…",
       }
     : undefined;
+  if(props.decision) return <DecisionQuestions key={key} questions={props.questions} index={index} answers={answers} inert={!!props.inert||picking} onChange={setAnswers} onIndex={next=>{setPage(next);props.onCurrentIndexChange?.(next)}} complete={values=>onComplete?.(mergeFiles(values))} supplement={supplement} {...(onSkip?{onSkip}:{})}/>;
   return (
     <div className={`yomni-reference-ask ${theme}`}>
       <Original

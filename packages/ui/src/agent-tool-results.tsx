@@ -6,6 +6,8 @@ export { AgentTerminalControlResult } from "./agent-terminal-control.js";
 import { AgentExtensionResult } from "./agent-extension-result.js";
 import { AgentBrowserOperationResult } from "./agent-browser-operation.js";
 import { diffPageSize, lineDiff, unifiedLineDiff } from "./line-diff.js";
+import {Tooltip} from "./tooltip.js";
+import {IconButton} from "./primitives.js";
 import { useLabel } from "./provider.js";
 import { AgentFileResult, AgentSearchResult, AgentBrowserResult } from "./agent-structured-result.js";
 export { AgentFileResult, AgentSearchResult, AgentBrowserResult } from "./agent-structured-result.js";
@@ -23,9 +25,37 @@ export type AgentToolViewData = { title?: string; badge?: string; children?: Age
 
 const text = (node: AgentToolNode, key: string) => String(node[key] ?? "");
 
-export function AgentWebResults({ items, query, queryLabel, countLabel = "results", engine, maxResults }: { items: readonly Record<string, unknown>[]; query?: string; queryLabel?: string; countLabel?: string; engine?: string; maxResults?: number }) {
-  const t = useLabel();
-  return <section className="yomni-agent-web-results">{query && <div className="yomni-agent-result-meta"><span><Search size={12} />{queryLabel && <em>{queryLabel}</em>}<code>{query}</code></span><small>{items.length} {countLabel}</small></div>}{(engine || maxResults !== undefined) && <div className="yomni-web-search-parameters">{engine && <span>{engine}</span>}{maxResults !== undefined && <span>{t("结果上限", "Result limit")}: {maxResults}</span>}</div>}{!items.length && <div className="yomni-agent-empty"><Search size={14} />{t("没有搜索结果", "No search results")}</div>}<div className="yomni-agent-result-items">{items.map((item, index) => { const url = String(item.url ?? ""); let host = ""; try { host = new URL(url).hostname.replace(/^www\./, ""); } catch { host = String(item.source ?? ""); } return <article key={`${url}:${index}`}><div className="yomni-web-result-head"><span className="yomni-agent-result-rank">{index + 1}</span><AgentResultLink href={url} title={url}><span>{String(item.title ?? url)}</span></AgentResultLink>{/^https?:\/\//.test(url) && <AgentResultLink href={url} data-open-external="true" className="yomni-web-result-external" title={t("在系统浏览器打开", "Open in system browser")} aria-label={t("在系统浏览器打开", "Open in system browser")}><ExternalLink size={11} /></AgentResultLink>}</div><small><Globe2 size={11} />{String(item.displayUrl ?? host)}</small>{item.description || item.snippet ? <p>{String(item.description ?? item.snippet)}</p> : null}</article>; })}</div></section>;
+export function AgentWebResults({ items, query, queryLabel, countLabel, engine, maxResults }: { items: readonly Record<string, unknown>[]; query?: string; queryLabel?: string; countLabel?: string; engine?: string; maxResults?: number }) {
+ const t=useLabel();
+ const [selected,select]=useState(0);
+ const [expanded,expand]=useState(false);
+ const sources=items.map(item=>{
+   const url=String(item.url??"");
+   let href="",host=String(item.source??"");
+   try{const parsed=new URL(url);if(["http:","https:"].includes(parsed.protocol)&&!parsed.username&&!parsed.password){href=parsed.href;host=parsed.hostname.replace(/^www\./,"")}}catch{/* A result may have no public URL. */}
+   const icon=typeof item.icon==="string"&&/^data:image\/(?:png|webp|jpeg|gif|x-icon);base64,/i.test(item.icon)?item.icon:undefined;
+   return {href,host,icon,title:String(item.title||host||url),snippet:String(item.description||item.snippet||""),address:String(item.displayUrl||host)};
+ });
+ const index=Math.min(selected,items.length-1);
+ const current=sources[index];
+ const visible=expanded?sources:sources.slice(Math.floor(index/3)*3,Math.floor(index/3)*3+3);
+ const link=(href:string,title:string)=>href&&<Tooltip content={t("打开原文","Open source")}><span className="yomni-source-open"><AgentResultLink href={href} data-open-external="true" aria-label={t("打开原文","Open source")+" · "+title}><ArrowUpRight size={14}/></AgentResultLink></span></Tooltip>;
+ return <section className="yomni-agent-web-results">
+ {query&&<div className="yomni-agent-result-meta"><span><Search size={12}/>{queryLabel&&<em>{queryLabel}</em>}<code>{query}</code></span><small>{items.length} {countLabel??t("条结果","results")}</small></div>}
+ {(engine||maxResults!==undefined)&&<div className="yomni-web-search-parameters">{engine&&<span>{engine}</span>}{maxResults!==undefined&&<span>{t("结果上限","Result limit")} {maxResults}</span>}</div>}
+ {!current?<div className="yomni-agent-empty"><Search size={14}/>{t("没有搜索结果","No search results")}</div>:<>
+ <div className="yomni-source-grid">{visible.map((s,i)=>{
+ const j=expanded?i:Math.floor(index/3)*3+i;
+ return <div key={s.href+j} data-active={index===j}>
+ <button type="button" aria-pressed={index===j} onClick={()=>select(j)}>{s.icon?<img width={16} height={16} src={s.icon} alt=""/>:<Globe2 size={15}/>}<span><b>{s.host||s.title}</b><small>{s.title}</small></span></button>
+ {link(s.href,s.title)}</div>})}</div>
+ <section className="yomni-source-reader"><header><Globe2 size={13}/><span>{current.address}</span>
+ {items.length>3&&<button type="button" aria-expanded={expanded} onClick={()=>expand(!expanded)}>{expanded?t("收起","Less"):t("全部来源","All sources")}</button>}
+ {items.length>1&&<><IconButton variant="quiet" size="small" aria-label={t("上一条来源","Previous source")} onClick={()=>select((index+items.length-1)%items.length)}><ChevronLeft size={14}/></IconButton>
+ <small>{index+1} / {items.length}</small><IconButton variant="quiet" size="small" aria-label={t("下一条来源","Next source")} onClick={()=>select((index+1)%items.length)}><ChevronRight size={14}/></IconButton></>}
+ {link(current.href,current.title)}</header>
+ <div key={index} aria-live="polite"><strong>{current.title}</strong>{current.snippet&&<p>{current.snippet}</p>}</div></section></>}
+ </section>
 }
 
 export function AgentDocumentResult({ label, meta, value, preview }: { label: string; meta?: string; value: string; preview?: string }) {
@@ -55,6 +85,7 @@ export function AgentDiffResult({ before = "", after = "", patch, startLine = 1,
 }) {
   const container = useRef<HTMLElement>(null);
   const scrollArea = useRef<HTMLDivElement>(null);
+  const [showAfter,setShowAfter] = useState(false);
   const [unified, setUnified] = useState(true);
   const source = useMemo(() => ({ before, after, patch, startLine }), [before, after, patch, startLine]);
   const [selection, setSelection] = useState<{ source: typeof source; page: number }>();
@@ -62,6 +93,7 @@ export function AgentDiffResult({ before = "", after = "", patch, startLine = 1,
   const page = canPage && selection?.source === source ? selection.page : 0;
   useLayoutEffect(() => {
     if (!canPage || reveal?.diffPage === undefined) return;
+    setShowAfter(false);
     setSelection({ source, page: reveal.diffPage });
   }, [canPage, reveal, source]);
   useLayoutEffect(() => {
@@ -105,7 +137,8 @@ export function AgentDiffResult({ before = "", after = "", patch, startLine = 1,
         <span>−{diff.removed}</span>
         {(truncated || (diff.truncated && !canPage)) && <small>{t("仅展示节选", "Excerpt")}</small>}
         {diff.newlineChanged && <small>{t("换行符已变更", "Newline changed")}</small>}
-        {canPage && pages > 1 && (
+        {patch===undefined&&<div className="yomni-diff-switch"><button type="button" aria-pressed={!showAfter} onClick={()=>setShowAfter(false)}>{t("差异","Diff")}</button><button type="button" aria-pressed={showAfter} onClick={()=>setShowAfter(true)}>{t("修改后","After")}</button></div>}
+        {!showAfter&&canPage && pages > 1 && (
           <div className="yomni-agent-diff-pages">
             <CapsuleButton title={t("上一页差异", "Previous diff page")} disabled={page === 0} onClick={() => setSelection({ source, page: page - 1 })}>
               <ChevronLeft size={14} />
@@ -117,7 +150,7 @@ export function AgentDiffResult({ before = "", after = "", patch, startLine = 1,
           </div>
         )}
       </div>
-      <div ref={scrollArea} className="yomni-agent-diff-lines" role="table" aria-label={t("文件差异", "File diff")}>
+      {showAfter&&patch===undefined?<pre className="yomni-diff-after">{after}</pre>:<div ref={scrollArea} className="yomni-agent-diff-lines" role="table" aria-label={t("文件差异", "File diff")}>
         {rows.map((row, index) => {
           const sides: readonly ("left" | "right")[] = unified
             ? [row.left ? "left" : "right"]
@@ -140,7 +173,7 @@ export function AgentDiffResult({ before = "", after = "", patch, startLine = 1,
             </div>
           );
         })}
-      </div>
+      </div>}
     </section>
   );
 }

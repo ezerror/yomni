@@ -289,3 +289,52 @@
 .yomni-tool-execution .yomni-extension-result .yomni-extension-content > pre { max-height: 320px; overflow: auto; font-size: 11px; line-height: 1.6; }
 .yomni-extension-result > .yomni-extension-label { overflow-wrap: anywhere; }
 
+
+/* Tool content is shared by native calls and contributed result views. */
+.yomni-agent-web-results,.yomni-source-reader,.yomni-source-quotes{container-type:inline-size}
+.yomni-source-grid,.yomni-source-quotes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;min-width:0}
+.yomni-source-grid>div{position:relative;border:1px solid var(--yomni-line);border-radius:12px;transition:background .16s}
+.yomni-source-grid>div:is(:hover,:focus-within,[data-active=true]){background:var(--yomni-soft)}
+.yomni-source-grid>div[data-active=true]{background:color-mix(in srgb,var(--yomni-ink) 7%,transparent)}
+.yomni-source-grid button,.yomni-source-reader header button,.yomni-diff-switch button{display:flex;align-items:center;gap:8px;background:none;color:var(--yomni-ink);border:0;padding:5px 8px;font:12px/1.5 var(--yomni-font);cursor:pointer;border-radius:7px}
+.yomni-source-grid button{padding:11px 29px 11px 11px;width:100%;text-align:left;border-radius:11px}
+.yomni-source-grid button svg,.yomni-source-reader header svg{flex:none;color:var(--yomni-muted)}
+.yomni-source-grid button span{min-width:0}
+.yomni-source-grid button :is(b,small),.yomni-source-reader header>span:first-of-type{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.yomni-source-grid button b{font-weight:550;font-size:13px}
+.yomni-source-grid button small{color:var(--yomni-muted);font-size:11.5px}
+.yomni-source-grid .yomni-source-open{position:absolute;right:4px;top:5px}
+.yomni-source-open a,.yomni-source-reader header .yomni-button{display:grid;place-items:center;min-width:0;width:25px;height:25px;min-height:0;border-radius:7px;padding:0;color:var(--yomni-muted)}
+.yomni-source-open a:hover,.yomni-source-reader header button:hover,.yomni-diff-switch button:is(:hover,[aria-pressed=true]){background:var(--yomni-soft);color:var(--yomni-ink)}
+.yomni-source-reader,.yomni-browser-operation .yomni-browser-page.yomni-source-reader,.yomni-tool-execution .yomni-agent-console{display:block;min-width:0;border:1px solid var(--yomni-line);border-radius:14px;margin:8px 0 0;overflow:hidden;padding:0;background:linear-gradient(155deg,color-mix(in srgb,var(--yomni-accent) 5%,transparent),transparent 70%)}
+.yomni-source-reader>header{display:flex;align-items:center;gap:5px;padding:6px 10px 6px 15px;border-bottom:1px solid var(--yomni-line);color:var(--yomni-muted);font:12px/1.6 var(--yomni-font)}
+.yomni-source-reader header>span:first-of-type{flex:1}
+.yomni-source-reader header small{white-space:nowrap}
+.yomni-source-reader>div{padding:14px 18px;line-height:1.65;overflow-wrap:anywhere;animation:yomni-decision-arrive .2s ease}
+.yomni-source-reader strong{font-size:14px;font-weight:550}
+.yomni-source-reader>div p{font-size:13px;margin:5px 0;color:var(--yomni-muted)}
+.yomni-source-reader summary{cursor:pointer;color:var(--yomni-muted);font-size:12px;margin-top:6px}
+.yomni-source-reader details :is(code,a){display:block;overflow-wrap:anywhere;white-space:normal}
+.yomni-source-quotes{list-style:none;padding:0;margin:0;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr))}
+.yomni-source-quotes li{border-left:2px solid var(--yomni-line);padding:2px 12px;overflow-wrap:anywhere}
+.yomni-source-quotes li strong,.yomni-source-quotes li span{font-size:12px;color:var(--yomni-muted);font-weight:500}
+.yomni-agent-diff .yomni-agent-diff-stats{align-items:center;flex-wrap:wrap}
+.yomni-diff-switch{margin-inline-start:auto;display:flex;gap:3px}
+.yomni-diff-switch button{padding:3px 8px}
+.yomni-diff-after{max-height:320px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--yomni-soft);border-radius:10px;padding:10px 14px;margin:0;font-size:12px;line-height:1.7}
+@container(max-width:560px){.yomni-source-grid{grid-template-columns:1fr;gap:5px}.yomni-source-grid button{padding-block:8px}.yomni-source-grid button span{display:flex;align-items:baseline;gap:9px}.yomni-source-grid b{max-width:45%;flex:none}}
+@media(prefers-reduced-motion:reduce){.yomni-source-reader>div{animation:none}}
+
+.yomni-step-preview { min-width:0; padding:10px; border-radius:12px; border:1px solid var(--yomni-line); background:color-mix(in srgb, var(--yomni-soft) 48%,transparent) }
+.yomni-step-preview > div, .yomni-step-preview button { display:flex;align-items:center;gap:7px;flex-wrap:wrap }
+.yomni-step-preview > div {color:var(--yomni-muted)}
+.yomni-step-preview svg {flex:none}
+.yomni-step-preview button {max-width:100%; font:500 12px/1.5 var(--yomni-font);overflow-wrap:anywhere;padding:5px 10px; border-radius:8px; color:var(--yomni-ink); background:transparent;border:1px solid transparent; cursor:pointer; transition:background .16s}
+.yomni-step-preview button:hover {background:var(--yomni-soft)}
+.yomni-step-preview button[aria-pressed=true] {background:var(--yomni-bg);border-color:var(--yomni-line)}
+.yomni-step-preview button svg {color:var(--yomni-success)}
+.yomni-step-preview > p { max-height:9em;overflow:auto;white-space:pre-wrap; overflow-wrap:anywhere; color:var(--yomni-ink); font:13px/1.65 var(--yomni-font);margin:9px 3px 1px }
+@media (prefers-reduced-motion:no-preference) {
+ .yomni-step-preview > p {animation:yomni-step-in .18s ease-out}
+ @keyframes yomni-step-in {from{opacity:0;transform:translateY(3px)}}
+}

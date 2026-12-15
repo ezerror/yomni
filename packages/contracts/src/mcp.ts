@@ -39,6 +39,8 @@ export interface McpServerStatus extends McpServerConfig {
 }
 export interface ToolApprovalRequest {
   readonly rememberVersion?: true;
+  readonly rememberTarget?: string;
+  readonly rememberKind?: "workspace" | "exact" | "origin" | "command" | "tool";
   readonly rememberScope?: "project" | "session";
   readonly title: string;
   readonly id: string;
@@ -48,6 +50,8 @@ export interface ToolApprovalRequest {
 }
 
 export interface RememberedToolApproval {
+  readonly kind?: ToolApprovalRequest["rememberKind"] | "legacy";
+  readonly target?: string;
   readonly id: string;
   readonly name: string;
   readonly title: string;

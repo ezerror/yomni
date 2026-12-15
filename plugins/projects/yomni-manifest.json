@@ -3,6 +3,7 @@
   "category": "system",
   "declarativeUi": true,
   "permissions": [
+    "yomni.agent-tools.manage",
     "yomni.app-projects.read",
     "yomni.app-projects.write",
     "yomni.storage.read",
@@ -795,6 +796,15 @@
     }
   },
   "consumes": {
+    "toolsManagement": {
+      "contract": "yomni.agent-tools.management",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic",
+      "activation": "on-demand"
+    },
     "shell": {
       "contract": "yomni.platform.shell",
       "apiVersion": 1,
@@ -888,6 +898,7 @@
     }
   },
   "optionalPermissions": [
+    "yomni.agent-tools.manage",
     "yomni.configuration.cleanup",
     "yomni.plugins.read",
     "yomni.ssh.read",

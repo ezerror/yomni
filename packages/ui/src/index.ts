@@ -1,4 +1,5 @@
 export * from "./workspace-motion.js";
+export * from "./project-access.js";
 export * from "./workspace-controls.js";
 export * from "./connector-brand-icon.js";
 "use client";
@@ -114,3 +115,4 @@ export { FileTypeIcon } from "./lazy-file-icon.js";
 export { parseFileReference, type FileLocation } from "./file-location.js";
 export * from "./account-usage.js";
 export * from "./inline-references.js";
+export * from "./agent-step-preview.js";

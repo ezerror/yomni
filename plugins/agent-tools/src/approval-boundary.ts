@@ -1,0 +1,136 @@
+import { createHash } from "node:crypto";
+import {
+  isAbsolute,
+  isRemotePath,
+  relative,
+} from "@yomni/plugin-sdk/workspace-path";
+import type {
+  ToolCall,
+  ToolContext,
+  ToolDefinition,
+  ToolApprovalRequest,
+} from "@yomni/contracts";
+
+const record = (value: unknown): Record<string, unknown> =>
+  value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+function digest(value: unknown) {
+  return createHash("sha256")
+    .update(JSON.stringify(value) ?? "null")
+    .digest("hex");
+}
+
+function inside(root: string, target: unknown) {
+  if (
+    typeof target !== "string" ||
+    !isAbsolute(root) ||
+    !isAbsolute(target) ||
+    isRemotePath(root) !== isRemotePath(target)
+  )
+    return false;
+  try {
+    const path = relative(root, target);
+    return (
+      !!path &&
+      !isAbsolute(path) &&
+      !path
+        .split(/[\\/]/)
+        .some((part) =>
+          /^(?:\.\.|\.git|\.ssh|\.env(?:\..*)?|\.npmrc|\.yomni)$/i.test(part),
+        )
+    );
+  } catch {
+    return false;
+  }
+}
+
+interface Boundary {
+  kind: NonNullable<ToolApprovalRequest["rememberKind"]>;
+  key: string;
+  target?: string;
+}
+
+/** Classify prepared operations by capability. Never grant edits from a model-supplied path. */
+export function approvalBoundary(
+  call: ToolCall,
+  context: ToolContext,
+  tool?: ToolDefinition,
+): Boundary {
+  const permissions = tool?.requiredPermissions ?? [];
+  const preview = record(call.approvalPreview);
+  const args = record(call.input);
+  const root = context.workspacePath;
+  const targets = preview.approvalTargets;
+  const exact = (): Boundary => ({
+    kind: "exact",
+    key: digest([root, call.input, targets]),
+  });
+  if (permissions.includes("yomni.fs.write")) {
+    if (
+      context.projectId &&
+      root &&
+      permissions.every(
+        (p) => p === "yomni.fs.write" || p === "yomni.fs.read",
+      ) &&
+      Array.isArray(targets) &&
+      targets.length &&
+      targets.every((path) => inside(root, path))
+    )
+      return { kind: "workspace", key: digest(root) };
+    return exact();
+  }
+  if (permissions.includes("yomni.browser.control")) return exact();
+  if (
+    tool?.presentation?.kind === "web" &&
+    typeof args.url === "string" &&
+    permissions.includes("yomni.network.fetch")
+  ) {
+    try {
+      const url = new URL(args.url);
+      if (
+        /^https?:$/.test(url.protocol) &&
+        !url.username &&
+        !url.password &&
+        Object.keys(args).every((k) =>
+          [
+            "url",
+            "maxChars",
+            "offset",
+            "maxLength",
+            "startIndex",
+            "timeout",
+            "format",
+          ].includes(k),
+        )
+      )
+        return { kind: "origin", key: url.origin, target: url.origin };
+    } catch {
+      /* Keep malformed URLs specific to this request. */
+    }
+    return exact();
+  }
+  if (permissions.includes("yomni.process.spawn")) {
+    if (typeof preview.command === "string" && preview.command.trim()) {
+      const { description: _description, ...execution } = args;
+      return {
+        kind: "command",
+        key: digest([
+          root,
+          execution,
+          preview.command,
+          preview.cwd,
+          preview.shell,
+        ]),
+      };
+    }
+    if (tool?.presentation?.kind !== "web") return exact();
+  }
+  if (
+    permissions.includes("yomni.network.fetch") &&
+    tool?.presentation?.kind !== "web" &&
+    tool?.contextCategory !== "mcp"
+  )
+    return exact();
+  return { kind: "tool", key: "" };
+}

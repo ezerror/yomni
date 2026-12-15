@@ -2251,7 +2251,7 @@ describe("Agent tools owner through standard services", () => {
     expect(executor.activeCall("session", "call")).toBeUndefined();
     await executor.close();
   });
-  it("owns pending approvals and persistent opaque preferences; ask still prompts after a remembered decision", async () => {
+  it("owns pending approvals and persistent opaque preferences; honors explicitly saved rules in ask mode", async () => {
     const f = await fixture();
     const context = f.context();
     const executor = await f
@@ -2276,13 +2276,19 @@ describe("Agent tools owner through standard services", () => {
       { id: "two", name: "read", input: { path: "file" } },
       context,
     );
+    await again;
+    const snapshot = await f.client().approvals();
+    expect(snapshot.pending).toHaveLength(0);
+    await f.client().revokeApproval(snapshot.remembered[0]!.id);
+    const afterRevoke = executor.execute(
+      { id: "three", name: "read", input: { path: "file" } },
+      context,
+    );
     await vi.waitFor(async () =>
       expect((await f.client().approvals()).pending).toHaveLength(1),
     );
-    await f
-      .client()
-      .resolveApproval((await f.client().approvals()).pending[0]!.id, false);
-    expect(JSON.parse(await again)).toMatchObject({ reason: "user_rejected" });
+    await f.client().resolveApproval((await f.client().approvals()).pending[0]!.id, false);
+    expect(JSON.parse(await afterRevoke)).toMatchObject({ reason: "user_rejected" });
     await f.client().setLoadingMode("read", "off", "opaque-scope");
     expect((await f.client().settings("opaque-scope")).disabledTools).toEqual([
       "read",

@@ -262,6 +262,21 @@ try {
     (project) => project.name === "Project preview",
   );
   assert(created);
+  const accessFor = async (id) =>
+    JSON.parse(
+      await readFile(
+        join(
+          profile,
+          "data",
+          "plugins",
+          "storage",
+          "yomni.agent-tools",
+          "tools.json",
+        ),
+        "utf8",
+      ),
+    ).projects?.[id];
+  await expect.poll(() => accessFor(created.id)).toBe("edit");
   assert.deepEqual(created.appearance, { icon: "rocket", color: "teal" });
   await expect(
     page.locator(
@@ -451,6 +466,10 @@ try {
   await dialog
     .getByRole("textbox", { name: "Save location", exact: true })
     .fill(workspace);
+  await dialog
+    .locator(".yomni-project-access [role=group] button")
+    .first()
+    .click();
   await capture("clone-project-dark-en");
   await dialog.getByRole("button", { name: "Clone", exact: true }).click();
   await expect
@@ -472,6 +491,7 @@ try {
     (project) => project.name === "Cloned project",
   );
   assert(cloneProject, "Successful clone must be registered as a real project");
+  await expect.poll(() => accessFor(cloneProject.id)).toBe("review");
   assert.deepEqual(cloneProject.appearance, {
     icon: "terminal",
     color: "orange",

@@ -1742,7 +1742,7 @@ export function ChatComposer({
           {renderReferenceTools?.(pickReference)}
           <ApplicationContribution
             slot="yomni.composer.approval-menu"
-            ownerProps={launchApprovalMode ? { launchApprovalMode } : undefined}
+            ownerProps={{ launchApprovalMode, projectId: domainProjectId(projectId), running }}
           />
           {executionMode !== "default" && (
             <ComposerModeIndicator

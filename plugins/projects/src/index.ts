@@ -193,7 +193,7 @@ export const activate: PluginModule["activate"] = async (host) => {
               })
               .strict()
               .parse(input);
-            await projects.importDirectory(
+            return projects.importDirectory(
               value.path,
               value.displayName,
               context.signal,
@@ -209,7 +209,7 @@ export const activate: PluginModule["activate"] = async (host) => {
               })
               .strict()
               .parse(input);
-            await projects.createDirectory(
+            return projects.createDirectory(
               value.parent,
               value.name,
               context.signal,

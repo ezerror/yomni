@@ -18,6 +18,7 @@ vi.mock("@yomni/ui-runtime", () => ({
     callId === "custom" || callId === "question" ? <span>plugin-{callId}:{String(open)}</span> : fallback,
 }));
 vi.mock("../ui/features/chat/ToolApprovalScope", () => ({
+  useDecisionReceipts: () => new Map(),
   usePendingToolCalls: () => new Set(["approval"]),
 }));
 vi.mock("../ui/features/chat/ToolCard", () => ({

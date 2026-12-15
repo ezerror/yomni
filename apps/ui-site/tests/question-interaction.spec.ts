@@ -16,25 +16,24 @@ test("question fills its container and preserves the original card after complet
     fullPage: true,
   });
   await interaction.getByRole("radio", { name: /本地运行/ }).click();
+  await interaction.getByRole("button", { name: "下一题" }).click();
+  await interaction.getByRole("checkbox", { name: /添加待办/ }).click();
+  await interaction.getByRole("checkbox", { name: /标记完成/ }).click();
   await interaction
-    .getByRole("checkbox", { name: "添加待办", exact: true })
-    .click();
-  await interaction
-    .getByRole("checkbox", { name: "标记完成", exact: true })
-    .click();
-  await interaction
-    .getByRole("textbox", { name: "用自己的话回答", exact: true })
+    .getByRole("textbox", { name: "补充回答", exact: true })
     .fill("支持快捷键");
-  await interaction.getByRole("button", { name: /继续/ }).click();
+  await interaction.getByRole("button", { name: /下一题/ }).click();
   await interaction.getByRole("button", { name: /跳过/ }).click();
   await expect(interaction.getByRole("alert")).toContainText("回答已保留");
   await interaction.getByRole("button", { name: /跳过/ }).click();
   await expect(interaction).toHaveAttribute("data-status", "answered");
   await expect(interaction.locator(".yomni-reference-ask")).toHaveCount(1);
-  await expect(interaction.locator(".yomni-question-call-details")).toHaveCount(0);
-  await expect(interaction.locator("[role='status']").first()).toContainText(
-    "已回答 2 个问题",
+  await expect(interaction.locator(".yomni-question-call-details")).toHaveCount(
+    0,
   );
+  const receipt = interaction.getByRole("button", { name: "已回答 2 个问题" });
+  await expect(receipt).toHaveAttribute("aria-expanded", "false");
+  await receipt.click();
   const card = interaction.locator(".yomni-reference-ask > div");
   await expect(card).toHaveAttribute("inert", "");
   await expect(interaction.locator(".yomni-question-muted")).toHaveCount(0);
@@ -146,34 +145,60 @@ test("todo viewport holds four rows and cancellation removes all question contro
   });
 });
 
-test("keeps each attachment with its question through navigation, retry and read-only history", async ({page}) => {
+test("keeps each attachment with its question through navigation, retry and read-only history", async ({
+  page,
+}) => {
   await page.goto("/question-interaction.html?attachments");
   const card = page.locator(".yomni-question-interaction");
-  await card.getByRole("radio", {name:/本地运行/}).click();
-  const add = card.getByRole("button", {name:"添加附件"});
+  await card.getByRole("radio", { name: /本地运行/ }).click();
+  await card.getByRole("button", { name: "下一题" }).click();
+  const add = card.getByRole("button", { name: "添加附件" });
   await add.click();
-  await expect(card.getByText("features.txt", {exact:true})).toBeVisible();
-  await card.getByRole("button", {name:"移除 features.txt"}).click();
-  await expect(card.getByText("features.txt", {exact:true})).toHaveCount(0);
+  await expect(card.getByText("features.txt", { exact: true })).toBeVisible();
+  await card.getByRole("button", { name: "移除 features.txt" }).click();
+  await expect(card.getByText("features.txt", { exact: true })).toHaveCount(0);
   await add.click();
   await card.getByRole("textbox").fill("Extra context");
-  await card.getByRole("button", {name:/继续/}).click();
-  await expect(card.getByText("features.txt", {exact:true})).toHaveCount(0);
+  await card.getByRole("button", { name: /下一题/ }).click();
+  await expect(card.getByText("features.txt", { exact: true })).toHaveCount(0);
   await add.click();
-  await card.getByRole("button", {name:/上一题/}).click();
-  await expect(card.getByText("features.txt", {exact:true})).toBeVisible();
+  await card.getByRole("button", { name: /上一题/ }).click();
+  await expect(card.getByText("features.txt", { exact: true })).toBeVisible();
   await expect(card.getByRole("textbox")).toHaveValue("Extra context");
-  await card.getByRole("button", {name:/继续/}).click();
-  await card.getByRole("button", {name:/完成/}).click();
+  await card.getByRole("button", { name: /下一题/ }).click();
+  await card.getByRole("button", { name: /提交回答/ }).click();
   await expect(card.getByRole("alert")).toContainText("回答已保留");
-  await card.getByRole("button", {name:/完成/}).click();
-  await expect(card).toHaveAttribute("data-status","answered");
-  await expect(card.getByText("details.txt", {exact:true})).toBeVisible();
-  await expect(card.getByRole("button", {name:"添加附件"})).toHaveCount(0);
-  await page.setViewportSize({width:390,height:844});
-  await page.getByRole("button", {name:"切换主题"}).click();
-  await card.screenshot({path:"test-results/question-answer-attachments-dark.png",animations:"disabled"});
-  await card.getByRole("button", {name:"上一题"}).click();
-  await expect(card.getByText("features.txt", {exact:true})).toBeVisible();
-  await expect(card.getByText("details.txt", {exact:true})).toHaveCount(0);
+  await card.getByRole("button", { name: /提交回答/ }).click();
+  await expect(card).toHaveAttribute("data-status", "answered");
+  await card.locator(".yomni-decision-receipt").click();
+  await expect(card.getByText("details.txt", { exact: true })).toBeVisible();
+  await expect(card.getByRole("button", { name: "添加附件" })).toHaveCount(0);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("button", { name: "切换主题" }).click();
+  await card.screenshot({
+    path: "test-results/question-answer-attachments-dark.png",
+    animations: "disabled",
+  });
+  await card.getByRole("button", { name: "上一题" }).click();
+  await expect(card.getByText("features.txt", { exact: true })).toBeVisible();
+  await expect(card.getByText("details.txt", { exact: true })).toHaveCount(0);
+});
+
+test("narrow approval reviews files independently and keeps the selected preview while parked", async ({page}) => {
+  await page.setViewportSize({width:390,height:760});
+  await page.goto("/question-interaction.html?approvals");
+  await page.getByRole("button",{name:"Review",exact:true}).click();
+  await expect(page.locator(".yomni-step-preview p")).toHaveText("Check both changes");
+  await expect(page.locator(".yomni-agent-diff")).toHaveCount(1);
+  await page.getByRole("button",{name:/search.ts/}).click();
+  await page.getByRole("button",{name:"After",exact:true}).click();
+  await expect(page.locator(".yomni-diff-after")).toHaveText("find(title, content)");
+  await page.keyboard.press("Escape");
+  await page.locator(".yomni-decision-resume").click();
+  await expect(page.locator(".yomni-diff-after")).toBeVisible();
+  await expect(page.locator(".yomni-decision footer button")).toHaveCount(3);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await page.screenshot({path:"test-results/decision-review.png",animations:"disabled"});
+  await page.getByRole("button",{name:"Always allow",exact:true}).click();
+  await expect(page.getByRole("status")).toHaveText("Remembered");
 });

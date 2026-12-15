@@ -2769,6 +2769,7 @@ export function ChatWorkspace({
       }}
       data-side-conversation={sidePanel ? conversation?.id : undefined}
       data-main-panel-active={!!activeMainPanel || undefined}
+      data-decision-workspace=""
       className={`workspace${sidePanel ? " side-conversation-workspace" : ""}${presentation.className ? ` ${presentation.className}` : ""}${activeConversationView ? " native-conversation-view" : ""}${workbenchView ? " native-workbench" : ""}${canvasOnly ? " canvas-only-workbench" : ""}${workbenchView?.conversationView?.nativeComposer ? " native-composer-workbench" : ""}${workbenchView && detailOpen && !canvasOnly ? " native-detail-open" : ""}${nativeEmpty ? " native-conversation-empty" : ""}${centered ? " new-conversation" : ""}${immersive ? " immersive-stage" : ""}${stageModal && immersive ? " stage-modal-open" : ""}`}
       style={
         {
@@ -3499,6 +3500,7 @@ export function ChatWorkspace({
             data-stage-themed={immersive && stageDescriptor?.stage?.composerTheme ? "" : undefined}
             ref={mountComposerDock}
           >
+            {!activeComposerDraft && !immersive && !workbenchView && <div data-decision-dock="" />}
             {immersive && (
               <div className="stage-composer-handle">
                 <Button size="small" variant="quiet"
