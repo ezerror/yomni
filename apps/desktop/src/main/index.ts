@@ -59,7 +59,9 @@ import {
 } from "./platform/directory-grants-source";
 import { AttachmentClient } from "@yomni/plugin-sdk/attachments";
 import { join, resolve } from "node:path";
-import { readFile, readdir, mkdir } from "node:fs/promises";
+import { DiagnosticLog } from "./infrastructure/diagnostic-log";
+import { diagnosticsSource } from "./platform/diagnostics-source";
+import { readFile, readdir, mkdir, writeFile } from "node:fs/promises";
 import { parse } from "yaml";
 import {
   app,
@@ -193,6 +195,41 @@ const profileRelocation = new ProfileRelocation(
 );
 for (const directory of [paths.electron, paths.logs])
   mkdirSync(directory, { recursive: true });
+const diagnostics = new DiagnosticLog(
+  paths.logs,
+  releaseRuntime ? app.getVersion() : product.version,
+);
+void diagnostics.record("desktop", { operation: "app.start", level: "info" });
+process.on("uncaughtExceptionMonitor", (cause) => {
+  diagnostics.fatal(cause);
+});
+app.on("render-process-gone", (_event, _contents, details) => {
+  if (details.reason !== "clean-exit")
+    void diagnostics.record("desktop", {
+      level: "error",
+      operation: "renderer." + details.reason,
+    });
+});
+app.on("child-process-gone", (_event, details) => {
+  if (details.reason !== "clean-exit")
+    void diagnostics.record("desktop", {
+      level: "error",
+      operation: "child." + details.reason,
+    });
+});
+app.on("web-contents-created", (_event, contents) => {
+  contents.on("console-message", (event) => {
+    if (
+      event.level === "error" ||
+      (diagnostics.verbose && event.level === "warning")
+    )
+      void diagnostics.record("desktop", {
+        operation: "renderer.console",
+        level: event.level === "error" ? "error" : "warn",
+        frames: [String(event.lineNumber) + ":0"],
+      });
+  });
+});
 app.setPath("userData", paths.electron);
 app.setPath("sessionData", paths.electron);
 
@@ -470,7 +507,30 @@ app.whenReady().then(async () => {
       profileRoot: paths.root,
       clearLocalData: clearPluginLocalData,
       directoryGrants,
+      diagnostics,
       embeddedSources: [
+        diagnosticsSource(diagnostics, {
+          async open() {
+            currentNativeWindow();
+            if (await shell.openPath(paths.logs))
+              throw new Error("Could not open logs");
+          },
+          async save(hours, signal) {
+            const result = await dialog.showSaveDialog(currentNativeWindow(), {
+              defaultPath:
+                "Yomni-diagnostics-" +
+                new Date().toISOString().replace(/[:.]/g, "-") +
+                ".zip",
+              filters: [{ name: "ZIP", extensions: ["zip"] }],
+            });
+            if (result.canceled || !result.filePath) return { saved: false };
+            signal.throwIfAborted();
+            const data = await diagnostics.archive(hours);
+            signal.throwIfAborted();
+            await writeFile(result.filePath, data);
+            return { saved: true };
+          },
+        }),
         ...desktopDataSources,
         desktopToolsSource,
         desktopComposerSource,
@@ -932,7 +992,13 @@ app.whenReady().then(async () => {
           .list(null)
           .plugins.filter((item) => item.enabled && (item.error || item.issues.length))
           .map(({ manifest, error, issues }) => ({ id: manifest.id, error, issues }));
-        if (issues.length) console.warn("Plugin activation issues", issues);
+        if (issues.length) {
+          void diagnostics.record("desktop", {
+            operation: "plugin.activation",
+            level: "error",
+          });
+          console.warn("Plugin activation issues", issues);
+        }
         if (process.env.YOMNI_STARTUP_PROFILE === "1")
           console.info("[yomni.startup.background]", Math.round(process.uptime() * 1000));
       })

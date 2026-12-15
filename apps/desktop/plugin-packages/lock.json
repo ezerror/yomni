@@ -77,18 +77,18 @@
       "id": "yomni.app-conversations",
       "version": "1.0.0",
       "directory": "app-conversations",
-      "package": "yomni.app-conversations-1.0.0-win32-x64-149-c2ad544e8e7e.yomni.tgz",
+      "package": "yomni.app-conversations-1.0.0-win32-x64-149-539f973223e2.yomni.tgz",
       "packageName": "@yomni/plugin-conversation-views",
-      "sha256": "56d530cf182e5054603c815a40b7da33ae5d35f5817af7232041eb37841e3487",
-      "generation": "c2ad544e8e7e70a1f5a5d779f2d53f887acb691978852e15dc67c19874887437",
+      "sha256": "739a030bd4c1757f80303a81421dfd835172aa2902ba49a58993687631784ee4",
+      "generation": "539f973223e23f308760f8b434c771bb431f78f29d3d7cceb6291a58def564bf",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/conversation-views",
-        "commit": "f2d27bf54670368beb4ed6fbb8bb1c64e2cca9cd",
-        "dirty": false
+        "commit": "ed3f664225f5d704bf3a3f4968e6610f110f9301",
+        "dirty": true
       }
     },
     {
@@ -869,18 +869,18 @@
       "id": "yomni.runs",
       "version": "1.0.0",
       "directory": "runs",
-      "package": "yomni.runs-1.0.0-win32-x64-149-0994243974c8.yomni.tgz",
+      "package": "yomni.runs-1.0.0-win32-x64-149-582899550920.yomni.tgz",
       "packageName": "@yomni/plugin-runs",
-      "sha256": "e1a94a261792296f6f7fa1ca913975744bde83ce7df0a35470b5cd5298f306aa",
-      "generation": "0994243974c872a2a6cda0ea5415524b8bfa6be10b62f156b6120efde1bd4dd0",
+      "sha256": "a6b019ebc3b8bb126d1e8c31b41e52ad0ab3a3d7b425630a3ba4f8247c240f40",
+      "generation": "582899550920d7f366cc85151b59a4939a651853f554115f41be99064bfe09ed",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/runs",
-        "commit": "244a4c1c38a9e61cab9736b3c3cd12750d0f235a",
-        "dirty": false
+        "commit": "ed3f664225f5d704bf3a3f4968e6610f110f9301",
+        "dirty": true
       }
     },
     {
@@ -923,18 +923,18 @@
       "id": "yomni.settings",
       "version": "1.0.0",
       "directory": "settings",
-      "package": "yomni.settings-1.0.0-win32-x64-149-3a8a9bdfa4f5.yomni.tgz",
+      "package": "yomni.settings-1.0.0-win32-x64-149-fca47ecaa330.yomni.tgz",
       "packageName": "@yomni/plugin-settings",
-      "sha256": "0ce047acd6350446f7f2025505035b895d5bc9765a3f8d222d3cafb3a93c438f",
-      "generation": "3a8a9bdfa4f5f07b2dbff1d5f32958c2689458689cfcddc792264ba3e4a06ba0",
+      "sha256": "e2248e19be5094cbf9a0a02648e58b5b410b281adbefb917949869b7ad06f6fc",
+      "generation": "fca47ecaa3306919a389551dfd4b657c1eceaf44fff28f45b23c6d5226ebee2f",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/settings",
-        "commit": "db4f7522b39d7828c88ef20939b0630cd85dd104",
-        "dirty": false
+        "commit": "ed3f664225f5d704bf3a3f4968e6610f110f9301",
+        "dirty": true
       }
     },
     {
@@ -977,18 +977,18 @@
       "id": "yomni.storage-usage",
       "version": "1.0.0",
       "directory": "storage-usage",
-      "package": "yomni.storage-usage-1.0.0-win32-x64-149-496094d19c06.yomni.tgz",
+      "package": "yomni.storage-usage-1.0.0-win32-x64-149-d6ae02a9284a.yomni.tgz",
       "packageName": "@yomni/plugin-storage-usage",
-      "sha256": "8afc5bfcabfae451781eacbd9f08fe969cb2efca628a19eaa620986861c707bc",
-      "generation": "496094d19c06d16641958e70e71116c65fc6bab471be19fde58c9c4516311350",
+      "sha256": "4d84475ffce6bbd96769d993fbb7f01fdd6d7a12aeb4a88cd5174b22007cd2b6",
+      "generation": "d6ae02a9284a3a1519288f252f6038c15cc6232dfe9a0e7546745fc53bc663cd",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/storage-usage",
-        "commit": "728f964dcc3c67c1b582884f1c6a22dae10d1b0c",
-        "dirty": false
+        "commit": "ed3f664225f5d704bf3a3f4968e6610f110f9301",
+        "dirty": true
       }
     },
     {

@@ -1,3 +1,4 @@
+import { DIAGNOSTICS_CONTRACT } from "@yomni/contracts";
 import { uiDescriptorSlotId } from "@yomni/contracts";
 import { profileStartup } from "../infrastructure/startup-profile";
 import { registerAttachmentCapabilities } from "./commands/attachment-capabilities";
@@ -106,6 +107,7 @@ interface Preferences {
 }
 
 export interface PluginServiceOptions {
+  readonly diagnostics?: import("../infrastructure/diagnostic-log").DiagnosticLog;
   /** Electron-owned credentials and persistent browser data for this owner. */
   readonly clearLocalData?: (owner: string) => Promise<void>;
   readonly profileRoot?: string;
@@ -385,9 +387,29 @@ export class PluginService {
       if (source !== this.sources.get(owner))
         throw new Error("Frontend service source changed during activation");
     }
-    return binding
+    const handle = await (binding
       ? this.runtime.selectService(owner, alias, binding, scope)
-      : this.boundServiceHandle(owner, alias, scope);
+      : this.boundServiceHandle(owner, alias, scope));
+    const log = this.options.diagnostics;
+    // Reading or clearing diagnostics should not generate another diagnostic.
+    if (!log || requirement.contract === DIAGNOSTICS_CONTRACT.contract) return handle;
+    return {
+      apiVersion: handle.apiVersion,
+      stream: handle.stream.bind(handle),
+      subscribe: handle.subscribe.bind(handle),
+      async call(method, input, callScope) {
+        const operation = ("service." + alias + "." + method).toLowerCase();
+        try {
+          const result = await handle.call(method, input, callScope);
+          if (log.verbose) void log.record(owner, { operation, level: "info" });
+          return result;
+        } catch (error) {
+          if (!scope?.signal?.aborted && !callScope?.signal?.aborted)
+            void log.failure(owner, operation, error);
+          throw error;
+        }
+      },
+    } satisfies import("@yomni/contracts/plugin").ServiceHandle;
   }
   async demand(owner: string): Promise<void> {
     const active = this.runtime.available(owner);

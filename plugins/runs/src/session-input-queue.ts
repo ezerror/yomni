@@ -24,7 +24,19 @@ export class SessionInputQueue {
     private readonly active: (runId: RunId) => QueueRun | undefined,
     private readonly publish: (event: RunEvent) => Promise<void>,
     private readonly emit: (event: RunEvent) => void,
+    private readonly onJournalFailure?: (cause: unknown) => void,
   ) {}
+
+  // The queue owner has committed the input. A journal flush failure leaves a
+  // retryable batch in RunEventPublisher, not a message for the user to resend.
+  private async publishQueueChange(event: RunEvent): Promise<void> {
+    try {
+      await this.publish(event);
+    } catch (cause) {
+      this.emit(event);
+      this.onJournalFailure?.(cause);
+    }
+  }
 
   async enqueue(input: EnqueueInput): Promise<void> {
     if (input.messageId !== undefined &&
@@ -75,7 +87,7 @@ export class SessionInputQueue {
       queueTiming: input.timing === "steer" ? "steer" : "after-turn",
       ...(selection ? { queueSelection: { ...selection } } : {}),
     });
-    await this.publish({
+    await this.publishQueueChange({
       type: "run.input.queued",
       sessionId: input.sessionId,
       runId: input.runId,
@@ -114,7 +126,7 @@ export class SessionInputQueue {
       input.messageId,
       { steer: true },
     );
-    await this.publish({
+    await this.publishQueueChange({
       type: "run.queue.changed",
       sessionId: input.sessionId,
       runId: input.runId,

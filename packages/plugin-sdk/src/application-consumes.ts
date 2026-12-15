@@ -90,6 +90,7 @@ export const APPLICATION_DOMAIN_CONSUMES = {
   networkQuery: consume(NETWORK_PROXY_QUERY_CONTRACT),
   networkManagement: consume(NETWORK_PROXY_MANAGEMENT_CONTRACT),
   linkPreview: consume(LINK_PREVIEW_CONTRACT),
+  diagnostics: consume({ contract: "yomni.platform.diagnostics", apiVersion: 1 }),
   storageUsage: consume(STORAGE_USAGE_CONTRACT),
   storageManagement: consume(STORAGE_MANAGEMENT_CONTRACT),
   filesystemBytes: consume(FILESYSTEM_BYTES_CONTRACT),

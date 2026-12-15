@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Conversation, SessionId } from "@yomni/contracts";
 
 const state = vi.hoisted(() => ({
+  failure: vi.fn(),
   cursor: 0,
   slots: [] as any[],
   effects: [] as (() => void)[],
@@ -85,6 +86,7 @@ vi.mock("@yomni/plugin-sdk/application-clients", async (original) => ({
   ...(await original<typeof import("@yomni/plugin-sdk/application-clients")>()),
   scopedComposer: () => ({ list: async () => [] }),
   useApplicationServices: () => ({
+    diagnostics: { failure: state.failure },
     conversations: {
       onChanged(listener: (change: { sessionId: SessionId }) => void) {
         state.changes.add(listener);
@@ -143,6 +145,7 @@ const render = (
 };
 beforeEach(() => {
   state.slots = [];
+  state.failure.mockClear();
   state.create.mockReset().mockResolvedValue(row("created"));
   state.start.mockReset().mockResolvedValue({ runId: "run" });
   state.get.mockReset().mockImplementation(async (id: string) => row(id));
@@ -490,4 +493,89 @@ it("keeps mode drafts local and materializes the correct owner only on first sen
     reasoningEffort: "none",
   });
   expect(createConversation).toHaveBeenCalledTimes(1);
+});
+
+const model = {
+  profileId: "fixture",
+  model: "fixture",
+  reasoningEffort: "none" as const,
+};
+it("keeps a follow-up receipt and updated transcript even when catalog reads fail", async () => {
+  await render().refresh();
+  await render().select(row("chat").id);
+  state.list.mockRejectedValue(new Error("catalog offline"));
+  state.get.mockResolvedValue({ ...row("chat"), title: "updated" });
+  const receipt = await render().send("follow-up", model);
+  expect(receipt.runId).toBe("run");
+  expect(render().active?.title).toBe("updated");
+  expect(render().error).toBe("conversation.refreshFailed");
+  expect(state.failure).toHaveBeenCalledWith(
+    "conversation.list",
+    expect.any(Error),
+    2,
+  );
+  state.list.mockResolvedValue([]);
+  await render().retryRefresh();
+  expect(render().error).toBe("");
+  expect(state.start).toHaveBeenCalledOnce();
+});
+it("retries only the failed read after submitting a follow-up", async () => {
+  await render().refresh();
+  await render().select(row("chat").id);
+  state.list.mockClear();
+  state.get.mockClear().mockRejectedValueOnce(new Error("busy"));
+  await render().send("follow-up", model);
+  expect(state.start).toHaveBeenCalledOnce();
+  expect(state.list).toHaveBeenCalledOnce();
+  expect(state.get).toHaveBeenCalledTimes(2);
+  expect(render().error).toBe("");
+});
+it("keeps the visible chat on a failed queue refresh and updates the list", async () => {
+  await render().refresh();
+  await render().select(row("chat").id);
+  state.get.mockRejectedValue(new Error("unavailable"));
+  state.list.mockResolvedValue([row("changed")]);
+  await expect(render().refresh()).rejects.toThrow(
+    "conversation.refreshFailed",
+  );
+  expect(render().active?.id).toBe("chat");
+  expect(render().items[0]?.id).toBe("changed");
+  expect(render().error).toBe("conversation.refreshFailed");
+  state.get.mockResolvedValue(row("chat"));
+  await render().retryRefresh();
+  expect(render().error).toBe("");
+  expect(state.start).not.toHaveBeenCalled();
+});
+
+it("does not report a failed local preference write as a rejected follow-up", async () => {
+  await render().refresh();
+  await render().select(row("chat").id);
+  const write = vi.mocked(localStorage.setItem);
+  write.mockImplementation((key) => {
+    if (key.includes("model"))
+      throw new DOMException("Full", "QuotaExceededError");
+  });
+  const receipt = await render().send("follow-up", model);
+  expect(receipt.runId).toBe("run");
+  expect(render().error).toBe("");
+  expect(state.failure).toHaveBeenCalledWith(
+    "conversation.model-preference",
+    expect.anything(),
+    1,
+  );
+  expect(state.start).toHaveBeenCalledOnce();
+});
+it("cancels a deferred retry when switching away from a failed chat", async () => {
+  vi.useFakeTimers();
+  await render().refresh();
+  await render().select(row("first").id);
+  state.get.mockClear().mockRejectedValueOnce(new Error("busy"));
+  const refreshing = render().refresh();
+  await vi.advanceTimersByTimeAsync(10);
+  await render().select(row("second").id);
+  await vi.advanceTimersByTimeAsync(200);
+  await refreshing;
+  expect(state.get).toHaveBeenCalledTimes(2);
+  expect(render().active?.id).toBe("second");
+  expect(render().error).toBe("");
 });

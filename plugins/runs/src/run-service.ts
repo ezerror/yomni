@@ -887,6 +887,7 @@ export class RunService {
     private readonly launchOwned: <T>(operation: () => T) => T = (operation) =>
       operation(),
     approvalPending?: (target: import("./domain").ScheduledRunTarget, runId: string) => Promise<boolean>,
+    onQueueJournalFailure?: (cause: unknown) => void,
   ) {
     this.delegation = new DelegationService(
       conversations,
@@ -920,6 +921,7 @@ export class RunService {
       (runId) => this.registry.get(runId),
       (event) => this.events.publish(event),
       (event) => this.events.notify(event),
+      onQueueJournalFailure,
     );
     this.continuation = new RunQueueContinuation(
       conversations,

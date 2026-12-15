@@ -1,3 +1,4 @@
+export * from "./diagnostics";
 export { yomni } from "./yomni";
 /** Build-entry plumbing; plugin authors import yomni, never invoke this binder. */
 export { bindPluginModule as __bindPluginModule } from "./yomni-binding";

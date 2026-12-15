@@ -2,6 +2,7 @@
   "category": "system",
   "declarativeUi": true,
   "permissions": [
+    "yomni.diagnostics.record",
     "yomni.app-conversations.read",
     "yomni.app-conversations.write",
     "yomni.app-projects.read",
@@ -67,6 +68,7 @@
     "yomni.browser.control"
   ],
   "optionalPermissions": [
+    "yomni.diagnostics.record",
     "yomni.worktrees.read",
     "yomni.scheduler.messages.schedule",
     "yomni.scheduler.automations.read",
@@ -124,6 +126,14 @@
   ],
   "contributions": ["permissions", "services", "kinds", "slots"],
   "consumes": {
+    "diagnostics": {
+      "contract": "yomni.platform.diagnostics",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
     "worktreeCatalog": {
       "contract": "yomni.worktrees.catalog", "apiVersion": 1, "transport": "clone", "autoBind": true, "optional": true, "bindingMode": "dynamic", "activation": "on-demand"
     },

@@ -143,7 +143,7 @@ try {
   await resizeNativeWorkbench(app, page, 1100, 1020);
   await expect
     .poll(() => labels("application"))
-    .toEqual(["常规", "外观", "通知", "网络", "桌面宠物", "存储", "用量统计"]);
+    .toEqual(["常规", "外观", "通知", "网络", "桌面宠物", "存储", "日志与诊断", "用量统计"]);
   await expect(nav("个人账户")).toHaveCount(0);
   await expect(page.locator(".account-settings")).toBeVisible();
   assert.deepEqual(await labels("models"), [
@@ -254,7 +254,7 @@ try {
     .click();
   await expect
     .poll(() => labels("application"))
-    .toEqual(["常规", "外观", "通知", "网络", "桌面宠物", "存储", "用量统计"]);
+    .toEqual(["常规", "外观", "通知", "网络", "桌面宠物", "存储", "日志与诊断", "用量统计"]);
   await capture("reference-layout-dark");
   await page
     .locator(".yomni-settings-page")

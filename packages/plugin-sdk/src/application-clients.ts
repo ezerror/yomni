@@ -22,6 +22,7 @@ import { ApplicationAppearanceClient } from "./application-appearance";
 import { CommandsClient } from "./commands";
 import { NetworkProxyClient } from "./network-proxy";
 import { LinkPreviewClient } from "./link-preview";
+import { DiagnosticsClient } from "./diagnostics";
 import { StorageUsageClient } from "./storage-usage";
 import { SshClient } from "./ssh";
 import { FilesystemClient } from "./filesystem";
@@ -57,6 +58,7 @@ export function createApplicationClients(transport: FrontendServiceTransport) {
       management: handle("networkManagement"),
     }),
     linkPreview: new LinkPreviewClient(handle("linkPreview")),
+    diagnostics: new DiagnosticsClient(handle("diagnostics")),
     storage: new StorageUsageClient(
       handle("storageUsage"),
       undefined,

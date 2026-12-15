@@ -2,6 +2,7 @@
   "title": "Storage usage",
   "category": "system",
   "permissions": [
+    "yomni.diagnostics.manage",
     "yomni.storage-usage.read",
     "yomni.app-projects.read",
     "yomni.platform.resource-usage.read",
@@ -9,6 +10,7 @@
     "yomni.native-storage.manage"
   ],
   "optionalPermissions": [
+    "yomni.diagnostics.manage",
     "yomni.app-projects.read",
     "yomni.platform.resource-usage.read"
   ],
@@ -32,6 +34,14 @@
     }
   },
   "consumes": {
+    "diagnostics": {
+      "contract": "yomni.platform.diagnostics",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
     "resourceUsage": {
       "contract": "yomni.platform.resource-usage",
       "apiVersion": 1,
@@ -343,7 +353,23 @@
       ]
     },
     "consumes": {
+      "commands": [
+        { "id": "yomni.toast.show", "reason": "Confirm local diagnostic actions" }
+      ],
       "slots": [
+        {
+          "id": "yomni.storage-usage.diagnostics",
+          "target": { "slot": "yomni.settings.sections", "version": 1 },
+          "content": {
+            "title": "Logs and diagnostics",
+            "icon": "file-text",
+            "order": 51,
+            "locales": { "zh-CN": { "title": "日志与诊断" } },
+            "component": { "module": "settings", "export": "DiagnosticsSettings" },
+            "props": { "sectionId": "diagnostics" }
+          },
+          "commands": ["yomni.toast.show"]
+        },
         {
           "id": "yomni.storage-usage.resource-manager",
           "target": {

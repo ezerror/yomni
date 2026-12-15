@@ -2,6 +2,7 @@
   "title": "Runs",
   "category": "system",
   "permissions": [
+    "yomni.diagnostics.record",
     "yomni.runs.observe",
     "yomni.runs.interact",
     "yomni.runs.intercept",
@@ -37,6 +38,14 @@
   ],
   "contributions": ["permissions", "services"],
   "consumes": {
+    "diagnostics": {
+      "contract": "yomni.platform.diagnostics",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
     "workflowQuery": {
       "contract": "yomni.conversations.workflow.query",
       "apiVersion": 1,
@@ -1754,6 +1763,7 @@
     }
   },
   "optionalPermissions": [
+    "yomni.diagnostics.record",
     "yomni.worktrees.read",
     "yomni.worktrees.manage",
     "yomni.fs.write",

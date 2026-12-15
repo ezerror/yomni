@@ -78,6 +78,7 @@ const defaultGroups = [
       "network",
       "plugin:yomni.pets",
       "storage",
+      "diagnostics",
       "plugin:yomni.usage",
     ],
   },

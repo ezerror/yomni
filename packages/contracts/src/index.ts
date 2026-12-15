@@ -1,3 +1,4 @@
+export * from "./diagnostics";
 export * from "./desktop";
 export * from "./context-breakdown";
 export * from "./file-commands";

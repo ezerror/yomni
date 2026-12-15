@@ -1,3 +1,4 @@
+import { DiagnosticsClient } from "@yomni/plugin-sdk";
 import { workspaceServices } from "@yomni/plugin-sdk/workspace-services";
 import { AsyncLocalStorage, AsyncResource } from "node:async_hooks";
 import { join } from "node:path";
@@ -93,6 +94,9 @@ const operationContext = z
 
 export const activate: PluginModule["activate"] = async (host) => {
   workspaceServices(host);
+  const diagnostics = host.services?.diagnostics
+    ? new DiagnosticsClient(host.services.diagnostics)
+    : undefined;
   const scopes = new AsyncLocalStorage<ServiceCallScope>();
   const policies = new AsyncLocalStorage<{
     permissionBudget?: readonly string[];
@@ -479,6 +483,13 @@ export const activate: PluginModule["activate"] = async (host) => {
     models,
     journal,
     (event) => {
+      if (event.type === "run.failed") {
+        const code = reportedModelConnectionError(event.message);
+        void diagnostics?.record({ operation: event.type, level: "error", ...(code ? { code } : {}) });
+      } else if (event.type === "run.started" || event.type === "run.input.queued" ||
+        event.type === "run.queue.changed" || event.type === "run.completed" || event.type === "run.cancelled") {
+        void diagnostics?.record({ operation: event.type, level: "info" });
+      }
       const projectId = run.identity(event.runId, event.sessionId)?.projectId;
       const scheduledOwner = policies.getStore()?.scheduledOwner;
       const pending = gateway.invoke(undefined, async () => {
@@ -543,6 +554,7 @@ export const activate: PluginModule["activate"] = async (host) => {
       });
       return (await client.approvals(runId)).pending.some(item => item.sessionId === target.sessionId && item.runId === runId);
     },
+    (cause) => void diagnostics?.failure("run.queue.journal", cause),
   );
   run.delegation.backgroundTasks = async (child) => {
     if (!host.services?.taskCatalog || !child.run) return undefined;

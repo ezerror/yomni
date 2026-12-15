@@ -32,6 +32,9 @@ import type {
   SessionId,
 } from "@yomni/contracts";
 
+// A rejected refresh also tells run-stream-store to retain its terminal snapshot.
+class ReportedRefreshFailure extends Error {}
+
 export interface ConversationModeScope {
   readonly key: string;
   readonly executor?: ConversationExecutorRef | undefined;
@@ -79,8 +82,13 @@ export function useConversations(
 
   const refreshQueue = useRef(coalescedRefresh());
   const refreshActive = useRef(false);
+  const failedRead = useRef<SessionId | undefined>(undefined);
+  const diagnose = (operation: string, cause: unknown, attempt = 1) => {
+    void services.diagnostics?.failure(operation, cause, attempt);
+  };
   const reportError = (cause: unknown) => {
-    console.warn("Conversation refresh or selection failed", cause);
+    if (cause instanceof ReportedRefreshFailure || scopeRef.current !== selectionKey) return;
+    diagnose("conversation.refresh", cause);
     setError(t("conversation.refreshFailed"));
   };
   const drafts = useComposerDrafts(account);
@@ -165,6 +173,7 @@ export function useConversations(
     refreshVersion.current += 1;
     selectionVersion.current += 1;
     adoptedDraft.current = undefined;
+    failedRead.current = undefined;
     setArchived(false);
     setError("");
     setSelectionError("");
@@ -215,8 +224,9 @@ export function useConversations(
           activeRef.current = restored;
           setActive(restored);
         })
-        .catch(() => {
+        .catch((cause: unknown) => {
           if (!alive || version !== selectionVersion.current) return;
+          diagnose("conversation.restore", cause);
           setRestoreTarget(undefined);
           failedSelectionId.current = saved as SessionId;
           setSelectionError(t("conversation.refreshFailed"));
@@ -260,33 +270,56 @@ export function useConversations(
     const request = ++refreshVersion.current;
     const id = readActive ? activeRef.current?.id : undefined;
     const version = selectionVersion.current;
-    let [list, conversation] = await Promise.all([
-      listProjectIds
-        ? Promise.all(
-            listProjectIds.map((id) => conversationApi.list(id)),
-          ).then((lists) => lists.flat())
-        : conversationApi.list(projectId),
-      id ? conversationApi.get(id) : Promise.resolve(null),
-    ]);
-    if (
-      request !== refreshVersion.current ||
-      projectRef.current !== projectId ||
-      scopeRef.current !== selectionKey
-    )
-      return;
-    setError("");
-    setItems(list.filter((item) => !item.delegationSource));
-    const sameSelection =
-      selectionVersion.current === version && activeRef.current?.id === id;
-    if (conversation && sameSelection) {
-      conversation = reconcileConversation(activeRef.current, conversation);
-      remember(conversation);
-      activeRef.current = conversation;
-      setActive(conversation);
-    } else if (id && sameSelection && !conversation) {
-      activeRef.current = null;
-      setActive(null);
+    const current = () =>
+      request === refreshVersion.current &&
+      projectRef.current === projectId &&
+      scopeRef.current === selectionKey;
+    // Only retry a read. A run or queued message may already have been accepted.
+    async function read<T>(operation: string, fetch: () => Promise<T>) {
+      try {
+        return await fetch();
+      } catch (cause) {
+        if (!current()) throw cause;
+        diagnose(operation, cause);
+        if ((cause as Error | undefined)?.name === "AbortError") throw cause;
+        await new Promise((resolve) => setTimeout(resolve, 150));
+        if (!current()) throw cause;
+        try {
+          return await fetch();
+        } catch (second) {
+          if (current()) diagnose(operation, second, 2);
+          throw second;
+        }
+      }
     }
+    const list = (project?: string) =>
+      read("conversation.list", () => conversationApi.list(project));
+    const [catalog, detail] = await Promise.allSettled([
+      listProjectIds
+        ? Promise.all(listProjectIds.map(list)).then((lists) => lists.flat())
+        : list(projectId),
+      id ? read("conversation.detail", () => conversationApi.get(id)) : Promise.resolve(null),
+    ]);
+    if (!current()) return;
+    if (catalog.status === "fulfilled")
+      setItems(catalog.value.filter((item) => !item.delegationSource));
+    if (id && selectionVersion.current === version && activeRef.current?.id === id) {
+      if (detail.status === "fulfilled") {
+        failedRead.current = undefined;
+        const next = detail.value && reconcileConversation(activeRef.current, detail.value);
+        if (next) remember(next);
+        activeRef.current = next;
+        setActive(next);
+      } else {
+        failedRead.current = id;
+      }
+    }
+    // A list-only refresh cannot clear an unresolved transcript failure.
+    const failed = catalog.status === "rejected" ||
+      (failedRead.current && failedRead.current === activeRef.current?.id);
+    setError(failed ? t("conversation.refreshFailed") : "");
+    if (failedRead.current && failedRead.current === activeRef.current?.id)
+      throw new ReportedRefreshFailure(t("conversation.refreshFailed"));
   }, [projectId, listProjectIds, modeKey, selectionKey]);
   const scheduleRefresh = useCallback(
     (readActive: boolean) => {
@@ -495,6 +528,7 @@ export function useConversations(
           current.runRevision !== conversation.runRevision ||
           current.id !== conversation.id
         ) publishView(conversation, !showCached, keepWorkspace && !restoring);
+        failedRead.current = undefined;
         if (!scoped || error) setError("");
         return true;
       } catch (cause) {
@@ -504,7 +538,7 @@ export function useConversations(
           scopeRef.current !== selectionKey
         )
           return false;
-        console.warn("Conversation selection failed", cause);
+        diagnose("conversation.select", cause);
         failedSelectionId.current = id;
         setSelectionError(t("conversation.refreshFailed"));
         return false;
@@ -714,7 +748,7 @@ export function useConversations(
             selection,
           );
         } catch (cause) {
-          reportError(cause);
+          diagnose("conversation.model-preference", cause);
         }
         // Submission is accepted; failed refreshes must never cause duplicate sends.
         if (
@@ -755,7 +789,7 @@ export function useConversations(
     try {
       saveConversationModel(target, selection);
     } catch (cause) {
-      reportError(cause);
+      diagnose("conversation.model-preference", cause);
     }
     if (
       version === selectionVersion.current &&
