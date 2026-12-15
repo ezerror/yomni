@@ -548,3 +548,130 @@ it("does not revive children from start and interaction items alone",async()=>{
   await finishChildren(f);
   expect(helperRows(f)).toEqual([]);
 });
+
+const closedCommand=(id="tool",threadId="main",turnId="p",kind="commandExecution")=>({
+  method:"item/completed",params:{threadId,turnId,item:{type:kind,id,status:"completed",command:"test",exitCode:0}},
+});
+it.each(["parent","child","rewrite","file"])("withdraws only the approval of a finished %s call while the question remains active",async mode=>{
+  const child=mode==="child",thread=child?"child":"main",id=child?"h":"p";
+  const kind=mode==="file"?"fileChange":"commandExecution";
+  const request={...approve(thread,id),method:"item/"+kind+"/requestApproval"};
+  let waiting:AbortSignal|undefined;
+  const f=run([...(child?[spawn(),turn()]:[]),question(thread,id),request],{
+    hold:true,ask:async(_,__,signal)=>{
+      waiting=signal;
+      await new Promise<void>(done=>signal!.addEventListener("abort",()=>done(),{once:true}));
+      return null;
+    },
+  });
+  try{
+    await f.started;
+    await vi.waitFor(()=>expect(f.hostApproval).toHaveBeenCalledOnce());
+    const approval=f.hostApproval.mock.calls[0]![1].signal;
+    const own=closedCommand("tool",thread,id,kind);
+    if(mode==="rewrite")own.params.item.command="updated";
+    f.send(closedCommand("parallel",thread,id,kind),closedCommand("tool",thread,"old",kind),
+      closedCommand("tool",thread,id,kind==="fileChange"?"commandExecution":"fileChange"));
+    expect(approval.aborted).toBe(false);
+    f.send(own);
+    expect(approval.aborted).toBe(true);
+    expect(waiting?.aborted).toBe(false);
+    f.send(resolved(thread,id));
+    expect(waiting?.aborted).toBe(true);
+    if(child) f.send(turn(thread,id,"completed"));
+    f.send(parentEnd);
+    await finishChildren(f);
+    expect(f.reply).not.toHaveBeenCalled();
+    expect(f.reject).not.toHaveBeenCalled();
+  }finally{f.controller.abort();await f.result;}
+});
+it.each(["resolved","completed","typed","foreign","prior","resolution-first"])("does not reopen a retired approval on %s delivery",async mode=>{
+  const request=approve("main","p");
+  const end=mode==="completed"?closedCommand():resolved(mode==="foreign"?"other":"main",mode==="prior"?"old":"p",mode==="typed"?"7":7);
+  const f=run([...(mode==="resolution-first"?[]:[request]),end,request]);
+  try{
+    await f.started;
+    f.send(answer("main","p","progress"));
+    await vi.waitFor(()=>expect(f.events.some(e=>e.type==="text-delta")).toBe(true));
+    f.send(parentEnd);
+    await finishChildren(f);
+    const shouldOpen=["typed","foreign","prior"].includes(mode);
+    expect(f.hostApproval).toHaveBeenCalledTimes(shouldOpen?1:0);
+    expect(f.reply).toHaveBeenCalledTimes(shouldOpen?1:0);
+  }finally{f.controller.abort();await f.result;}
+});
+it("retains the first approval when the second one completes first and still accepts a retry with a new RPC id",async()=>{
+  const first=approve("main","p"),second=approve("main","p",8);
+  second.params.itemId="parallel";
+  const f=run([first,second],{hold:true});
+  try{
+    await f.started;
+    await vi.waitFor(()=>expect(f.hostApproval).toHaveBeenCalledOnce());
+    f.send(closedCommand("parallel"),resolved("main","p",8));
+    expect(f.hostApproval.mock.calls[0]![1].signal.aborted).toBe(false);
+    f.send(resolved("main","p",7),approve("main","p",9));
+    await vi.waitFor(()=>expect(f.hostApproval).toHaveBeenCalledTimes(2));
+    f.send(resolved("main","p",9),parentEnd);
+    await finishChildren(f);
+    expect(f.reply).not.toHaveBeenCalled();
+  }finally{f.controller.abort();await f.result;}
+});
+it("drops a duplicate request after answering without losing a new approval on the same item",async()=>{
+  const ask=approve("main","p");
+  const f=run([ask]);
+  try{
+    await f.started;
+    await vi.waitFor(()=>expect(f.reply).toHaveBeenCalledOnce());
+    f.send(ask,approve("main","p",8));
+    await vi.waitFor(()=>expect(f.reply.mock.calls.some(([id])=>id===8)).toBe(true));
+    f.send(parentEnd);
+    await finishChildren(f);
+    expect(f.reply.mock.calls.map(([id])=>id)).toEqual([7,8]);
+    expect(f.hostApproval).toHaveBeenCalledTimes(2);
+  }finally{f.controller.abort();await f.result;}
+});
+
+it.each(["stale-turn","sibling","missing-turn","replay"])("does not retire a command on a %s completion",async mode=>{
+  const f=run([spawn(),turn(),approve("main","p")],{hold:true});
+  try{
+    await f.started;
+    await vi.waitFor(()=>expect(f.hostApproval).toHaveBeenCalledOnce());
+    const same=closedCommand();
+    const end=mode==="sibling"?closedCommand("tool","child","h"):
+      mode==="stale-turn"?closedCommand("tool","main","older"):
+      mode==="missing-turn"?{...same,params:{...same.params,turnId:undefined}}:
+      {...same,params:{...same.params,_meta:{isReplay:true}}};
+    f.send(end);
+    const signal=f.hostApproval.mock.calls[0]![1].signal;
+    expect(signal.aborted).toBe(false);
+    f.send(closedCommand());
+    expect(signal.aborted).toBe(true);
+    f.send(turn("child","h","completed"),parentEnd);
+    await finishChildren(f);
+    expect(f.reply).not.toHaveBeenCalled();
+  }finally{f.controller.abort();await f.result;}
+});
+it("keeps an MCP form active behind another call with rewritten input until its own resolution",async()=>{
+  let signal:AbortSignal|undefined;
+  const form={method:"mcpServer/elicitation/request",id:4,params:{
+    threadId:"main",turnId:"p",mode:"form",serverName:"Docs",message:"Choose",
+    requestedSchema:{type:"object",properties:{region:{type:"string",enum:["us","eu"]}},required:["region"]},
+  }};
+  const f=run([form],{ask:async(_,__,cancel)=>{
+    signal=cancel;
+    await new Promise<void>(done=>cancel!.addEventListener("abort",()=>done(),{once:true}));
+    return null;
+  }});
+  try{
+    await f.started;
+    await vi.waitFor(()=>expect(signal).toBeDefined());
+    f.send({...item("mcpToolCall",{id:"other",server:"Docs",tool:"choose",arguments:{region:"eu"},status:"completed"}),method:"item/completed"},
+      resolved("main","p","4"),answer("main","p","progress"));
+    await vi.waitFor(()=>expect(f.events.some(e=>e.type==="text-delta")).toBe(true));
+    expect(signal?.aborted).toBe(false);
+    f.send(resolved("main","p",4),parentEnd);
+    await finishChildren(f);
+    expect(signal?.aborted).toBe(true);
+    expect(f.reply).not.toHaveBeenCalled();
+  }finally{f.controller.abort();await f.result;}
+});
