@@ -66,6 +66,7 @@ import { piConversationDirectory, readPiChatBinding } from "./pi/session-file";
 import type { HistoryRecord } from "./session-history";
 import { readCursorHistory, type CursorOwner } from "./cursor-history";
 import { cursorConfigDir } from "./protocols/cursor-acp";
+import { claudeModelKey } from "./protocols/claude-reply-model";
 import { readCodexHistory, repairCodexHistory } from "./protocols/codex-history-items";
 import { historyChatWorkspace, matchesHistoryChatSource, type HistoryChatSource, type HistoryContext } from "./session-history-service";
 import type { ResourceProcessEntry } from "@yomni/contracts/resource-usage";
@@ -700,7 +701,10 @@ export class ModelCliOwner {
     const connections = pi ? [] : await this.store.list();
     const profiles = pi ? await this.historyPiProfiles(signal) : this.historyChatConnections(connections)
       .filter((source) => matchesHistoryChatSource(record, source)).map(({ connection }) => connection);
-    let profile = profiles.find((item) => item.models.includes(record.entry.model ?? "")) ?? profiles[0];
+    const preferred = record.entry.agent === "claude"
+      ? claudeModelKey([...new Set(profiles.flatMap(profile => profile.models))], record.entry.model)
+      : record.entry.model;
+    let profile = profiles.find((item) => item.models.includes(preferred ?? "")) ?? profiles[0];
     if (!profile && codex && !record.parentId && messages.length) {
       const system = this.systemCodexHistorySource(connections);
       if (system && matchesHistoryChatSource(record, system)) {
@@ -712,7 +716,7 @@ export class ModelCliOwner {
         }
       }
     }
-    const model = profile?.models.find((item) => item === record.entry.model) ?? profile?.models[0];
+    const model = profile?.models.find((item) => item === preferred) ?? profile?.models[0];
     if (!profile || !model || !messages.length)
       throw new Error("Open the original workspace and connect this agent before resuming in chat");
     const bind = async (id: string) => {

@@ -784,3 +784,45 @@ it("reports the latest Claude context separately from cumulative usage", async (
     { type: "completed", usage: { inputTokens: 175, outputTokens: 30 } },
   ]);
 });
+
+it.each([
+  ["repair", "lead", [{ type: "assistant", message: { model: "<synthetic>", usage: { input_tokens: 2 } } }], { lead: 100 }, 100],
+  ["missing metadata", "lead", [{ type: "assistant", message: { content: [] } }], { lead: 100 }, 100],
+  ["window suffix on result", "lead", [], { "lead[1m]": 100 }, 100],
+  ["window suffix on reply", "lead[1m]", [], { lead: 100 }, 100],
+  ["exact model", "lead", [], { lead: 100, "lead[1m]": 200 }, 100],
+  ["ambiguous variants", "lead", [], { "lead[1m]": 200, "lead[2m]": 300 }, undefined],
+  ["new model without usage", "lead", [{ type: "assistant", message: { model: "new" } }], { lead: 100, new: 200 }, undefined],
+] as const)("pairs Claude context with the same request for %s", async (_, model, frames, budgets, expected) => {
+  const f = fixture(false, false, [
+    { type: "assistant", message: { model, usage: { input_tokens: 25, output_tokens: 5 } } },
+    ...frames,
+    { type: "result", subtype: "success", session_id: "claude-session",
+      modelUsage: Object.fromEntries(Object.entries(budgets).map(([id, contextWindow]) => [id, { contextWindow }])),
+    },
+  ]);
+  const runtime = new ClaudeRuntime("claude", {
+    load: async () => undefined, save: async () => {}, approve: async () => false,
+  }, { profileId: "profile", model: "sonnet", reasoningEffort: "none" }, f.spawn);
+  const events = [];
+  for await (const event of runtime.run(input)) events.push(event);
+  expect(events.filter(event => event.type === "context-usage")).toEqual(
+    expected ? [expect.objectContaining({ inputTokens: 25, inputBudget: expected })] : [],
+  );
+  expect(events.at(-1)?.type).toBe("completed");
+});
+
+it("does not transfer a budget between different explicit window sizes", async () => {
+  const f = fixture(false, false, [
+    { type: "assistant", message: { model: "lead[1m]", usage: { input_tokens: 3, output_tokens: 1 } } },
+    { type: "result", subtype: "success", session_id: "claude-session",
+      modelUsage: { "lead[2m]": { contextWindow: 2000000 } } },
+  ]);
+  const runtime = new ClaudeRuntime("claude", {
+    load: async () => undefined, save: async () => {}, approve: async () => false,
+  }, { profileId: "profile", model: "sonnet", reasoningEffort: "none" }, f.spawn);
+  const events = [];
+  for await (const event of runtime.run(input)) events.push(event.type);
+  expect(events).not.toContain("context-usage");
+  expect(events.at(-1)).toBe("completed");
+});

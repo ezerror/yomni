@@ -11,6 +11,7 @@ import { isCodexInterruptNotice, transcriptStream } from "./codex-rollout";
 import { CodexHistorySources, codexIndexLines, physicalThread } from "./codex-lineage";
 import { readCodexTranscript } from "./protocols/codex-history-items";
 import { CodexTextLog } from "./protocols/codex-text-log";
+import { ClaudeReplyModel } from "./protocols/claude-reply-model";
 import { clineHome, hermesHome } from "./native-session-home";
 import { historyDocument } from "./history-document";
 import { kimiIndex, kimiMessages, kimiState } from "./kimi-history";
@@ -306,6 +307,7 @@ async function readEntry(
     let paginated = false;
     const messages: AgentSessionHistoryMessage[] = [];
     const codexEvents = new CodexTextLog<AgentSessionHistoryMessage>();
+    const claudeModel = agent === "claude" ? new ClaudeReplyModel(!!parentId) : undefined;
     let turn = "";
     const codexMessage = (role:unknown, text:string | undefined, event:boolean, turnId = turn) => {
       if (role === "user" && isCodexInterruptNotice(text)) return;
@@ -395,11 +397,16 @@ async function readEntry(
           id ??= string(row.sessionId);
           cwd ??= string(row.cwd);
           branch ??= string(row.gitBranch);
-          model ??= string(message.model);
+          if (claudeModel) {
+            claudeModel.observe(row);
+            model = claudeModel.current;
+          } else {
+            model ??= string(message.model);
+            if (row.type === "runtime-config") model ??= string(row.model);
+          }
           title ??= string(row.customTitle);
           if (row.type === "ai-title") title ??= string(row.aiTitle);
           if (row.type === "summary") title ??= string(row.summary);
-          if (row.type === "runtime-config") model ??= string(row.model);
           if (row.type === "workspace-directories" && Array.isArray(row.directories))
             cwd ??= string(row.directories[0]);
           if (!row.isMeta && (!row.isSidechain || parentId))

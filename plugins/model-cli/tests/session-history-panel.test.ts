@@ -317,3 +317,38 @@ test("continues local Codex history as a bound chat without a saved connection",
     await rm(directory, { recursive: true, force: true });
   }
 });
+
+test.each([
+  ["same model after switch", "next", ["next[1m]"], "next[1m]"],
+  ["bare fallback", "next[1m]", ["next"], "next"],
+  ["exact takes priority", "next", ["next[1m]", "next"], "next"],
+  ["unknown variant", "next[2m]", ["next[1m]"], "default"],
+  ["unknown model", "other", ["next[1m]"], "default"],
+] as const)("binds a Claude history chat to the original profile and thread for %s", async (_, model, models, expected) => {
+  const directory = await mkdtemp(join(tmpdir(), "yomni-claude-restore-"));
+  vi.stubEnv("CLAUDE_CONFIG_DIR", directory);
+  const store = new ConnectionStore(directory);
+  const create = vi.fn(async (_method: string, input: ConversationRecordCreate) => ({ id: input.id }));
+  const owner = new ModelCliOwner({ storagePath: directory, pluginId: "yomni.model-cli", signal, services: {
+    recordsWrite: { call: create }, recordsQuery: { call: async (method: string) => method === "list" ? [] : undefined },
+  } } as unknown as PluginContext);
+  try {
+    const profile = await store.save({ name: "test", adapterId: "claude", executable: "claude",
+      authentication: "cli", enabled: true, models: ["default", ...models] });
+    const path = join(directory, "session.jsonl");
+    await writeFile(path, "{}\n");
+    const record = sessionRecord("claude", directory, path, "original", new Date(), {
+      cwd: workspacePath, model, messages: [{ role: "user", text: "Continue" }],
+    });
+    const id = await owner.openHistoryChat(record, true, { ...context,
+      workspaces: [{ path: workspacePath, projectId: "project", projectName: "Project" }] });
+    expect(create.mock.calls[0]?.[1].initial?.preferences?.modelSelection).toMatchObject({ profileId: profile.id, model: expected });
+    expect(await store.loadConversationBinding(profile.id, id, "project")).toMatchObject({
+      nativeRoot: directory, threadId: "original", requireSameThread: true,
+    });
+  } finally {
+    owner.close();
+    vi.unstubAllEnvs();
+    await rm(directory, { recursive: true, force: true });
+  }
+});

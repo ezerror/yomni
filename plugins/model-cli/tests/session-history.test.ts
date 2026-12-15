@@ -192,3 +192,51 @@ test("shapes Codex titles and previews while filtering internal threads by metad
     await rm(home, { recursive: true, force: true });
   }
 });
+
+const reply = (model: unknown) => ({ type: "assistant", message: { model, content: "ok" } });
+const config = (model: string) => ({ type: "runtime-config", model });
+const nextPrompt = { type: "user", message: { content: "<local-command-stdout>Set model</local-command-stdout>" } };
+
+test.each([
+  ["switch followed by a pending prompt", [reply("old"), nextPrompt, reply("new"), nextPrompt], "new"],
+  ["synthetic repair", [reply("<synthetic>"), reply("main"), reply("<synthetic>")], "main"],
+  ["repair without a real response", [reply("<synthetic>")], undefined],
+  ["helper before lead", [{ ...reply("child"), isSidechain: true }, reply("lead")], "lead"],
+  ["helper after lead", [reply("lead"), { ...reply("child"), isSidechain: true }], "lead"],
+  ["explicit switch", [reply("old"), config("new[1m]"), reply("NEW")], "new[1m]"],
+  ["unchanged window", [config("main[1m]"), reply("main")], "main[1m]"],
+  ["changed base", [config("old[1m]"), reply("new")], "new"],
+  ["invalid model", [reply("main"), reply(9), reply(" ")], "main"],
+] as const)("recovers Claude model after %s", async (_, frames, expected) => {
+  const home = await mkdtemp(join(tmpdir(), "yomni-claude-model-"));
+  try {
+    const root = join(home, ".claude", "projects", "repo");
+    await mkdir(root, { recursive: true });
+    const prompt = { type: "user", sessionId: "main", cwd: home, message: { content: "go" } };
+    await writeFile(join(root, "main.jsonl"), [prompt, ...frames].map(row => JSON.stringify(row)).join("\n"));
+    const scan = await scanSessionHistory(new AbortController().signal, home, {}, new Set(["claude"]));
+    expect(scan.records).toHaveLength(1);
+    expect(scan.records[0]!.entry.model).toBe(expected);
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});
+
+test("keeps the Claude helper model in its own transcript while the lead switches", async () => {
+  const home = await mkdtemp(join(tmpdir(), "yomni-claude-helper-"));
+  try {
+    const root = join(home, ".claude", "projects", "repo");
+    const dir = join(root, "main", "subagents");
+    await mkdir(dir, { recursive: true });
+    const prompt = { type: "user", sessionId: "main", cwd: home, message: { content: "go" } };
+    const helper = { ...reply("helper"), isSidechain: true };
+    const lines = (rows: unknown[]) => rows.map(row => JSON.stringify(row)).join("\n");
+    await writeFile(join(root, "main.jsonl"), lines([prompt, reply("old"), nextPrompt, reply("lead"), helper]));
+    await writeFile(join(dir, "agent-test.jsonl"), lines([{ ...prompt, isSidechain: true }, helper]));
+    const scan = await scanSessionHistory(new AbortController().signal, home, {}, new Set(["claude"]));
+    expect(scan.records.find(record => record.id === "main")?.entry.model).toBe("lead");
+    expect(scan.records.find(record => record.parentId === "main")?.entry.model).toBe("helper");
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});

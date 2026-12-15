@@ -37,6 +37,7 @@ const root = canonical(await realpath(source));
 const args = process.argv.slice(3);
 const dependencies = args[0]?.startsWith("--") ? root : args.shift() ?? root;
 const orcaRequire = createRequire(join(resolve(dependencies), "package.json"));
+const referenceModule = /^(?:@noble\/hashes|stream-json|stream-chain)\//;
 const local = canonical(fileURLToPath(new URL("../src/transport/acp/", import.meta.url)));
 const protocol = name => canonical(fileURLToPath(new URL("../src/protocols/" + name + ".ts", import.meta.url)));
 const folderTest = "src/main/acp/launch/acp-folder-context-file.test.ts";
@@ -50,6 +51,11 @@ const win32FolderSkips = process.platform === "win32" ? [
   "leaves a dangling symlink alone",
 ] : [];
 const reference = [
+  {
+    test: "src/shared/agent-hook-listener/providers/claude/transcripts/claude-transcript-reply-model.test.ts",
+    imports: ["./claude-transcript-reply-model"],
+    target: canonical(fileURLToPath(new URL("./orca-claude-reply.mjs", import.meta.url))),
+  },
   {
     test: "src/main/native-chat/transcript-streaming/transcript-stream-lines.test.ts",
     imports: ["./transcript-stream-lines"],
@@ -442,7 +448,7 @@ async function replayCatalogs(temp) {
         name: "orca-stream-dependencies",
         enforce: "pre",
         resolveId(id) {
-          if (/^stream-(json|chain)\//.test(id)) return orcaRequire.resolve(id);
+          if (referenceModule.test(id)) return orcaRequire.resolve(id);
         },
       }],
       resolve: { alias: [
@@ -495,6 +501,7 @@ async function replayCatalogs(temp) {
     }
     return { kiro: { samples: samples.length, labels: ids.length }, opencodeListing: listings.length,
       claude: await replayClaude(upstream, local),
+      claudeReply: await (await local.import("/tests/orca-claude-reply.mjs")).compareClaudeReplies(upstream, temp),
       piBlocks: await comparePiBlocks(upstream, local),
       piBranches: await comparePiBranches(upstream, local, join(temp, "pi-branches")),
       codexJournal: await compareCodexJournal(upstream,local),
@@ -533,7 +540,7 @@ async function run(target, temp, suites = reference) {
         const entry = pkg.exports?.["." + (workspace[2] ?? "")]?.["orca-source"];
         if (entry) return canonical(resolve(dir,entry));
       }
-      if ((["smol-toml","zod","diff","jsonc-parser"].includes(id) || /^(?:@noble\/hashes|stream-json|stream-chain)\//.test(id)) &&
+      if ((["smol-toml","zod","diff","jsonc-parser"].includes(id) || referenceModule.test(id)) &&
           importer && canonical(importer).startsWith(root + "/"))
         return orcaRequire.resolve(id);
       // Orca assertion helpers stay on Zod 4 on both runs. Yomni's
@@ -614,7 +621,7 @@ async function run(target, temp, suites = reference) {
   assert.equal(result.testResults.length, suites.length);
   if (target === "yomni") {
     for (const module of ["model-listings", "transcript-range", "transcript-lines", "session-history", "session-history-service", "cursor-history",
-      "protocols/droid-activity","protocols/opencode-children","protocols/acp-runtime","protocols/cursor-opening-rule","protocols/acp-folder-context"])
+      "protocols/claude-reply-model","protocols/droid-activity","protocols/opencode-children","protocols/acp-runtime","protocols/cursor-opening-rule","protocols/acp-folder-context"])
       assert(transformed.has(canonical(fileURLToPath(new URL("../src/" + module + ".ts", import.meta.url)))));
   }
   assert.deepEqual(skipped,suites.some(s=>s.test===folderTest)?win32FolderSkips:[]);

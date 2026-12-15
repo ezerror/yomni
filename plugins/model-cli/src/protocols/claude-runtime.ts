@@ -5,6 +5,7 @@ import { ClaudeChannel } from "./claude-channel";
 import { claudeQuestionReply } from "./native-questions";
 import { ClaudeDispatch } from "./claude-dispatch";
 import { ClaudeChildActivity } from "./claude-child-activity";
+import { claudeContextBudget } from "./claude-reply-model";
 import { claudeEditBase, claudeEntryId, claudeReplacement } from "./claude-edit";
 import { ClaudeStartup, MissingClaudeSession, claudeChildFrame } from "./claude-startup";
 import { claudeToolWait } from "./claude-tool-wait";
@@ -336,8 +337,12 @@ export class ClaudeRuntime implements AgentRuntime {
             continue;
           }
           entryId = message.session_id === threadId ? claudeEntryId(message.uuid) : undefined;
-          latest = claudeUsage(message.message?.usage);
-          latestModel = message.message?.model;
+          const model = typeof message.message?.model === "string" ? message.message.model.trim() : "";
+          const usage = claudeUsage(message.message?.usage);
+          if (model !== "<synthetic>" && (model || usage)) {
+            latest = usage;
+            latestModel = model || undefined;
+          }
           const snapshot = { text: "", thinking: "" };
           for (const block of message.message?.content ?? []) {
             const kind: unknown = block.type;
@@ -399,8 +404,8 @@ export class ClaudeRuntime implements AgentRuntime {
           yield* children.finishAll();
           const usage = claudeUsage(message.usage);
           // The result is cumulative. Use only the latest assistant request for occupancy.
-          const budget = message.modelUsage?.[latestModel ?? this.selection.model]?.contextWindow;
-          if (latest && Number.isSafeInteger(budget) && budget > 0)
+          const budget = claudeContextBudget(message.modelUsage, latestModel ?? this.selection.model);
+          if (latest && budget)
             yield {
               type: "context-usage", phase: "end",
               inputTokens: latest.inputTokens, inputBudget: budget, usage: latest,
