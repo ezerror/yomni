@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { createInterface } from "node:readline";
+import { abortable } from "@yomni/plugin-sdk";
 import { spawnCli } from "../transport/launch";
 import type { RpcMessage } from "../transport/stdio-rpc";
 import { terminateTree } from "../transport/terminate-tree";
@@ -46,6 +47,10 @@ export async function startCodexTerminalServer(
     const cleanup = () => {
       startup.removeEventListener("abort", canceled);
       for (const reader of lines) reader.close();
+      // readline pauses both pipes on close. The server keeps writing logs
+      // after it announces its address, including during initialization.
+      child.stdout.resume();
+      child.stderr.resume();
     };
     const fail = (cause?: Error) => {
       cleanup();
@@ -57,7 +62,7 @@ export async function startCodexTerminalServer(
     startup.addEventListener("abort", canceled, { once: true });
     for (const reader of lines) reader.on("line", (line) => {
       const address = /^\s*listening on: (ws:\/\/127\.0\.0\.1:\d+)\s*$/.exec(line)?.[1];
-      if (address) { cleanup(); child.stdout.resume(); resolve(address); }
+      if (address) { cleanup(); resolve(address); }
     });
     if (startup.aborted) canceled();
   }).catch(async (error: unknown) => { await close(); throw error; });
@@ -110,12 +115,13 @@ export async function startCodexTerminalServer(
         client.send(JSON.stringify({ id, method, params }));
       });
     }
-    await request("initialize", {
+    startup.throwIfAborted();
+    await abortable(request("initialize", {
       clientInfo: { name: "yomni", title: "Yomni", version: "0.1.0" },
       capabilities: { experimentalApi: true },
-    });
-    client.send(JSON.stringify({ method: "initialized" }));
+    }), startup);
     startup.throwIfAborted();
+    client.send(JSON.stringify({ method: "initialized" }));
     return { endpoint, token, request, close, subscribe(listener: (message: RpcMessage) => void) {
       listeners.add(listener);
       return () => { listeners.delete(listener); };

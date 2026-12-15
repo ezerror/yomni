@@ -1,0 +1,76 @@
+const { writeFileSync } = require("node:fs");
+const { createInterface } = require("node:readline");
+const { WebSocketServer } = require("ws");
+const { MODE: mode, MARK: mark } = process.env;
+const markReady = () => writeFileSync(mark, String(process.pid));
+const unicode = "C:/项目/rené/📚/记录.jsonl";
+if (mode === "silent") {
+  markReady();
+  setInterval(() => {}, 5000);
+} else if (mode === "remote") {
+  createInterface({ input: process.stdin }).on("line", (raw) => {
+    const req = JSON.parse(raw);
+    const reply =
+      req.type === "control_request"
+        ? {
+            type: "control_response",
+            response: {
+              subtype: "success",
+              request_id: req.request_id,
+              response: { value: unicode },
+            },
+          }
+        : { jsonrpc: "2.0", id: req.id, result: { value: unicode } };
+    const deadline = setTimeout(() => process.exit(3), 1500);
+    process.stderr.write("test log\n".repeat(400000), () => {
+      clearTimeout(deadline);
+      process.stdout.write(JSON.stringify(reply) + "\n");
+    });
+  });
+} else if (process.argv.includes("--listen")) {
+  const server = new WebSocketServer({ host: "127.0.0.1", port: 0 }, () => {
+    const stream = mode === "endpoint-stderr" ? process.stderr : process.stdout;
+    stream.write(
+      "listening on: ws://127.0.0.1:" + server.address().port + "\n",
+    );
+  });
+  server.on("connection", (ws) =>
+    ws.on("message", (raw) => {
+      const req = JSON.parse(raw);
+      const answer = (result) =>
+        ws.send(JSON.stringify({ id: req.id, result }));
+      if (req.method === "initialize") {
+        markReady();
+        if (mode === "stalled") {
+          setTimeout(() => ws.close(), 1600);
+          return;
+        }
+        if (mode.startsWith("endpoint-")) {
+          const timer = setTimeout(() => ws.close(), 1600);
+          process.stderr.write("test log\n".repeat(400000), () => {
+            clearTimeout(timer);
+            answer({});
+          });
+          return;
+        }
+        answer({});
+      } else if (req.method === "echo") answer(unicode);
+    }),
+  );
+} else {
+  createInterface({ input: process.stdin }).on("line", (raw) => {
+    const req = JSON.parse(raw);
+    if (req.method === "hang") {
+      markReady();
+      return;
+    }
+    if (req.method === "echo") {
+      const data = Buffer.from(
+        JSON.stringify({ id: req.id, result: unicode }) + "\r\n",
+      );
+      const offset = data.indexOf(Buffer.from("📚")) + 1;
+      process.stdout.write(data.subarray(0, offset));
+      setTimeout(() => process.stdout.write(data.subarray(offset)), 8);
+    }
+  });
+}

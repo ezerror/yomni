@@ -554,6 +554,9 @@ async function run(target, temp, suites = reference) {
   };
   const ctx = await startVitest("test", suites.map(item => item.test), {
     config: false,
+    // Match Orca config/vitest.config.ts. Some process fixtures deliberately
+    // wait 5 s before cleanup, exactly Vitest's default test deadline.
+    testTimeout: 30_000,
     root,
     run: true,
     watch: false,

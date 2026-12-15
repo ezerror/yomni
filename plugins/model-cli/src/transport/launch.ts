@@ -132,6 +132,9 @@ export function spawnCli(
       stdio: "pipe",
     }) as ChildProcessWithoutNullStreams;
     scope?.track(child);
+    // As with local processes, keep diagnostic traffic out of the protocol
+    // and drain it so a full stderr pipe cannot block stdout replies.
+    child.stderr?.resume();
     return child;
   }
   // Every CLI child (codex/claude/acp) inherits the configured outbound proxy
