@@ -37,6 +37,11 @@ const local = canonical(fileURLToPath(new URL("../src/transport/acp/", import.me
 const protocol = name => canonical(fileURLToPath(new URL("../src/protocols/" + name + ".ts", import.meta.url)));
 const reference = [
   {
+    test: "src/main/ai-vault/transcripts/local-log-tail-reader.test.ts",
+    imports: ["./local-log-tail-reader"],
+    target: canonical(fileURLToPath(new URL("./orca-log-range.mjs", import.meta.url))),
+  },
+  {
     test: "src/main/codex/structured/catalog/codex-usage-limits.test.ts",
     imports: ["./codex-usage-limits"],
     target: protocol("codex-usage-limits"),
@@ -475,7 +480,7 @@ async function run(target, temp, suites = reference) {
   }
   assert.equal(result.testResults.length, suites.length);
   if (target === "yomni") {
-    for (const module of ["transcript-lines", "session-history", "session-history-service", "cursor-history", "protocols/droid-activity"])
+    for (const module of ["transcript-range", "transcript-lines", "session-history", "session-history-service", "cursor-history", "protocols/droid-activity"])
       assert(transformed.has(canonical(fileURLToPath(new URL("../src/" + module + ".ts", import.meta.url)))));
   }
   assert.equal(result.numTotalTests, names.length);

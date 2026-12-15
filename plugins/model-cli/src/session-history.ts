@@ -4,6 +4,7 @@ import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { antigravityStep, antigravityWorkspaces } from "./antigravity-history";
 import { snapshotLines, transcriptCursor } from "./transcript-lines";
+import { transcriptVersion } from "./transcript-range";
 import type { AgentSessionHistoryEntry, AgentSessionHistoryMessage } from "@yomni/contracts/model-cli";
 import { clipHistoryText, historyDisplayText } from "./session-history-text";
 import { isCodexInterruptNotice, transcriptStream } from "./codex-rollout";
@@ -584,8 +585,8 @@ export async function scanSessionHistory(
         return undefined;
       }) : undefined;
       const log = paired?.isFile() ? paired : undefined;
-      const fingerprint = [info.dev, info.ino, info.size, info.mtimeMs, info.ctimeMs, wal?.size, wal?.mtimeMs,
-        ...(log ? [log.dev, log.ino, log.size, log.mtimeMs, log.ctimeMs] : [])].join("/");
+      const fingerprint = [transcriptVersion(info), wal?.size, wal?.mtimeMs,
+        ...(log ? [transcriptVersion(log)] : [])].join("/");
       const existing = cache?.read(path);
       // A child can stay unchanged while a referenced parent is moved or rewritten.
       const matched = existing?.fingerprint === fingerprint && !existing.records.some(r => r.codexAncestors);

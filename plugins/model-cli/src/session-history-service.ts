@@ -9,6 +9,7 @@ import { historyAgents, scanSessionHistory, type HistoryFileCache, type HistoryR
 import { hasNativeTarget, resumeCommand, sessionResume, sessionTerminalFork, type HistoryResume } from "./session-history-resume";
 import { historyDisplayText } from "./session-history-text";
 import { codexRolloutPath, transcriptStream } from "./codex-rollout";
+import { readTranscriptRange, transcriptIdentity, transcriptVersion } from "./transcript-range";
 import { physicalThread } from "./codex-lineage";
 
 export interface HistoryWorkspace {
@@ -429,13 +430,21 @@ export class SessionHistory {
         return this.deleteRecord(key, context.signal);
       });
     }
-    if (record.entry.agent === "codex" && action !== "copy-id") {
-      const candidate = await codexRolloutPath(record.path);
-      if (candidate !== record.path) {
-        // Recheck the thread ID, home, workspace and available actions after compression.
-        await this.refresh(context, ["codex"], true);
+    if (action !== "copy-id" && !record.ownedChat && !record.database) {
+      const candidate = record.entry.agent === "codex" ? await codexRolloutPath(record.path) : record.path;
+      const changed = async () => {
+        const cached = this.files.get(candidate);
+        if (!cached) return false;
+        const info = await lstat(candidate);
+        return !info.isFile() || !cached.fingerprint.startsWith(transcriptVersion(info) + "/");
+      };
+      if (candidate !== record.path || await changed()) {
+        // An unchanged path can now contain a different conversation.
+        const previous = record;
+        await this.refresh(context, [record.entry.agent], true);
         record = this.record(key);
-        if (record.path !== candidate) throw new Error("Transcript changed. Refresh history.");
+        if (record.path !== candidate || record.root !== previous.root || record.id !== previous.id || await changed())
+          throw new Error("Transcript changed. Refresh history.");
       }
     }
     const actions = this.actions(record, context);
@@ -477,6 +486,8 @@ export class SessionHistory {
     const log = await open(resolvedPath, "r");
     try {
       if (resolvedPath.endsWith(".jsonl.zst")) {
+        if (transcriptVersion(await log.stat()) !== transcriptVersion(file))
+          throw new Error("Transcript changed. Refresh history.");
         const chunks: Buffer[] = [];
         let size = 0;
         for await (const chunk of transcriptStream(log, resolvedPath, file.size, context.signal)) {
@@ -484,11 +495,12 @@ export class SessionHistory {
           size += chunk.length;
           if (size > 200_000) break;
         }
-        return { log: Buffer.concat(chunks, Math.min(size, 200_000)).toString("utf8"), truncated: size > 200_000 };
+        const bytes = Buffer.concat(chunks, Math.min(size, 200_000));
+        return { log: new TextDecoder().decode(bytes, {stream:size > 200_000}), truncated: size > 200_000 };
       }
-      const bytes = Buffer.alloc(Math.min(file.size, 200_000));
-      const { bytesRead } = await log.read(bytes, 0, bytes.length, 0);
-      return { log: bytes.subarray(0, bytesRead).toString("utf8"), truncated: file.size > bytesRead };
+      const range = await readTranscriptRange(log, 0, transcriptIdentity(file), 200_000);
+      if (range.reset || range.fileSize < file.size) throw new Error("Transcript changed. Refresh history.");
+      return { log: new TextDecoder().decode(range.bytes, {stream:range.hasMore}), truncated: range.hasMore };
     } finally {
       await log.close();
     }
@@ -500,7 +512,7 @@ export class SessionHistory {
     if (!this.canDelete(record)) throw new Error("This session action is unavailable");
     const { file, resolvedPath } = await this.checkedPath(record);
     const saved = this.files.get(record.path);
-    const current = [file.dev, file.ino, file.size, file.mtimeMs, file.ctimeMs, undefined, undefined].join("/");
+    const current = transcriptVersion(file) + "//";
     if (!saved || saved.fingerprint !== current) throw new Error("Transcript changed. Refresh before deleting.");
     const twin = record.path.endsWith(".zst") ? record.path.slice(0, -4) : record.path + ".zst";
     if (await lstat(twin).catch((error: NodeJS.ErrnoException) => {

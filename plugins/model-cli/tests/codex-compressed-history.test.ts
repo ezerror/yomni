@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readdir, rm, unlink, utimes, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, mkdtemp, readdir, rename, rm, unlink, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { zstdCompressSync } from "node:zlib";
@@ -47,6 +47,31 @@ afterEach(async () => {
   vi.mocked(readdir).mockReset();
   history.close();
   await rm(home, { recursive: true, force: true });
+});
+
+it.each(["open-log","resume","resume-chat","copy-command"] as const)(
+  "does not reuse a cached key for a replacement thread on %s",async action=>{
+    await writeFile(path,rollout());
+    await history.refresh(context(),["codex"]);
+    const key=(await scan()).records[0]!.entry.key;
+    await writeFile(path+".next",rollout("other","another conversation"));
+    await rename(path+".next",path);
+    await expect(history.perform(key,action,context())).rejects.toThrow();
+  },
+);
+
+it.each(["replace","truncate","append"])("refreshes the same conversation before resume-chat after %s",async change=>{
+  await writeFile(path,rollout("native","stale".repeat(50)));
+  await history.refresh(context(),["codex"]);
+  const key=(await scan()).records[0]!.entry.key;
+  if(change==="append"){
+    await appendFile(path,"\n"+JSON.stringify({type:"event_msg",payload:{type:"user_message",message:"current"}})+"\n");
+  }else if(change==="replace"){
+    await writeFile(path+".next",rollout("native","current"));
+    await rename(path+".next",path);
+  }else await writeFile(path,rollout("native","current"));
+  const result=await history.perform(key,"resume-chat",context());
+  expect(result.conversation?.messages.at(-1)?.text).toBe("current");
 });
 
 it("follows in-place compression and switches back to the active plain twin for the same chat", async () => {
