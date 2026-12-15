@@ -17,6 +17,7 @@ import type { CodexThreadLease } from "../codex-thread-ownership";
 import { CodexTurnActivity } from "./codex-turn-activity";
 import { CodexQuestions } from "./codex-questions";
 import { CodexApprovals } from "./codex-approvals";
+import { CodexChildren, codexThreadId, type CodexFrame } from "./codex-children";
 import { recoverCodexInterruption } from "./codex-interruption";
 import { codexEditBase, codexReplacement, rewindCodexEdit, verifyCodexRetained } from "./codex-rewind";
 import { harnessTurnInput } from "./session-input";
@@ -77,7 +78,11 @@ export class CodexRuntime implements AgentRuntime {
     const questions = new CodexQuestions(rpc, request.signal, this.ports.imageTask ? undefined : this.ports.ask);
     const approvals = new CodexApprovals(rpc);
     let wake: (() => void) | undefined;
-    const queue: RpcMessage[] = [];
+    const children = new CodexChildren(rpc, request, this.ports, lease);
+    const queue: CodexFrame[] = [];
+    const early: RpcMessage[] = [];
+    let parentConfirmed = false;
+    let childTimer: ReturnType<typeof setTimeout> | undefined;
     const processedImages = new Set<string>();
     const usage = new CodexTurnUsage();
     const quota = new CodexUsageLimits(Date.now, !isRemotePath(request.workspacePath) && !this.ports.apiRoute);
@@ -100,25 +105,37 @@ export class CodexRuntime implements AgentRuntime {
       request.signal.throwIfAborted();
       if (editConflict) throw new Error("Codex activity changed. Reopen the conversation before editing.");
     };
+    const route = (message: RpcMessage) => {
+      const frame = turnId ? children.receive(message, threadId, turnId) : { message };
+      if (!frame || (!frame.child && !approvals.receive(message, threadId, turnId))) return;
+      queue.push(frame);
+      wake?.();
+    };
     const unsubscribe = rpc.subscribe((message) => {
-      if (!approvals.receive(message, threadId, turnId)) return;
+      const target = codexThreadId(message.params ?? {});
+      if (target === null) {
+        if (message.id !== undefined) rpc.reject(message.id, "Conflicting Codex thread IDs.");
+        return;
+      }
+      if (target && !message.params?.threadId) message = {...message,params:{...message.params,threadId:target}};
       if (editThread && message.method === "turn/started" &&
           (!message.params?.threadId || message.params.threadId === editThread))
         editConflict = true;
-      queue.push(message);
-      wake?.();
+      if (starting) early.push(message);
+      else route(message);
     });
     const abort = () => {
       approvals.close();
+      children.stop();
       if (threadId && turnId) {
         if (watchdog) clearTimeout(watchdog);
         const deadline = new Promise<void>((resolve) => {
           watchdog = setTimeout(resolve, 1500);
         });
+        const parent = parentConfirmed ? Promise.resolve() :
+          rpc.request("turn/interrupt", { threadId, turnId }).catch(() => undefined);
         interruption = Promise.race([
-          rpc
-            .request("turn/interrupt", { threadId, turnId })
-            .catch(() => undefined),
+          parent.then(() => children.drain()),
           deadline,
         ]);
       } else if (starting) {
@@ -281,6 +298,8 @@ export class CodexRuntime implements AgentRuntime {
       starting = false;
       turnId = started.turn.id;
       approvals.started(turnId);
+      for (const message of early) route(message);
+      early.length = 0;
       if (request.signal.aborted) abort();
       await this.ports.save(request.sessionId, {
         ...pending,
@@ -295,13 +314,25 @@ export class CodexRuntime implements AgentRuntime {
           });
         wake = undefined;
         request.signal.throwIfAborted();
-        const message = queue.shift();
-        if (!message) continue;
-        if (approvals.withdrawn(message)) continue;
+        const frame = queue.shift();
+        if (!frame) continue;
+        const { message, child } = frame;
+        const decisions = child?.approvals ?? approvals;
+        if (decisions.withdrawn(message)) continue;
         const params = message.params ?? {};
         if (message.method === "connection/closed")
           throw new Error(String(params.message));
-        if (params.threadId && params.threadId !== threadId || params.turnId && params.turnId !== turnId) {
+        if (child && message.id === undefined) {
+          const tool = children.project(child,message);
+          if (tool) yield { ...tool, order: activity.order(tool.id) };
+          if (parentConfirmed && !children.waiting) break;
+          continue;
+        }
+        if (!child && parentConfirmed) {
+          if (message.id !== undefined) rpc.reject(message.id,"The parent turn has ended.");
+          continue;
+        }
+        if (!child && (params.threadId && params.threadId !== threadId || params.turnId && params.turnId !== turnId)) {
           if (message.id !== undefined) rpc.reject(message.id, "Unknown Codex thread or turn.");
           continue;
         }
@@ -314,7 +345,8 @@ export class CodexRuntime implements AgentRuntime {
           quota.observe("notification:" + message.method, params);
           continue;
         }
-        if (questions.handle(message, threadId, turnId)) continue;
+        if (child?.ended) continue;
+        if ((child?.questions ?? questions).handle(message, child?.thread ?? threadId, child?.turn ?? turnId)) continue;
         if (message.method === "error") {
           if (!params.willRetry) checkQuota(params);
           else if (quota.failure(params)) continue;
@@ -331,13 +363,14 @@ export class CodexRuntime implements AgentRuntime {
             throw this.requestError(detail, "CODEX_REQUEST_FAILED: ");
         }
         if (message.id !== undefined && message.method) {
-          if (approvals.isApproval(message)) {
-            const tool = codexApprovalTool(message.method, params);
+          if (decisions.isApproval(message)) {
+            const raw = codexApprovalTool(message.method, params);
+            const tool = raw && child ? {...raw,id:child.id + "/" + raw.id} : raw;
             if (tool && !activity.hasItem(tool.id)) {
               yield { ...tool, order: activity.order(tool.id) };
             }
             const call = tool ? externalToolCallIdentity(request.runId, tool) : undefined;
-            await approvals.answer(message, signal => this.ports.approve(params, { ...request, signal }, call));
+            await decisions.answer(message, signal => this.ports.approve(params, { ...request, signal }, call));
           } else
             rpc.reject(message.id, "Unsupported interactive request in Yomni");
           continue;
@@ -419,17 +452,22 @@ export class CodexRuntime implements AgentRuntime {
             codexApproval: approval,
             ...(binding?.requireSameThread ? { requireSameThread: true } : {}),
           });
-          yield {
-            type: "completed",
-            ...(usage.value ? { usage: usage.value } : {}),
-          };
+          parentConfirmed = true;
+          if (children.waiting) {
+            childTimer = setTimeout(() => route({method:"connection/closed",params:{message:"Timed out waiting for Codex child tasks"}}),
+              30 * 60_000);
+            continue;
+          }
           break;
         }
       }
+      yield { type: "completed", ...(usage.value ? { usage: usage.value } : {}) };
     } catch (error) {
       if (writerConflict(error)) throw writerBusy(threadId || "未知");
       throw error;
     } finally {
+      if (childTimer) clearTimeout(childTimer);
+      children.close();
       approvals.close();
       questions.close();
       request.signal.removeEventListener("abort", abort);
