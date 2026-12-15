@@ -58,6 +58,7 @@ const patch = z
   .object({
     title: z.string().trim().min(1).max(120).optional(),
     pinned: z.boolean().optional(),
+    workMode: z.enum(["coding", "office"]).optional(),
     pinScope: z.enum(["project", "global"]).optional(),
     archived: z.boolean().optional(),
     hidden: z.boolean().optional(),

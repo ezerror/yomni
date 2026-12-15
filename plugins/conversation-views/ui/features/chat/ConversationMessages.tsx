@@ -31,7 +31,8 @@ import { indexToolResults, toolFilePaths } from "./toolPresentation";
 import { ToolExecutionFilePaths } from "@yomni/ui/tool-execution";
 import "./process-timeline.css";
 import "./setup-activity.css";
-import { PluginMessageAttachments, usePluginUi } from "@yomni/ui-runtime";
+import { ArtifactCard } from "@yomni/ui/agent-tool-results";
+import { PluginMessageAttachments, usePluginUi, usePanels } from "@yomni/ui-runtime";
 import { messagePluginAttachments } from "../../content/plugin-message-attachments";
 import type { ConversationFindMatch } from "./conversation-find-documents";
 import {
@@ -41,6 +42,7 @@ import {
 
 export const ConversationMessages = memo(function ConversationMessages({
   sessionId,
+  workMode,
   disclosureScope,
   identity,
   detail = false,
@@ -64,6 +66,7 @@ export const ConversationMessages = memo(function ConversationMessages({
   goal,
 }: {
   sessionId?: string | undefined;
+  workMode?: Conversation["workMode"];
   disclosureScope?: string | undefined;
   goal?: Conversation["goal"];
   identity?: AgentIdentityProps | undefined;
@@ -123,6 +126,7 @@ export const ConversationMessages = memo(function ConversationMessages({
     return (
       <ConversationDisclosureContext.Provider value={disclosure}>
         <ProcessTurn
+          workMode={workMode}
           sessionId={sessionId}
           identity={identity}
           detail={detail}
@@ -189,6 +193,7 @@ export const ConversationMessages = memo(function ConversationMessages({
                 </div>
               )}
             <ProcessTurn
+              workMode={workMode}
               sessionId={sessionId}
               turnId={turn.id}
               identity={turn.user?.turnAgent ? { name: turn.user.turnAgent.name } : identity}
@@ -351,8 +356,19 @@ function formatGoalDuration(
       ? `${seconds}s`
       : `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
 }
+function DeliveredFiles({ files }: { files: readonly import("@yomni/contracts").ConversationArtifact[] }) {
+  const panels = usePanels();
+  return <div className="yomni-artifact-list">
+    {files.map(({ path, title }, index) => (
+      <ArtifactCard key={index + path} path={path} title={title}
+        onOpen={() => panels.openFile(path, title ?? "")} />
+    ))}
+  </div>;
+}
+
 const ProcessTurn = memo(function ProcessTurn({
   sessionId,
+  workMode,
   turnId,
   identity,
   detail = false,
@@ -374,6 +390,7 @@ const ProcessTurn = memo(function ProcessTurn({
   runMetrics,
 }: {
   sessionId?: string | undefined;
+  workMode?: Conversation["workMode"];
   turnId?: string;
   identity?: AgentIdentityProps | undefined;
   detail?: boolean;
@@ -427,7 +444,7 @@ const ProcessTurn = memo(function ProcessTurn({
     [steps, live, pendingActivity, running],
   );
   const finalView = useMemo(
-    () => (final ? { ...final, thinking: "" } : undefined),
+    () => (final ? { ...final, content: final.artifactBody ?? final.content, thinking: "" } : undefined),
     [final],
   );
   const sourceIsFinal =
@@ -461,17 +478,18 @@ const ProcessTurn = memo(function ProcessTurn({
     () => toolFilePaths(items.flatMap((item) => item.kind === "tools" ? item.calls : []), results, definitions),
     [items, results, definitions],
   );
+  const office = workMode === "office";
   const attachments = useMemo(
-    () => steps.flatMap(messagePluginAttachments),
-    [steps],
+    () => steps.flatMap(step => messagePluginAttachments(step, office)),
+    [steps, office],
   );
-  const turnAttachments = useMemo(
-    () =>
-      attachments.length ? (
-        <PluginMessageAttachments items={attachments} />
-      ) : undefined,
-    [attachments],
-  );
+  const artifacts = useMemo(() => steps.flatMap(step => step.artifacts ?? []), [steps]);
+  const turnAttachments = attachments.length || artifacts.length ? (
+    <>
+      {artifacts.length > 0 && <DeliveredFiles files={artifacts} />}
+      {attachments.length > 0 && <PluginMessageAttachments items={attachments} />}
+    </>
+  ) : undefined;
   const stopped = !running && (
     interruption !== undefined || stoppedByHost || last?.outcome === "cancelled" ||
     // Older native runs only saved the cancelled tool result.
@@ -621,7 +639,8 @@ const ProcessTurn = memo(function ProcessTurn({
             elapsed={elapsed}
             status={running ? "running" : failed ? "failed" : stopped ? "denied" : "complete"}
             collapseOnComplete={!detail}
-            defaultOpen={detail || running || ((stopped || failed) && !final?.content)}
+            compact={office && !detail}
+            defaultOpen={detail || (!office && running) || ((stopped || failed) && !final?.content)}
             items={items}
             renderItems={activityItems}
             results={results}
@@ -649,7 +668,7 @@ const ProcessTurn = memo(function ProcessTurn({
           </ProcessActivity>
         </ToolExecutionFilePaths>
       )}
-      {final?.content && finalView && (
+      {finalView?.content && (
         <MessageView
           message={finalView}
           sourceTarget={sourceIsFinal}
@@ -667,7 +686,7 @@ const ProcessTurn = memo(function ProcessTurn({
           after={!final?.content ? turnAttachments : undefined}
         />
       )}
-      {!final?.content &&
+      {!finalView?.content &&
         !(live?.content && liveFinalAnswer) &&
         turnAttachments}
       {stopped && (!hasActivity || interruption === "interrupted") && (

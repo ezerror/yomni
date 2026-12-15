@@ -80,6 +80,7 @@
 }
 @container conversation (max-width:640px){
 .conversation-project-crumb{display:none}
+.workspace:has(.conversation-inline-actions .yomni-work-mode) .conversation-scroller { margin-top: 42px; }
 .conversation-tab-topbar .conversation-inline-actions.yomni-capsule-group {position:absolute;inset-inline-end:12px;inset-block-start:calc(var(--workspace-header-height,44px) + 6px);z-index:6; flex-wrap:wrap;justify-content:flex-end;max-width:calc(100% - 24px);height:auto;}
 .workspace:has(.conversation-inline-actions) .conversation-pane-overlay{margin-top:36px}
 }

@@ -426,6 +426,7 @@ const describeUi: (
     id,
     slot,
     slotId,
+    workModes,
     beforeComposerLayout,
     composerMode,
     scope,
@@ -482,6 +483,7 @@ const describeUi: (
   id,
   slot,
   slotId: slotId ?? legacyUiSlotId(slot),
+  ...(workModes ? { workModes: [...workModes] } : {}),
   ...(beforeComposerLayout ? { beforeComposerLayout } : {}),
   ...(composerMode ? { composerMode: structuredClone(composerMode) } : {}),
   ...(frontend ? { frontend } : {}),
@@ -567,6 +569,11 @@ export class UiRegistry {
       throw new Error(
         "Workbenches must render in the host; use hostRenderer instead of frontend",
       );
+    if (contribution.workModes !== undefined &&
+      (!["yomni.conversation.header", "yomni.conversation.before-composer"].includes(contribution.slot) ||
+        !Array.isArray(contribution.workModes) || !contribution.workModes.length ||
+        contribution.workModes.some(mode => mode !== "office" && mode !== "coding")))
+      throw new Error("Invalid conversation work modes or UI slot");
     if (
       contribution.beforeComposerLayout !== undefined &&
       (contribution.beforeComposerLayout !== "floating" ||

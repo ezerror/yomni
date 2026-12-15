@@ -1,3 +1,4 @@
+import { documentVersion, type OfficeDocument } from "./document-versions";
 import { workspaceServices } from "@yomni/plugin-sdk/workspace-services";
 import type { PluginContext } from "@yomni/contracts/plugin";
 import type { DesktopPluginCapabilities } from "@yomni/plugin-sdk/desktop";
@@ -511,9 +512,11 @@ async function executeFileCommand(
   id: string,
   input: Record<string, unknown>,
   execution: PluginCommandExecution,
+  storagePath: string,
   openPanel?: (path: string, context: ToolContext) => Promise<void>,
 ): Promise<{
   root: string;
+  document?: OfficeDocument;
   saveAs?: {
     saved: boolean;
     sourceReplaced?: boolean;
@@ -594,6 +597,10 @@ async function executeFileCommand(
       ).includes(id)
     )
       throw new Error("项目外文件仅支持只读预览");
+    if (id === "document") {
+      const { target } = await existing(root, input.path);
+      return { root, document: await documentVersion(storagePath, context.projectId ?? "", target, input) };
+    }
     if (id === "follow-link") {
       const source = await existing(root, input.path);
       const href = decodeURIComponent(
@@ -936,6 +943,7 @@ const plugin = definePlugin<DomainPluginContext>((yomni) => {
           name,
           input as Record<string, unknown>,
           execution,
+          yomni.context.storagePath,
           async (path, context) => {
             if (!yomni.context.panels)
               throw new Error("Panel navigation unavailable");

@@ -1756,6 +1756,8 @@ export default function App({
               .filter((tab) => !tab.restore)
               .map((tab) => (
                 <FilePane
+                  officeApi={api}
+                  officeBasePath={data?.menuBasePath}
                   key={tab.file.path}
                   tab={tab}
                   visible={tab.file.path === file?.path}

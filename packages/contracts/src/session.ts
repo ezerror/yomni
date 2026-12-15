@@ -82,7 +82,20 @@ export interface AttachmentExtraction {
   readonly warnings: readonly string[];
 }
 
+/** Work presentation is independent of executor and approval settings. */
+export type ConversationWorkMode = "coding" | "office";
+
+/** A completed file explicitly delivered by an assistant or plugin.
+ * Open through the workspace file provider, never as a shell command. */
+export interface ConversationArtifact {
+  readonly path: string;
+  readonly title?: string;
+}
+
 export interface ChatMessage {
+  readonly artifacts?: readonly ConversationArtifact[];
+  /** Visible answer without the separately rendered delivery links. */
+  readonly artifactBody?: string;
   /** Committed attribution for one turn. Resolve the reference again on retry. */
   readonly turnAgent?: {
     readonly reference: import("./conversation-executors").ConversationExecutorRef;
@@ -210,6 +223,7 @@ export interface SideConversationSource {
 }
 
 export interface ConversationSummary {
+  readonly workMode?: ConversationWorkMode;
   /** Most recent known execution agent, independent of the model name. */
   readonly agent?: ConversationAgentActivity;
   /** Host-owned workspace resource selected for this conversation. */
@@ -267,6 +281,7 @@ export interface ConversationSearchResult {
 }
 
 export interface ConversationPatch {
+  readonly workMode?: ConversationWorkMode;
   readonly goalAction?: "pause" | "resume" | "clear" | "complete";
   readonly title?: string;
   readonly pinned?: boolean;

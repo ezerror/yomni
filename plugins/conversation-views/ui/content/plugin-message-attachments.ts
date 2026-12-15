@@ -17,6 +17,11 @@ export function attachmentsFromChanges(
 /** Project declared plugin attachments and standard change summaries for message display. */
 export function messagePluginAttachments(
   message: ChatMessage,
+  office = false,
 ): readonly PluginMessageAttachment[] {
-  return message.uiAttachments ?? attachmentsFromChanges(message.changes ?? []);
+  const reviews = attachmentsFromChanges(message.changes ?? []);
+  const items = message.uiAttachments ?? reviews;
+  return office ? items.filter(item => !reviews.some(review =>
+    review.owner === item.owner && review.id === item.id && review.resource === item.resource
+  )) : items;
 }

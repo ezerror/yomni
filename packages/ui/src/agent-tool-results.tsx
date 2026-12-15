@@ -1,4 +1,5 @@
 "use client";
+export { ArtifactCard, WorkModePicker } from "./work-artifacts.js";
 import { AgentDisclosure } from "./agent-disclosure.js";
 import { webSource, SourceMark } from "./web-source.js";
 import { PanelTop } from "./icons.js";

@@ -1562,3 +1562,17 @@ it("supports a query-only SDK client and rejects unavailable operation groups wi
     "Read only",
   );
 });
+
+it("remembers work mode for this conversation only, even after the first send and restart", async () => {
+  const { workflow, root } = await harness();
+  const draft = await workflow.create(undefined);
+  const other = await workflow.create(undefined);
+  await workflow.update(draft.id, { workMode: "office" });
+  await workflow.appendMessage(draft.id, message("report"));
+  await workflow.appendMessage(other.id, message("coding"));
+  const reopened = (await harness(root)).workflow;
+  expect((await reopened.get(draft.id))?.workMode).toBe("office");
+  expect((await reopened.get(other.id))?.workMode).toBeUndefined();
+  await reopened.update(draft.id, { workMode: "coding" });
+  expect((await reopened.get(draft.id))?.workMode).toBe("coding");
+});

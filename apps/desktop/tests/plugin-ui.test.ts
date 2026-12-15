@@ -15,6 +15,26 @@ const context = {
   runId: "ui",
   signal: new AbortController().signal,
 };
+it("exposes declared work modes only on conversation action slots", () => {
+  const registry = new UiRegistry(() => true);
+  const header = {
+    id: "sample.actions.header",
+    slot: "yomni.conversation.header" as const,
+    hostRenderer: "home",
+    workModes: ["office"] as const,
+    requiredPermissions: [],
+    render: async () => ({ title: "Office", children: [] }),
+  };
+  registry.register("sample.actions", header, context.signal);
+  expect(registry.list("p")[0]?.workModes).toEqual(["office"]);
+  expect(() => registry.register("sample.actions", {
+    ...header, id: "sample.actions.panel", slot: "yomni.ui.panel",
+  }, context.signal)).toThrow(/work modes/);
+  expect(() => registry.register("sample.actions", {
+    ...header, id: "sample.actions.empty", workModes: [],
+  }, context.signal)).toThrow(/work modes/);
+});
+
 it("notifies the owning contribution when a mounted UI is removed", async () => {
   const unmounted: string[] = [];
   const registry = new UiRegistry(() => true);

@@ -8,11 +8,14 @@ import { MarkdownFilePreview } from "./MarkdownFilePreview";
 import { PagedTextPreview } from "./PagedTextPreview";
 import type { PagedTextRead } from "./state/read-paged-text";
 import { HtmlPreview, NotebookPreview } from "./RichTextPreview";
+import { OfficeEditor, type OfficeApi } from "./preview/OfficeEditor";
 import { DocumentPreview } from "./preview/DocumentPreview";
 import type { FileData } from "./state/file-tabs";
 import { updateTab, type FileTab, type TabsState } from "./state/file-tabs";
 export const FilePane = React.memo(function FilePane({
   tab,
+  officeApi,
+  officeBasePath,
   visible,
   dark,
   update,
@@ -25,6 +28,8 @@ export const FilePane = React.memo(function FilePane({
   onQuoteSelection,
   copyText,
 }: {
+  officeApi: OfficeApi;
+  officeBasePath?: string | undefined;
   locale: string;
   onError(error: unknown, action?: string): void;
   busy: boolean;
@@ -38,6 +43,8 @@ export const FilePane = React.memo(function FilePane({
   onQuoteSelection?(path: string, selection: FileSelection): Promise<boolean>;
   copyText?: (text: string) => Promise<void>;
 }) {
+  const basicOffice = !tab.file.external && /\.(docx|xlsx|pptx)$/i.test(tab.file.path) &&
+    tab.file.size <= 10 * 1024 * 1024;
   const root = useRef<HTMLDivElement>(null);
   const latest = useRef(tab);
   latest.current = tab;
@@ -136,7 +143,14 @@ export const FilePane = React.memo(function FilePane({
           <p>请使用右上角“打开”选择外部应用。</p>
         </div>
       ) : tab.file.previewKind ? (
-        <DocumentPreview
+        basicOffice ? <OfficeEditor key={tab.file.path} file={tab.file}
+            sourcePath={[officeBasePath, tab.file.path].filter(Boolean).join("/")} api={officeApi} visible={visible} locale={locale}
+          onSaved={version=>update(state=>updateTab(state,tab.file.path,t=>({
+            ...t,file:{...t.file,version,size:Number(version.split(":")[1])},
+          })))}>
+          <DocumentPreview kind={tab.file.previewKind} source={tab.file.source!} name={tab.file.path}
+            visible={visible} dark={dark} />
+        </OfficeEditor> : <DocumentPreview
           kind={tab.file.previewKind}
           source={tab.file.source!}
           name={tab.file.path}

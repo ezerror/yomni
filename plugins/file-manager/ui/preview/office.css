@@ -1,0 +1,145 @@
+.office-editor {
+  height: 100%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--yomni-ui-font, inherit);
+}
+.office-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  min-height: 36px;
+  padding: 3px 9px;
+  gap: 5px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 13px;
+}
+.office-actions button {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.office-actions i {
+  flex: 1;
+}
+.office-actions svg,
+.office-value button svg {
+  width: 15px;
+  height: 15px;
+}
+.office-scroll {
+  overflow: auto;
+  flex: 1;
+  min-height: 0;
+  padding: clamp(10px, 4%, 26px);
+  user-select: text;
+}
+.office-scroll:has(> .office-table) {
+  padding-inline: 10px;
+}
+.office-scroll article {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  max-width: 820px;
+  margin: auto;
+  padding: 6%;
+  font-family: var(--yomni-content-font, inherit);
+  font-size: var(--yomni-content-size, 15px);
+  line-height: 1.75;
+}
+.office-scroll .office-slide {
+  min-height: 200px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.office-scroll article > .office-value:first-child {
+  font-size: 1.35em;
+  font-weight: 600;
+}
+.office-value {
+  position: relative;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  min-height: 26px;
+  padding: 4px 30px 4px 5px;
+  border-radius: 4px;
+  user-select: text;
+}
+.office-value span {
+  user-select: text;
+  cursor: text;
+}
+.office-value:hover {
+  background: var(--surface2);
+}
+.office-editor
+  .office-scroll
+  .office-value
+  button.yomni-button.yomni-control-button[type] {
+  position: absolute;
+  inset: 2px 2px auto auto;
+  opacity: 0;
+  color: var(--muted);
+}
+.office-editor
+  .office-scroll
+  .office-value:is(:hover, :focus-within)
+  button.yomni-button.yomni-control-button[type] {
+  opacity: 1;
+  color: var(--text);
+}
+.office-table {
+  overflow: auto;
+  max-width: 100%;
+}
+.office-scroll article .office-table {
+  margin: 8px 0 16px;
+}
+.office-scroll article .office-table td {
+  min-width: 56px;
+}
+.office-scroll article .office-table td .office-value {
+  min-width: 50px;
+  padding: 4px 6px;
+}
+.office-scroll td .office-value:hover button {
+  background: var(--bg);
+}
+.office-scroll table {
+  border-collapse: collapse;
+  width: 100%;
+  background: var(--bg);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.office-scroll td {
+  border: 1px solid var(--border);
+  min-width: 60px;
+  vertical-align: middle;
+  max-width: 380px;
+  padding: 0;
+}
+.office-scroll tr:first-child {
+  background: var(--surface2);
+  font-weight: 550;
+}
+.office-scroll td .office-value:not(:has(button)) {
+  padding-inline: 4px;
+  width: max-content;
+  max-width: 310px;
+  font-size: 12px;
+}
+.office-scroll td .office-value {
+  min-width: 56px;
+  min-height: 32px;
+  display: flex;
+  align-items: center;
+  padding-left: 5px;
+}

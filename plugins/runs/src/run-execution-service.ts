@@ -1,3 +1,4 @@
+import { officeDelivery, officeInput } from "./office-delivery";
 import { attachmentsFromChanges } from "./plugin-message-attachments";
 import { randomUUID } from "node:crypto";
 import {
@@ -328,7 +329,7 @@ export class RunExecutionService {
         ...(input.projectId ? { projectId: input.projectId } : {}),
         sessionId: input.sessionId,
         runId,
-        messages: context.messages,
+        messages: conversation?.workMode === "office" ? officeInput(context.messages) : context.messages,
         tools: [],
         ...(workspacePath ? { workspacePath } : {}),
         signal: controller.signal,
@@ -401,16 +402,16 @@ export class RunExecutionService {
         !completedChanges?.length
       )
         throw new NoVisibleModelResponseError();
+      const finalText = hasGoalMarker
+        ? projection.content.trimEnd().slice(0, -"[[YOMNI_GOAL_COMPLETE]]".length).trimEnd()
+        : projection.content;
       const assistantMessage: ChatMessage = {
         id: randomUUID(),
         sourceRunId: runId,
         role: "assistant",
-        content: hasGoalMarker
-          ? projection.content
-              .trimEnd()
-              .slice(0, -"[[YOMNI_GOAL_COMPLETE]]".length)
-              .trimEnd()
-          : projection.content,
+        ...(conversation?.workMode === "office"
+          ? officeDelivery(finalText, workspacePath)
+          : { content: finalText }),
         createdAt: new Date().toISOString(),
         thinking: projection.thinking,
         ...(projection.modelBlocks

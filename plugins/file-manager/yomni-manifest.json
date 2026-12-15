@@ -443,6 +443,32 @@
           }
         },
         {
+          "id": "yomni.file-manager.document",
+          "title": "Edit office documents",
+          "description": "Edit document contents and restore saved versions.",
+          "locales": {
+            "zh-CN": {
+              "title": "编辑办公文档",
+              "description": "修改文档内容并恢复历史版本。"
+            }
+          },
+          "effect": "write",
+          "scope": "filesystem",
+          "group": {
+            "id": "yomni.files",
+            "title": "Files",
+            "locales": {
+              "zh-CN": {
+                "title": "文件"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "yomni.file-manager.document"
+          }
+        },
+        {
           "id": "yomni.file-manager.save-as",
           "title": "Save file as",
           "description": "Save a copy to a user-selected destination after checking the source version.",
@@ -906,6 +932,52 @@
               },
               "move": {
                 "type": "boolean"
+              }
+            }
+          }
+        },
+        {
+          "id": "yomni.file-manager.document",
+          "title": "Edit office documents",
+          "visibility": "private",
+          "readOnly": false,
+          "requiredPermissions": [
+            "yomni.fs.read",
+            "yomni.fs.write"
+          ],
+          "inputSchema": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "path",
+              "action"
+            ],
+            "properties": {
+              "path": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4096
+              },
+              "version": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2048
+              },
+              "content": {
+                "type": "string",
+                "maxLength": 14000000
+              },
+              "action": {
+                "enum": [
+                  "read",
+                  "preview",
+                  "restore",
+                  "save"
+                ]
+              },
+              "revision": {
+                "type": "string",
+                "maxLength": 150
               }
             }
           }

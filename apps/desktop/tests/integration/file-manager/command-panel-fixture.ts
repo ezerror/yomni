@@ -52,10 +52,23 @@ export async function panel(
   runtime.add(panelOwner);
   const source = await builtSource("file-manager");
   runtime.add(source);
+  // The terminal owns the optional open-in-terminal action and consumes model permissions.
+  const { id, name, version, apiVersion, declarations } = (await builtSource("models")).manifest;
+  const permissions = declarations?.provides?.permissions?.filter(
+    ({ id }) => id === "yomni.models.use" || id === "yomni.models.generate",
+  ) ?? [];
+  runtime.add({
+    manifest: {
+      id, name, version, apiVersion, main: "test", permissions: [],
+      contributions: ["permissions"], declarations: { provides: { permissions } },
+    },
+    load: async () => ({ activate: async () => ({ permissions }) }),
+  });
   runtime.add(await builtSource("terminal"));
   const enabled = new Set([
     source.manifest.id,
     panelOwner.manifest.id,
+    id,
     "yomni.native-workspace",
     "yomni.terminal",
   ]);

@@ -58,7 +58,7 @@ export default function ComposerView(props: ChatComposerProps) {
   return (
     <>
       <PluginComposerSlot selection={props.selection} disabled={props.running || pending} />
-      {props.showPluginSurfaces !== false && <PluginBeforeComposerSlot />}
+      {props.showPluginSurfaces !== false && <PluginBeforeComposerSlot workMode={props.workMode} />}
       <ChatComposer {...props} pending={pending} />
       {props.showPluginSurfaces !== false && <PluginComposerDockSlot />}
     </>

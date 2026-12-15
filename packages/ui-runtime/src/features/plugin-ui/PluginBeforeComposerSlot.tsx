@@ -5,13 +5,14 @@ import { usePluginUi, useMountedUiSlot } from "./PluginUiProvider";
 import { ComposerContribution } from "./ComposerContribution";
 
 /** Session-scoped inline plugin surfaces above the native chat input. */
-export function PluginBeforeComposerSlot() {
+export function PluginBeforeComposerSlot({ workMode = "coding" }: { workMode?: import("@yomni/contracts").ConversationWorkMode | undefined } = {}) {
   const { projectId, sessionId } = usePluginUi();
   const inlineLabels = useActionBarLabels("inline");
   const floatingLabels = useActionBarLabels("floating");
-  const items = useMountedUiSlot("yomni.composer.before-input", {
+  const descriptors = useMountedUiSlot("yomni.composer.before-input", {
     active: !!sessionId,
   });
+  const items = descriptors.filter(item => !item.workModes || item.workModes.includes(workMode));
   const names = useSlotOwnerNames(items, projectId, sessionId);
   if (!sessionId) return null;
   const floating = items.filter(

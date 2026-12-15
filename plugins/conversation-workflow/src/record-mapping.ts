@@ -30,6 +30,7 @@ export function recordFields(
   const presentation = json({
     titleOrigin: value.titleOrigin,
     hidden: value.hidden,
+    workMode: value.workMode,
     pinScope: value.pinScope,
     bookmarkedMessageIds: value.bookmarkedMessageIds,
   });
@@ -79,6 +80,7 @@ export function composeRecordHeader(
   const presentation = selected(preferences.presentation?.workflow, [
     "titleOrigin",
     "hidden",
+    "workMode",
     "pinScope",
     "bookmarkedMessageIds",
   ]);

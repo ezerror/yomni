@@ -2712,6 +2712,7 @@ function summary(value: Omit<Conversation, "messages">): ConversationSummary {
       : {}),
     ...(value.sideConversation ? { sideConversation: value.sideConversation } : {}),
     ...(value.pinned !== undefined ? { pinned: value.pinned } : {}),
+    ...(value.workMode ? { workMode: value.workMode } : {}),
     ...(value.pinScope ? { pinScope: value.pinScope } : {}),
     ...(value.archived !== undefined ? { archived: value.archived } : {}),
     ...(value.hidden !== undefined ? { hidden: value.hidden } : {}),

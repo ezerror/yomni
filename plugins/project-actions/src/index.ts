@@ -128,6 +128,7 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
       renderers: [
         {
           id: "yomni.project-actions.header",
+          workModes: ["coding"],
           hostRenderer: "entry",
           requiredPermissions: [
             "yomni.fs.read",

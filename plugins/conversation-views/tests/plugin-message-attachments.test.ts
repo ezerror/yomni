@@ -17,3 +17,11 @@ it("reads old routes without copying review presentation or rewriting history", 
   expect(messagePluginAttachments({ ...old, uiAttachments: [] })).toEqual([]);
   expect(old).not.toHaveProperty("uiAttachments");
 });
+
+it("office mode suppresses only attachments matching a change review", () => {
+  const other = { ...attachment, resource: "something-else" };
+  const saved = { changes: [{owner: attachment.owner, panelId: attachment.id, resource: attachment.resource}],
+    uiAttachments: [attachment, other] } as unknown as ChatMessage;
+  expect(messagePluginAttachments(saved, true)).toEqual([other]);
+  expect(messagePluginAttachments(saved)).toEqual([attachment, other]);
+});

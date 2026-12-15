@@ -47,7 +47,7 @@ export async function fetchDocument(
   return result.buffer;
 }
 
-function inspectArchive(
+export function inspectArchive(
   data: Uint8Array,
   select: (name: string) => boolean = () => false,
 ) {

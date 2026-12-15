@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 import { OverflowActionBar } from "@yomni/ui/chat";
 import { useActionBarLabels, useSlotOwnerNames } from "../../action-bar-labels";
 
-export function PluginHeaderSlot(): React.JSX.Element | null {
+export function PluginHeaderSlot({ workMode = "coding" }: { workMode?: import("@yomni/contracts").ConversationWorkMode | undefined } = {}): React.JSX.Element | null {
   const { sessionId, projectId, actions, revisions } = usePluginUi();
   const { i18n } = useTranslation();
   const labels = useActionBarLabels("header");
@@ -33,7 +33,7 @@ export function PluginHeaderSlot(): React.JSX.Element | null {
       preferenceKey="yomni.slot-layout.conversation-header.v1"
       widthBudget={200}
       items={descriptors
-        .filter((item) => item.hostRenderer)
+        .filter((item) => item.hostRenderer && (!item.workModes || item.workModes.includes(workMode)))
         .map((item) => ({
           id: item.id,
           label: names.get(item.owner),

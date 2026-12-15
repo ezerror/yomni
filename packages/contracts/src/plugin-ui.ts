@@ -251,6 +251,8 @@ export interface PluginUiView {
 }
 export interface PluginUiDescriptor {
   readonly requiredPermissions?: readonly PluginPermission[];
+  /** Optional visibility constraint for conversation headers and before-input UI. */
+  workModes?: readonly import("./session").ConversationWorkMode[];
   /** Opt-in centered overlay immediately above the conversation composer. */
   beforeComposerLayout?: "floating";
   /** An owner-bound mode shown in the composer menu and slash commands. */

@@ -171,6 +171,7 @@ async function fixture(operation, { statusPageSize, orderStatus } = {}) {
   const opened = [];
   const textReads = [];
   const host = pluginContext({
+    storagePath: join(directory, "private"),
     panels: { open: async (...args) => opened.push(args) },
     signal: lifetime.signal,
   });
@@ -241,6 +242,16 @@ async function fixture(operation, { statusPageSize, orderStatus } = {}) {
     if (id !== "yomni.fs.read" && id !== "yomni.fs.write")
       throw new Error("Unexpected command: " + id);
     const { path, operation } = input;
+    if (operation === "snapshot") {
+      const content = (await readFile(path)).toString("base64");
+      return { content, version: content };
+    }
+    if (operation === "commit") {
+      const [item] = input.changes;
+      assert.equal(item.expectedVersion, (await readFile(path)).toString("base64"));
+      await writeFile(path, Buffer.from(item.content, "base64"));
+      return;
+    }
     if (id === "yomni.fs.read") {
       if (operation === "realpath") return nodeFs.realpath(path);
       if (operation === "stat" || operation === "lstat") {
@@ -373,7 +384,7 @@ async function fixture(operation, { statusPageSize, orderStatus } = {}) {
 
 test("registers owner-bound commands and one following panel without legacy act", () =>
   fixture(async ({ contributions }) => {
-    assert.equal(contributions.commands.length, 16);
+    assert.equal(contributions.commands.length, 17);
     assert.deepEqual(contributions.slots, [
       {
         id: "yomni.file-manager.ui.file.menu",
@@ -793,4 +804,25 @@ test("defers large resource text outside the serialized initial view and shows b
     const { result } = await run("read", { path: "unknown.bin" });
     assert.equal(result.previewKind, "unsupported");
     assert.equal(result.readOnly, true);
+  }));
+
+test("office versions preserve the original, reject stale writes and allow undoing a restore", () =>
+  fixture(async ({ a, run }) => {
+    const path = "Q4.xlsx";
+    const original = Buffer.from("PK\x03\x04original").toString("base64");
+    const content = Buffer.from("PK\x03\x04changed").toString("base64");
+    await writeFile(join(a, path), Buffer.from(original, "base64"));
+    const command = async (action, options = {}) =>
+      (await run("document", {path,action,...options})).document;
+    const first = await command("read");
+    const changed = await command("save", {version:first.version,content});
+    assert.equal(changed.content, content);
+    await assert.rejects(command("save", {version:first.version,content:original}));
+    const revision = changed.history[0].id;
+    assert.equal((await command("preview", {revision})).content, original);
+    assert.equal((await command("read")).content, content);
+    const restored = await command("restore", {version:changed.version,revision});
+    assert.equal(restored.content,original);
+    assert.equal((await command("preview",{revision:restored.history[0].id})).content,content);
+    await assert.rejects(command("preview", {revision:"../outside"}));
   }));

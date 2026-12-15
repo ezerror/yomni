@@ -18,6 +18,7 @@ import { compactCommandPreview, isNativeCommandTool } from "./commandDisplay";
 import { usePendingToolCalls } from "./ToolApprovalScope";
 
 export function ProcessActivity({
+  compact,
   items,
   renderItems,
   results,
@@ -30,6 +31,7 @@ export function ProcessActivity({
   finalStarted = false,
   ...props
 }: Omit<AgentActivityProps, "items" | "failedToolCount" | "onInspectFailedTools"> & {
+  compact?: boolean;
   items: readonly ProcessItem[];
   renderItems: (items: readonly ProcessItem[], failuresOnly: boolean) => AgentActivityItem[];
   elapsed?: string | undefined;
@@ -82,7 +84,7 @@ export function ProcessActivity({
     );
   const current = running ? entries.findLast(({ call }) => !results.has(call.id)) : undefined;
   const progress = current?.call.cliActivity;
-  const currentAction = current && (
+  const currentAction = compact ? undefined : current && (
     (progress?.kind === "progress" ? progress.runningLabel : undefined) ||
     compactCommandPreview(current.call) ||
     (current.definition && localizeMetadata(current.definition, i18n.language).title) ||
@@ -95,7 +97,7 @@ export function ProcessActivity({
     : props.status === "denied" ? t("tools.activity.stopped")
     : props.label;
   const open = awaitingInput ? true : revealed ?? savedOpen ??
-    (finalStarted && props.collapseOnComplete !== false ? false : undefined);
+    (compact || finalStarted && props.collapseOnComplete !== false ? false : undefined);
   const showFailures = !running && filterFailures && failedCalls.length > 0;
   const visibleItems: readonly ProcessItem[] = showFailures
     ? [{ kind: "tools", id: `${turnId ?? failedCalls[0]!.id}-failed`, calls: failedCalls, thoughts: [] }]

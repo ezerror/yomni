@@ -83,6 +83,7 @@ export function registerReviewPanel(
   });
   yomni.ui.renderer({
     id: "yomni.git.indicator",
+    workModes: ["coding"],
     beforeComposerLayout: "floating",
     hostRenderer: "indicator",
     actions: ["open"],

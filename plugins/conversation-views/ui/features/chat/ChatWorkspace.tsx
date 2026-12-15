@@ -49,6 +49,7 @@ import {
 } from "react";
 import { AppMark } from "../../app/AppMark";
 import { runApi } from "../../app/run-api";
+import { WorkModePicker } from "@yomni/ui/agent-tool-results";
 import { conversationApi } from "../../app/conversation-api";
 import { resolveContextReferences } from "./resolve-context-references";
 import { stageWorkbenchDraft } from "./stage-workbench-draft";
@@ -221,7 +222,7 @@ interface Props {
   readonly projectId: string;
   readonly requestProjectForNewConversation?: ((draft: ComposerDraft) => void) | undefined;
   readonly onPrepareEnvironmentSession?:
-    | (() => Promise<string | undefined>)
+    | ((adopt?: boolean) => Promise<string | undefined>)
     | undefined;
   readonly projectSelector?:
     | ((variant: "inline" | "composer") => React.ReactNode)
@@ -1537,8 +1538,26 @@ export function ChatWorkspace({
   const resumeAvailable = !!resumable && !running && !taskSource &&
     !activeComposerDraft && !conversation?.delegationSource &&
     (!scopedDetail || scopedDetail.latest);
+  const [changingMode, setChangingMode] = useState(false);
+  async function changeWorkMode(workMode: "coding" | "office") {
+    if (changingMode || running || pending) return;
+    setChangingMode(true);
+    try {
+      const id = conversation?.id ?? await onPrepareEnvironmentSession?.(true);
+      if (!id) throw new Error("No workspace session");
+      await conversationApi.update(id as import("@yomni/contracts").SessionId, { workMode });
+      await onRefresh();
+    } catch {
+      setError(i18n.language.startsWith("zh")
+        ? "请先选择项目或打开会话，然后重试切换工作模式。"
+        : "Select a project or open a conversation, then try switching work modes again.");
+    } finally {
+      setChangingMode(false);
+    }
+  }
   const changeActions = useMemo(() => {
     const actions = new Map<string, { label: string; onSelect: () => void }>();
+    if (conversation?.workMode === "office") return actions;
     const label = i18n.language.startsWith("zh") ? "查看此轮变更" : "View changes for this turn";
     for (const { user, steps } of groupTurns(scopedDetail?.messages ?? optimisticMessages)) {
       if (!user) continue;
@@ -1550,7 +1569,7 @@ export function ChatWorkspace({
         });
     }
     return actions;
-  }, [scopedDetail?.messages, optimisticMessages, i18n.language, panels.open]);
+  }, [scopedDetail?.messages, optimisticMessages, i18n.language, panels.open, conversation?.workMode]);
   useLayoutEffect(() => {
     stickToBottom.current = !readingPosition;
     readingHistory.current = !!readingPosition;
@@ -2872,6 +2891,12 @@ export function ChatWorkspace({
           </>
         ) :
           <>
+            {!workbenchView && !activeComposerDraft && !sidePanel &&
+              (conversation || (onPrepareEnvironmentSession && modeSettingsProject)) && (
+              <WorkModePicker value={conversation?.workMode ?? "coding"}
+                disabled={changingMode || pending || running || conversationPending}
+                onChange={changeWorkMode} />
+            )}
             {!workbenchView && presentation.headerActions}
             {sideParent && <SideConversationMenu key={sideParent.id} parent={sideParent} launcher={sideChat} />}
             {conversationViewSwitch}
@@ -3025,7 +3050,7 @@ export function ChatWorkspace({
               </ChatToolbarButton>
             )}
             {presentation.showHeaderContributions !== false && (
-              <PluginHeaderSlot />
+              <PluginHeaderSlot workMode={conversation?.workMode} />
             )}
             {stageDescriptor?.stage && (
               <ChatToolbarButton
@@ -3338,6 +3363,7 @@ export function ChatWorkspace({
                 >
                   <MessageLinkContext.Provider value={linkForMessage}>
                   <ConversationMessages
+                    workMode={conversation?.workMode}
                     sessionId={conversation?.id}
                     disclosureScope={readingScope}
                     identity={conversationAgentIdentity(
@@ -3899,6 +3925,7 @@ export function ChatWorkspace({
                 </div>
               )}
             <ChatComposer
+              workMode={conversation?.workMode}
               renderReferenceTools={projectTools.toolbar}
               inlineChoices={projectTools.inlineChoices}
               describeReference={projectTools.describeReference}

@@ -627,7 +627,7 @@ export function useConversations(
       ? prepared.request.catch(() => undefined)
       : undefined;
   }
-  async function prepareEnvironmentSession(): Promise<string | undefined> {
+  async function prepareEnvironmentSession(adopt = false): Promise<string | undefined> {
     if (mode?.createConversation || !domainProjectId(projectId)) return;
     const version = selectionVersion.current;
     const current = () =>
@@ -650,7 +650,9 @@ export function useConversations(
       environmentDraft.current = { version, request };
     }
     const draft = await environmentDraft.current.request;
-    return current() ? draft?.id : undefined;
+    if (!draft || !current()) return;
+    if (adopt && !activeRef.current) await ensureSession();
+    return current() ? draft.id : undefined;
   }
   async function send(
     content: string,

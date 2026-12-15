@@ -22,6 +22,24 @@ async function directory() {
   return root;
 }
 
+it("saves Office bytes through the native transaction and keeps a restorable revision", async () => {
+  const root = await directory();
+  const path = "summary.docx";
+  const original = Buffer.from("PK\x03\x04original", "binary");
+  const replacement = Buffer.from("PK\x03\x04changed", "binary");
+  await writeFile(join(root, path), original);
+  const p = await panel(root);
+  const { document } = await p.run("document", { path, action: "read" });
+  const save = { path, action: "save", version: document.version, content: replacement.toString("base64") };
+  const saved = (await p.run("document", save)).document;
+  expect(await readFile(join(root, path))).toEqual(replacement);
+  await expect(p.run("document", save)).rejects.toThrow();
+  await p.run("document", {
+    path, action: "restore", version: saved.version, revision: saved.history[0].id,
+  });
+  expect(await readFile(join(root, path))).toEqual(original);
+});
+
 it("lists folders first and saves text with conflict protection", async () => {
   const root = await directory();
   await writeFile(join(root, "z.txt"), "before");

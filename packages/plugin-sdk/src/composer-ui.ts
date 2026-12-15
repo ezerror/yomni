@@ -284,6 +284,7 @@ export interface ChatComposerProps {
     readonly prepareSession?: (() => Promise<string | undefined>) | undefined;
     readonly onAction: (action: Promise<boolean>) => void;
   } | undefined;
+  readonly workMode?: import("@yomni/contracts").ConversationWorkMode | undefined;
   readonly showPluginSurfaces?: boolean;
   readonly accountKey?: string;
   readonly onDrafts?:
