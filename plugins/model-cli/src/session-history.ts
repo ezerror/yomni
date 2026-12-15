@@ -8,7 +8,7 @@ import { transcriptVersion } from "./transcript-range";
 import type { AgentSessionHistoryEntry, AgentSessionHistoryMessage } from "@yomni/contracts/model-cli";
 import { clipHistoryText, historyDisplayText } from "./session-history-text";
 import { isCodexInterruptNotice, transcriptStream } from "./codex-rollout";
-import { CodexHistorySources, codexLines, physicalThread } from "./codex-lineage";
+import { CodexHistorySources, codexIndexLines, physicalThread } from "./codex-lineage";
 import { readCodexTranscript } from "./protocols/codex-history-items";
 import { CodexTextLog } from "./protocols/codex-text-log";
 import { clineHome, hermesHome } from "./native-session-home";
@@ -292,7 +292,7 @@ async function readEntry(
     const stat = await file.stat();
     if (!stat.isFile() || !stat.size) return;
     const stream = transcriptStream(file, path, stat.size, signal);
-    const lines = agent === "codex" ? codexLines(stream, signal) : snapshotLines(stream, cursor, signal);
+    const lines = agent === "codex" ? codexIndexLines(stream, signal) : snapshotLines(stream, cursor, signal);
     let id: string | undefined;
     let cwd: string | undefined;
     let model: string | undefined;

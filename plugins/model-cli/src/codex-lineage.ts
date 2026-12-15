@@ -2,6 +2,7 @@ import { lstat, readdir, type FileHandle } from "node:fs/promises";
 import type { Readable } from "node:stream";
 import { basename, dirname, join } from "node:path";
 import { transcriptStream } from "./codex-rollout";
+import { splitTranscriptStreamLines } from "./transcript-lines";
 
 const uuid = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 const validId = new RegExp("^" + uuid + "$", "i");
@@ -94,44 +95,41 @@ function historyBase(value: HistoryPosition): HistoryPosition {
   return value;
 }
 
-// Positions count *decoded* bytes, including CRLF. Never seek in compressed
-// data, round to a nearby line, or consume a later turn from a growing parent.
-export async function* codexLines(stream: Readable, signal: AbortSignal, end?: number) {
+// History positions refer to bytes after decompression. Bound the source
+// before decoding so a suffix from a later parent turn cannot enter the fork.
+async function* rolloutPrefix(stream: Readable, signal: AbortSignal, end?: number) {
   let remaining = end ?? Infinity;
-  let pieces: Buffer[] = [];
-  let length = 0;
-  let compacted: string | undefined;
   for await (const chunk of stream as AsyncIterable<Buffer>) {
     signal.throwIfAborted();
-    const part = chunk.subarray(0, remaining);
-    remaining -= part.length;
-    let offset = 0;
-    while (offset < part.length) {
-      const newline = part.indexOf(10, offset);
-      const bytes = part.subarray(offset, newline < 0 ? part.length : newline);
-      if (!compacted) pieces.push(bytes);
-      length += bytes.length;
-      // Compaction snapshots can exceed 16 MiB. Count their full length but
-      // retain only the canonical Codex header and ordinal for validation.
-      if (!compacted && pieces.length && length >= 1024 && length - bytes.length < 1024) {
-        const head = Buffer.concat(pieces, 1024).toString("utf8");
-        const match = /^\{"timestamp":"[^"\\]*",(?:"ordinal":\d+,)?"type":"compacted","payload":\{/.exec(head);
-        if (match) {
-          compacted = match[0] + "}}";
-          pieces = [];
-        }
-      }
-      if (newline < 0) break;
-      yield compacted ?? (pieces.length === 1 ? bytes : Buffer.concat(pieces, length)).toString("utf8");
-      pieces = [];
-      compacted = undefined;
-      length = 0;
-      offset = newline + 1;
-    }
+    const bytes = chunk.subarray(0, remaining);
+    remaining -= bytes.length;
+    yield bytes;
     if (!remaining) break;
   }
-  if (end !== undefined && (remaining || length)) throw incomplete();
-  if (length) yield compacted ?? Buffer.concat(pieces, length).toString("utf8");
+  if (end !== undefined && remaining) throw incomplete();
+}
+
+// Older local archives can lack both timestamp and ordinal.
+const checkpoint = /^\{(?:"timestamp":"[^"\\]*",)?(?:"ordinal":\d+,)?"type":"compacted","payload":\{/;
+
+// Discovery must keep the session searchable even when a visible record
+// exceeds the native import limit. Discard checkpoint payloads early.
+export async function* codexIndexLines(stream: Readable, signal: AbortSignal) {
+  for await (const row of splitTranscriptStreamLines(rolloutPrefix(stream, signal), 1024,
+    head => checkpoint.exec(head)?.[0].concat("}}") ?? null)) {
+    signal.throwIfAborted();
+    if (row.byteLength) yield row.line;
+  }
+}
+
+export async function* codexLines(stream: Readable, signal: AbortSignal, end?: number) {
+  const source = rolloutPrefix(stream, signal, end);
+  for await (const row of splitTranscriptStreamLines(source, 16 * 1024 * 1024,
+    head => checkpoint.exec(head)?.[0].concat("}}"))) {
+    signal.throwIfAborted();
+    if (!row.terminated && end !== undefined && row.byteLength) throw incomplete();
+    if (row.byteLength) yield row.line;
+  }
 }
 
 export async function* codexRows(file: FileHandle, source: RolloutSource, size: number, signal: AbortSignal) {

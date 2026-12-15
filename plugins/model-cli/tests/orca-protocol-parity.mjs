@@ -51,6 +51,11 @@ const win32FolderSkips = process.platform === "win32" ? [
 ] : [];
 const reference = [
   {
+    test: "src/main/native-chat/transcript-streaming/transcript-stream-lines.test.ts",
+    imports: ["./transcript-stream-lines"],
+    target: canonical(fileURLToPath(new URL("../src/transcript-lines.ts", import.meta.url))),
+  },
+  {
     test: "src/main/native-chat/agent-model-catalog/agent-model-catalog-degraded-listing.test.ts",
     imports: ["./agent-model-catalog-store", "../../antigravity/antigravity-model-listing"],
     target: canonical(fileURLToPath(new URL("./orca-model-listings.mjs", import.meta.url))),

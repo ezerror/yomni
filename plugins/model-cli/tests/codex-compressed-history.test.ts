@@ -140,6 +140,18 @@ it("rejects a directory in place of a compressed rollout and keeps the original 
   expect(history.details(key).entry.key).toBe(key);
 });
 
+it.each([false,true])("keeps a large session discoverable but refuses an incomplete native import (zstd: %s)",async compressed=>{
+  const target=compressed?path+".zst":path;
+  const text=rollout()+JSON.stringify({type:"response_item",payload:{type:"function_call_output",output:"a".repeat(16*1024*1024)}})+"\n";
+  await writeFile(target,compressed?compress(text):text);
+  const result=await scan();
+  expect(result.records.map(row=>row.id)).toEqual(["native"]);
+  expect(result.records[0]?.entry.preview).toBe("answer");
+  await expect(readCodexHistory(target,"native",signal)).rejects.toThrow(/byte limit/);
+  await writeFile(target,compressed?compress(rollout()):rollout());
+  expect((await readCodexHistory(target,"native",signal)).get("t1")?.at(-1)?.content).toBe("answer");
+});
+
 it("reports broken zstd as partial, preserving sibling records and never treating binary as JSONL", async () => {
   await writeFile(path + ".zst", "not a zstd frame");
   await writeFile(join(dirname(path), "rollout-ok.jsonl"), rollout("other"));
