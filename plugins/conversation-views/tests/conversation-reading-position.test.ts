@@ -93,6 +93,24 @@ it("forgets only the position of the conversation that returns to the latest mes
   expect(conversationReadingPosition("still-reading")?.messageId).toBe("question");
 });
 
+it("restores old positions after a long session without evicting unsaved changes", async () => {
+  vi.useFakeTimers();
+  vi.resetModules();
+  const { rememberConversationReadingPosition, conversationReadingPosition } =
+    await import("../ui/features/chat/conversation-reading-position");
+  const window = desktopStorage();
+  const { viewport, message } = transcript();
+  rememberConversationReadingPosition("old", viewport, false);
+  vi.runAllTimers();
+  window.localStorage.setItem.mockImplementationOnce(() => { throw Error("full"); });
+  message.getBoundingClientRect = () => ({ top: 211 });
+  rememberConversationReadingPosition("unsaved", viewport, false);
+  vi.runAllTimers();
+  for (let i = 0; i < 500; i++) conversationReadingPosition("position-" + i);
+  expect(conversationReadingPosition("unsaved")?.offset).toBe(171);
+  expect(conversationReadingPosition("old")?.offset).toBe(92);
+});
+
 it("coalesces scrolling writes and restores the last offset in a new renderer", async () => {
   vi.useFakeTimers();
   const window = desktopStorage();

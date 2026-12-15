@@ -104,7 +104,9 @@ function observerGroup(root: Element): Group {
           if (!entry) continue;
           entry.retained = record.isIntersecting;
           clearTimeout(entry.release);
-          if (!entry.retained)
+          // Initial observer delivery includes every offscreen placeholder.
+          // Only mounted content can need a delayed release.
+          if (entry.shown && !entry.retained)
             entry.release = setTimeout(() => {
               entry.release = undefined;
               // A retained transcript loses intersections when its layout is
@@ -164,8 +166,11 @@ export function observeVirtualTurn(
     group.near.unobserve(element);
     group.retained.unobserve(element);
     group.size.unobserve(element);
-    if (!group.entries.size) {
+    if (!group.pending.size && group.frame) {
       cancelAnimationFrame(group.frame);
+      group.frame = 0;
+    }
+    if (!group.entries.size) {
       group.visible?.disconnect();
       group.near.disconnect();
       group.retained.disconnect();

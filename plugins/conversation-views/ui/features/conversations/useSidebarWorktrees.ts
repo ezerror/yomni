@@ -46,18 +46,26 @@ export function useSidebarWorktrees(
     const controller = new AbortController();
     const handle = createFrontendServiceHandle(services, "worktreeCatalog");
     let pending = false;
+    let lastRefresh = -Infinity;
     const refresh = async () => {
-      if (pending || document.hidden) return;
+      if (pending || document.hidden || performance.now() - lastRefresh < 1500) return;
       pending = true;
       try {
-        const result = await Promise.allSettled(query.map(async ([projectId, projectPath, paths]) => {
+        const read = async ([projectId, projectPath, paths]: WorktreeRequest) => {
           const identities = (await handle.call("identities", { paths }, {
             projectId,
             signal: controller.signal,
           })) as ProjectWorktreeIdentities;
           return [projectId, { projectPath, identities }] as const;
-        }));
+        };
+        // Each project can launch several Git processes. Bound their concurrency.
+        const result: PromiseSettledResult<Awaited<ReturnType<typeof read>>>[] = [];
+        for (let i = 0; i < query.length; i += 3) {
+          if (controller.signal.aborted || document.hidden) return;
+          result.push(...await Promise.allSettled(query.slice(i, i + 3).map(read)));
+        }
         if (controller.signal.aborted) return;
+        lastRefresh = performance.now();
         const results = Object.fromEntries(result.flatMap((item) =>
           item.status === "fulfilled" ? [item.value] : [],
         ));

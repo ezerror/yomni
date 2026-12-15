@@ -21,7 +21,7 @@ export default function ProjectReviewEntry({ api }: { api: EntryApi }) {
     let reading = false;
     let mounted = true;
     const load = async () => {
-      if (reading || !mounted || api.signal.aborted) return;
+      if (reading || !mounted || api.signal.aborted || document.hidden) return;
       reading = true;
       try {
         let repos: Repository[];
@@ -32,14 +32,20 @@ export default function ProjectReviewEntry({ api }: { api: EntryApi }) {
           );
           repos = result.items.filter((item) => item.kind === "git");
         } catch {
+          if (!mounted || api.signal.aborted || document.hidden) return;
           const primary = await api.command.execute<Summary>(
             "yomni.git.project.load",
             {},
           );
-          repos = primary.repository
-            ? [{ id: ".", name: "", kind: "git" }]
-            : [];
+          if (mounted && !api.signal.aborted) {
+            setEntries(primary.repository
+              ? [{ id: ".", name: "", kind: "git", summary: primary }]
+              : []);
+            setError(undefined);
+          }
+          return;
         }
+        if (!mounted || api.signal.aborted || document.hidden) return;
         const next = await Promise.all(
           repos.map(async (repo) => ({
             ...repo,
@@ -50,21 +56,36 @@ export default function ProjectReviewEntry({ api }: { api: EntryApi }) {
               .catch(() => undefined),
           })),
         );
-        if (mounted) {
-          setEntries(next);
+        if (mounted && !api.signal.aborted) {
+          setEntries((previous) => previous.length === next.length &&
+            previous.every((entry, i) => {
+              const item = next[i]!;
+              return entry.id === item.id && entry.name === item.name &&
+                entry.summary?.files === item.summary?.files &&
+                entry.summary?.added === item.summary?.added &&
+                entry.summary?.removed === item.summary?.removed;
+            }) ? previous : next);
           setError(undefined);
         }
       } catch {
-        if (mounted) setError("read");
+        if (mounted && !api.signal.aborted) setError("read");
       } finally {
         reading = false;
       }
     };
-    void load();
-    const timer = setInterval(() => void load(), 10000);
+    let timer: ReturnType<typeof setInterval> | undefined;
+    const resume = () => {
+      clearInterval(timer);
+      if (document.hidden || api.signal.aborted) return;
+      void load();
+      timer = setInterval(load, 10_000);
+    };
+    resume();
+    document.addEventListener("visibilitychange", resume);
     return () => {
       mounted = false;
       clearInterval(timer);
+      document.removeEventListener("visibilitychange", resume);
     };
   }, [api.signal]);
   const open = async (id: string) => {

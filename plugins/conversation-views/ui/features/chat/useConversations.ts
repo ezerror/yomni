@@ -35,6 +35,22 @@ import type {
 // A rejected refresh also tells run-stream-store to retain its terminal snapshot.
 class ReportedRefreshFailure extends Error {}
 
+type CatalogChange = { sessionId: SessionId; projectId?: string | undefined };
+type CatalogPage = {
+  scopes: readonly string[];
+  items: readonly ConversationSummary[];
+};
+
+// The catalog is globally sorted. Keep the same per-project ordering as list().
+function groupCatalog(scopes: readonly string[], rows: readonly ConversationSummary[]) {
+  const groups = new Map(scopes.map((scope) =>
+    [domainProjectId(scope), [] as ConversationSummary[]] as const,
+  ));
+  for (const row of rows)
+    if (!row.delegationSource) groups.get(row.projectId)?.push(row);
+  return [...groups.values()].flat();
+}
+
 export interface ConversationModeScope {
   readonly key: string;
   readonly executor?: ConversationExecutorRef | undefined;
@@ -82,6 +98,8 @@ export function useConversations(
 
   const refreshQueue = useRef(coalescedRefresh());
   const refreshActive = useRef(false);
+  const catalogPage = useRef<CatalogPage | undefined>(undefined);
+  const pendingChanges = useRef<CatalogChange[] | undefined>(undefined);
   const failedRead = useRef<SessionId | undefined>(undefined);
   const diagnose = (operation: string, cause: unknown, attempt = 1) => {
     void services.diagnostics?.failure(operation, cause, attempt);
@@ -266,7 +284,7 @@ export function useConversations(
       stop();
     };
   }, [projectId, selectionKey, view]);
-  const refreshOnce = useCallback(async (readActive: boolean) => {
+  const refreshOnce = useCallback(async (readActive: boolean, changes: CatalogChange[]) => {
     const request = ++refreshVersion.current;
     const id = readActive ? activeRef.current?.id : undefined;
     const version = selectionVersion.current;
@@ -294,15 +312,45 @@ export function useConversations(
     }
     const list = (project?: string) =>
       read("conversation.list", () => conversationApi.list(project));
+    const loadCatalog = async () => {
+      if (!listProjectIds || listProjectIds.length === 1) {
+        const rows = await list(listProjectIds?.[0] ?? projectId);
+        return rows.filter((item) => !item.delegationSource);
+      }
+      if (!listProjectIds.length) return [];
+      const page = catalogPage.current;
+      if (changes.length && page?.scopes === listProjectIds) {
+        const project = changes[0]!.projectId;
+        const changedIds = new Set(changes.map((item) => item.sessionId));
+        const moved = page.items.some((item) =>
+          item.projectId !== project && changedIds.has(item.id),
+        );
+        if (!moved && changes.every((item) => item.projectId === project)) {
+          const scope = listProjectIds.find((key) => domainProjectId(key) === project);
+          if (scope) {
+            const updated = await list(scope);
+            return groupCatalog(listProjectIds, [
+              ...page.items.filter((item) => item.projectId !== project),
+              ...updated,
+            ]);
+          }
+        }
+      }
+      // Every separate project list also reads the entire run-state store.
+      return groupCatalog(listProjectIds, await read("conversation.catalog", conversationApi.catalog));
+    };
     const [catalog, detail] = await Promise.allSettled([
-      listProjectIds
-        ? Promise.all(listProjectIds.map(list)).then((lists) => lists.flat())
-        : list(projectId),
+      loadCatalog(),
       id ? read("conversation.detail", () => conversationApi.get(id)) : Promise.resolve(null),
     ]);
+    // Superseded or failed reads cannot be a base for incremental updates.
+    catalogPage.current = undefined;
     if (!current()) return;
-    if (catalog.status === "fulfilled")
-      setItems(catalog.value.filter((item) => !item.delegationSource));
+    if (catalog.status === "fulfilled") {
+      const items = catalog.value;
+      if (listProjectIds) catalogPage.current = { scopes: listProjectIds, items };
+      setItems(items);
+    }
     if (id && selectionVersion.current === version && activeRef.current?.id === id) {
       if (detail.status === "fulfilled") {
         failedRead.current = undefined;
@@ -322,12 +370,17 @@ export function useConversations(
       throw new ReportedRefreshFailure(t("conversation.refreshFailed"));
   }, [projectId, listProjectIds, modeKey, selectionKey]);
   const scheduleRefresh = useCallback(
-    (readActive: boolean) => {
+    (readActive: boolean, changes?: CatalogChange[]) => {
       refreshActive.current ||= readActive;
+      // A full refresh wins over incremental requests sharing this queue slot.
+      if (!changes) pendingChanges.current = undefined;
+      else pendingChanges.current?.push(...changes);
       return refreshQueue.current(() => {
         const read = refreshActive.current;
         refreshActive.current = false;
-        return refreshOnce(read);
+        const batch = pendingChanges.current;
+        pendingChanges.current = [];
+        return refreshOnce(read, batch ?? []);
       });
     },
     [refreshOnce],
@@ -349,6 +402,7 @@ export function useConversations(
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
     let changedActiveId: SessionId | undefined;
+    const changes = new Map<SessionId, CatalogChange>();
     const stop = services.conversations.onChanged((change) => {
       if (
         change.projectId !== domainProjectId(projectId) &&
@@ -358,6 +412,7 @@ export function useConversations(
       )
         return;
       cache.current.delete(change.sessionId);
+      changes.set(change.sessionId, change);
       if (openTabRead.current?.id === change.sessionId) openTabRead.current = undefined;
       if (activeRef.current?.id === change.sessionId) {
         if (change.deleted) {
@@ -372,7 +427,9 @@ export function useConversations(
           const readActive = changedActiveId !== undefined &&
             activeRef.current?.id === changedActiveId;
           changedActiveId = undefined;
-          void scheduleRefresh(readActive).catch((cause: unknown) => reportError(cause));
+          const batch = [...changes.values()];
+          changes.clear();
+          void scheduleRefresh(readActive, batch).catch((cause: unknown) => reportError(cause));
         }, 100);
     });
     return () => {

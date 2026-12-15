@@ -6,10 +6,26 @@ interface ReadingPosition {
 const storagePrefix = "yomni.conversation-reading-position:";
 const positions = new Map<string, ReadingPosition | undefined>();
 const pending = new Set<string>();
+const recentPositionLimit = 128;
 const restoring = new WeakSet<HTMLElement>();
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
 const messageSelector =
   '[data-message-role="user"][data-message-id], [data-message-role="assistant"][data-message-id]';
+
+function rememberPosition(scope: string, position: ReadingPosition | undefined) {
+  positions.delete(scope);
+  positions.set(scope, position);
+  trimPositions();
+}
+
+function trimPositions() {
+  // Only discard recoverable positions. Unsaved scrolls survive storage errors.
+  if (positions.size <= recentPositionLimit + pending.size) return;
+  for (const scope of positions.keys()) {
+    if (!pending.has(scope)) positions.delete(scope);
+    if (positions.size <= recentPositionLimit + pending.size) break;
+  }
+}
 
 export function conversationReadingPosition(scope: string | undefined) {
   if (!scope) return undefined;
@@ -18,7 +34,7 @@ export function conversationReadingPosition(scope: string | undefined) {
       const saved: Partial<ReadingPosition> | null = JSON.parse(
         window.localStorage.getItem(storagePrefix + scope) ?? "null",
       );
-      positions.set(
+      rememberPosition(
         scope,
         saved && typeof saved.messageId === "string" && saved.messageId &&
           typeof saved.offset === "number" && Number.isFinite(saved.offset)
@@ -48,6 +64,7 @@ function flushReadingPositions() {
       // Keep the in-memory position available if storage is unavailable.
     }
   }
+  trimPositions();
 }
 
 function flushWhenHidden() {
@@ -64,9 +81,9 @@ function setReadingPosition(
     previous?.offset === position?.offset
   )
     return;
-  positions.set(scope, position);
+  if (typeof window !== "undefined") pending.add(scope);
+  rememberPosition(scope, position);
   if (typeof window === "undefined") return;
-  pending.add(scope);
   if (saveTimer !== undefined) return;
   // Keep writes off the scroll path and flush the last position when closing.
   saveTimer = setTimeout(flushReadingPositions, 200);

@@ -101,29 +101,49 @@ export default function WorkspaceEntry({ api }: { api: Api }) {
   >();
   const [saveError, setSaveError] = useState(false);
   const requestId = useRef(0);
+  const loading = useRef(false);
   const saving = useRef(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const formId = useId();
   const load = async () => {
     const request = ++requestId.current;
+    loading.current = true;
     try {
       const next = await api.command.execute<State>(
         "yomni.worktrees.project.load",
         {},
       );
       if (!api.signal.aborted && request === requestId.current) {
-        setData(next);
+        setData((previous) => previous && JSON.stringify(previous) === JSON.stringify(next)
+          ? previous : next);
         setError(undefined);
       }
     } catch {
       if (!api.signal.aborted && request === requestId.current)
         setError("loadError");
+    } finally {
+      if (request === requestId.current) loading.current = false;
     }
   };
   useEffect(() => {
-    void load();
-    const timer = setInterval(() => void load(), 10000);
-    return () => clearInterval(timer);
+    let timer: ReturnType<typeof setInterval> | undefined;
+    const poll = () => {
+      if (!loading.current && !api.signal.aborted && !document.hidden) void load();
+    };
+    const resume = () => {
+      clearInterval(timer);
+      if (document.hidden || api.signal.aborted) return;
+      poll();
+      timer = setInterval(poll, 10_000);
+    };
+    resume();
+    document.addEventListener("visibilitychange", resume);
+    return () => {
+      requestId.current++;
+      loading.current = false;
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", resume);
+    };
   }, [api.signal]);
   const select = async (id: string, ref?: string) => {
     if (busy) return;

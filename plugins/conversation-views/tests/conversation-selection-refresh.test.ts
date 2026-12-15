@@ -9,8 +9,9 @@ const state = vi.hoisted(() => ({
   create: vi.fn(),
   get: vi.fn(),
   list: vi.fn(),
+  catalog: vi.fn(),
   start: vi.fn(),
-  changes: new Set<(change: { sessionId: SessionId }) => void>(),
+  changes: new Set<(change: { sessionId: SessionId; projectId?: string; deleted?: boolean }) => void>(),
 }));
 vi.mock("react", async (original) => ({
   ...(await original<typeof import("react")>()),
@@ -78,7 +79,7 @@ vi.mock("@yomni/plugin-sdk/application-react-context", () => ({
   useApplicationPlatform: () => ({}),
 }));
 vi.mock("../ui/app/conversation-api", () => ({
-  conversationApi: { create: state.create, get: state.get, list: state.list },
+  conversationApi: { create: state.create, get: state.get, list: state.list, catalog: state.catalog },
 }));
 vi.mock("../ui/app/run-api", () => ({ runApi: { start: state.start } }));
 vi.mock("../ui/app/timing", () => ({ recordWorkbenchTiming: async () => {} }));
@@ -130,12 +131,13 @@ const render = (
   createConversation?: () => Promise<string>,
   projectId = "independent",
   prepare?: (id: SessionId) => Promise<boolean> | undefined,
+  scopes?: readonly string[],
 ) => {
   state.cursor = 0;
   state.effects = [];
   const value = useConversations(
     projectId,
-    undefined,
+    scopes,
     { key, createConversation },
     "account",
     prepare,
@@ -150,6 +152,7 @@ beforeEach(() => {
   state.start.mockReset().mockResolvedValue({ runId: "run" });
   state.get.mockReset().mockImplementation(async (id: string) => row(id));
   state.list.mockReset().mockResolvedValue([]);
+  state.catalog.mockReset().mockResolvedValue([]);
   vi.stubGlobal("localStorage", {
     getItem: vi.fn(() => null),
     setItem: vi.fn(),
@@ -165,6 +168,84 @@ afterEach(() => {
   state.changes.clear();
   vi.useRealTimers();
   vi.unstubAllGlobals();
+});
+
+const projects = ["a", "b", "independent"];
+const workspace = () => render("mode", undefined, "a", undefined, projects);
+function notify(id: string, projectId?: string, deleted = false) {
+  for (const listener of state.changes)
+    listener({ sessionId: id as SessionId, projectId, deleted });
+}
+
+it("loads the workspace once and refreshes only the changed project, preserving order and unrelated rows", async () => {
+  vi.useFakeTimers();
+  const a = { ...row("one"), projectId: "a" };
+  const b = { ...row("two"), projectId: "b" };
+  state.catalog.mockResolvedValue([
+    row("local"), b, { ...row("other"), projectId: "outside" },
+    { ...a, id: "delegated", delegationSource: {} }, a,
+  ]);
+  await workspace().refresh();
+  const ids = () => workspace().items.map((item) => item.id);
+  expect(ids()).toEqual(["one", "two", "local"]);
+  expect(state.catalog).toHaveBeenCalledOnce();
+  expect(state.list).not.toHaveBeenCalled();
+  state.list.mockResolvedValue([{ ...row("new"), projectId: "b" }, b]);
+  for (let i = 0; i < 50; i++) notify("new", "b");
+  await vi.advanceTimersByTimeAsync(100);
+  expect(state.list.mock.calls).toEqual([["b"]]);
+  expect(ids()).toEqual(["one", "new", "two", "local"]);
+  expect(workspace().items[0]).toBe(a);
+  state.list.mockResolvedValue([]);
+  notify("local", undefined, true);
+  await vi.advanceTimersByTimeAsync(100);
+  expect(state.list).toHaveBeenLastCalledWith("independent");
+  expect(ids()).toEqual(["one", "new", "two"]);
+  expect(state.catalog).toHaveBeenCalledOnce();
+});
+
+it("rebuilds after moves, multiple changed projects and a failed incremental read", async () => {
+  vi.useFakeTimers();
+  const a = { ...row("one"), projectId: "a" };
+  const b = { ...a, projectId: "b" };
+  state.catalog.mockResolvedValue([a]);
+  await workspace().refresh();
+  state.catalog.mockResolvedValue([b]);
+  notify("one", "b");
+  await vi.advanceTimersByTimeAsync(100);
+  expect(workspace().items).toEqual([b]);
+  notify("one", "b");
+  notify("new", "a");
+  await vi.advanceTimersByTimeAsync(100);
+  expect(state.catalog).toHaveBeenCalledTimes(3);
+  state.list.mockRejectedValue(new Error("unavailable"));
+  notify("one", "b");
+  await vi.advanceTimersByTimeAsync(260);
+  expect(workspace().error).toBe("conversation.refreshFailed");
+  expect(workspace().items).toEqual([b]);
+  state.catalog.mockResolvedValue([a]);
+  notify("other", "a");
+  await vi.advanceTimersByTimeAsync(100);
+  expect(state.catalog).toHaveBeenCalledTimes(4);
+  expect(workspace().items).toEqual([a]);
+  expect(workspace().error).toBe("");
+});
+
+it("preserves a full refresh queued between two project notifications", async () => {
+  vi.useFakeTimers();
+  await workspace().refresh();
+  const slow = deferred<Conversation[]>();
+  state.list.mockReturnValueOnce(slow.promise);
+  notify("one", "a");
+  await vi.advanceTimersByTimeAsync(100);
+  const full = workspace().refresh();
+  notify("two", "b");
+  await vi.advanceTimersByTimeAsync(100);
+  state.catalog.mockResolvedValue([row("final")]);
+  slow.resolve([]);
+  await full;
+  expect(state.catalog).toHaveBeenCalledTimes(2);
+  expect(workspace().items[0]?.id).toBe("final");
 });
 
 it("uses the conversation already loaded for routing when selecting it", async () => {

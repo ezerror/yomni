@@ -84,7 +84,9 @@ function richText(node: Node): string {
   );
 }
 const readRichInput = (root: HTMLElement) =>
-  [...root.childNodes].map(richText).join("");
+  root.firstChild?.nodeType === Node.TEXT_NODE && root.firstChild === root.lastChild
+    ? root.firstChild.textContent ?? ""
+    : [...root.childNodes].map(richText).join("");
 
 function richSelection(root: HTMLElement): { start: number; end: number } {
   const selection = window.getSelection();
@@ -92,22 +94,20 @@ function richSelection(root: HTMLElement): { start: number; end: number } {
     !selection?.rangeCount ||
     !root.contains(selection.anchorNode) ||
     !root.contains(selection.focusNode)
-  )
-    return {
-      start: readRichInput(root).length,
-      end: readRichInput(root).length,
-    };
+  ) {
+    const end = readRichInput(root).length;
+    return { start: end, end };
+  }
   const range = selection.getRangeAt(0);
   const offset = (node: Node, position: number) => {
+    if (node === root.firstChild && node.nodeType === Node.TEXT_NODE) return position;
     const prefix = document.createRange();
     prefix.selectNodeContents(root);
     prefix.setEnd(node, position);
     return richText(prefix.cloneContents()).length;
   };
-  return {
-    start: offset(range.startContainer, range.startOffset),
-    end: offset(range.endContainer, range.endOffset),
-  };
+  const start = offset(range.startContainer, range.startOffset);
+  return { start, end: range.collapsed ? start : offset(range.endContainer, range.endOffset) };
 }
 
 function placeRichCaret(root: HTMLElement, position: number): void {
@@ -335,7 +335,7 @@ export function ChatComposer({
   }
   const query = (slashMatch?.[1] ?? "").toLowerCase();
   const commandArguments = /^\/([^\s]+)\s+(.+)$/.exec(input);
-  const candidates = [
+  const candidates = !commands.open ? [] : [
     ...commands.skills.map((skill) => ({
       id: `skill:${skill.id}`,
       title: skill.name,

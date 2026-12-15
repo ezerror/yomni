@@ -328,14 +328,17 @@ export function ChatWorkspace({
     recordComposerDraftReceipt,
     registerComposerSubmit,
   } = drafts;
+  const lastUserMessage = useMemo(
+    () => conversation?.messages.findLast((message) => message.role === "user"),
+    [conversation?.messages],
+  );
   const [executionMode, setExecutionMode] =
     useState<
       NonNullable<import("@yomni/contracts").StartRunInput["executionMode"]>
     >("default");
   useEffect(() => {
     setExecutionMode(
-      conversation?.messages.filter((message) => message.role === "user").at(-1)
-        ?.executionMode === "goal"
+      lastUserMessage?.executionMode === "goal"
         ? "goal"
         : "default",
     );
@@ -821,17 +824,18 @@ export function ChatWorkspace({
   const pendingFocus = useRef<
     { sessionId: string; messageId: string } | undefined
   >(undefined);
+  const focusedSourceMessage = useMemo(
+    () => focusedNativeMessage
+      ? conversation?.messages.find((message) => message.id === focusedNativeMessage)
+      : undefined,
+    [conversation?.messages, focusedNativeMessage],
+  );
   const draftMessageId =
-    conversation?.messages.some(
-      (message) =>
-        message.id === focusedNativeMessage && message.role === "user",
-    ) &&
+    focusedSourceMessage?.role === "user" && conversation &&
     (!pendingFocus.current ||
       pendingFocus.current.sessionId === conversation.id)
       ? focusedNativeMessage
-      : conversation?.messages
-          .filter((message) => message.role === "user")
-          .at(-1)?.id;
+      : lastUserMessage?.id;
   const nodeDraftScope =
     workbenchView &&
     workbenchBinding?.projectId === projectId &&
@@ -1407,7 +1411,7 @@ export function ChatWorkspace({
     running,
     workbenchBusy,
   ]);
-  const interactions = running
+  const interactions = useMemo(() => running
     ? stream.toolCalls.filter(
         (call) =>
           !stream.toolResults.has(call.id) &&
@@ -1417,7 +1421,7 @@ export function ChatWorkspace({
               tool.executionKind === "interaction",
           ),
       )
-    : [];
+    : [], [running, stream.toolCalls, stream.toolResults, tools]);
   const toggleStage = () => {
     if (stageTab) {
       setPlacement("immersive");
@@ -1429,7 +1433,9 @@ export function ChatWorkspace({
   };
   const visibleMessages = useMemo(() => {
     const history = conversation?.messages ?? [];
-    const saved = history.slice(conversation?.sideConversation?.inheritedMessageCount ?? 0);
+    const inherited = conversation?.sideConversation?.inheritedMessageCount ?? 0;
+    const saved = inherited ? history.slice(inherited) : history;
+    if (!stream.savedMessages?.length && !interruptedTools) return saved;
     const additions = [
       ...(stream.savedMessages ?? []),
       ...(interruptedTools ? [interruptedTools.assistant, ...interruptedTools.results] : []),
@@ -1460,9 +1466,9 @@ export function ChatWorkspace({
       (submission.sessionId && submission.sessionId !== conversation?.id)
     )
       return visibleMessages;
-    const lastUser = visibleMessages
-      .filter((message) => message.role === "user" && !message.delegationReport)
-      .at(-1);
+    const lastUser = visibleMessages.findLast(
+      (message) => message.role === "user" && !message.delegationReport,
+    );
     return lastUser?.id === submission.previousUserId
       ? [...visibleMessages, submission.message]
       : visibleMessages;
@@ -1957,9 +1963,7 @@ export function ChatWorkspace({
     if (!draft && !workbenchView && !running)
       setSubmission({
         sessionId: conversation?.id,
-        previousUserId: conversation?.messages
-          .filter((message) => message.role === "user")
-          .at(-1)?.id,
+        previousUserId: lastUserMessage?.id,
         message: {
           id: `sending:${crypto.randomUUID()}`,
           role: "user",
@@ -1971,10 +1975,7 @@ export function ChatWorkspace({
             : {}),
         },
       });
-    const sourceMessageId =
-      focusedNativeMessage ||
-      conversation?.messages.filter((message) => message.role === "user").at(-1)
-        ?.id;
+    const sourceMessageId = focusedNativeMessage || lastUserMessage?.id;
     const graphReference =
       draft?.reference ??
       (workbenchView && conversation
@@ -2239,9 +2240,9 @@ export function ChatWorkspace({
     NonNullable<React.ComponentProps<typeof ConversationMessages>["onQuote"]>
   >((message, mode = "quote") => {
     const resendLast = (message: ChatMessage) => {
-      const lastUser = conversation?.messages
-        .filter((item) => item.role === "user" && !item.delegationReport)
-        .at(-1);
+      const lastUser = conversation?.messages.findLast(
+        (item) => item.role === "user" && !item.delegationReport,
+      );
       if (
         !conversation ||
         running ||
@@ -2312,9 +2313,9 @@ export function ChatWorkspace({
         setError(t("conversation.regenerateUnavailable"));
         return;
       }
-      const latestUser = history
-        .filter((item) => item.role === "user" && !item.delegationReport)
-        .at(-1);
+      const latestUser = history.findLast(
+        (item) => item.role === "user" && !item.delegationReport,
+      );
       if (latestUser?.id === user.id)
         return resendLast({ ...user, content: displayMessageContent(user) });
       if (pendingRef.current) return;
@@ -2524,13 +2525,7 @@ export function ChatWorkspace({
   const nativeEmpty =
     !!activeConversationView &&
     (workbenchView ? !workbenchHasContent && !pending : showWelcome);
-  const previewSource =
-    focusedNativeMessage ||
-    conversation?.messages.filter((message) => message.role === "user").at(-1)
-      ?.id;
-  const focusedSourceMessage = conversation?.messages.find(
-    (message) => message.id === focusedNativeMessage,
-  );
+  const previewSource = focusedNativeMessage || lastUserMessage?.id;
   const automaticContext =
     activeComposerDraft?.reference ??
     (workbenchView && conversation

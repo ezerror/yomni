@@ -53,6 +53,7 @@ async function search(
 }
 
 export const conversationApi = {
+  catalog: () => applicationServices().conversations.catalog(),
   list: (projectId?: string) =>
     applicationServices().conversations.list(domainProjectId(projectId)),
   search,
