@@ -8,6 +8,7 @@ import { faviconUrl } from "./data/favicon";
 import { normalizeBrowserUrl } from "@yomni/contracts";
 import { definePlugin, type PluginModule } from "@yomni/plugin-sdk";
 import manifest from "../yomni-manifest.json";
+import { BrowserTakeovers, type BrowserToolInput } from "./takeover";
 import { browserTools } from "./tools";
 import { BrowserDataActions } from "./data/actions";
 import { BrowserExtensionActions } from "./extensions/actions";
@@ -20,6 +21,7 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
     const data = new BrowserDataActions(host);
     const extensions = new BrowserExtensionActions(host);
     const tools = browserTools(host);
+    const takeovers = new BrowserTakeovers(host);
     const registered = await definePlugin<DomainPluginContext>((yomni) => {
       for (const provider of manifest.declarations.provides.providers)
         yomni.providers.register(provider);
@@ -125,6 +127,27 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
           },
         });
       yomni.ui.renderer({
+        id: "yomni.browser.takeover",
+        scope: "conversation",
+        hostRenderer: "takeover",
+        actions: ["complete", "skip"],
+        requiredPermissions: ["yomni.browser.control"],
+        async render(request, context) {
+          const data = takeovers.view(context);
+          return {
+            title: request.locale.startsWith("zh")
+              ? "需要你操作"
+              : "Your action is needed",
+            hidden: !data,
+            data,
+            children: [],
+          };
+        },
+        async act(action, context) {
+          takeovers.respond(context, action.value, action.id);
+        },
+      });
+      yomni.ui.renderer({
         id: "yomni.browser.preview",
         persistentSession: true,
         launcher: {
@@ -208,15 +231,25 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
       settings: { timeoutMs: 120000, commands: ["yomni.browser.data"] },
       tools: tools.map((tool) => ({
         ...tool,
+        async prepare(input) {
+          return { input, preview: undefined, executionTimeoutMs: 1_800_000 };
+        },
         execute(input, context) {
           if (!host.command) throw new Error("Host commands unavailable");
-          return host
-            .command(context)
-            .execute(
-              "yomni.browser.tool." +
-                tool.definition.id.slice(8).replaceAll("_", "-"),
-              input,
-            );
+          const command = host.command(context);
+          const request = input as BrowserToolInput;
+          const { takeover: _takeover, ...args } = request;
+          return takeovers.run(
+            tool.definition.id,
+            request,
+            context,
+            (instanceId) =>
+              command.execute(
+                "yomni.browser.tool." +
+                  tool.definition.id.slice(8).replaceAll("_", "-"),
+                instanceId ? { ...args, instanceId } : args,
+              ),
+          );
         },
       })),
     };

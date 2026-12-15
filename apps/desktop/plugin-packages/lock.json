@@ -77,17 +77,17 @@
       "id": "yomni.app-conversations",
       "version": "1.0.0",
       "directory": "app-conversations",
-      "package": "yomni.app-conversations-1.0.0-win32-x64-149-0dac296a1460.yomni.tgz",
+      "package": "yomni.app-conversations-1.0.0-win32-x64-149-db585787fc1b.yomni.tgz",
       "packageName": "@yomni/plugin-conversation-views",
-      "sha256": "14922f25276e05d356b90ab404304dc428ee1802ab02c1dd12d714da4023dc05",
-      "generation": "0dac296a1460c706428622d66a9efcad4445eade48f13c19084d93c1e1ee4018",
+      "sha256": "0fde5c78e1755429156c240d602548b86e6e19a1831b85bdee6e2d0195e8bcf9",
+      "generation": "db585787fc1bf8c6a9cb50ec14ae584e031c3e01dad20eb9793de6a53740de3a",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/conversation-views",
-        "commit": "94be1127ffca5e3c4bf28b2cad53a500682b1c13",
+        "commit": "6a40b40e721a3c0e3d98e22480096f1703c52363",
         "dirty": true
       }
     },
@@ -203,18 +203,18 @@
       "id": "yomni.browser",
       "version": "0.1.2",
       "directory": "browser",
-      "package": "yomni.browser-0.1.2-win32-x64-149-ee75aa3140fd.yomni.tgz",
+      "package": "yomni.browser-0.1.2-win32-x64-149-5659995218df.yomni.tgz",
       "packageName": "@yomni/plugin-browser",
-      "sha256": "12aebdce595702114d72c02e4f35701cb7ca830d1af26b2dd3968287a8dea17a",
-      "generation": "ee75aa3140fdcfd9755114fa7bfa088c8911d3befdad5bb251683beebe4955b6",
+      "sha256": "08c5b151b65b9321e665076726f9021e5fc5f2f5fa834b99791473fb88292ff6",
+      "generation": "5659995218dfa1a0f1ce0054b1d7cfcadf56f07b8a078c4d06480f157e0ffcb1",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/browser",
-        "commit": "29ace7863fac3e7bcf274538f199ac479ce5d59e",
-        "dirty": false
+        "commit": "6a40b40e721a3c0e3d98e22480096f1703c52363",
+        "dirty": true
       }
     },
     {

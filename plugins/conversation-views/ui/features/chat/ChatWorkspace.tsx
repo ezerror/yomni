@@ -31,6 +31,7 @@ import { ConversationSourceBadges } from "./ConversationSourceBadges";
 import { useStableEvent } from "./useStableEvent";
 import {
   conversationModel,
+  conversationModelKey,
   conversationModelLocked,
   saveConversationModel,
   supportsConversationExecutor,
@@ -403,7 +404,10 @@ export function ChatWorkspace({
   useEffect(() => {
     if (!conversation || !sessionModel.profileId || !sessionModel.model) return;
     try {
-      saveConversationModel(conversation, sessionModel);
+      // The model picker may have filled in CLI defaults in a child effect.
+      // Only seed a missing selection, never overwrite that newer choice.
+      if (!readWorkbenchModel(conversationModelKey(conversation.projectId, conversation.id)))
+        saveConversationModel(conversation, sessionModel);
     } catch (cause) {
       setError(String(cause));
     }
