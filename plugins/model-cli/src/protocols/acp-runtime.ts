@@ -39,6 +39,7 @@ import { AcpClient } from "./acp-client";
 import { listedAcpFolder, type AcpFolderRefusal } from "./acp-reopen";
 
 type Tool = Extract<AgentEvent, { type: "external-tool" }>;
+const promptTimeoutMs = 30 * 60_000;
 
 function acpTurnInput(request: ModelRequest, stored: ThreadBinding | undefined, resumable: boolean, budget?: number) {
   // Validate the last delivery even if this worker cannot resume. Starting a
@@ -67,7 +68,8 @@ export interface AcpActivityProvider {
   readonly clientMeta?: Record<string, boolean>;
   open(sessionId: string): {
     observe(method: string, params: Record<string, any>): Extract<AgentEvent, { type: "activity-message" }> | undefined;
-    tool(event: Tool, update: Record<string, any>): Tool;
+    tool(event: Tool, update: Record<string, any>, params: Record<string, any>): Tool | undefined;
+    children?: { finish(reason: string): boolean; readonly waiting: boolean };
   };
 }
 
@@ -115,6 +117,7 @@ export class AcpRuntime implements AgentRuntime {
     const queue = new EventQueue<RpcMessage>();
     let sessionId = "";
     let streaming = false;
+    let childTimer: ReturnType<typeof setTimeout> | undefined;
     let prompt: Promise<{ stopReason: string }> | undefined;
     let checkpoint: ThreadBinding | undefined;
     let configurations = new AcpOptionUpdates();
@@ -135,7 +138,7 @@ export class AcpRuntime implements AgentRuntime {
         queue.fail(new Error(String(message.params?.message)));
       else if (message.id !== undefined && message.method && !streaming)
         rpc.reject(message.id, "Session setup cannot request client actions");
-      else if (streaming) queue.push(message);
+      else if (streaming && message.method !== "yomni/completed") queue.push(message);
       else if (message.method === "session/update" &&
           message.params?.update?.sessionUpdate === "session_info_update") {
         // A restored title is useful. Historical provider retries are not live.
@@ -272,7 +275,7 @@ export class AcpRuntime implements AgentRuntime {
               })),
             ],
           },
-          30 * 60_000,
+          promptTimeoutMs,
         )
         .then((result) => {
           // A prompt has exactly one response. Validate it before either the
@@ -292,6 +295,16 @@ export class AcpRuntime implements AgentRuntime {
           throw error;
         });
         const params = message.params ?? {};
+        // Once the parent has a receipt, accept only trailing tool updates
+        // for its existing children. Never reopen the turn for new actions.
+        if (activity?.children?.waiting) {
+          if (message.id !== undefined) {
+            rpc.reject(message.id, "The prompt has already ended");
+            continue;
+          }
+          if (message.method !== "session/update" || params.sessionId !== sessionId ||
+              params.update?.sessionUpdate !== "tool_call_update") continue;
+        }
         if (params.sessionId && params.sessionId !== sessionId ||
             promptId && params._meta?.promptId != null && params._meta.promptId !== promptId) {
           if (message.id !== undefined)
@@ -358,7 +371,15 @@ export class AcpRuntime implements AgentRuntime {
             continue;
           }
           const tool = update ? acpTool(update, this.dialect.toolFormat) : undefined;
-          if (tool) yield await toolImages.apply(activity?.tool(tool, update) ?? tool, update, request.signal);
+          if (tool) {
+            const event = activity ? activity.tool(tool, update, params) : tool;
+            if (event) yield await toolImages.apply(event, update, request.signal);
+            if (childTimer && !activity?.children?.waiting) {
+              yield { type: "completed" };
+              return;
+            }
+            continue;
+          }
           if (update?.content?.type === "text") {
             if (extensions?.replyNotice && update.sessionUpdate === "agent_message_chunk" &&
                 typeof update.content.text === "string") {
@@ -385,6 +406,7 @@ export class AcpRuntime implements AgentRuntime {
           }
         }
         if (message.method === "yomni/completed") {
+          const waiting = activity?.children?.finish(params.stopReason);
           if (failure) {
             // The provider can report an error as text and still end the
             // prompt normally. Only its validated receipt settles the input.
@@ -394,6 +416,10 @@ export class AcpRuntime implements AgentRuntime {
           if (params.stopReason !== "end_turn")
             throw new Error(`ACP turn ended: ${params.stopReason}`);
           await this.ports.save(request.sessionId, checkpoint);
+          if (waiting) {
+            childTimer = setTimeout(() => queue.fail(new Error("Timed out waiting for CLI child tasks")), promptTimeoutMs);
+            continue;
+          }
           yield { type: "completed" };
           return;
         }
@@ -404,6 +430,7 @@ export class AcpRuntime implements AgentRuntime {
       this.ports.diagnostic?.(diagnostic, request.sessionId);
       throw new Error(diagnostic.code);
     } finally {
+      if (childTimer) clearTimeout(childTimer);
       client.close();
       request.signal.removeEventListener("abort", abort);
       unsubscribe();

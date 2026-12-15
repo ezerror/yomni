@@ -34,6 +34,11 @@ const local = canonical(fileURLToPath(new URL("../src/transport/acp/", import.me
 const protocol = name => canonical(fileURLToPath(new URL("../src/protocols/" + name + ".ts", import.meta.url)));
 const reference = [
   {
+    test: "src/main/acp/acp-dialects/droid-subagents.test.ts",
+    imports: ["../timeline/acp-timeline-translator", "./droid-dialect"],
+    target: canonical(fileURLToPath(new URL("./orca-droid-subagents.mjs", import.meta.url))),
+  },
+  {
     test: "src/main/ai-vault/scanners/cursor/session-scanner-cursor-acp-sessions.test.ts",
     imports: ["../../session-scanner"],
     target: canonical(fileURLToPath(new URL("./orca-cursor-history.mjs", import.meta.url))),
@@ -396,7 +401,7 @@ async function run(target, temp) {
         const entry = pkg.exports?.["." + (workspace[2] ?? "")]?.["orca-source"];
         if (entry) return canonical(resolve(dir,entry));
       }
-      if ((["smol-toml","zod"].includes(id) || /^(?:@noble\/hashes|stream-json|stream-chain)\//.test(id)) &&
+      if ((["smol-toml","zod","diff"].includes(id) || /^(?:@noble\/hashes|stream-json|stream-chain)\//.test(id)) &&
           importer && canonical(importer).startsWith(root + "/"))
         return orcaRequire.resolve(id);
       // Orca assertion helpers stay on Zod 4 on both runs. Yomni's
@@ -461,7 +466,7 @@ async function run(target, temp) {
   }
   assert.equal(result.testResults.length, reference.length);
   if (target === "yomni") {
-    for (const module of ["transcript-lines", "session-history", "session-history-service", "cursor-history"])
+    for (const module of ["transcript-lines", "session-history", "session-history-service", "cursor-history", "protocols/droid-activity"])
       assert(transformed.has(canonical(fileURLToPath(new URL("../src/" + module + ".ts", import.meta.url)))));
   }
   assert.equal(result.numTotalTests, names.length);

@@ -3,6 +3,7 @@ import { CodexAdapter } from "./codex-adapter";
 import { ClaudeAdapter } from "./claude-adapter";
 import { AcpAdapter, type AcpDefinition } from "./acp-adapter";
 import { openCodeActivity } from "../protocols/opencode-activity";
+import { droidActivity } from "../protocols/droid-activity";
 import { openCodeFolderRefusal } from "../protocols/acp-reopen";
 import { kiroLaunch } from "./kiro-launch";
 import { inspectOpenCodeModels, openCodeEnv } from "./opencode-launch";
@@ -27,7 +28,7 @@ const acpDefinitions: readonly AcpDefinition[] = [
   {
     id: "droid", name: "Droid", executable: "droid", args: ["exec", "--output-format", "acp"], providerId: "custom",
     get env() { return { FACTORY_HOME_OVERRIDE: factoryHome(), DROID_DISABLE_AUTO_UPDATE: "true", FACTORY_DROID_AUTO_UPDATE_ENABLED: "false" }; },
-    manualCatalog: true, toolFormat: droidToolFormat,
+    manualCatalog: true, toolFormat: droidToolFormat, activity: droidActivity,
     extensions: {
       nativeRoot: factoryHome,
       permissionModes: { ask: "normal", smart: "auto-medium", full: "auto-high" },

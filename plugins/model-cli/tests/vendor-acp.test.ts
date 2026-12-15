@@ -99,6 +99,18 @@ async function fixture(agent:Vendor, frames:object[]=[], behavior="normal") {
       }
       if(method==="session/prompt"){
         prompt=id;
+        if (behavior==="siblings") {
+          frames.slice(0,2).forEach(send);
+          send({id:prompt,result:{stopReason:"end_turn"}});
+          return frames.slice(2).forEach((frame,i)=>setTimeout(()=>send(frame),30*(1+i)));
+        }
+        if (behavior==="late" || behavior==="lost" || behavior==="stop") {
+          frames.slice(0,-1).forEach(send);
+          send({id:prompt,result:{stopReason:"end_turn"}});
+          if (behavior==="late") return setTimeout(()=>send(frames.at(-1)),60);
+          if (behavior==="lost") return setTimeout(()=>process.exit(0),60);
+          return;
+        }
         frames.forEach(send);
         if(frames.some(item=>item.id!==undefined))return;
       }
@@ -112,17 +124,93 @@ async function fixture(agent:Vendor, frames:object[]=[], behavior="normal") {
   const approve=vi.fn(async()=>false);
   const saved:ThreadBinding[]=[];
   const events:AgentEvent[]=[];
-  const run=async(mode:ApprovalMode="ask",guard?:"ask"|"allow",ask?:RuntimePorts["ask"])=>{
+  const run=async(mode:ApprovalMode="ask",guard?:"ask"|"allow",ask?:RuntimePorts["ask"],signal=AbortSignal.timeout(5000))=>{
     const runtime=adapter.runtime(connection,{sessionId,projectId:"p",workspacePath:root,content:"new",
       selection:{profileId:"local",reasoningEffort:"none",model:"m"}},
       {load:async()=>saved.at(-1),save:async(_,b)=>{saved.push(b);},approvalMode:()=>mode,approve,...(ask&&{ask})});
     for await (const event of runtime.run({sessionId,runId:"r" as ModelRequest["runId"],workspacePath:root,tools:[],
-      signal:AbortSignal.timeout(5000),...(guard&&{workspaceGuard:guard}),
+      signal,...(guard&&{workspaceGuard:guard}),
       messages:(saved.length?["one","two"]:["one"]).map(id=>({id,content:id,role:"user",createdAt:""}))}))
       events.push(event);
   };
   return {adapter,connection,run,saved,approve,events,rows:async()=>(await readFile(trace,"utf8")).trim().split("\n").map(r=>JSON.parse(r))};
 }
+
+function task(update:object,sessionId="native",toolCallId="child") {
+  return {method:"session/update",params:{sessionId,update:{sessionUpdate:"tool_call_update",toolCallId,name:"Task",...update}}};
+}
+const launch = [
+  task({sessionUpdate:"tool_call",status:"pending",rawInput:{description:"Index files",prompt:"private context"}}),
+  task({_meta:{subagent_session_info:{session_id:"linked"}}}),
+  task({status:"in_progress",rawOutput:{text:"Running in background"}}),
+  task({status:"completed",content:[]}),
+];
+const done = task({status:"completed",rawOutput:{text:"PONG"}});
+
+it.each([
+  ["completed","PONG","completed"],
+  ["failed","Tool execution cancelled by user","failed"],
+  ["failed","Tool execution was interrupted","failed"],
+  ["failed","Bad input","failed"],
+] as const)("retains Droid Task until the late result %s %s",async(status,text,expected)=>{
+  const f=await fixture("droid",[...launch,
+    task({status:"completed",rawOutput:{text:"foreign"}},"other"),
+    task({status:"completed",rawOutput:{text:"history"},_meta:{isReplay:true}}),
+    task({status,rawOutput:{text}})],"late");
+  await f.run();
+  const tools=f.events.filter(e=>e.type==="external-tool");
+  expect(tools.at(-1)).toMatchObject({name:"Task",id:"child",status:expected,output:text});
+  expect(tools.slice(0,-1).every(t=>t.status==="running")).toBe(true);
+  expect(tools.some(t=>t.name==="Task" && (t.input as {description?:string} | undefined)?.description==="Index files")).toBe(true);
+  expect(JSON.stringify(tools)).not.toMatch(/private context|foreign|history/);
+  expect(f.events.at(-1)).toEqual({type:"completed"});
+  expect(f.saved.map(r=>!!r.pending)).toEqual([true,false]);
+});
+
+it.each(["lost","stop"])("keeps the confirmed parent receipt if its Droid child is interrupted (%s)",async behavior=>{
+  const f=await fixture("droid",[...launch,done],behavior);
+  const controller=new AbortController();
+  const running=f.run("ask",undefined,undefined,controller.signal);
+  const rejection=expect(running).rejects.toThrow();
+  if (behavior==="stop") {
+    await vi.waitFor(()=>expect(f.saved).toHaveLength(2));
+    controller.abort();
+  }
+  await rejection;
+  expect(f.saved.map(r=>!!r.pending)).toEqual([true,false]);
+  expect(f.events.some(event=>event.type==="completed")).toBe(false);
+  expect((await f.rows()).filter(r=>r.method==="session/prompt")).toHaveLength(1);
+});
+
+it("waits for both children, ignoring replay, unrelated calls and late permission requests",async()=>{
+  const f=await fixture("droid",[
+    task({status:"in_progress",rawInput:{subagent_type:"scanner"}}),
+    task({status:"in_progress"},"native","sibling"),
+    task({status:"completed",rawOutput:{text:"unrelated"}},"native","unknown"),
+    {id:"late",method:"session/request_permission",params:{sessionId:"native",options:[]}},
+    {method:"yomni/completed",params:{stopReason:"end_turn"}},
+    task({status:"completed",rawOutput:{text:"second"}},"native","sibling"),
+    task({status:"completed",rawOutput:{text:"duplicate"}},"native","sibling"),
+    done,
+  ],"siblings");
+  await f.run();
+  expect(f.approve).not.toHaveBeenCalled();
+  expect((await f.rows()).find(r=>r.id==="late")?.error).toBeDefined();
+  const tools=f.events.filter(e=>e.type==="external-tool");
+  expect(tools.map(t=>[t.id,t.status])).toEqual([
+    ["child","running"],["sibling","running"],["sibling","completed"],["child","completed"],
+  ]);
+  expect(tools.at(-1)).toMatchObject({input:{description:"scanner"},output:"PONG"});
+  expect(f.saved).toHaveLength(2);
+});
+
+it("finishes without waiting for a denied Task or one still awaiting permission",async()=>{
+  const f=await fixture("droid",[launch[0]!,task({status:"failed",rawOutput:{text:"denied"}}),
+    task({status:"pending"},"native","another")]);
+  await f.run();
+  expect(f.events).toContainEqual(expect.objectContaining({id:"child",status:"failed",output:"denied"}));
+  expect(f.events.at(-1)).toEqual({type:"completed"});
+});
 
 it.each(agents)("loads %s after restart and never creates model probe sessions",async (agent,exe,args)=>{
   const f=await fixture(agent);
