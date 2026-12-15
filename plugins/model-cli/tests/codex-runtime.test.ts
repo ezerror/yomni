@@ -262,6 +262,51 @@ async function collect(runtime: CodexRuntime, input = request) {
   return events;
 }
 
+it.each(["error","turn/completed"])("reports typed Codex quota on %s without logging provider text or replaying",async method=>{
+  const rpc=new FixtureRpc();
+  rpc.mode="wait";
+  const diagnostic=vi.fn();
+  const save=vi.fn(async()=>{});
+  const runtime=new CodexRuntime({connect:async()=>rpc,load:async()=>undefined,save,diagnostic,approve:async()=>false},selection);
+  const result=expect(collect(runtime)).rejects.toThrow(/^MODEL_CONNECTION_RATE_LIMIT$/);
+  await vi.waitFor(()=>expect(rpc.calls.at(-1)?.method).toBe("turn/start"));
+  const ids={threadId:"thread-1",turnId:"turn-1"};
+  const error={codexErrorInfo:method==="error"?"usageLimitExceeded":{usageLimitExceeded:{}},message:"private account"};
+  const report=(limitId:string,mins:number)=>rpc.emit({method:"account/rateLimits/updated",params:{rateLimits:{
+    limitId,secondary:{usedPercent:100,resetsAt:Date.now()/1000+60*mins},
+  }}});
+  report("codex",60);
+  report("other-model",10);
+  rpc.emit({method:"error",params:{...ids,error,willRetry:true}});
+  rpc.emit({method:"error",params:{...ids,error,turnId:"unrelated"}});
+  rpc.emit({method,params:{...ids,...(method==="error"?{error}:{turn:{id:"turn-1",status:"failed",error}})}});
+  await result;
+  expect(diagnostic).toHaveBeenCalledOnce();
+  expect(diagnostic).toHaveBeenCalledWith({level:"error",operation:"cli.codex.quota.weekly",
+    code:"MODEL_CONNECTION_RATE_LIMIT",durationMs:expect.any(Number)},request.sessionId);
+  expect(diagnostic.mock.calls[0]![0].durationMs).toBeGreaterThan(3500000);
+  expect(JSON.stringify(diagnostic.mock.calls)).not.toContain("private");
+  expect(rpc.calls.filter(r=>r.method==="turn/start")).toHaveLength(1);
+  expect(save).toHaveBeenCalledTimes(2);
+  expect(save).toHaveBeenNthCalledWith(1,request.sessionId,expect.objectContaining({pending:true}));
+  expect(save).toHaveBeenLastCalledWith(request.sessionId,expect.objectContaining({pending:true,pendingTurnId:"turn-1"}));
+});
+
+it("does not fail a recovered retry or attach its quota to another turn",async()=>{
+  const rpc=new FixtureRpc();
+  rpc.mode="wait";
+  const diagnostic=vi.fn();
+  const runtime=new CodexRuntime({connect:async()=>rpc,load:async()=>undefined,save:async()=>{},diagnostic,approve:async()=>false},selection);
+  const result=collect(runtime);
+  await vi.waitFor(()=>expect(rpc.calls.at(-1)?.method).toBe("turn/start"));
+  const error={codexErrorInfo:"usageLimitExceeded",message:"provider detail"};
+  rpc.emit({method:"error",params:{turnId:"turn-1",error,willRetry:true}});
+  rpc.emit({method:"turn/completed",params:{turn:{id:"another",status:"failed",error}}});
+  rpc.complete();
+  expect((await result).at(-1)).toMatchObject({type:"completed"});
+  expect(diagnostic).not.toHaveBeenCalled();
+});
+
 const choice = { id:"region", header:"Region", question:"Where?", options:[{label:"Local"},{label:"Remote"}] };
 function questionFixture(ask: AskNative | undefined, params: Record<string, unknown>, method = "item/tool/requestUserInput") {
   const rpc = new FixtureRpc();

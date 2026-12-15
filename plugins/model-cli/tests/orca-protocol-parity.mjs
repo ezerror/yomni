@@ -34,6 +34,11 @@ const local = canonical(fileURLToPath(new URL("../src/transport/acp/", import.me
 const protocol = name => canonical(fileURLToPath(new URL("../src/protocols/" + name + ".ts", import.meta.url)));
 const reference = [
   {
+    test: "src/main/codex/structured/catalog/codex-usage-limits.test.ts",
+    imports: ["./codex-usage-limits"],
+    target: protocol("codex-usage-limits"),
+  },
+  {
     test: "src/main/acp/acp-dialects/droid-subagents.test.ts",
     imports: ["../timeline/acp-timeline-translator", "./droid-dialect"],
     target: canonical(fileURLToPath(new URL("./orca-droid-subagents.mjs", import.meta.url))),

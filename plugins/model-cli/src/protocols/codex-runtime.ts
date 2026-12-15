@@ -11,6 +11,7 @@ import { MODEL_CONNECTION_ERRORS } from "@yomni/contracts/model-inference";
 import type { AgentRpc, RpcMessage } from "../transport/stdio-rpc";
 
 import { CodexTurnUsage, codexUsage } from "./usage";
+import { CodexUsageLimits } from "./codex-usage-limits";
 import { CodexTurnActivity } from "./codex-turn-activity";
 import { CodexQuestions } from "./codex-questions";
 import { recoverCodexInterruption } from "./codex-interruption";
@@ -58,6 +59,13 @@ export class CodexRuntime implements AgentRuntime {
     const queue: RpcMessage[] = [];
     const processedImages = new Set<string>();
     const usage = new CodexTurnUsage();
+    const quota = new CodexUsageLimits(Date.now, !isRemotePath(request.workspacePath) && !this.ports.apiRoute);
+    const checkQuota = (payload: unknown) => {
+      const event = quota.diagnostic(payload);
+      if (!event) return;
+      this.ports.diagnostic?.(event, request.sessionId);
+      throw new Error(event.code);
+    };
     let lastContext = "";
     const activity = new CodexTurnActivity();
     let threadId = "";
@@ -274,8 +282,14 @@ export class CodexRuntime implements AgentRuntime {
           continue;
         }
         if (params.turnId && params.turnId !== turnId) continue;
+        if (message.id === undefined && message.method === "account/rateLimits/updated") {
+          quota.observe("notification:" + message.method, params);
+          continue;
+        }
         if (questions.handle(message, threadId, turnId)) continue;
         if (message.method === "error") {
+          if (!params.willRetry) checkQuota(params);
+          else if (quota.failure(params)) continue;
           const detail = String(
             params.error?.message ?? "Codex CLI request failed",
           ).slice(0, 1000);
@@ -369,6 +383,7 @@ export class CodexRuntime implements AgentRuntime {
         ) {
           await questions.finish();
           request.signal.throwIfAborted();
+          if (params.turn.status === "failed") checkQuota(params.turn);
           if (params.turn.status !== "completed")
             throw this.requestError(
               String(params.turn.error?.message ?? `Codex turn ${params.turn.status}`),
