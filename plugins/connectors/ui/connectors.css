@@ -151,14 +151,22 @@
   color: var(--yomni-muted);
   overflow: hidden;
 }
-.connector-logo:has(.connector-glyph) {
+.connector-settings .connector-logo:has(.connector-glyph) {
+  color: color-mix(in srgb, var(--yomni-ink) 86%, var(--yomni-muted));
   background: transparent;
-  overflow: visible;
 }
 .connector-logo:not(.connector-logo-brand) svg.connector-glyph {
-  width: 88%;
-  height: 88%;
-  filter: drop-shadow(0 2px 2px rgb(0 0 0 / 9%));
+  width: 26px;
+  height: 26px;
+}
+.connector-glyph .solid {
+  fill: currentColor;
+  stroke: none;
+}
+.connector-glyph .plane {
+  fill: color-mix(in srgb, var(--t, var(--yomni-accent)) 52%, currentColor);
+  fill-opacity: 0.32;
+  stroke: none;
 }
 .connector-logo-brand {
   background: transparent;
@@ -285,8 +293,8 @@
   border-radius: 16px;
 }
 .connector-detail-hero .connector-logo-large svg.connector-glyph {
-  width: 72%;
-  height: 72%;
+  width: 32px;
+  height: 32px;
 }
 .connector-heading-copy {
   flex: 1;

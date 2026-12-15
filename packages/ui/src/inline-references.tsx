@@ -1,5 +1,7 @@
 "use client";
-import type { ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
+import { HoverCard } from "radix-ui";
+import { useUi } from "./provider.js";
 import { Tooltip } from "./tooltip.js";
 import { ArrowUpRight, Check } from "lucide-react";
 import { Button } from "./primitives.js";
@@ -63,6 +65,9 @@ export function InlineReferenceLink({
   detail?: string | undefined;
   action?: { label: string; run: () => void } | undefined;
 }) {
+  const { portal, motion } = useUi();
+  const [open, setOpen] = useState(false);
+  const id = useId();
   const text = (
     <>
       {icon}
@@ -80,46 +85,72 @@ export function InlineReferenceLink({
         </span>
       </Tooltip>
     );
+  function navigate(event: React.MouseEvent) {
+    event.stopPropagation();
+    setOpen(false);
+    action?.run();
+  }
   return (
-    <Tooltip
-      variant="preview"
-      align="start"
-      delay={240}
-      content={
-        <span className="yomni-inline-preview">
-          <strong>
+    <HoverCard.Root
+      open={open}
+      onOpenChange={setOpen}
+      openDelay={240}
+      closeDelay={160}
+    >
+      <HoverCard.Trigger asChild aria-describedby={open ? id : undefined}>
+        <button
+          className="yomni-inline-content"
+          type="button"
+          data-unavailable={status ? true : undefined}
+          aria-label={label + " · " + action.label}
+          onMouseDown={(event) => event.preventDefault()}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" || event.key === " ")
+              event.stopPropagation();
+          }}
+          onClick={navigate}
+        >
+          {text}
+        </button>
+      </HoverCard.Trigger>
+      <HoverCard.Portal container={portal}>
+        <HoverCard.Content
+          className="yomni-link-preview yomni-inline-preview"
+          data-motion={motion}
+          side="top"
+          align="start"
+          alignOffset={-12}
+          collisionPadding={12}
+          sideOffset={10}
+          onEscapeKeyDown={() => setOpen(false)}
+        >
+          <span className="yomni-inline-preview-mark" aria-hidden="true">
             {icon}
-            <span>{label}</span>
-          </strong>
-          {detail && <span>{detail}</span>}
-          <span className="yomni-inline-preview-footer">
+          </span>
+          <div className="yomni-inline-preview-copy" id={id}>
+            <strong>{label}</strong>
             {(status || summary) && (
               <span data-ready={!status}>{status ?? summary}</span>
             )}
-            <span>
-              {action.label} <ArrowUpRight size={13} aria-hidden />
-            </span>
-          </span>
-        </span>
-      }
-    >
-      <button
-        className="yomni-inline-content"
-        type="button"
-        data-unavailable={status ? true : undefined}
-        aria-label={label + " · " + action.label}
-        onMouseDown={(event) => event.preventDefault()}
-        onKeyDown={(event) => {
-          if (event.key === "Enter" || event.key === " ")
-            event.stopPropagation();
-        }}
-        onClick={(event) => {
-          event.stopPropagation();
-          action.run();
-        }}
-      >
-        {text}
-      </button>
-    </Tooltip>
+          </div>
+          <Tooltip content={action.label}>
+            <Button
+              type="button"
+              variant="quiet"
+              size="small"
+              className="yomni-inline-preview-open"
+              aria-label={action.label}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={navigate}
+            >
+              <ArrowUpRight size={15} aria-hidden />
+            </Button>
+          </Tooltip>
+          {detail && (
+            <div className="yomni-inline-preview-detail">{detail}</div>
+          )}
+        </HoverCard.Content>
+      </HoverCard.Portal>
+    </HoverCard.Root>
   );
 }
