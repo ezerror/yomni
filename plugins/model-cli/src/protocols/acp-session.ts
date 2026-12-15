@@ -150,6 +150,15 @@ export async function selectAcpReasoning(
   });
   return applyResponse(session, result);
 }
+export async function selectAcpOption(rpc: AgentRpc, session: AcpSession, id: string, value: string) {
+  const option = session.configOptions?.find(item => item.type === "select" && item.id === id);
+  if (option?.currentValue === value || (!option && value === "false")) return session;
+  if (!choices(option).some(choice => choice.value === value))
+    throw new Error("The selected model option is unavailable. Refresh the CLI model list.");
+  return applyResponse(session, await rpc.request<Partial<AcpSession>>("session/set_config_option", {
+    sessionId: session.sessionId, configId: id, value,
+  }));
+}
 export async function initializeAcp(
   rpc: AgentRpc,
   clientActions = false,

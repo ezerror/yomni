@@ -8,6 +8,7 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createVitest, startVitest } from "vitest/node";
 import { compareIncrementalHistory } from "./orca-incremental-history.mjs";
+import { compareCursor } from "./orca-cursor.mjs";
 import { replayCodexLineage } from "./orca-codex-lineage.mjs";
 import { replayAcpWorker } from "./orca-acp-workers.mjs";
 import { compareSharedInputs } from "./orca-shared-inputs.mjs";
@@ -319,6 +320,7 @@ async function replayCatalogs(temp) {
       esbuild: { tsconfigRaw: "{}" },
       resolve: { alias: [
         { find: /^zod$/, replacement: orcaRequire.resolve("zod") },
+        { find: /^smol-toml$/, replacement: orcaRequire.resolve("smol-toml") },
         ...Object.entries(manifest.exports).flatMap(([name, entry]) => entry["orca-source"] ? [{
           find:manifest.name + name.slice(1), replacement:processHost + entry["orca-source"].slice(1),
         }] : []).sort((a,b) => b.find.length - a.find.length),
@@ -365,6 +367,7 @@ async function replayCatalogs(temp) {
         m.reasoningOptions.map(o => [o.id, o.label])]), expected);
     }
     return { kiro: { samples: samples.length, labels: ids.length }, opencodeListing: listings.length,
+      cursor:await compareCursor(upstream,local),
       incrementalHistory:await compareIncrementalHistory(upstream,local,join(temp,"incremental")) };
   } finally {
     await Promise.all(projects.map(project => project.close()));

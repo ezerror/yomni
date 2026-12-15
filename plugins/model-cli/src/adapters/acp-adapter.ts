@@ -94,7 +94,7 @@ export class AcpAdapter implements ConnectionAdapter {
         rpc.reject(message.id, "Inspection cannot perform actions");
     });
     try {
-      const handshake = await initializeAcp(rpc);
+      const handshake = await initializeAcp(rpc, false, this.definition.extensions?.clientMeta);
       const extensions = this.definition.extensions;
       if (extensions?.authenticate) await extensions.authenticate(rpc, handshake);
       if (extensions?.catalog) return { connected: true, account, models: await extensions.catalog(rpc, handshake) };

@@ -22,6 +22,7 @@ import {
   initializeAcp,
   selectAcpModel,
   selectAcpReasoning,
+  selectAcpOption,
   type AcpSession,
   type AcpHandshake,
 } from "./acp-session";
@@ -72,10 +73,14 @@ export interface AcpActivityProvider {
 export interface AcpDialect {
   name?: string;
   extensions?: {
+    clientMeta?: Record<string, boolean>;
+    settle?(method: string, params: unknown): { reply: object; text?: string } | undefined;
     authenticate?(rpc: AgentRpc, handshake: AcpHandshake): Promise<void>;
     catalog?(rpc: AgentRpc, handshake: AcpHandshake): Promise<ConnectionInspection["models"]>;
     sessionModels?(session: AcpSession): ConnectionInspection["models"];
-    selection?(session: AcpSession, model: string, effort?: string): { model: string; effort?: string | undefined };
+    selection?(session: AcpSession, model: string, effort?: string): {
+      model: string; effort?: string | undefined; options?: Record<string, string>;
+    };
     promptIdentity?: boolean;
     replyNotice?(text: string): DiagnosticEvent | "retry" | undefined;
     rpcFailure?(error: unknown, sessionId: string): DiagnosticEvent | undefined;
@@ -142,8 +147,8 @@ export class AcpRuntime implements AgentRuntime {
     };
     request.signal.addEventListener("abort", abort, { once: true });
     try {
-      const handshake = await initializeAcp(rpc, true, this.dialect.activity?.clientMeta, !!this.ports.ask);
       const extensions = this.dialect.extensions;
+      const handshake = await initializeAcp(rpc, true, extensions?.clientMeta ?? this.dialect.activity?.clientMeta, !!this.ports.ask);
       if (extensions?.authenticate) await extensions.authenticate(rpc, handshake);
       request.signal.throwIfAborted();
       const stored = await this.ports.load(request.sessionId);
@@ -203,6 +208,10 @@ export class AcpRuntime implements AgentRuntime {
       request.signal.throwIfAborted();
       if (!selected)
         session = configurations.take(await selectAcpModel(rpc, session, choice.model));
+      for (const [id, value] of Object.entries(choice.options ?? {})) {
+        request.signal.throwIfAborted();
+        session = configurations.take(await selectAcpOption(rpc, session, id, value));
+      }
       request.signal.throwIfAborted();
       session = configurations.take(await selectAcpReasoning(
         rpc, session, choice.effort, selected,
@@ -285,6 +294,12 @@ export class AcpRuntime implements AgentRuntime {
           }
           let form;
           try {
+            const settled = extensions?.settle?.(message.method, params);
+            if (settled) {
+              rpc.reply(message.id, settled.reply);
+              if (settled.text) yield { type: "text-delta", text: settled.text };
+              continue;
+            }
             // Classify interaction requests before permissions even when the
             // caller cannot ask questions. Full access never chooses an answer.
             form = extensions?.question?.(message.method, params);

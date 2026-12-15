@@ -7,6 +7,7 @@ import { openCodeFolderRefusal } from "../protocols/acp-reopen";
 import { kiroLaunch } from "./kiro-launch";
 import { inspectOpenCodeModels, openCodeEnv } from "./opencode-launch";
 import { grokExtensions } from "../protocols/grok-acp";
+import { cursorConfigDir, cursorExtensions, cursorToolFormat } from "../protocols/cursor-acp";
 import { antigravityExtensions, antigravityToolFormat } from "../protocols/antigravity-acp";
 import { kimiToolFormat, kiroToolFormat, openCodeToolFormat } from "../protocols/acp-tool-format";
 
@@ -17,6 +18,16 @@ const acpDefinitions: readonly AcpDefinition[] = [
     name: "Custom ACP",
     executable: "",
     args: [],
+    providerId: "custom",
+  },
+  {
+    id: "cursor",
+    name: "Cursor",
+    executable: "cursor-agent",
+    args: ["--disable-auto-update", "acp"],
+    get env() { return { CURSOR_CONFIG_DIR: cursorConfigDir() }; },
+    extensions: cursorExtensions,
+    toolFormat: cursorToolFormat,
     providerId: "custom",
   },
   {
