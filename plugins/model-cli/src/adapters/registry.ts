@@ -7,6 +7,7 @@ import { openCodeFolderRefusal } from "../protocols/acp-reopen";
 import { kiroLaunch } from "./kiro-launch";
 import { inspectOpenCodeModels, openCodeEnv } from "./opencode-launch";
 import { grokExtensions } from "../protocols/grok-acp";
+import { antigravityExtensions, antigravityToolFormat } from "../protocols/antigravity-acp";
 import { kimiToolFormat, kiroToolFormat, openCodeToolFormat } from "../protocols/acp-tool-format";
 
 /** Vendor differences are data; ACP lifecycle and event parsing are shared. */
@@ -16,6 +17,16 @@ const acpDefinitions: readonly AcpDefinition[] = [
     name: "Custom ACP",
     executable: "",
     args: [],
+    providerId: "custom",
+  },
+  {
+    id: "antigravity",
+    name: "Antigravity",
+    executable: "agy",
+    args: ["acp"],
+    env: { AGY_CLI_DISABLE_AUTO_UPDATE: "true" },
+    extensions: antigravityExtensions,
+    toolFormat: antigravityToolFormat,
     providerId: "custom",
   },
   {

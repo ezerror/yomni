@@ -102,10 +102,12 @@ export class AcpAdapter implements ConnectionAdapter {
         cwd,
         mcpServers: [],
       }));
-      const models = acpModels(session).map((model) => ({
+      const menu = extensions?.sessionModels?.(session);
+      const models = (menu ?? acpModels(session)).map((model) => ({
         ...model,
         images: handshake.agentCapabilities?.promptCapabilities?.image === true,
       }));
+      if (menu) return { connected: true, account, models };
       // Inspect only enabled models when the CLI exposes a large model catalog.
       const current = currentAcpModel(session);
       for (const model of models) {

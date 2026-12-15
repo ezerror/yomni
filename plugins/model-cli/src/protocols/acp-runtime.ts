@@ -72,6 +72,8 @@ export interface AcpDialect {
   extensions?: {
     authenticate?(rpc: AgentRpc, handshake: AcpHandshake): Promise<void>;
     catalog?(rpc: AgentRpc, handshake: AcpHandshake): Promise<ConnectionInspection["models"]>;
+    sessionModels?(session: AcpSession): ConnectionInspection["models"];
+    selection?(session: AcpSession, model: string, effort?: string): { model: string; effort?: string | undefined };
     promptIdentity?: boolean;
     question?(method: string, params: unknown): {
       body: ReturnType<typeof acpFormElicitationPresentation>["body"];
@@ -188,13 +190,15 @@ export class AcpRuntime implements AgentRuntime {
       }
       if (!sessionId) throw new Error("ACP did not return a session ID");
       session = configurations.take(session);
-      const selected = currentAcpModel(session) === this.selection.model;
+      const choice = extensions?.selection?.(session, this.selection.model, this.selection.cliReasoning)
+        ?? { model: this.selection.model, effort: this.selection.cliReasoning };
+      const selected = currentAcpModel(session) === choice.model;
       request.signal.throwIfAborted();
       if (!selected)
-        session = configurations.take(await selectAcpModel(rpc, session, this.selection.model));
+        session = configurations.take(await selectAcpModel(rpc, session, choice.model));
       request.signal.throwIfAborted();
       session = configurations.take(await selectAcpReasoning(
-        rpc, session, this.selection.cliReasoning, selected,
+        rpc, session, choice.effort, selected,
       ));
       request.signal.throwIfAborted();
       checkpoint = {
@@ -269,18 +273,18 @@ export class AcpRuntime implements AgentRuntime {
             continue;
           }
           let form;
-          if (this.ports.ask) {
-            try {
-              form = message.method === "elicitation/create" && params.mode === "form"
-                ? acpFormElicitationPresentation(params)
-                : extensions?.question?.(message.method, params);
-            } catch {
-              rpc.reject(message.id, "Unsupported ACP form");
-              continue;
-            }
+          try {
+            // Classify interaction requests before permissions even when the
+            // caller cannot ask questions. Full access never chooses an answer.
+            form = extensions?.question?.(message.method, params);
+            if (!form && this.ports.ask && message.method === "elicitation/create" && params.mode === "form")
+              form = acpFormElicitationPresentation(params);
+          } catch {
+            rpc.reject(message.id, "Unsupported ACP form");
+            continue;
           }
-          if (form && this.ports.ask) {
-            const reply = await this.ports.ask("acp:" + JSON.stringify(message.id), form.body.questions);
+          if (form) {
+            const reply = await this.ports.ask?.("acp:" + JSON.stringify(message.id), form.body.questions) ?? null;
             request.signal.throwIfAborted();
             let result;
             try { result = form.reply(reply); } catch { result = form.reply(null); }

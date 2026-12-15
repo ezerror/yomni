@@ -167,6 +167,7 @@ export function acpTool(update: Record<string, any>, format?: AcpToolFormat): To
     !update.toolCallId
   )
     return;
+  if (format?.normalize) update = format.normalize(update);
   const blocks = Array.isArray(update.content) ? update.content.filter(Boolean) : [];
   const result = format?.result?.(update.status, update.rawOutput, blocks);
   const output = (result?.blocks ?? blocks)

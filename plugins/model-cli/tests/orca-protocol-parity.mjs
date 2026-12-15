@@ -1,6 +1,7 @@
 // Run only against a trusted, local Orca source tree. No checkout or download.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
+import { createRequire } from "node:module";
 import { mkdtemp, readFile, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -25,9 +26,15 @@ const source = process.argv[2];
 assert(source, "Usage: node tests/orca-protocol-parity.mjs <local-orca-root>");
 const canonical = path => path.replaceAll("\\", "/");
 const root = canonical(await realpath(source));
+const orcaRequire = createRequire(join(resolve(process.argv[3] ?? root), "package.json"));
 const local = canonical(fileURLToPath(new URL("../src/transport/acp/", import.meta.url)));
 const protocol = name => canonical(fileURLToPath(new URL("../src/protocols/" + name + ".ts", import.meta.url)));
 const reference = [
+  {
+    test: "src/main/acp/acp-dialects/antigravity-dialect.test.ts",
+    imports: ["./antigravity-dialect", "../../antigravity/antigravity-model-listing"],
+    target: protocol("antigravity-acp"),
+  },
   {
     test: "src/main/acp/acp-dialects/grok-requests.test.ts",
     imports: ["./grok-requests"],
@@ -77,6 +84,9 @@ for (const { test, imports, target } of reference) {
     redirect.set(root + "/" + test + "::" + id, target ?? local + id.split("/").at(-1) + ".ts");
   }
 }
+
+redirect.set(root + "/src/main/acp/acp-dialects/antigravity-dialect.test.ts::../../antigravity/antigravity-model-listing",
+  canonical(fileURLToPath(new URL("./orca-agy-listing.mjs", import.meta.url))));
 
 // Replay the recorded input, never the provider's projection code. The plugin
 // stores a cancelled tool result where Orca keeps an interrupted tool-call row.
@@ -350,6 +360,8 @@ async function run(target, temp) {
     name: "compare-cli-protocols",
     enforce: "pre",
     resolveId(id, importer) {
+      if (id === "smol-toml" && importer && canonical(importer).startsWith(root + "/"))
+        return orcaRequire.resolve(id);
       // Orca assertion helpers stay on Zod 4 on both runs. Yomni's
       // transport keeps its own version, even inside a reference suite.
       if (id === "zod" && importer) {

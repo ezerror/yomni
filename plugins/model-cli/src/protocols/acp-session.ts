@@ -41,7 +41,7 @@ function choices(option?: Option): Choice[] {
   return result;
 }
 
-function modelMenu(session: AcpSession) {
+export function modelMenu(session: AcpSession) {
   return session.configOptions?.find(option =>
     option.type === "select" && (option.category === "model" || option.id === "model"));
 }

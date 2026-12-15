@@ -8,6 +8,7 @@ interface TextBlock {
 }
 
 export interface AcpToolFormat {
+  normalize?(update: Record<string, any>): Record<string, any>;
   diffPath?(path: string): string;
   result?(status: unknown, rawOutput: unknown, blocks: TextBlock[]): {
     blocks: TextBlock[];
@@ -31,27 +32,26 @@ function fields(value: unknown): Record<string, unknown> {
     ? value as Record<string, unknown> : {};
 }
 
-// OpenCode and Kilo may put command measurements in metadata. Keep explicit
-// shared values (including zero) and avoid echoing text already in content.
-export const openCodeToolFormat: AcpToolFormat = {
-  result(status, raw, blocks) {
-    if (status !== "completed" && status !== "failed") return { blocks };
-    const result = fields(raw);
-    const metadata = fields(result.metadata);
-    const code = result.exitCode ?? result.exit_code ?? metadata.exit;
-    const shared = [result.stdout, result.stderr, result.output_for_prompt];
-    const output = shared.some((value) => typeof value === "string")
-      ? shared
-      : [typeof result.output === "string" ? result.output : metadata.output];
-    const text = output.filter((value): value is string => typeof value === "string" && !!value);
-    const seen = new Set(blocks.map((block) => block.content?.text));
-    const missing = seen.has(text.join("\n")) ? [] : [...new Set(text)].filter((line) => !seen.has(line));
-    return {
-      blocks: [...blocks, ...missing.map((line) => ({ type: "content", content: { type: "text", text: line } }))],
-      ...(typeof code === "number" && Number.isSafeInteger(code) ? { exitCode: code } : {}),
-    };
-  },
+// Keep explicit shared values (including zero) and avoid echoing text already in content.
+export const commandResult: NonNullable<AcpToolFormat["result"]> = (status, raw, blocks) => {
+  if (status !== "completed" && status !== "failed") return { blocks };
+  const result = fields(raw);
+  const metadata = fields(result.metadata);
+  const code = result.exitCode ?? result.exit_code ?? metadata.exit;
+  const shared = [result.stdout, result.stderr, result.output_for_prompt];
+  const output = shared.some((value) => typeof value === "string")
+    ? shared
+    : [typeof result.output === "string" ? result.output : metadata.output];
+  const text = output.filter((value): value is string => typeof value === "string" && !!value);
+  const seen = new Set(blocks.map((block) => block.content?.text));
+  const missing = seen.has(text.join("\n")) ? [] : [...new Set(text)].filter((line) => !seen.has(line));
+  return {
+    blocks: [...blocks, ...missing.map((line) => ({ type: "content", content: { type: "text", text: line } }))],
+    ...(typeof code === "number" && Number.isSafeInteger(code) ? { exitCode: code } : {}),
+  };
 };
+
+export const openCodeToolFormat: AcpToolFormat = { result: commandResult };
 
 export const kimiToolFormat: AcpToolFormat = {
   result(status, raw, blocks) {

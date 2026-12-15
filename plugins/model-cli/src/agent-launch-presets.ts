@@ -2,6 +2,7 @@ import type { ApprovalMode } from "@yomni/contracts";
 import { piHarnessId, piTerminalService } from "./pi/identity";
 
 export const nativeAgentInstallUrls: Readonly<Record<string, string>> = {
+  antigravity: "https://antigravity.google/docs/cli-overview",
   grok: "https://x.ai/cli",
   codex: "https://developers.openai.com/codex/cli/",
   claude: "https://code.claude.com/docs/en/setup",
