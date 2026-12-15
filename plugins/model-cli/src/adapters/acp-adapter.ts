@@ -12,6 +12,7 @@ import type { AgentRpc } from "../transport/stdio-rpc";
 import { AcpStdioRpc } from "../transport/acp-stdio-rpc";
 import {
   initializeAcp,
+  AcpOptionUpdates,
   acpModels,
   acpReasoningOptions,
   selectAcpModel,
@@ -71,16 +72,18 @@ export class AcpAdapter implements ConnectionAdapter {
     const cwd = join(this.root, "probes", connection.id);
     await mkdir(cwd, { recursive: true });
     const rpc = this.connect(connection);
+    const configurations = new AcpOptionUpdates();
     const unsubscribe = rpc.subscribe((message) => {
+      configurations.receive(message);
       if (message.id !== undefined && message.method)
         rpc.reject(message.id, "Inspection cannot perform actions");
     });
     try {
       const handshake = await initializeAcp(rpc);
-      const session = await rpc.request<AcpSession>("session/new", {
+      const session = configurations.take(await rpc.request<AcpSession>("session/new", {
         cwd,
         mcpServers: [],
-      });
+      }));
       const models = acpModels(session).map((model) => ({
         ...model,
         images: handshake.agentCapabilities?.promptCapabilities?.image === true,
@@ -89,7 +92,7 @@ export class AcpAdapter implements ConnectionAdapter {
       for (const model of models) {
         if (models.length > 20 && !connection.models.includes(model.id))
           continue;
-        const selected = await selectAcpModel(rpc, session, model.id);
+        const selected = configurations.take(await selectAcpModel(rpc, session, model.id));
         Object.assign(model, {
           reasoningOptions: acpReasoningOptions(selected),
         });

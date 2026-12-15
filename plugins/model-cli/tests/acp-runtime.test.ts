@@ -113,6 +113,100 @@ async function collect(runtime: AcpRuntime, input = request()) {
   return events;
 }
 describe("ACP adapter lifecycle", () => {
+  it.each(["new", "load", "resume"])("sends without an unadvertised model setter on %s", async (kind) => {
+    const rpc = new AcpFixture();
+    const original = rpc.request.bind(rpc);
+    rpc.request = async (method, params) => {
+      const result = await original(method, params);
+      if (method === "initialize" && kind === "resume")
+        result.agentCapabilities.sessionCapabilities = { resume: {} };
+      if (method === "session/" + kind)
+        result.configOptions = [{ id: "mode", type: "select", category: "mode" }];
+      if (method === "session/set_model") throw new Error("method not found");
+      return result;
+    };
+    const prior = kind === "new" ? undefined : { threadId: "remote-session", lastMessageId: "old" };
+    await collect(setup(rpc, prior).runtime);
+    expect(rpc.calls.map(c => c.method)).toEqual(["initialize", "session/" + kind, "session/prompt"]);
+  });
+
+  it.each(["config", "legacy"])("does not reset the restored model or effort (%s)", async (kind) => {
+    const rpc = new AcpFixture();
+    const original = rpc.request.bind(rpc);
+    rpc.request = async (method, params) => {
+      const value = await original(method, params);
+      if (method === "session/load") {
+        const effort = { id: "effort", category: "thought_level", type: "select",
+          currentValue: "high", options: [{ value: "high", name: "High" }] };
+        value.configOptions = [effort];
+        if (kind === "config") value.configOptions.push({
+          id: "model", type: "select", currentValue: "live-model",
+          options: [{ value: "live-model", name: "Current" }],
+        });
+        else value.models = { currentModelId: "live-model", availableModels: [] };
+      }
+      return value;
+    };
+    const runtime = new AcpRuntime(() => rpc, {
+      load: async () => ({ threadId: "remote-session", lastMessageId: "old" }),
+      save: async () => {}, approve: async () => false,
+    }, { ...selection, cliReasoning: "high" });
+    await collect(runtime);
+    expect(rpc.calls.map(c => c.method)).toEqual(["initialize", "session/load", "session/prompt"]);
+  });
+
+  it("uses the new model's notified effort levels and remembers subsequent changes", async () => {
+    const rpc = new AcpFixture();
+    const original = rpc.request.bind(rpc);
+    const announce = (sessionId: string, value: string) => rpc.emit({
+      method: "session/update", params: { sessionId, update: {
+        sessionUpdate: "config_option_update",
+        configOptions: [{ id: "effort", type: "select", category: "thought_level",
+          currentValue: value, options: [{ value, name: value }] }],
+      } },
+    });
+    rpc.request = async (method, params) => {
+      const result = await original(method, params);
+      if (method === "session/new") result.configOptions = [
+        { id: "model", type: "select", currentValue: "other" },
+      ];
+      if (method === "session/set_config_option" && params.configId === "model") {
+        announce("remote-session", "max");
+        announce("unrelated", "low");
+      }
+      if (method === "session/prompt") announce("remote-session", "medium");
+      return result;
+    };
+    const saved: ThreadBinding[] = [];
+    const runtime = new AcpRuntime(() => rpc, {
+      load: async () => undefined, save: async (_, row) => { saved.push(row); }, approve: async () => false,
+    }, { ...selection, cliReasoning: "max" });
+    await collect(runtime);
+    expect(rpc.calls.filter(c => c.method === "session/set_config_option")
+      .map(c => [c.params.configId, c.params.value])).toEqual([["model", "live-model"], ["effort", "max"]]);
+    expect(saved.at(-1)?.adapterState).toMatchObject({ configOptions: [{ currentValue: "medium" }] });
+  });
+
+  it.each(["model", "effort"])("rejects a foreign reply to a %s change before prompting", async (stage) => {
+    const rpc = new AcpFixture();
+    const original = rpc.request.bind(rpc);
+    rpc.request = async (method, params) => {
+      const result = await original(method, params);
+      if (method === "session/new") result.configOptions = [
+        { id: "model", category: "model", type: "select" },
+        { id: "effort", category: "thought_level", type: "select", options: [{ value: "low", name: "Low" }] },
+      ];
+      if (method === "session/set_config_option" && params.configId === stage)
+        result.sessionId = "foreign";
+      return result;
+    };
+    const runtime = new AcpRuntime(() => rpc, {
+      load: async () => undefined, save: async () => {}, approve: async () => false,
+    }, { ...selection, cliReasoning: "low" });
+    await expect(collect(runtime)).rejects.toThrow(/different session/i);
+    expect(rpc.calls.some(c => c.method === "session/prompt")).toBe(false);
+  });
+
   it("restores the original ACP session when stopped before dispatching an edited prompt", async () => {
     const rpc = new AcpFixture();
     const controller = new AbortController();
@@ -188,8 +282,15 @@ describe("ACP adapter lifecycle", () => {
     await collect(runtime, input);
     expect(received).toBe(input);
   });
-  it("resumes without displaying replay, selects model, persists completion", async () => {
+  it("resumes without displaying replay, selects a legacy model, persists completion", async () => {
     const rpc = new AcpFixture();
+    const original = rpc.request.bind(rpc);
+    rpc.request = async (method, params) => {
+      const result = await original(method, params);
+      if (method === "session/load")
+        result.models = { currentModelId: "other", availableModels: [{ modelId: "live-model", name: "Live" }] };
+      return result;
+    };
     const { runtime, saved } = setup(rpc, {
       threadId: "remote-session",
       lastMessageId: "old",

@@ -13,6 +13,8 @@ import type { RuntimePorts, ThreadBinding } from "../adapter";
 import type { AgentRpc, RpcMessage } from "../transport/stdio-rpc";
 import { EventQueue } from "../transport/event-queue";
 import {
+  AcpOptionUpdates,
+  currentAcpModel,
   initializeAcp,
   selectAcpModel,
   selectAcpReasoning,
@@ -42,19 +44,14 @@ export class AcpRuntime implements AgentRuntime {
     let streaming = false;
     let prompt: Promise<{ stopReason: string }> | undefined;
     let checkpoint: ThreadBinding | undefined;
-    // A CLI can announce options before session/new returns its ID.
-    const configurations = new Map<string | undefined, Partial<AcpSession>>();
+    const configurations = new AcpOptionUpdates();
     const client = new AcpClient(
       request.workspacePath ?? process.cwd(),
       this.ports,
       request,
     );
     const unsubscribe = rpc.subscribe((message) => {
-      if (
-        !streaming && message.method === "session/update" &&
-        message.params?.update?.sessionUpdate === "config_option_update"
-      )
-        configurations.set(message.params.sessionId, { configOptions: message.params.update.configOptions });
+      if (!streaming) configurations.receive(message);
       if (message.method === "connection/closed")
         queue.fail(new Error(String(message.params?.message)));
       else if (message.id !== undefined && message.method && !streaming)
@@ -111,20 +108,22 @@ export class AcpRuntime implements AgentRuntime {
         );
         if (resumed?.sessionId !== undefined && resumed.sessionId !== sessionId)
           throw new Error("The agent returned a different session while resuming.");
-        session = {
-          ...((binding.adapterState as Partial<AcpSession>) ?? {}),
-          ...resumed,
-          sessionId,
-        };
+        // A saved menu does not prove the current process restored its values.
+        session = { ...resumed, sessionId };
       } else {
         session = await rpc.request<AcpSession>("session/new", params);
         sessionId = session.sessionId;
       }
       if (!sessionId) throw new Error("ACP did not return a session ID");
-      session = { ...session, ...(configurations.get(sessionId) ?? configurations.get(undefined)) };
-      configurations.clear();
-      session = await selectAcpModel(rpc, session, this.selection.model);
-      await selectAcpReasoning(rpc, session, this.selection.cliReasoning);
+      session = configurations.take(session);
+      const restored = !!binding && currentAcpModel(session) === this.selection.model;
+      request.signal.throwIfAborted();
+      if (!restored)
+        session = configurations.take(await selectAcpModel(rpc, session, this.selection.model));
+      request.signal.throwIfAborted();
+      session = configurations.take(await selectAcpReasoning(
+        rpc, session, this.selection.cliReasoning, restored,
+      ));
       request.signal.throwIfAborted();
       checkpoint = {
         adapterState: { configOptions: session.configOptions },
@@ -208,6 +207,10 @@ export class AcpRuntime implements AgentRuntime {
         }
         if (message.method === "session/update") {
           const update = params.update;
+          if (update?.sessionUpdate === "config_option_update" && Array.isArray(update.configOptions)) {
+            checkpoint = { ...checkpoint, adapterState: { configOptions: update.configOptions } };
+            continue;
+          }
           if (update?.sessionUpdate === "session_info_update" &&
               params.sessionId === sessionId && typeof update.title === "string" && update.title.trim()) {
             yield { type: "session-title", title: update.title };

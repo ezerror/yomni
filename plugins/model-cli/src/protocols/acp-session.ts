@@ -1,4 +1,4 @@
-import type { AgentRpc } from "../transport/stdio-rpc";
+import type { AgentRpc, RpcMessage } from "../transport/stdio-rpc";
 export interface AcpHandshake {
   protocolVersion: number;
   agentCapabilities?: {
@@ -20,85 +20,133 @@ export interface AcpSession {
       | { group: string; options: Array<{ value: string; name: string }> }
     >;
   }>;
-  models?: { availableModels: Array<{ modelId: string; name: string }> };
+  models?: { currentModelId?: string; availableModels: Array<{ modelId: string; name: string }> };
 }
+
+type Option = NonNullable<AcpSession["configOptions"]>[number];
+type Choice = { value: string; name: string };
+
+function choices(option?: Option): Choice[] {
+  const result: Choice[] = [];
+  for (const item of option?.options ?? []) {
+    if (!item || typeof item !== "object") continue;
+    const entries = "group" in item ? item.options : [item];
+    if (!Array.isArray(entries)) continue;
+    for (const choice of entries)
+      if (typeof choice?.value === "string" && typeof choice.name === "string")
+        result.push(choice);
+  }
+  return result;
+}
+
+function modelMenu(session: AcpSession) {
+  return session.configOptions?.find(option =>
+    option.type === "select" && (option.category === "model" || option.id === "model"));
+}
+
+function effortMenu(session: AcpSession) {
+  // Some agents publish both an on/off switch and a model-specific scale.
+  let best: Option | undefined;
+  let count = -1;
+  for (const option of session.configOptions ?? []) {
+    if (option.type !== "select" || option.category !== "thought_level") continue;
+    const size = choices(option).length;
+    if (size > count) {
+      best = option;
+      count = size;
+    }
+  }
+  return best;
+}
+
+/** Notifications can precede the response that identifies the new session. */
+export class AcpOptionUpdates {
+  private readonly pending = new Map<string | undefined, Option[]>();
+
+  receive({ method, params }: RpcMessage) {
+    const update = params?.update;
+    if (method === "session/update" && update?.sessionUpdate === "config_option_update" &&
+        Array.isArray(update.configOptions))
+      this.pending.set(params?.sessionId, update.configOptions);
+  }
+
+  take(session: AcpSession) {
+    const configOptions = this.pending.get(session.sessionId) ?? this.pending.get(undefined);
+    this.pending.clear();
+    return configOptions ? { ...session, configOptions } : session;
+  }
+}
+
 export function acpModels(session: AcpSession) {
-  const config = session.configOptions?.find(
-    (option) => option.category === "model" && option.type === "select",
-  );
+  const config = modelMenu(session);
   if (config)
-    return (config.options ?? [])
-      .flatMap((option) => ("group" in option ? option.options : [option]))
-      .map((option) => ({
-        id: option.value,
-        name: option.name,
-        reasoningEfforts: [],
-      }));
+    return choices(config).map(option => ({
+      id: option.value,
+      name: option.name,
+      reasoningEfforts: [],
+    }));
   return (session.models?.availableModels ?? []).map((model) => ({
     id: model.modelId,
     name: model.name,
     reasoningEfforts: [],
   }));
 }
+
+function applyResponse(session: AcpSession, result?: Partial<AcpSession> | null) {
+  if (result?.sessionId !== undefined && result.sessionId !== session.sessionId)
+    throw new Error("The agent returned a different session while changing options.");
+  return { ...session, ...result };
+}
+
+export function currentAcpModel(session: AcpSession) {
+  return modelMenu(session)?.currentValue ?? session.models?.currentModelId;
+}
+
 export async function selectAcpModel(
   rpc: AgentRpc,
   session: AcpSession,
   model: string,
 ) {
-  const config = session.configOptions?.find(
-    (option) => option.category === "model" && option.type === "select",
-  );
-  if (config) {
-    const result = await rpc.request<Partial<AcpSession>>(
-      "session/set_config_option",
-      {
-        sessionId: session.sessionId,
-        configId: config.id,
-        value: model,
-      },
-    );
-    return { ...session, ...result };
-  } else {
-    const result = await rpc.request<Partial<AcpSession>>("session/set_model", {
-      sessionId: session.sessionId,
-      modelId: model,
-    });
-    return { ...session, ...result };
-  }
+  const config = modelMenu(session);
+  if (!config && !session.models) return session;
+  const result = config
+    ? await rpc.request<Partial<AcpSession>>("session/set_config_option", {
+        sessionId: session.sessionId, configId: config.id, value: model,
+      })
+    : await rpc.request<Partial<AcpSession>>("session/set_model", {
+        sessionId: session.sessionId, modelId: model,
+      });
+  return applyResponse(session, result);
 }
+
 export function acpReasoningOptions(session: AcpSession) {
-  const config = session.configOptions?.find(
-    (option) => option.type === "select" && option.category === "thought_level",
-  );
-  return (config?.options ?? [])
-    .flatMap((option) => ("group" in option ? option.options : [option]))
-    .map((option) => ({
-      id: option.value,
-      label: option.name,
-      ...(config?.currentValue === option.value ? { isDefault: true } : {}),
-    }));
+  const config = effortMenu(session);
+  return choices(config).map((option) => ({
+    id: option.value,
+    label: option.name,
+    ...(config?.currentValue === option.value ? { isDefault: true } : {}),
+  }));
 }
+
 export async function selectAcpReasoning(
   rpc: AgentRpc,
   session: AcpSession,
   reasoning: string | undefined,
+  restored = false,
 ) {
-  if (!reasoning) return;
-  const config = session.configOptions?.find(
-    (option) => option.type === "select" && option.category === "thought_level",
-  );
-  if (
-    !config ||
-    !acpReasoningOptions(session).some((option) => option.id === reasoning)
-  )
+  if (!reasoning) return session;
+  const config = effortMenu(session);
+  if (restored && config?.currentValue === reasoning) return session;
+  if (!config || !choices(config).some((option) => option.value === reasoning))
     throw new Error(
       "Selected thinking level is not supported by this CLI model; refresh its options",
     );
-  await rpc.request("session/set_config_option", {
+  const result = await rpc.request<Partial<AcpSession>>("session/set_config_option", {
     sessionId: session.sessionId,
     configId: config.id,
     value: reasoning,
   });
+  return applyResponse(session, result);
 }
 export async function initializeAcp(
   rpc: AgentRpc,

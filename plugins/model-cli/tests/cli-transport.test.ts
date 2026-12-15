@@ -154,6 +154,49 @@ it("inspects and runs a real ACP subprocess with interleaved replies and client 
   }
 });
 
+it("discovers notification-only models and keeps each model's own effort menu across a real ACP pipe", async () => {
+  const root = await mkdtemp(join(tmpdir(), "yomni-acp-options-"));
+  const entry = join(root, "options.cjs");
+  try {
+    await writeFile(entry, `
+      const send = frame => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", ...frame }) + "\\n");
+      const menu = (sessionId, configOptions) => send({
+        method: "session/update", params: { sessionId, update: { sessionUpdate: "config_option_update", configOptions } }
+      });
+      const models = { id: "model", type: "select", options: ["a", "b", "c"].map(value => ({value, name: value})) };
+      require("node:readline").createInterface({ input: process.stdin }).on("line", line => {
+        const { id, method, params } = JSON.parse(line);
+        if (method === "initialize") return send({ id, result: { protocolVersion: 1 } });
+        if (method === "session/new") {
+          menu("probe", [models]);
+          menu("other", []);
+          return send({ id, result: { sessionId: "probe" } });
+        }
+        if (method === "session/set_config_option" && params.configId === "model" && params.sessionId === "probe") {
+          const values = { a: ["low", "medium", "high", "max"], b: [], c: ["low", "high"] }[params.value];
+          const effort = { id: "effort", type: "select", category: "thought_level",
+            options: values.map(value => ({ value, name: value })) };
+          menu("probe", values.length ? [models, effort] : [models]);
+          menu("other", []);
+          return send({ id, result: {} });
+        }
+        send({ id, error: { code: -32601, message: "unexpected request" } });
+      });
+    `);
+    const adapter = new AcpAdapter({
+      id: "custom-acp", name: "ACP", providerId: "fixture", executable: process.execPath, args: [],
+    }, root);
+    const report = await adapter.inspect({
+      id: "fixture", adapterId: "custom-acp", name: "ACP", executable: process.execPath,
+      launchArgs: [entry], authentication: "cli", enabled: true, models: ["a"], updatedAt: "",
+    });
+    expect(report.models.map(model => [model.id, model.reasoningOptions?.map(option => option.id)]))
+      .toEqual([["a", ["low", "medium", "high", "max"]], ["b", []], ["c", ["low", "high"]]]);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 it("waits for a delayed ACP cancellation receipt across child process restarts", async () => {
   const root = await mkdtemp(join(tmpdir(), "yomni-acp-edit-"));
   const entry = join(root, "peer.cjs");

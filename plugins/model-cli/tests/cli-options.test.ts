@@ -11,6 +11,24 @@ import { imageInput } from "../src/protocols/image-input";
 import { fileInput, harnessAttachments } from "../src/protocols/file-input";
 import type { ModelRequest } from "@yomni/contracts";
 import { claudeUsage, codexUsage } from "../src/protocols/usage";
+it("accepts an id-only model selector and picks the fuller effort menu over the thinking toggle", async () => {
+  const session: AcpSession = {
+    sessionId: "current",
+    configOptions: [
+      { id: "model", type: "select", options: [{ value: "live", name: "Live" }] },
+      { id: "thinking", type: "select", category: "thought_level",
+        options: [{ value: "on", name: "On" }, { value: "off", name: "Off" }] },
+      { id: "effort", type: "select", category: "thought_level", currentValue: "medium",
+        options: [{ group: "model", options: ["low", "medium", "high"].map(value => ({ value, name: value })) }] },
+    ],
+  };
+  expect(acpModels(session).map(m => m.id)).toEqual(["live"]);
+  expect(acpReasoningOptions(session).map(o => o.id)).toEqual(["low", "medium", "high"]);
+  const calls: unknown[] = [];
+  const rpc = { request: async (_: string, params: unknown) => { calls.push(params); return {}; } } as unknown as AgentRpc;
+  await selectAcpReasoning(rpc, session, "high");
+  expect(calls).toEqual([{ sessionId: "current", configId: "effort", value: "high" }]);
+});
 it("prioritizes current images and keeps a CLI switch usable when old attachments are unsupported", async () => {
   const attachment = (id: string, mimeType = "image/png") => ({
     id,
