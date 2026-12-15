@@ -453,8 +453,10 @@ export class ConnectionService {
   ): AgentRuntime {
     const workspace = input.workspacePath;
     const remoteWorkspace = isRemotePath(workspace) ? workspace : undefined;
-    const sharedSession = connection.adapterId === "codex" && !apiRoute && !remoteWorkspace;
     const project = input.projectId || undefined;
+    // Native history adoption writes a project + chat checkpoint for all
+    // local adapters. Keep API, remote and unscoped callers in their own store.
+    const sharedSession = !apiRoute && !remoteWorkspace && (!!project || connection.adapterId === "codex");
     const service = this;
     const runtime = this.adapter(connection.adapterId).runtime(
       connection,
@@ -469,9 +471,19 @@ export class ConnectionService {
         ...(this.file ? { file: this.file } : {}),
         ...(this.mcpServers ? { mcpServers: this.mcpServers } : {}),
         ...(this.inspectImage ? { inspectImage: this.inspectImage } : {}),
-        load: async (session) =>
-          (sharedSession ? await this.store.loadConversationBinding(id, session, project) : undefined) ??
-          this.store.loadBinding(id, session, remoteWorkspace),
+        load: async (session) => {
+          const scoped = sharedSession ? await this.store.loadConversationBinding(id, session, project) : undefined;
+          if (!scoped) return this.store.loadBinding(id, session, remoteWorkspace);
+          // Before project bindings were read by all native adapters, a chat
+          // imported from history could already have sent a turn elsewhere.
+          // Never replay that turn from the older import boundary.
+          if (connection.adapterId !== "codex" && scoped.requireSameThread && !scoped.runId && !scoped.historyHash) {
+            const legacy = await this.store.loadBinding(id, session);
+            if (legacy && (legacy.pending || legacy.threadId !== scoped.threadId || legacy.lastMessageId !== scoped.lastMessageId))
+              throw new Error("This chat has conflicting CLI history. Check the original session before sending again.");
+          }
+          return scoped;
+        },
         save: (session, binding) => sharedSession
           ? this.store.saveConversationBinding(id, session, project, binding)
           : this.store.saveBinding(id, session, binding, remoteWorkspace),

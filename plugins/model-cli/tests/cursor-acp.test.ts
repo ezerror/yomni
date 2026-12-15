@@ -5,6 +5,8 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { AgentConnection, AgentEvent, ModelRequest } from "@yomni/contracts";
 import type { RuntimePorts, ThreadBinding } from "../src/adapter";
 import { createAdapters } from "../src/adapters/registry";
+import { ConnectionStore } from "../src/connection-store";
+import { ConnectionService } from "../src/connection-service";
 
 let root:string;
 beforeEach(async () => {
@@ -79,8 +81,34 @@ async function fixture(frame?:object, listed:object[] = models) {
     })) events.push(event);
   };
   const rows=async()=> (await readFile(trace,"utf8")).trim().split("\n").map(s=>JSON.parse(s));
-  return {run,rows,approve,events,inspect:()=>connect().inspect(connection)};
+  return {run,rows,approve,events,connection,inspect:()=>connect().inspect(connection)};
 }
+
+it("loads an adopted project through a fresh service and sends only unseen messages",async()=>{
+  const {connection,rows} = await fixture();
+  const store = new ConnectionStore(root);
+  const {id} = await store.save({adapterId:"cursor",authentication:"cli",enabled:true,executable:connection.executable,
+    models:["default"],name:"Cursor"});
+  const sessionId = "chat" as ModelRequest["sessionId"];
+  await store.saveConversationBinding(id,sessionId,"p",{threadId:"stable",lastMessageId:"old",requireSameThread:true});
+  const send = async (inputs:string[])=>{
+    const service = new ConnectionService(new ConnectionStore(root),async()=>{});
+    const runtime = await service.runtime(id,{sessionId,projectId:"p",content:inputs.at(-1)!,workspacePath:root,
+      selection:{profileId:id,model:"default",reasoningEffort:"none"}});
+    const output:AgentEvent[]=[];
+    for await (const event of runtime.run({sessionId,workspacePath:root,runId:"run" as ModelRequest["runId"],
+      messages:inputs.map(key=>({id:key,content:key,role:"user",createdAt:""})),tools:[],signal:AbortSignal.timeout(5000)}))
+      output.push(event);
+  };
+  await send(["old","next"]);
+  await send(["old","next","final"]);
+  await expect(send(["old","next","final"])).rejects.toThrow(/already been delivered/);
+  const trace = await rows();
+  expect(trace.some(r=>r.method==="session/new")).toBe(false);
+  expect(trace.filter(r=>r.method==="session/load").map(r=>r.params.sessionId)).toEqual(["stable","stable"]);
+  expect(trace.filter(r=>r.method==="session/prompt").map(r=>r.params.prompt[0].text)).toEqual(["next","final"]);
+  expect(await store.loadConversationBinding(id,sessionId,"p")).toMatchObject({lastMessageId:"final",requireSameThread:true});
+});
 
 it("discovers Cursor models without creating a chat or authenticating",async()=>{
   const f=await fixture();

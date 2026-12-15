@@ -669,7 +669,8 @@ export class ModelCliOwner {
       });
     }
     try {
-      const name = pi ? "Pi" : record.entry.agent === "codex" ? "Codex" : "Claude Code";
+      const name = pi ? "Pi" : this.connections.adapters().find(adapter => adapter.id === record.entry.agent)?.name
+        ?? record.entry.agent;
       await records.create({
         id, projectId, title,
         initial: { messages: imported, preferences: {
