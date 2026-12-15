@@ -1,5 +1,7 @@
 import { createServer } from "node:http";
-import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
+import { mkdtemp, readFile, readdir, rm, unlink, writeFile } from "node:fs/promises";
+import { zstdCompressSync } from "node:zlib";
+import { readCodexHistory } from "../src/protocols/codex-history-items";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { expect, it, vi } from "vitest";
@@ -14,7 +16,9 @@ for (const adapter of ["claude", "codex"] as const) {
   const executable = process.env[`YOMNI_TEST_${adapter.toUpperCase()}_BINARY`];
   const scenarios = [
     "send", "stop-edit", "stop-continue", "complete-edit", "prior-stop-edit", "prior-complete-edit",
-    ...(adapter === "codex" ? ["lost-stop-edit", "prior-lost-complete-edit"] as const
+    ...(adapter === "codex" ? [
+      "lost-stop-edit", "prior-lost-complete-edit", "prior-compressed-complete-edit", "prior-compressed-stop-edit",
+    ] as const
       : ["prior-missing-edit", "auth-error", "rate-limit", "prior-rate-limit"] as const),
   ] as const;
   it.runIf(executable).each(scenarios)(
@@ -231,6 +235,22 @@ for (const adapter of ["claude", "codex"] as const) {
           else await submitOriginal();
           expect(stop.signal.aborted).toBe(interruptedFirst);
           expect(inputs.at(-1)).toContain("OBSOLETE_TURN");
+        }
+        if (scenario.startsWith("prior-compressed-")) {
+          const { home } = service.apiHome(adapter, executable!, "api", "test-endpoint", model, storage);
+          const sessions = join(home, "sessions");
+          const thread = saved.mock.calls.at(-1)![2].threadId!;
+          const name = (await readdir(sessions, { recursive: true })).find(p => p.endsWith(thread + ".jsonl"));
+          expect(name).toBeTruthy();
+          const path = join(sessions, name!);
+          await writeFile(path + ".zst", zstdCompressSync(await readFile(path)), { flag: "wx" });
+          await unlink(path);
+          const transcript = await readCodexHistory(path, thread, signal);
+          const prompts = [...transcript.values()].flat().filter(msg => msg.role === "user");
+          expect(prompts.map(msg => msg.content)).toEqual(["KEPT_CONTEXT", "OBSOLETE_TURN"]);
+          const interruptions = [...transcript.values()].flat().filter(msg => msg.runInterruption);
+          expect(interruptions).toHaveLength(interruptedFirst ? 1 : 0);
+          if (interruptedFirst) expect(interruptions[0]!.runInterruption?.startMessageId).toBe(prompts[1]!.id);
         }
         if (scenario === "prior-missing-edit") {
           const [id, session, binding, cwd] = saved.mock.calls.at(-1)!;

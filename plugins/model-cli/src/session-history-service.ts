@@ -8,6 +8,7 @@ import type {
 import { historyAgents, scanSessionHistory, type HistoryFileCache, type HistoryRecord } from "./session-history";
 import { resumeCommand, sessionResume, sessionTerminalFork, type HistoryResume } from "./session-history-resume";
 import { historyDisplayText } from "./session-history-text";
+import { codexRolloutPath, transcriptStream } from "./codex-rollout";
 
 export interface HistoryWorkspace {
   path: string;
@@ -364,7 +365,7 @@ export class SessionHistory {
   }
 
   private canDelete(record: HistoryRecord) {
-    return record.entry.agent === "codex" && basename(dirname(record.path)) === "archived_sessions" &&
+    return record.entry.agent === "codex" && !record.hasCompressedTwin && basename(dirname(record.path)) === "archived_sessions" &&
       !record.parentId && [...this.files.values()].filter((file) =>
         file.records.some((item) => item.entry.key === record.entry.key || item.parentId === record.id && item.root === record.root),
       ).length === 1;
@@ -382,7 +383,16 @@ export class SessionHistory {
   async perform(key: string, action: AgentSessionHistoryAction, context: HistoryContext): Promise<HistoryActionResult> {
     context.signal.throwIfAborted();
     if (action === "delete") return this.enqueue(() => this.deleteRecord(key, context.signal));
-    const record = this.record(key);
+    let record = this.record(key);
+    if (record.entry.agent === "codex" && action !== "copy-id") {
+      const candidate = await codexRolloutPath(record.path);
+      if (candidate !== record.path) {
+        // Recheck the thread ID, home, workspace and available actions after compression.
+        await this.refresh(context, ["codex"], true);
+        record = this.record(key);
+        if (record.path !== candidate) throw new Error("Transcript changed. Refresh history.");
+      }
+    }
     const actions = this.actions(record, context);
     if (!actions.includes(action))
       throw new Error("This session action is unavailable");
@@ -413,6 +423,16 @@ export class SessionHistory {
     if (action === "reveal-log") return { reveal: resolvedPath };
     const log = await open(resolvedPath, "r");
     try {
+      if (resolvedPath.endsWith(".jsonl.zst")) {
+        const chunks: Buffer[] = [];
+        let size = 0;
+        for await (const chunk of transcriptStream(log, resolvedPath, file.size, context.signal)) {
+          chunks.push(chunk);
+          size += chunk.length;
+          if (size > 200_000) break;
+        }
+        return { log: Buffer.concat(chunks, Math.min(size, 200_000)).toString("utf8"), truncated: size > 200_000 };
+      }
       const bytes = Buffer.alloc(Math.min(file.size, 200_000));
       const { bytesRead } = await log.read(bytes, 0, bytes.length, 0);
       return { log: bytes.subarray(0, bytesRead).toString("utf8"), truncated: file.size > bytesRead };
@@ -429,6 +449,10 @@ export class SessionHistory {
     const saved = this.files.get(record.path);
     const current = [file.dev, file.ino, file.size, file.mtimeMs, file.ctimeMs, undefined, undefined].join("/");
     if (!saved || saved.fingerprint !== current) throw new Error("Transcript changed. Refresh before deleting.");
+    const twin = record.path.endsWith(".zst") ? record.path.slice(0, -4) : record.path + ".zst";
+    if (await lstat(twin).catch((error: NodeJS.ErrnoException) => {
+      if (error.code !== "ENOENT") throw error;
+    })) throw new Error("Transcript changed. Refresh before deleting.");
     signal.throwIfAborted();
     await unlink(resolvedPath);
     this.records.delete(key);

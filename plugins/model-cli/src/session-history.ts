@@ -5,6 +5,7 @@ import { basename, dirname, isAbsolute, join, resolve, sep } from "node:path";
 import { createInterface } from "node:readline";
 import type { AgentSessionHistoryEntry, AgentSessionHistoryMessage } from "@yomni/contracts/model-cli";
 import { clipHistoryText, historyDisplayText } from "./session-history-text";
+import { isCodexInterruptNotice, transcriptStream } from "./codex-rollout";
 
 type Json = Record<string, unknown>;
 type JsonAgent = "jcode" | "kiro" | "cline" | "rovo" | "grok" | "devin" | "gemini" | "antigravity";
@@ -19,6 +20,7 @@ export interface HistoryRecord {
   messages: AgentSessionHistoryMessage[];
   parentId?: string;
   lastTurnId?: string;
+  hasCompressedTwin?: true;
   database?: true;
 }
 
@@ -192,11 +194,7 @@ async function readEntry(
   try {
     const stat = await file.stat();
     if (!stat.isFile() || !stat.size) return;
-    const stream = file.createReadStream({
-      autoClose: false,
-      end: stat.size - 1,
-      signal,
-    });
+    const stream = transcriptStream(file, path, stat.size, signal);
     const lines = createInterface({ input: stream, crlfDelay: Infinity });
     let id: string | undefined;
     let cwd: string | undefined;
@@ -248,8 +246,10 @@ async function readEntry(
             if (payload.type === "user_message") addMessage(codexEvents, "user", string(payload.message));
             if (payload.type === "agent_message") addMessage(codexEvents, "assistant", string(payload.message));
           }
-          if (row.type === "response_item" && payload.type !== "reasoning")
-            addMessage(messages, payload.role, contentText(payload.content));
+          if (row.type === "response_item" && payload.type !== "reasoning") {
+            const text = contentText(payload.content);
+            if (payload.role !== "user" || !isCodexInterruptNotice(text)) addMessage(messages, payload.role, text);
+          }
         } else if (agent === "copilot") {
           const data = object(row.data);
           if (row.type === "session.start") {
@@ -355,19 +355,25 @@ function withIndexTitle(record: HistoryRecord, title: string | undefined) {
   return corrected;
 }
 
-async function* transcripts(root: string, signal: AbortSignal, extension: string, newestFirst: boolean): AsyncGenerator<string> {
+async function* transcripts(
+  root: string, signal: AbortSignal, extension: string, codexTwins: Set<string> | undefined, onError: () => void,
+): AsyncGenerator<string> {
   signal.throwIfAborted();
   const entries = await readdir(root, { withFileTypes: true }).catch((error: NodeJS.ErrnoException) => {
-    if (error.code === "ENOENT" || error.code === "ENOTDIR") return [];
-    throw error;
+    if (error.code !== "ENOENT" && error.code !== "ENOTDIR") onError();
+    return [];
   });
   // Codex uses lexically sortable dates for its folders and rollout names.
-  if (newestFirst) entries.sort((a, b) => b.name.localeCompare(a.name));
+  if (codexTwins) entries.sort((a, b) => b.name.localeCompare(a.name));
+  const names = codexTwins ? new Set(entries.map(entry => entry.name)) : undefined;
   for (const entry of entries) {
     signal.throwIfAborted();
     const path = join(root, entry.name);
-    if (entry.isDirectory()) yield* transcripts(path, signal, extension, newestFirst);
-    if (entry.isFile() && entry.name.endsWith(extension)) yield path;
+    if (entry.isDirectory()) yield* transcripts(path, signal, extension, codexTwins, onError);
+    if (!entry.isFile()) continue;
+    if (names?.has(entry.name + ".zst")) codexTwins?.add(path);
+    if (entry.name.endsWith(extension) ||
+        (names && entry.name.endsWith(".jsonl.zst") && !names.has(entry.name.slice(0, -4)))) yield path;
   }
 }
 
@@ -417,6 +423,7 @@ export async function scanSessionHistory(
   ] as const;
   const entries: HistoryRecord[] = [];
   const pathOrder = new Map<string, number>();
+  const codexTwins = new Set<string>();
   const titlesByRoot = new Map<string, ReadonlyMap<string, string>>();
   let partial = false;
   async function capture(path: string, reader: () => Promise<HistoryRecord[]>, database = false) {
@@ -431,8 +438,11 @@ export async function scanSessionHistory(
       const matched = existing?.fingerprint === fingerprint;
       const records = matched ? existing.records : await reader();
       if (!matched) cache?.write(path, fingerprint, records);
-      const titled = records.map((record) => record.entry.agent === "codex"
-        ? withIndexTitle(record, titlesByRoot.get(record.root)?.get(record.id)) : record);
+      const titled = records.map((record) => {
+        if (record.entry.agent !== "codex") return record;
+        const titled = withIndexTitle(record, titlesByRoot.get(record.root)?.get(record.id));
+        return codexTwins.has(path) ? { ...titled, hasCompressedTwin: true as const } : titled;
+      });
       entries.push(...titled);
       if (titled.length) onRecords?.(titled);
     } catch (error) {
@@ -440,10 +450,10 @@ export async function scanSessionHistory(
       if ((error as NodeJS.ErrnoException).code !== "ENOENT") partial = true;
     }
   }
-  async function discover(directory: string, extension: string, visit: (path: string) => Promise<void>, newestFirst = false) {
+  async function discover(directory: string, extension: string, visit: (path: string) => Promise<void>, codex = false) {
     try {
       let paths: string[] = [];
-      for await (const path of transcripts(directory, signal, extension, newestFirst)) {
+      for await (const path of transcripts(directory, signal, extension, codex ? codexTwins : undefined, () => { partial = true; })) {
         paths.push(path);
         if (paths.length < 4) continue;
         await Promise.all(paths.map(visit));

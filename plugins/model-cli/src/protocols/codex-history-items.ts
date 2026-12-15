@@ -2,6 +2,7 @@ import { open } from "node:fs/promises";
 import { createInterface } from "node:readline";
 import { externalToolCallIdentity, type ChatMessage } from "@yomni/contracts";
 import { codexTool } from "./tool-events";
+import { codexRolloutPath, isCodexInterruptNotice, transcriptStream } from "../codex-rollout";
 
 type Json = Record<string, any>;
 export type CodexHistoryTurn = { id: string; status: string; items: Json[]; startedAt?: number; durationMs?: number };
@@ -111,6 +112,8 @@ type SavedTurn = {
 
 /** Read full tool history on demand without adding outputs to the sidebar index. */
 export async function readCodexHistory(path: string, threadId: string, signal: AbortSignal) {
+  signal.throwIfAborted();
+  path = await codexRolloutPath(path);
   const file = await open(path).catch((error: NodeJS.ErrnoException) => {
     if (error.code !== "ENOENT") throw error;
   });
@@ -119,7 +122,7 @@ export async function readCodexHistory(path: string, threadId: string, signal: A
   try {
     const stat = await file.stat();
     if (!stat.isFile() || !stat.size) return result;
-    const stream = file.createReadStream({ autoClose: false, end: stat.size - 1, signal });
+    const stream = transcriptStream(file, path, stat.size, signal);
     const lines = createInterface({ input: stream, crlfDelay: Infinity });
     const turns = new Map<string, SavedTurn>();
     let verified = false;
@@ -171,7 +174,8 @@ export async function readCodexHistory(path: string, threadId: string, signal: A
         if (row.type === "response_item" && payload.type === "message" && ["user", "assistant"].includes(payload.role)) {
           const message = textMessage({ ...payload, id: payload.id ?? `line-${at}`,
             type: payload.role === "user" ? "userMessage" : "agentMessage" }, date);
-          if (message) turn.responses.push({ message, at });
+          if (message && !(message.role === "user" && isCodexInterruptNotice(message.content)))
+            turn.responses.push({ message, at });
         }
         if (row.type === "response_item" && typeof payload.call_id === "string") {
           if (["function_call", "custom_tool_call"].includes(payload.type) && typeof payload.name === "string")
