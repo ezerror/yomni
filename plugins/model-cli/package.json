@@ -18,6 +18,9 @@
     "test": "vitest run",
     "typecheck:tests": "tsc --noEmit -p tsconfig.tests.json"
   },
+  "dependencies": {
+    "ws": "^8.22.0"
+  },
   "devDependencies": {
     "@earendil-works/pi-ai": "^1.1.0",
     "@earendil-works/pi-coding-agent": "1.5.2",
@@ -38,7 +41,6 @@
     "stream-json": "3.7.0",
     "typescript": "^5.9.2",
     "vitest": "^3.2.7",
-    "ws": "^8.22.0",
     "zod": "^3.24.1"
   },
   "yomni": {
