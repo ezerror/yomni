@@ -137,6 +137,9 @@ export interface ResolveAgentLaunchInput {
   readonly surface?: AgentLaunchSurface | undefined;
   /** Applied only to an explicit terminal launch using a supported model connection. */
   readonly selection?: ModelSelection | undefined;
+  /** One explicit argv prompt for a new, standalone terminal. Supported agents only.
+   * Visible in the process arguments. Omit for chat, managed models and resume. */
+  readonly initialPrompt?: string | undefined;
   /** Bind the terminal launch to the conversation in the service call scope. */
   readonly continueConversation?: boolean | undefined;
 }

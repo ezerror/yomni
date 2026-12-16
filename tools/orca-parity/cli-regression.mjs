@@ -562,7 +562,10 @@ export function regressionEvidence(regression, catalog, desktop) {
     link(id, "cli-argument-delivery", [
       [new RegExp("keeps the Claude message on stdin with '" + variant + "' options$"), 1],
       [new RegExp("preserves explicit '" + variant + "' arguments across a Claude terminal ticket$"), 1],
-    ], "agent-launch", "验证 Claude 消息经标准输入与终端原样转发显式参数。未覆盖 Orca 自动拼接提示词和分隔符的规则", true);
+      [new RegExp("delivers a one-shot initial prompt for '" + variant + "' to the terminal program$"), 1],
+      ...(variant === "nested" ? [[/delivers a one-shot initial prompt for 'nested grok'/, 1]] : []),
+      ...(variant === "terminated" ? [[/delivers a one-shot initial prompt for 'nested terminated'/, 1]] : []),
+    ], "terminal-initial-prompt", "新终端显式 initialPrompt，经实际程序回读 argv。覆盖 Claude 可变参数、已有终止符、选项值、mise 嵌套 Claude 和 Grok、Happy 转发。聊天仍用标准输入");
   }
   if (process.platform === "win32") {
     link("0bca561c95f2d180", "windows-cli-shims", [[/delivers npm Codex arguments, stdin and the exit code/, 1]],

@@ -5,6 +5,12 @@ import { bindImports, csvLine, sha256 } from "./catalog.mjs";
 // A partial finding stays partial by default. Supersede only a reviewed
 // declaration with its exact prior evidence, after the named lane has passed.
 const promotions = new Map([
+  // Read argv from fresh child programs using the initial prompt API through issued and redeemed launch tickets.
+  ["a31b19d651c43132", ["plugin", "753cb4f1af7a1bc56dfad86cad6ccd2241301ac92ca0b622a001d001ed50967f"]],
+  ["731604c845b456c5", ["plugin", "7edbeae3e0e826650297c99a50091bfe5682c3416d3b13ef773875ce8c4a4306"]],
+  ["9ce9e85ff2251cf1", ["plugin", "be0f2c49d2ab0ce09d45c16996db5a96ec4cbe6cb3355b275cae9722b57c49b8"]],
+  ["309f404bf50cea0b", ["plugin", "a8a845d6dc0c7bac38123ec08cfc929034948004fc724bd5a6c285b91712f95a"]],
+  ["d0b1c381edfa28e1", ["plugin", "5a187467f1633f1fe63fe2bbcdc4e370db922da1fac3e97f6a88bc4f8251f5e9"]],
   // Verify typed account decisions and the menu and reason in one persisted response.
   ["3864cbc62f790cf3", ["plugin", "f1ab247ae4c08352ab836a5bced20caba7c06897cf3cfef5b626d9ede16a3203"]],
   ["64787ff798cae323", ["plugin", "ef7970e2032be463bb8dbcb9582e5e8565810cadb7f507420d7e3c4dea64f676"]],

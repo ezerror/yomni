@@ -34,6 +34,7 @@ import {
   codexTerminalModelOptions,
 } from "./codex-terminal-model";
 import { runInput } from "./schemas";
+import { terminalInitialPrompt } from "./terminal-initial-prompt";
 import type { ManagedTerminalTarget } from "./managed-terminal";
 import { codexApproval, codexTerminalArgs } from "./adapters/codex-permissions";
 
@@ -70,6 +71,7 @@ export const resolveAgentLaunchInput = z
     agentId,
     surface: surface.optional(),
     continueConversation: z.boolean().optional(),
+    initialPrompt: z.string().max(4096).refine((value) => !!value.trim() && !value.includes("\0")).optional(),
     selection: runInput.shape.selection
       .extend({
         model: z.string().min(1).max(200),
@@ -163,6 +165,7 @@ interface LaunchTicket {
   agentId: string;
   projectId: string | undefined;
   expires: number;
+  prompt?: ReturnType<typeof terminalInitialPrompt> | undefined;
   selection?: ModelSelection | undefined;
   sessionId?: string | undefined;
   resume?: import("./session-history-resume").HistoryResume;
@@ -241,6 +244,10 @@ export class CliAgentLaunchService {
     const item = await this.item(input.agentId);
     const agent = item.catalog;
     const surface = input.surface ?? agent.surface;
+    if (input.initialPrompt !== undefined && (
+      input.surface !== "terminal" || input.continueConversation || input.selection ||
+      (agent.id !== "claude" && agent.id !== "grok")
+    )) throw new Error("Use an initial prompt only with a new Claude or Grok terminal.");
     if (
       input.continueConversation &&
       (surface !== "terminal" ||
@@ -292,6 +299,9 @@ export class CliAgentLaunchService {
       projectId: scope.projectId,
       ...(input.selection ? { selection: input.selection } : {}),
       ...(input.continueConversation ? { sessionId: scope.sessionId } : {}),
+      ...(input.initialPrompt !== undefined && item.terminalExecutable
+        ? { prompt: terminalInitialPrompt(agent, item.terminalExecutable, input.initialPrompt) }
+        : {}),
     });
     return { ...base, surface, ticket };
   }
@@ -362,6 +372,11 @@ export class CliAgentLaunchService {
     const item = await this.item(launch.agentId);
     const { catalog } = item;
     const defaults = catalog.terminalLaunchArgs ?? catalog.args;
+    const prompt = launch.prompt;
+    if (prompt && (
+      item.terminalExecutable !== prompt.executable || defaults.length !== prompt.args.length ||
+      defaults.some((arg, index) => arg !== prompt.args[index])
+    )) throw new Error("The terminal command changed. Open the agent again.");
     if (launch.sessionId && launch.selection && !launch.selection.harness) {
       if (!prepareManaged) throw new Error("This conversation requires a managed terminal");
       const selected = await this.terminalModel(item, launch.selection);
@@ -411,7 +426,7 @@ export class CliAgentLaunchService {
       name: catalog.name,
       executable: native.executable,
       ...(catalog.adapterId === "pi" ? { shiftEnter: "csi-u" as const } : {}),
-      args: [...native.args, ...terminalArgs],
+      args: [...native.args, ...terminalArgs, ...(prompt?.suffix ?? [])],
       ...(Object.keys(env).length ? { env } : {}),
     });
   }
@@ -475,20 +490,23 @@ export class CliAgentLaunchService {
     };
   }
 
+  private async selectedItem(id: string) {
+    // Issuing and redeeming a ticket must re-check the chosen command, but
+    // neither step needs to probe every other CLI on PATH.
+    const preferences = await this.connections.store.agentLaunchPreferences(defaultLaunchPreferences);
+    const definition = (await this.definitions(preferences)).find(item => item.id === id);
+    return definition && this.entry(definition, preferences);
+  }
+
   private async item(id: string): Promise<LaunchItem> {
-    const { items } = await this.snapshot();
-    const item = items.find(
-      ({ catalog }) => catalog.id === id && catalog.enabled,
-    );
-    if (!item)
+    const item = await this.selectedItem(id);
+    if (!item?.catalog.enabled)
       throw new Error("Agent is unavailable. Check Agent Launch settings.");
     return item;
   }
 
   async harnessExecutable(adapterId: string) {
-    const preferences = await this.connections.store.agentLaunchPreferences(defaultLaunchPreferences);
-    const definition = (await this.definitions(preferences)).find(item => item.id === adapterId);
-    return definition && this.entry(definition, preferences).terminalExecutable;
+    return (await this.selectedItem(adapterId))?.terminalExecutable;
   }
 
   async managedTerminalExecutables(): Promise<ReadonlyMap<string, string>> {
