@@ -29,7 +29,12 @@ export function readHistoryDatabase(agent: "opencode" | "hermes" | "zcode", path
   const db = new DatabaseSync(path, { readOnly: true });
   try {
     db.exec("PRAGMA query_only=ON");
-    if (agent === "opencode") return readOpenCodeHistory(db, path, signal);
+    if (agent === "opencode") {
+      // Metadata, part counts and all pages must describe the same WAL snapshot.
+      db.exec("BEGIN");
+      try { return readOpenCodeHistory(db, path, signal); }
+      finally { db.exec("ROLLBACK"); }
+    }
     const hermes = agent === "hermes";
     const sessions = db.prepare(hermes ? "SELECT * FROM sessions" : "SELECT * FROM session");
     const messages = db.prepare(hermes

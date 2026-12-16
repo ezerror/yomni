@@ -8,7 +8,7 @@ import type {
 } from "@yomni/contracts/model-cli";
 import { historyAgents, historyCompanion, historyFingerprint, scanSessionHistory, type HistoryFileCache, type HistoryFileSnapshot, type HistoryRecord } from "./session-history";
 import { hasNativeTarget, resumeCommand, sessionResume, sessionTerminalFork, type HistoryResume } from "./session-history-resume";
-import { historyDisplayText } from "./session-history-text";
+import { clipHistoryText, historyDisplayText } from "./session-history-text";
 import { codexRolloutPath, transcriptStream } from "./codex-rollout";
 import { openTranscript, readTranscriptRange, transcriptIdentity, transcriptVersion } from "./transcript-range";
 import { physicalThread } from "./codex-lineage";
@@ -429,7 +429,7 @@ export class SessionHistory {
     return {
       entry: record.entry,
       ...(firstPrompt ? { firstPrompt } : {}),
-      messages: record.messages.slice(-8).map((message) => ({ ...message, text: message.text.slice(0, 6_000) })),
+      messages: record.messages.slice(-8).map((message) => ({ ...message, text: clipHistoryText(message.text, 6_000)! })),
       subagents: [...this.records.values()].filter((item) =>
         item.parentId === record.id && item.root === record.root && item.entry.agent === record.entry.agent,
       ).map((item) => item.entry),

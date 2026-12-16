@@ -35,6 +35,7 @@ export interface HistoryRecord {
   hasCompressedTwin?: true;
   codexAncestors?: readonly string[];
   database?: true;
+  oversizedParts?: number;
   ownedChat?: { projectId: string; sessionId: string; profileId: string };
   antigravityOpeningAt?: number;
   skippedRecords?: ReturnType<typeof transcriptCursor>["skippedRecords"];
@@ -655,7 +656,7 @@ export async function scanSessionHistory(
         partial = true;
         for (const record of records) record.skippedRecords = cursor.skippedRecords;
       }
-      if (matched && records.some(record => record.skippedRecords?.length)) partial = true;
+      if (records.some(record => record.oversizedParts || record.skippedRecords?.length)) partial = true;
       if (!matched && (records.length || !cursor.skippedRecords.length))
         cache?.write(path, fingerprint, records, cursor.codexBase);
       const titled = records.filter(record => record.entry.agent !== "antigravity" ||

@@ -89,6 +89,11 @@ const generated = args[0] === "--baseline" ? [] :
 const reference = [
   ...generated,
   {
+    test: "src/main/native-chat/transcript-history/opencode/transcript-opencode-sqlite-query.test.ts",
+    imports: ["./transcript-opencode-sqlite-query"],
+    target: canonical(fileURLToPath(new URL("./orca-opencode-pages.mjs", import.meta.url))),
+  },
+  {
     test: "src/shared/agent-hook-listener/reverse-file-region-scan.test.ts",
     imports: ["./reverse-file-region-scan"],
     target: canonical(fileURLToPath(new URL("./orca-transcript-regions.mjs", import.meta.url))),
