@@ -896,6 +896,7 @@ app.whenReady().then(async () => {
     uiWorkspaceBindings,
     (contents) => applicationWindows!.signal(contents),
     () => surfaces,
+    diagnostics,
   );
   const surfaces = new SurfaceService(
     plugins,

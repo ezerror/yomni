@@ -98,11 +98,11 @@ export class ProcessCommandService {
             const operation = definition.id === "yomni.process.release-retained" ? "terminal.retention.release"
               : definition.id === "yomni.process.retain" ? "terminal.retention.change"
               : definition.id === "yomni.process.reconnect" ? "terminal.reconnect"
-              : definition.id === "yomni.process.start" && (input as ProcessStart).terminalKey
+              : definition.id === "yomni.process.start" && (input as ProcessStart).mode === "pty"
                 ? "terminal.start"
                 : undefined;
             if (operation && !execution.context.signal.aborted)
-              void this.diagnostics?.failure(execution.callers?.at(-1) ?? "desktop", operation, error);
+              void this.diagnostics?.failure(execution.callers?.at(-1) ?? "desktop", operation, error, execution.context.sessionId);
             throw error;
           }),
       })),
@@ -417,6 +417,17 @@ export class ProcessCommandService {
       if (accepted) context.signal.removeEventListener("abort", abandoned);
       else abandoned();
     });
+    const launchedAt = performance.now();
+    const tracePty = item.mode === "pty" && item.scope === "session" && this.diagnostics;
+    const milestone = (stage: "started" | "output" | "exit", exitCode?: number) => {
+      if (tracePty) void tracePty.record(item.owner, {
+        operation: "terminal.pty." + stage,
+        level: "info",
+        durationMs: Math.round(performance.now() - launchedAt),
+        ...(exitCode !== undefined ? { exitCode } : {}),
+      }, context.sessionId);
+    };
+    let firstOutput = !!tracePty;
     try {
       const events: ProcessEvents = {
           replayFrom: (offset) => {
@@ -425,6 +436,10 @@ export class ProcessCommandService {
           output: (stream, data) => {
             if (this.resources.get(item.id) !== item || lifetime.aborted || item.status === "exited")
               return;
+            if (firstOutput && data) {
+              firstOutput = false;
+              milestone("output");
+            }
             const offset = item.end;
             item.end += data.length;
             item.chunks.push({ stream, data });
@@ -455,6 +470,7 @@ export class ProcessCommandService {
           exit: (code, signal) => {
             if (this.resources.get(item.id) !== item || item.status === "exited") return;
             item.status = "exited";
+            milestone("exit", code ?? undefined);
             if (item.saved) this.terminalEvent(item, "exit");
             this.forget(item);
             item.finishedAt = Date.now();
@@ -475,6 +491,7 @@ export class ProcessCommandService {
             throw retentionError("PTY_CONNECTION", "Retained terminal connection failed", cause);
           })
         : await this.start({ ...input, cwd }, events);
+      milestone("started");
       context.signal.throwIfAborted();
       lifetime.throwIfAborted();
       if (!(await this.bindingValid(context)))

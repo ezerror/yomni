@@ -262,12 +262,12 @@ export class DiagnosticLog {
       // Never change the original exception or Electron's crash handling.
     }
   }
-  failure(source: string, operation: string, cause: unknown) {
+  failure(source: string, operation: string, cause: unknown, sessionId?: string) {
     return this.record(source, {
       operation,
       level: "error",
       ...diagnosticError(cause),
-    });
+    }, sessionId);
   }
   private info(files: number): DiagnosticSummary {
     return {

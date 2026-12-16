@@ -66,6 +66,9 @@ let terminalReadyMs;
 let terminalStarted;
 let terminalOutput = 0;
 const first = process.argv.includes("--first");
+const holdTerminal = process.argv.includes("--hold-terminal");
+const checkTerminalStartup = holdTerminal || process.argv.includes("--check-terminal-startup");
+let terminalStages = [];
 const zhHandoff = process.argv.includes("--zh-handoff");
 const handoffChecks = zhHandoff || process.argv.includes("--handoff-checks");
 let handoffFailures = [];
@@ -329,7 +332,7 @@ async function launch(zh = false) {
       join(
         host,
         "tests/desktop",
-        delivery && !conversation
+        (delivery || holdTerminal) && !conversation
           ? "local-delivery-launcher.mjs"
           : "bootstrap.mjs",
       ),
@@ -421,12 +424,11 @@ async function setup() {
   if (newChat) {
     if (["prepare", "escape", "restore"].includes(delivery))
       await app.evaluate(({ app }, mode) => { app.testRunScenario = mode; }, delivery);
-    await page
-      .locator(".app-sidebar")
-      .getByText("Test project", { exact: true })
-      .first()
-      .hover();
-    await button("New chat in: Test project").click();
+    // This is fixture setup. The sidebar remounts when the project list
+    // settles, so activate its button in one step without relying on focus.
+    const create = button("New chat in: Test project");
+    await expect(create).toBeEnabled();
+    await create.evaluate((button) => button.click());
     await expect(editor()).toBeEditable();
   } else await activate();
   await shot("initial");
@@ -549,11 +551,21 @@ try {
     await checkDraft();
   }
   phase = "continue in terminal";
+  if (holdTerminal)
+    await app.evaluate(({ app }) => { app.testHoldTerminal = true; });
   terminalStarted = performance.now();
   await button("Continue in Terminal").click();
   const terminal = page.locator(".xterm:visible");
   await expect(terminal).toHaveCount(1);
   const rows = terminal.locator(".xterm-rows");
+  if (holdTerminal) {
+    await expect.poll(() => app.evaluate(({ app }) => app.testHoldTerminal)).toBe("held");
+    const notice = page.getByText(/The agent terminal is still blank/);
+    await expect(notice).toBeVisible();
+    await shot("terminal-stalled");
+    await app.evaluate(({ app }) => app.emit("test:terminal-forward"));
+    await expect.poll(() => app.evaluate(({ app }) => app.testHoldTerminal)).toBe("released");
+  }
   await expect
     .poll(async () => {
       const text = await rows.innerText();
@@ -569,6 +581,7 @@ try {
     await page.keyboard.press("Enter");
   }
   await expect(rows).toContainText(reply("edited"));
+
   terminalReadyMs = Math.round(performance.now() - terminalStarted);
   console.log("terminal history visible in", terminalReadyMs, "ms");
   await terminal
@@ -805,9 +818,27 @@ try {
     await verifySaveArchive(app, page, output, firstFailure, saveRecovery);
   }
   const checkReceipt = ["early", "lost", "repeat", "late", "prepare", "restore", "clear"].includes(delivery);
-  if ((checkReceipt || busy || handoffChecks) && !busyStore) {
+  if ((checkTerminalStartup || checkReceipt || busy || handoffChecks) && !busyStore) {
     phase = "delivery and terminal archive";
     const { zip, report } = await readDiagnosticArchive(app, page, output);
+    if (checkTerminalStartup) {
+      const stages = report.timeline.filter((event) => /^terminal\.(?:pty|panel|view)\./.test(event.operation));
+      terminalStages = stages.map((e) => e.operation);
+      console.log("terminal stages", terminalStages.join(" "));
+      for (const stage of [
+        "terminal.pty.started", "terminal.pty.output", "terminal.panel.attached",
+        "terminal.panel.output", "terminal.panel.parsed",
+        ...(holdTerminal ? ["terminal.view.wait.attach", "terminal.view.recovered"] : ["terminal.view.visible"]),
+      ]) {
+        const events = stages.filter((e) => e.operation === stage);
+        assert.equal(events.length, 1, "Expected one " + stage);
+        assert.equal(events[0].level, stage.includes(".wait.") ? "warn" : "info");
+        assert.ok(Number.isFinite(events[0].durationMs), "Missing timing for " + stage);
+        assert.ok(events[0].trace, "Missing trace for " + stage);
+        assert.equal(events[0].trace, stages[0].trace, "Mixed session traces");
+      }
+      assert.equal(stages.filter((e) => e.operation.includes(".wait.")).length, Number(holdTerminal));
+    }
     if (checkBars) {
       assert.equal(
         report.timeline.filter(
@@ -965,6 +996,7 @@ try {
     zhHandoff,
     terminalReadyMs,
     terminalOutput,
+    ...(checkTerminalStartup ? { terminalStages } : {}),
     pinnedEdit,
     pinnedRestart,
     keepDraft: Boolean(draftText),

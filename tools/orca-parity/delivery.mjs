@@ -15,7 +15,7 @@ export const deliveryCases = [
   { id: "prepare", newChat: true, operation: "conversation.start.prepare.timeout" },
   { id: "escape", newChat: true },
   { id: "restore", newChat: true, operation: "conversation.start.restore" },
-  { id: "clear", newChat: true, operation: "conversation.start.clear" },
+  { id: "clear", newChat: true, holdTerminal: true, operation: "conversation.start.clear" },
 ];
 
 export function verifyDelivery(test, report) {
@@ -28,6 +28,13 @@ export function verifyDelivery(test, report) {
   assert.deepEqual(report.refused, []);
   assert(Number.isFinite(report.terminalReadyMs) && report.terminalReadyMs > 0,
     "Did not observe resumed terminal history");
+  const stages = [
+    "terminal.pty.started", "terminal.pty.output", "terminal.panel.attached",
+    "terminal.panel.output", "terminal.panel.parsed",
+    ...(test.holdTerminal ? ["terminal.view.wait.attach", "terminal.view.recovered"] : ["terminal.view.visible"]),
+  ];
+  assert.deepEqual(report.terminalStages?.filter(s => s !== "terminal.pty.exit").sort(), stages.sort(),
+    "Missing, repeated or unexpected terminal startup stages " + test.id);
   const order = ["anchor", "interrupt", "edited", "terminal", "reopened"];
   assert.deepEqual(report.deliveries.map(d => d.stage), order, "Missing or repeated request");
   for (const [index, entry] of report.deliveries.entries()) {
@@ -43,6 +50,7 @@ export async function deliveryEvidence(catalog, launch) {
   for (const test of deliveryCases) {
     const flags = ["--receipt=" + test.id.split("-")[0]];
     if (test.newChat) flags.push("--new-chat");
+    flags.push(test.holdTerminal ? "--hold-terminal" : "--check-terminal-startup");
     const result = await launch("delivery-" + test.id, [script, ...flags]);
     verifyDelivery(test, result);
   }

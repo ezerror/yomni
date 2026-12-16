@@ -9,7 +9,7 @@ import type {
   TerminalOutputEvent,
   TerminalExitEvent,
 } from "@yomni/contracts";
-function fixture() {
+function fixture(milestone?: (stage: string, durationMs: number) => void) {
   let output!: (event: TerminalOutputEvent) => void;
   let exit!: (event: TerminalExitEvent) => void;
   let revoked = false;
@@ -43,7 +43,7 @@ function fixture() {
     }),
   };
   return {
-    stream: new HostPanelTerminal(port, undefined, "pty-a"),
+    stream: new HostPanelTerminal(port, undefined, "pty-a", milestone),
     port,
     stop,
     resume,
@@ -59,6 +59,40 @@ function fixture() {
   };
 }
 describe("host panel PTY stream", () => {
+  it("reports only the first delivery and accepted parser acknowledgement for each attachment", () => {
+    const mark = vi.fn();
+    const f = fixture(mark);
+    f.stream.attach(vi.fn(), true);
+    f.stream.acknowledge("foreign", 6);
+    f.stream.acknowledge("pty-a", 8);
+    expect(mark.mock.calls.map(([name]) => name)).toEqual(["attached", "output"]);
+    f.stream.acknowledge("pty-a", 6);
+    f.output("private payload");
+    f.stream.acknowledge("pty-a", 8);
+    f.stream.attach(vi.fn(), true);
+    f.stream.acknowledge("pty-a", 7);
+    expect(mark.mock.calls.map(([name]) => name)).toEqual([
+      "attached", "output", "parsed", "attached", "output", "parsed",
+    ]);
+    expect(mark.mock.calls.every((args) => args.length === 2 && Number.isInteger(args[1]))).toBe(true);
+    f.stream.close();
+  });
+  it("distinguishes an inactive panel with pending output from a silent PTY", () => {
+    const mark = vi.fn();
+    const f = fixture(mark);
+    f.retain("", 7);
+    f.stream.attach(vi.fn(), true, false);
+    f.stream.acknowledge("pty-a", 7);
+    f.output("a");
+    f.output("b");
+    expect(mark.mock.calls.map(([name]) => name)).toEqual(["attached-hidden", "buffered"]);
+    f.stream.setActive(true);
+    f.stream.acknowledge("pty-a", 9);
+    expect(mark.mock.calls.map(([name]) => name)).toEqual([
+      "attached-hidden", "buffered", "output", "parsed",
+    ]);
+    f.stream.close();
+  });
   it("holds local output until xterm parses it, then catches up in order", () => {
     const f = fixture(), receive = vi.fn();
     f.stream.attach(receive, true);

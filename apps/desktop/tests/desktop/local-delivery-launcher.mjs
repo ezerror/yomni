@@ -9,6 +9,18 @@ const receipt = { count: 0, phase: "ready" };
 app.testRunReceipt = receipt;
 ipcMain.handle = (channel, handler) =>
   register(channel, async (event, ...args) => {
+    if (
+      (app.testHoldTerminal === true || app.testHoldTerminal === "held") &&
+      channel === "plugins:host-panel-call" &&
+      args[0]?.operation === "terminal-attach"
+    ) {
+      app.testHoldTerminal = "held";
+      await once(app, "test:terminal-forward", {
+        signal: AbortSignal.timeout(45000),
+      });
+      app.testHoldTerminal = "released";
+    }
+    if (!app.testRunScenario) return handler(event, ...args);
     const request = args[0]?.request;
     const call = request?.operation === "service" ? request.request : undefined;
     if (

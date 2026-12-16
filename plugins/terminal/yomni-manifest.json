@@ -18,6 +18,7 @@
     }
   },
   "permissions": [
+    "yomni.diagnostics.record",
     "yomni.conversation-workflow.read",
     "yomni.runs.schedule",
     "yomni.runs.execute",
@@ -2196,6 +2197,14 @@
     }
   ],
   "consumes": {
+    "diagnostics": {
+      "contract": "yomni.platform.diagnostics",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
     "terminalConversations": { "contract": "yomni.conversations.workflow.query", "apiVersion": 1, "optional": true, "autoBind": true, "bindingMode": "dynamic" },
     "terminalConversationInput": { "contract": "yomni.conversations.runs", "apiVersion": 1, "optional": true, "autoBind": true, "bindingMode": "dynamic" },
     "terminalConversationControl": { "contract": "yomni.runs.control", "apiVersion": 1, "optional": true, "autoBind": true, "bindingMode": "dynamic" },
@@ -2274,6 +2283,7 @@
     }
   },
   "optionalPermissions": [
+    "yomni.diagnostics.record",
     "yomni.conversation-workflow.read",
     "yomni.runs.schedule",
     "yomni.runs.execute",

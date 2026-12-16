@@ -1,3 +1,5 @@
+import { bindTerminalInput } from "./terminal-replay-input";
+import { monitorTerminalStartup, terminalStartupNotice } from "./terminal-startup";
 import { usableTerminalLayout } from "./terminal-layout";
 import { bindTerminalComposition } from "./terminal-composition";
 import { createTerminalPaste, shiftEnterInput } from "./terminal-paste";
@@ -58,7 +60,7 @@ function terminalTheme(theme: PluginSurfaceSnapshot["theme"]) {
 }
 
 export default function TerminalPanel({
-  api,
+  api: panelApi,
   snapshot,
   active = true,
   overlayRoot,
@@ -75,6 +77,19 @@ export default function TerminalPanel({
   overlayRoot?: HTMLElement;
 }) {
   const { clipboard } = useApplicationPlatform();
+  // The host installs the overlay menu after the shadow root mounts and
+  // updates web-preview visibility independently. Only a new terminal
+  // stream should replace xterm. Read the current menu when it is opened.
+  const menu = useRef(panelApi.menu);
+  menu.current = panelApi.menu;
+  const api = React.useMemo(() => ({
+    command: panelApi.command,
+    services: panelApi.services,
+    workspace: panelApi.workspace,
+    toast: panelApi.toast,
+    terminal: panelApi.terminal,
+    get menu() { return menu.current; },
+  }), [panelApi.command, panelApi.services, panelApi.workspace, panelApi.toast, panelApi.terminal]);
   const element = useRef<HTMLDivElement>(null);
   const terminalRef = useRef<Terminal | null>(null);
   const fitOnActivation = useRef<(() => void) | undefined>(undefined);
@@ -82,6 +97,7 @@ export default function TerminalPanel({
   const contextMenuRef = useRef<ReturnType<typeof createTerminalContextMenu> | null>(null);
   const linkHintControls = useRef<{ hold(): void; leave(): void; close(): void } | null>(null);
   const [linkHint, setLinkHint] = useState<TerminalLinkHintData | null>(null);
+  const startupRef = useRef<ReturnType<typeof monitorTerminalStartup> | undefined>(undefined);
   const activeRef = useRef(active);
   activeRef.current = active;
   const localeRef = useRef(snapshot.locale);
@@ -101,9 +117,10 @@ export default function TerminalPanel({
   const themeRef = useRef(snapshot.theme);
   themeRef.current = snapshot.theme;
   const startup = snapshot?.view.data as
-    | { kind?: "conversation"; tabId?: string; startupError?: string; newLaunchRequired?: boolean; restartable?: boolean; retained?: boolean; shiftEnter?: "escape-return" | "csi-u"; windowsInputRecords?: boolean; conpty?: boolean }
+    | { kind?: "conversation"; tabId?: string; agentLaunch?: boolean; startupError?: string; newLaunchRequired?: boolean; restartable?: boolean; retained?: boolean; shiftEnter?: "escape-return" | "csi-u"; windowsInputRecords?: boolean; conpty?: boolean }
     | undefined;
   const startupError = startup?.startupError;
+  const agentLaunch = startup?.agentLaunch === true;
   const shellControls = startup?.kind !== "conversation";
   const shiftEnter = startup?.shiftEnter;
   const conpty = startup?.conpty === true;
@@ -170,6 +187,19 @@ export default function TerminalPanel({
     const unbindComposition = bindTerminalComposition(terminal);
     const paste = createTerminalPaste(terminal, shiftEnter, windowsInputRecords);
     const stream = api.terminal;
+    const monitor = agentLaunch && !startupError ? monitorTerminalStartup(
+      terminal,
+      (event) => void api.services?.call("diagnostics", "record", event).catch(() => {}),
+      () => void api.toast.show({
+        text: terminalStartupNotice(localeRef.current), level: "info",
+      }).catch(() => {}),
+    ) : undefined;
+    startupRef.current = monitor;
+    const observeVisibility = () => monitor?.active(activeRef.current && !document.hidden);
+    if (monitor) {
+      document.addEventListener("visibilitychange", observeVisibility);
+      observeVisibility();
+    }
     const commands = api.command;
     setError("");
     let id = "";
@@ -638,6 +668,7 @@ export default function TerminalPanel({
     let parsedCursor = 0;
     let ackTimer: ReturnType<typeof setTimeout> | undefined;
     const parsed = (offset: number) => {
+      if (offset > 0) monitor?.parsed();
       if (stopped || !stream.acknowledge) return;
       parsedCursor = Math.max(parsedCursor, offset);
       ackTimer ??= setTimeout(() => {
@@ -652,6 +683,7 @@ export default function TerminalPanel({
         return;
       }
       if (event.id !== id) return;
+      if (event.data) monitor?.output();
       if (event.replayCursor !== undefined) {
         cursor = event.replayCursor;
         outputPosition.anchor(id, cursor);
@@ -696,6 +728,7 @@ export default function TerminalPanel({
       }
       if (event.id !== id || exited) return;
       exited = true;
+      monitor?.dispose();
       if (retainedRef.current) {
         retainedRef.current = false;
         api.workspace?.saveState({ version: 1, data: null });
@@ -746,6 +779,7 @@ export default function TerminalPanel({
         }).catch(() => undefined) : undefined;
         if (stopped) return;
         id = info.id;
+        monitor?.attached(!!info.raw || !!info.frame?.data);
         shell = info.shell ?? "";
         attachmentDirectory = info.cwd;
         scrollback.remember(state?.clearOffsets ?? []);
@@ -777,6 +811,7 @@ export default function TerminalPanel({
         if (!shellControls) releaseInput();
       })
       .catch(() => {
+        monitor?.dispose();
         if (!stopped) {
           firstKeys = undefined;
           buffered.length = 0;
@@ -808,7 +843,7 @@ export default function TerminalPanel({
       paste.input(data);
       writeInput(data);
     };
-    const input = terminal.onData((data) => linkMouse.input(data, forwardInput));
+    const input = bindTerminalInput(terminal, () => replaying, (data) => linkMouse.input(data, forwardInput));
     const observer = new ResizeObserver(() => {
       if (
         !element.current ||
@@ -857,6 +892,11 @@ export default function TerminalPanel({
       observer.disconnect();
       cancelAnimationFrame(motionFrame);
       clearTimeout(ackTimer);
+      if (monitor) {
+        document.removeEventListener("visibilitychange", observeVisibility);
+        monitor.dispose();
+        startupRef.current = undefined;
+      }
       if (resizeTimer) clearTimeout(resizeTimer);
       terminalResize.dispose();
       fitOnActivation.current = undefined;
@@ -864,8 +904,9 @@ export default function TerminalPanel({
       terminal.dispose();
       if (terminalRef.current === terminal) terminalRef.current = null;
     };
-  }, [api, clipboard, shellControls, startupError, shiftEnter, windowsInputRecords, conpty, reflowPrompt, retry]);
+  }, [api, clipboard, shellControls, startupError, shiftEnter, windowsInputRecords, conpty, reflowPrompt, retry, agentLaunch]);
   useEffect(() => {
+    startupRef.current?.active(active && !document.hidden);
     if (active) {
       const frame = requestAnimationFrame(() => fitOnActivation.current?.());
       return () => cancelAnimationFrame(frame);

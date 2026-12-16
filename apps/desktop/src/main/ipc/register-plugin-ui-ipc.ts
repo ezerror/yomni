@@ -101,6 +101,7 @@ export function registerPluginUiIpc(
     import("../plugin-surfaces/surface-service").SurfaceService,
     "requestHostConversation" | "listHostModels" | "pickHostWorkspaceDirectory"
   >,
+  diagnostics?: Pick<import("../infrastructure/diagnostic-log").DiagnosticLog, "record">,
 ) {
   ipcMain.handle("plugins:host-renderer", async (event, input: unknown) => {
     if (
@@ -569,6 +570,11 @@ export function registerPluginUiIpc(
               ...context,
               signal: AbortSignal.any([lifetime.signal, ownerSignal]),
             }),
+            (stage, durationMs) => {
+              void diagnostics?.record(descriptor.owner, {
+                operation: "terminal.panel." + stage, level: "info", durationMs,
+              }, bound.sessionId);
+            },
           );
         }
       }

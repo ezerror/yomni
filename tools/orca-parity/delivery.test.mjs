@@ -6,6 +6,11 @@ function sample(test) {
   return {
     phase: "passed", delivery: test.id.split("-")[0], newChat: !!test.newChat,
     receiptOperation: test.operation, terminalReadyMs: 500, interrupted: true, notes: [], refused: [],
+    terminalStages: [
+      "terminal.pty.started", "terminal.pty.output", "terminal.panel.attached",
+      "terminal.panel.output", "terminal.panel.parsed",
+      ...(test.holdTerminal ? ["terminal.view.wait.attach", "terminal.view.recovered"] : ["terminal.view.visible"]),
+    ],
     deliveries: [
       { stage: "anchor", history: ["anchor"] },
       { stage: "interrupt", history: ["anchor", "interrupt"] },
@@ -22,6 +27,8 @@ test("delivery evidence requires the matching fault, a real terminal and exact h
   for (const changes of [
     { phase: "stopped" }, { newChat: false }, { delivery: "early" }, { receiptOperation: undefined },
     { receiptOperation: "conversation.start.unconfirmed" }, { interrupted: false },
+    { terminalStages: undefined }, { terminalStages: [...report.terminalStages, "terminal.panel.attached"] },
+    { terminalStages: report.terminalStages.slice(0, -1) },
     { terminalReadyMs: undefined }, { refused: ["unexpected provider"] },
     { deliveries: [report.deliveries[0], ...report.deliveries] },
   ]) assert.throws(() => verifyDelivery(fresh, { ...report, ...changes }));
@@ -35,6 +42,7 @@ test("a missing or failed delivery variant never produces a promotion", async ()
     const test = deliveryCases.find(c => name === "delivery-" + c.id);
     runs.push(test.id);
     assert.equal(args.includes("--new-chat"), !!test.newChat);
+    assert(args.includes(test.holdTerminal ? "--hold-terminal" : "--check-terminal-startup"));
     const data = sample(test);
     if (test.id === "repeat") data.receiptOperation = "conversation.start.receipt.recovered";
     return data;

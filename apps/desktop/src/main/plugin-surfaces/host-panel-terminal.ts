@@ -7,6 +7,9 @@ import type {
 const highWatermark = 256 * 1024;
 const lowWatermark = 32 * 1024;
 
+type StartupStage = "attached" | "attached-hidden" | "buffered" | "output" | "parsed";
+type ObserveStartup = (stage: StartupStage, durationMs: number) => void;
+
 /** Owns the stream subscription and PTY lifetime independently of DOM mounts. */
 export class HostPanelTerminal {
   private stop: (() => void) | undefined;
@@ -22,11 +25,25 @@ export class HostPanelTerminal {
   private catchUp = false;
   private releasePause: (() => void) | undefined;
   private deferredExit: TerminalExitEvent | undefined;
+  private attachedAt = 0;
+  private firstOutput = false;
+  private firstParsed = false;
+  private firstBuffered = false;
+  private initialCursor = 0;
+  private mark(stage: StartupStage) {
+    this.observe?.(stage, Math.round(performance.now() - this.attachedAt));
+  }
+  private markOutput() {
+    if (this.firstOutput || this.sent <= this.initialCursor) return;
+    this.firstOutput = true;
+    this.mark("output");
+  }
   constructor(
     private readonly port: PluginTerminalPort,
     private readonly release: (viewOnly?: boolean) => void = (viewOnly) =>
       viewOnly ? port.close?.({ viewOnly: true }) : port.close?.(),
     private readonly terminalId?: string,
+    private readonly observe?: ObserveStartup,
   ) {}
   resourceIds() {
     if (!this.closed && this.port.processId && this.terminalId)
@@ -52,6 +69,11 @@ export class HostPanelTerminal {
     this.active = active;
     this.sent = snapshot.nextCursor;
     this.parsed = snapshot.baseOffset;
+    this.initialCursor = snapshot.baseOffset;
+    this.attachedAt = performance.now();
+    this.firstOutput = this.firstParsed = this.firstBuffered = false;
+    this.mark(active ? "attached" : "attached-hidden");
+    this.markOutput();
     this.catchUp = false;
     this.deferredExit = undefined;
     this.send = send;
@@ -60,6 +82,10 @@ export class HostPanelTerminal {
         (output) => {
           if (this.closed) return;
           if (this.flowControl && (!this.active || this.catchUp || this.sent - this.parsed >= highWatermark)) {
+            if (!this.firstOutput && !this.firstBuffered && !this.active) {
+              this.firstBuffered = true;
+              this.mark("buffered");
+            }
             this.catchUp = true;
             return;
           }
@@ -99,6 +125,10 @@ export class HostPanelTerminal {
   acknowledge(id: string, cursor: number) {
     if (!this.flowControl || id !== this.terminalId || cursor > this.sent || !this.canDeliver()) return;
     this.parsed = Math.max(this.parsed, cursor);
+    if (this.firstOutput && !this.firstParsed && cursor > this.initialCursor) {
+      this.firstParsed = true;
+      this.mark("parsed");
+    }
     if (this.active && this.sent - this.parsed <= lowWatermark) {
       this.replayBacklog();
       this.updateProducer();
@@ -108,6 +138,7 @@ export class HostPanelTerminal {
     if (output.replayCursor !== undefined) this.sent = output.replayCursor;
     else if (output.offset !== undefined) this.sent = Math.max(this.sent, output.offset + output.data.length);
     this.send?.({ output });
+    this.markOutput();
     this.updateProducer();
   }
   private replayBacklog() {
@@ -220,11 +251,11 @@ export class HostPanelTerminals {
     };
     return {
       close,
-      bind: (port: PluginTerminalPort) => {
+      bind: (port: PluginTerminalPort, observe?: ObserveStartup) => {
         if (released) throw new Error("Terminal panel closed");
         const snapshot = port.snapshot();
         group.ports.add(port);
-        return new HostPanelTerminal(port, close, snapshot.id);
+        return new HostPanelTerminal(port, close, snapshot.id, observe);
       },
     };
   }
