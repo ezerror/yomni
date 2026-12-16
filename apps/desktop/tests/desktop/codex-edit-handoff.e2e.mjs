@@ -91,7 +91,8 @@ const draftText = process.argv.includes("--keep-draft")
   ? "Unsent follow-up 草稿"
   : "";
 const stopTerminal = process.argv.includes("--stop-terminal");
-const busy = stopTerminal || process.argv.includes("--busy");
+const checkBars = process.argv.includes("--check-action-bars");
+const busy = checkBars || stopTerminal || process.argv.includes("--busy");
 let terminalAborted = false;
 let releaseReply;
 const heldReply = new Promise((resolve) => {
@@ -272,13 +273,14 @@ await writeFile(
 let app, page, conversation;
 let phase = "launch";
 const notes = [];
-const call = (alias, method, input) =>
+const call = (alias, method, input, options) =>
   nativeContributionCall(
     page,
     ["yomni.app-shell.workspace"],
     alias,
     method,
     input,
+    options,
   );
 const workflow = (method, ...args) => call("workflowWrite", method, { args });
 const editor = () =>
@@ -322,7 +324,6 @@ const send = async (stage) => {
 async function launch(zh = false) {
   app = await electron.launch({
     args: [
-      "--disable-gpu",
       join(
         host,
         "tests/desktop",
@@ -330,6 +331,7 @@ async function launch(zh = false) {
           ? "local-delivery-launcher.mjs"
           : "bootstrap.mjs",
       ),
+      "--disable-gpu",
     ],
     cwd: workspace,
     env,
@@ -626,6 +628,18 @@ try {
   };
   await verifyTerminal();
   await shot("returned");
+  if (checkBars) {
+    phase = "verify shared action bars";
+    const { checkActionBars } = await import("./local-action-bar-checks.mjs");
+    await checkActionBars({
+      app,
+      page,
+      call,
+      expect,
+      shot,
+      sessionId: conversation.id,
+    });
+  }
   const verifyPinnedEdit = async (zh) => {
     phase = "edit synced native input";
     const count = deliveries.length;
@@ -761,6 +775,16 @@ try {
   if ((checkReceipt || busy || handoffChecks) && !busyStore) {
     phase = "delivery and terminal archive";
     const { zip, report } = await readDiagnosticArchive(app, page, output);
+    if (checkBars) {
+      assert.equal(
+        report.timeline.filter(
+          (event) =>
+            event.operation === "renderer.resize" ||
+            event.reason === "resize-observer-loop",
+        ).length,
+        0,
+      );
+    }
     if (handoffChecks) {
       const { assertBarrierEvents } = await import(
         "./local-handoff-faults.mjs"

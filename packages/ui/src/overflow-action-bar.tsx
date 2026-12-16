@@ -266,16 +266,31 @@ export function OverflowActionBar({
           : next,
       );
     };
+    // Budgeted bars size themselves to the measured plugin content. Writing
+    // that size during ResizeObserver delivery resizes an observed ancestor
+    // and leaves notifications undelivered. Keep first layout synchronous.
+    let frame: number | undefined;
+    const schedule = () => {
+      if (frame !== undefined) return;
+      frame = requestAnimationFrame(() => {
+        frame = undefined;
+        measure();
+      });
+    };
+    const sizesItself = !stacked && (vertical || widthBudget !== undefined);
     const observer = typeof ResizeObserver === "undefined"
       ? null
-      : new ResizeObserver(measure);
+      : new ResizeObserver(sizesItself ? schedule : measure);
     observer?.observe(container);
     for (const item of measurementInputs) {
       const node = nodes.current.get(item.id);
       if (node) observer?.observe(node);
     }
     measure();
-    return () => observer?.disconnect();
+    return () => {
+      observer?.disconnect();
+      if (frame !== undefined) cancelAnimationFrame(frame);
+    };
   }, [measurementKey, vertical, stacked, collapseEmpty, widthBudget, stackLimit, editable, expandedId]);
 
   useLayoutEffect(() => {
