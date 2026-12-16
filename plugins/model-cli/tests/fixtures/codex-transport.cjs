@@ -28,7 +28,26 @@ if (mode === "silent") {
     });
   });
 } else if (process.argv.includes("--listen")) {
-  const server = new WebSocketServer({ host: "127.0.0.1", port: 0 }, () => {
+  let connections = 0;
+  let initialize = 0;
+  const state = () => writeFileSync(mark + ".json", JSON.stringify({ connections, initialize }));
+  if (mode === "exit-before-listen") {
+    markReady();
+    process.exit(7);
+  }
+  const verifyClient = ({ req }, done) => {
+    connections++;
+    state();
+    if (mode === "rejected") return done(false, 403, "PRIVATE");
+    if (mode === "reset" || (mode === "reset-twice" && connections <= 2)) {
+      req.socket.destroy();
+      return;
+    }
+    if (mode === "blocked") return;
+    done(true);
+  };
+  const server = new WebSocketServer({ host: "127.0.0.1", port: 0, verifyClient }, () => {
+    if (["reset", "rejected", "blocked"].includes(mode)) markReady();
     const stream = mode === "endpoint-stderr" ? process.stderr : process.stdout;
     stream.write(
       "listening on: ws://127.0.0.1:" + server.address().port + "\n",
@@ -41,6 +60,9 @@ if (mode === "silent") {
         ws.send(JSON.stringify({ id: req.id, result }));
       if (req.method === "initialize") {
         markReady();
+        initialize++;
+        state();
+        if (mode === "init-closed") return ws.close();
         if (mode === "stalled") {
           setTimeout(() => ws.close(), 1600);
           return;

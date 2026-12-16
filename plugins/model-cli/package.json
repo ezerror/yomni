@@ -25,6 +25,7 @@
     "@types/node": "^24.3.0",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
+    "@types/ws": "^8.18.1",
     "@yomni/contracts": "0.1.0",
     "@yomni/model-catalog": "0.1.0",
     "@yomni/model-transport": "0.1.0",

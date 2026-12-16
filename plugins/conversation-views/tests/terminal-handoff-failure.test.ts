@@ -9,6 +9,9 @@ it.each([
   "LIMIT",
   "EXPIRED",
   "PROCESS",
+  "LISTEN",
+  "CONNECT",
+  "INITIALIZE",
 ])(
   "maps %s after the panel IPC bridge has removed the original fields",
   (reason) => {

@@ -2,6 +2,7 @@ import { mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { expect, it, vi } from "vitest";
+import { diagnosticError } from "@yomni/contracts";
 import { startCodexTerminalServer } from "../src/adapters/codex-terminal-server";
 import { StdioRpc } from "../src/transport/stdio-rpc";
 import { spawn, type ChildProcess } from "node:child_process";
@@ -84,6 +85,56 @@ async function fixture(mode: string) {
   }
   return { cwd, env, controller, start, pid };
 }
+async function counters(mark: string) {
+  return JSON.parse(await readFile(mark + ".json", "utf8"));
+}
+
+it("reconnects to the same terminal after two pre-open resets, then initializes exactly once", async () => {
+  const fx = await fixture("reset-twice");
+  const server = await fx.start();
+  try {
+    expect(await server.request("echo", {})).toBe(unicode);
+    expect(await counters(fx.env.MARK)).toEqual({ connections: 3, initialize: 1 });
+  } finally {
+    await server.close();
+  }
+  const pid = await fx.pid();
+  expect(() => process.kill(pid, 0)).toThrow();
+});
+
+it.each([
+  ["reset", 3, 0, "TERMINAL_CONNECT", "ECONNRESET"],
+  ["rejected", 1, 0, "TERMINAL_CONNECT", "403"],
+  ["init-closed", 1, 1, "TERMINAL_INITIALIZE", "CLOSED"],
+  ["exit-before-listen", 0, 0, "TERMINAL_LISTEN", "CLOSED"],
+] as const)("reports %s at the right terminal stage and reaps the process", async (mode, connections, initialize, code, detail) => {
+  const fx = await fixture(mode);
+  const cause = await fx.start().then(async (server) => {
+    await server.close();
+    throw new Error("Expected startup failure");
+  }, error => error);
+  const event = diagnosticError(cause);
+  expect(event.code).toBe(code);
+  if (detail === "403") expect(event.status).toBe(403);
+  else expect(event.causes).toContain(detail);
+  expect(JSON.stringify(event)).not.toMatch(/PRIVATE|Bearer|127\.0\.0\.1|workspace|[a-f0-9]{64}/);
+  if (connections) expect(await counters(fx.env.MARK)).toEqual({ connections, initialize });
+  const pid = await fx.pid();
+  expect(() => process.kill(pid, 0)).toThrow();
+});
+
+it("cancels an unfinished terminal handshake without reconnecting", async () => {
+  const fx = await fixture("blocked");
+  const result = fx.start().catch(e => e);
+  const pid = await fx.pid();
+  await vi.waitFor(async () => expect((await counters(fx.env.MARK)).connections).toBe(1));
+  const abort = new Error("left before connection");
+  fx.controller.abort(abort);
+  expect(await result).toBe(abort);
+  expect(await counters(fx.env.MARK)).toEqual({ connections: 1, initialize: 0 });
+  expect(() => process.kill(pid, 0)).toThrow();
+});
+
 it("keeps string and numeric terminal requests separate from a same-ID reply", async () => {
   const fx = await fixture("interleaved");
   const server = await fx.start();

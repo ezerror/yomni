@@ -22,6 +22,16 @@ it.each([
   },
 );
 
+it.each(["TERMINAL_LISTEN", "TERMINAL_CONNECT", "TERMINAL_INITIALIZE"] as const)(
+  "preserves the %s startup stage and only safe underlying fields",
+  (code) => {
+    const error = Object.assign(new Error("PRIVATE"), { code: "ECONNRESET", syscall: "connect" });
+    const failure = terminalStartupFailure(terminalHandoffError(code, "PRIVATE", error), false, new AbortController().signal);
+    expect(diagnosticError(failure)).toMatchObject({ code, causes: ["ECONNRESET"], syscall: "connect" });
+    expect(failure.message).not.toContain("PRIVATE");
+  },
+);
+
 it("distinguishes preparing history, process launch, and host deadline", () => {
   const controller = new AbortController();
   const error = new Error("PRIVATE");
