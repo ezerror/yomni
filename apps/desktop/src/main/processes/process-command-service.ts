@@ -94,6 +94,18 @@ export class ProcessCommandService {
   private notify(item: Resource): void {
     for (const listener of [...item.listeners]) listener();
   }
+  private endStreams(item: Resource, code: number): void {
+    // A subscriber can synchronously close its panel from the exit callback.
+    const streams = [...item.streams];
+    item.streams.clear();
+    for (const stream of streams) {
+      try {
+        stream.exit(code);
+      } catch {
+        console.warn("[ProcessCommandService] PTY exit listener failed", item.id);
+      }
+    }
+  }
   private snapshot(item: Resource): ProcessSnapshot {
     return {
       processId: item.id,
@@ -133,6 +145,14 @@ export class ProcessCommandService {
     if (item.status !== "running") return;
     item.status = "stopping";
     item.exit = { code: null, reason };
+    if (item.outputPauses) {
+      item.outputPauses = 0;
+      try {
+        item.handle?.setOutputPaused?.(false);
+      } catch {
+        console.warn("[ProcessCommandService] PTY drain failed", item.id);
+      }
+    }
     try {
       item.handle?.stop();
     } catch (error) {
@@ -142,14 +162,14 @@ export class ProcessCommandService {
     }
   }
   private revoke(item: Resource): void {
+    if (this.resources.get(item.id) !== item) return;
+    this.resources.delete(item.id);
     try {
       this.stop(item, "revoked");
     } finally {
-      this.resources.delete(item.id);
       item.cleanup();
       this.notify(item);
-      for (const stream of item.streams) stream.exit(-1);
-      item.streams.clear();
+      this.endStreams(item, -1);
     }
   }
   private prune(): void {
@@ -278,7 +298,7 @@ export class ProcessCommandService {
         { ...input, cwd },
         {
           output: (stream, data) => {
-            if (this.resources.get(item.id) !== item || lifetime.aborted)
+            if (this.resources.get(item.id) !== item || lifetime.aborted || item.status === "exited")
               return;
             const offset = item.end;
             item.end += data.length;
@@ -296,17 +316,25 @@ export class ProcessCommandService {
               remove -= count;
               if (!chunk.data) item.chunks.shift();
             }
-            for (const listener of item.streams) listener.output(data, offset);
+            for (const listener of [...item.streams]) {
+              if (!item.streams.has(listener)) continue;
+              try {
+                listener.output(data, offset);
+              } catch {
+                item.streams.delete(listener);
+                console.warn("[ProcessCommandService] PTY output listener failed", item.id);
+              }
+            }
             this.notify(item);
           },
           exit: (code, signal) => {
-            if (this.resources.get(item.id) !== item) return;
+            if (this.resources.get(item.id) !== item || item.status === "exited") return;
             item.status = "exited";
             item.finishedAt = Date.now();
             clearTimeout(timeout);
             item.operationCleanup?.();
             item.exit = { ...item.exit, code, ...(signal ? { signal } : {}) };
-            for (const listener of item.streams) listener.exit(code ?? -1);
+            this.endStreams(item, code ?? -1);
             this.notify(item);
           },
         },
@@ -533,6 +561,12 @@ export class ProcessCommandService {
       )
         throw new Error("Native process write exceeds command authority");
     };
+    const active = () => {
+      writable();
+      if (item.status !== "running" || !item.handle)
+        throw new Error("Process has exited");
+      return item.handle;
+    };
     return {
       snapshot: () => {
         assert();
@@ -562,21 +596,17 @@ export class ProcessCommandService {
         return () => {
           if (!held) return;
           held = false;
-          item.outputPauses = (item.outputPauses ?? 1) - 1;
+          if (!item.outputPauses) return;
+          item.outputPauses--;
           if (!item.outputPauses && item.status === "running") handle.setOutputPaused?.(false);
         };
       },
-      write: (data) => {
-        writable();
-        item.handle!.write(data);
-      },
-      resize: (cols, rows) => {
-        writable();
-        item.handle!.resize(cols, rows);
-      },
+      write: (data) => active().write(data),
+      resize: (cols, rows) => active().resize(cols, rows),
       close: () => this.revoke(item),
       subscribe: (output, exit) => {
         assert();
+        if (item.status === "exited") return () => {};
         const listener = {
           output: (data: string, offset: number) =>
             output({ id: item.id, data, offset }),

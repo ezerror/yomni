@@ -13,6 +13,7 @@ import type {
   TerminalAgentLaunch,
 } from "@yomni/contracts";
 import { createHostPty, type HostPty } from "./host-pty";
+import { notifyTerminalListeners } from "./terminal-listeners";
 import type { PluginContext } from "@yomni/plugin-sdk";
 import type { ToolContext } from "@yomni/plugin-sdk/agent";
 import type {
@@ -346,20 +347,21 @@ export class TerminalControl {
     const processHandle = item.process;
     const current = () => this.sessions.get(item.id) === item && item.process === processHandle;
     const outputSubscription = processHandle.onData((data) => {
-      if (!current()) return;
+      if (!current() || !item.alive) return;
       const offset = item.output.nextCursor;
       const midEscape = item.outputEscape !== "";
       item.outputEscape = advanceTerminalEscapeBoundary(item.outputEscape, data);
       item.output.append(data);
       item.revision++;
       item.updatedAt = Date.now();
-      for (const listener of item.listeners)
+      notifyTerminalListeners(item.listeners, (listener) =>
         listener.output({
           id: item.id,
           data,
           offset,
           ...(midEscape ? { midEscape: true } : {}),
-        });
+        }),
+      );
       if (item.listeners.size) return;
       if (!item.invalidationTimer)
         item.invalidationTimer = setTimeout(() => {
@@ -378,8 +380,9 @@ export class TerminalControl {
       finishModel?.();
       item.revision++;
       item.updatedAt = Date.now();
-      for (const listener of item.listeners)
-        listener.exit({ id: item.id, exitCode });
+      notifyTerminalListeners(new Set(item.listeners), (listener) =>
+        listener.exit({ id: item.id, exitCode }),
+      );
       this.host.invalidateUi?.(item.ownerSession);
     });
     item.stopObserving = () => {
@@ -780,18 +783,19 @@ export class TerminalControl {
     this.sessions.delete(item.id);
     item.stopObserving?.();
     item.cleanup();
-    for (const listener of item.listeners)
-      listener.exit({ id: item.id, exitCode: item.exitCode ?? -1 });
+    if (wasAlive)
+      notifyTerminalListeners(item.listeners, (listener) =>
+        listener.exit({ id: item.id, exitCode: item.exitCode ?? -1 }),
+      );
     item.listeners.clear();
     if (item.invalidationTimer) clearTimeout(item.invalidationTimer);
     const scope = `${item.ownerSession}:${item.projectId ?? ""}`;
     if (this.focused.get(scope) === item.id) this.focused.delete(scope);
-    if (wasAlive)
-      try {
-        item.process.kill();
-      } catch {
-        /* exited */
-      }
+    try {
+      item.process.kill();
+    } catch {
+      /* The host may have released the process before its panel closed. */
+    }
   }
   dispose() {
     for (const item of [...this.sessions.values()]) this.kill(item);

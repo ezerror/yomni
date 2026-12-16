@@ -63,6 +63,32 @@ function restartFixture(start?: (attempt: number, pty: FakePty) => void | Promis
   };
 }
 
+it("keeps live observers through another panel's failure and emits one exit per shell", async () => {
+  const f = restartFixture();
+  try {
+    const { tabId } = await f.control.open({}, f.context, false);
+    const port = f.control.port(tabId, f.context);
+    const invalid = () => { throw new Error("old panel"); };
+    port.subscribe(invalid, invalid);
+    const data = vi.fn(), exit = vi.fn();
+    port.subscribe(data, exit);
+    f.ptys[0]!.data?.("old");
+    f.ptys[0]!.exit?.({ exitCode: 7 });
+    f.ptys[0]!.data?.("stale");
+    expect(port.snapshot()).toMatchObject({ raw: "old", exitCode: 7 });
+    await f.control.restart({ tabId }, f.context);
+    f.ptys[0]!.exit?.({ exitCode: 12 });
+    f.ptys[1]!.data?.("new");
+    f.ptys[1]!.exit?.({ exitCode: 0 });
+    port.close!();
+    port.close!();
+    expect(data.mock.calls.map(([event]) => event.data)).toEqual(["old", "new"]);
+    expect(exit.mock.calls.map(([event]) => event.exitCode)).toEqual([7, 0]);
+  } finally {
+    f.dispose();
+  }
+});
+
 it("restarts an exited shell through the same binding with its original launch and monotonic output", async () => {
   const fixture = restartFixture();
   const { control, context, launchInputs, ptys, openPanel } = fixture;

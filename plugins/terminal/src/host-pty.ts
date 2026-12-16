@@ -4,6 +4,9 @@ import type { PluginContext } from "@yomni/plugin-sdk";
 import type { ToolContext } from "@yomni/plugin-sdk/agent";
 import type { ProcessSnapshot } from "@yomni/plugin-sdk/desktop";
 
+import { TerminalReplayBuffer } from "./terminal-replay-buffer";
+import { notifyTerminalListeners } from "./terminal-listeners";
+
 type DomainPluginContext = PluginContext & DesktopPluginCapabilities;
 
 export interface HostPty {
@@ -39,48 +42,119 @@ export async function createHostPty(
     scope: "session",
   })) as ProcessSnapshot;
   let port;
+  const stop = () =>
+    commands
+      .execute("yomni.process.stop", { processId: resource.processId })
+      .catch(() => {});
   try {
     port = host.processPort(context, resource.processId);
   } catch (error) {
-    await commands
-      .execute("yomni.process.stop", { processId: resource.processId })
-      .catch(() => {});
+    await stop();
     throw error;
   }
   const data = new Set<(data: string) => void>();
   const exits = new Set<(event: { exitCode: number }) => void>();
-  const dispose = port.subscribe(
-    (event) => {
-      for (const listener of data) listener(event.data);
-    },
-    (event) => {
-      for (const listener of exits) listener(event);
-    },
-  );
-  // Early output between start and subscription is replayed once after control subscribes.
-  const initial = port.snapshot();
-  let replay = true;
+  let pending: TerminalReplayBuffer | undefined = new TerminalReplayBuffer();
+  let cursor = 0;
+  let closed = false;
+  let ended: number | undefined;
+  let unsubscribe: (() => void) | undefined;
+  const detach = () => {
+    const dispose = unsubscribe;
+    unsubscribe = undefined;
+    dispose?.();
+  };
+  const deliverExit = () => {
+    if (closed || pending || ended === undefined) return;
+    const exitCode = ended;
+    notifyTerminalListeners(exits, (listener) => listener({ exitCode }));
+    exits.clear();
+  };
+  const flush = () => {
+    if (closed) return;
+    if (pending) {
+      const text = pending.replay();
+      pending = undefined;
+      if (text) notifyTerminalListeners(data, (listener) => listener(text));
+    }
+    deliverExit();
+  };
+  const kill = () => {
+    if (closed) return;
+    closed = true;
+    pending = undefined;
+    data.clear();
+    exits.clear();
+    try {
+      detach();
+    } finally {
+      if (port.close) port.close();
+      else void stop();
+    }
+  };
+  try {
+    context.signal.throwIfAborted();
+    host.signal.throwIfAborted();
+    // The synchronous snapshot is authoritative through nextCursor. Buffer
+    // the live tail until control installs both listeners after its await.
+    let beforeSnapshot: Array<{ offset: number; data: string }> | undefined =
+      [];
+    const append = (value: string, offset = cursor) => {
+      const text = value.slice(Math.max(0, cursor - offset));
+      if (!text) return;
+      cursor = offset + value.length;
+      if (pending) pending.append(text);
+      else notifyTerminalListeners(data, (listener) => listener(text));
+    };
+    unsubscribe = port.subscribe(
+      (event) => {
+        if (closed || ended !== undefined) return;
+        if (beforeSnapshot) {
+          if (event.offset !== undefined)
+            beforeSnapshot.push({ data: event.data, offset: event.offset });
+        } else append(event.data, event.offset);
+      },
+      (event) => {
+        if (closed || ended !== undefined) return;
+        ended = event.exitCode;
+        detach();
+        deliverExit();
+      },
+    );
+    const initial = port.snapshot();
+    cursor = initial.nextCursor;
+    pending.append(initial.raw);
+    for (const event of beforeSnapshot) append(event.data, event.offset);
+    beforeSnapshot = undefined;
+    if (!initial.alive) ended ??= initial.exitCode ?? -1;
+    if (ended !== undefined) detach();
+    context.signal.throwIfAborted();
+  } catch (error) {
+    try {
+      kill();
+    } catch {
+      await stop();
+    }
+    throw error;
+  }
   return {
     processId: resource.processId,
     pid: resource.pid ?? 0,
     remoteConnection: () => port.remoteConnection?.(),
-    write: (value) => port.write(value),
-    resize: (cols, rows) => port.resize(cols, rows),
-    pauseOutput: () => port.pauseOutput?.(),
-    kill: () => {
-      dispose();
-      port.close?.();
-      data.clear();
-      exits.clear();
+    write: (value) => {
+      if (closed || ended !== undefined)
+        throw new Error("Terminal process has exited");
+      port.write(value);
     },
+    resize: (cols, rows) => {
+      if (!closed && ended === undefined) port.resize(cols, rows);
+    },
+    pauseOutput: () =>
+      closed || ended !== undefined ? undefined : port.pauseOutput?.(),
+    kill,
     onData: (listener) => {
-      data.add(listener);
-      if (replay) {
-        replay = false;
-        queueMicrotask(() => {
-          if (data.has(listener) && initial.raw) listener(initial.raw);
-        });
-      }
+      if (!closed) data.add(listener);
+      if (pending) queueMicrotask(flush);
       return {
         dispose: () => {
           data.delete(listener);
@@ -88,12 +162,8 @@ export async function createHostPty(
       };
     },
     onExit: (listener) => {
-      exits.add(listener);
-      if (!initial.alive)
-        queueMicrotask(() => {
-          if (exits.has(listener))
-            listener({ exitCode: initial.exitCode ?? -1 });
-        });
+      if (!closed) exits.add(listener);
+      if (pending || ended !== undefined) queueMicrotask(flush);
       return {
         dispose: () => {
           exits.delete(listener);

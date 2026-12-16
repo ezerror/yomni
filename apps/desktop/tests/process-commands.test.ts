@@ -448,6 +448,84 @@ it("actual port close reclaims once; request cancellation after commit does not 
   expect(stop).toHaveBeenCalledOnce();
   expect(() => port.snapshot()).toThrow("unavailable");
 });
+async function nativePortFixture() {
+  let events!: import("../src/main/processes/process-adapter").ProcessEvents;
+  const handle = { stop: vi.fn(), write: vi.fn(), resize: vi.fn(), setOutputPaused: vi.fn() };
+  const f = await fixture(async (_, listeners) => {
+    events = listeners;
+    return handle;
+  });
+  const { processId } = (await f.call("yomni.process.start", {
+    mode: "pty", executable: "fixture", cwd: f.root,
+  })) as ProcessSnapshot;
+  const port = f.service.port("example.test", processId, f.context);
+  return { ...f, processId, port, handle, events };
+}
+
+it("delivers final bytes once, rejects late writes, and does not replace a real PTY exit on close", async () => {
+  const f = await nativePortFixture();
+  const output = vi.fn(), exit = vi.fn();
+  f.port.subscribe(output, exit);
+  await f.call("yomni.process.stop", { processId: f.processId });
+  expect(() => f.port.write("late")).toThrow(/exited/);
+  expect(() => f.port.resize(90, 20)).toThrow(/exited/);
+  f.events.output("pty", "tail");
+  f.events.exit(17);
+  f.events.output("pty", "stale");
+  f.events.exit(32);
+  expect(f.port.snapshot()).toMatchObject({ raw: "tail", alive: false, exitCode: 17 });
+  expect(() => f.port.write("after")).toThrow(/exited/);
+  expect(f.handle.write).not.toHaveBeenCalled();
+  expect(f.handle.resize).not.toHaveBeenCalled();
+  f.port.close?.();
+  f.port.close?.();
+  expect(output).toHaveBeenCalledExactlyOnceWith({ id: f.processId, data: "tail", offset: 0 });
+  expect(exit).toHaveBeenCalledExactlyOnceWith({ id: f.processId, exitCode: 17 });
+  expect(f.handle.stop).toHaveBeenCalledOnce();
+});
+
+it("releases two overlapping producer holds on stop and never re-pauses the tail", async () => {
+  const f = await nativePortFixture();
+  const first = f.port.pauseOutput?.();
+  const second = f.port.pauseOutput?.();
+  first?.();
+  first?.();
+  expect(f.handle.setOutputPaused.mock.calls).toEqual([[true]]);
+  await f.call("yomni.process.stop", { processId: f.processId });
+  expect(f.handle.setOutputPaused.mock.calls).toEqual([[true], [false]]);
+  expect(f.handle.setOutputPaused.mock.invocationCallOrder[1]).toBeLessThan(f.handle.stop.mock.invocationCallOrder[0]!);
+  expect(f.port.pauseOutput?.()).toBeUndefined();
+  second?.();
+  expect(f.handle.setOutputPaused).toHaveBeenCalledTimes(2);
+});
+
+it("an obsolete panel cannot interrupt a sibling's stream, exit or cleanup", async () => {
+  const f = await nativePortFixture();
+  const output = vi.fn(), exit = vi.fn();
+  const obsolete = () => { throw new Error("closed view"); };
+  f.port.subscribe(obsolete, obsolete);
+  f.port.subscribe(output, exit);
+  f.events.output("pty", "one");
+  f.events.output("pty", "two");
+  f.events.exit(3);
+  expect(output.mock.calls.map(([event]) => event.data)).toEqual(["one", "two"]);
+  expect(exit).toHaveBeenCalledExactlyOnceWith({ id: f.processId, exitCode: 3 });
+  f.account.abort();
+  expect(exit).toHaveBeenCalledOnce();
+});
+
+it("reentrant port closure cannot issue a second exit or replay a relinquished stream", async () => {
+  const f = await nativePortFixture();
+  const first = vi.fn(() => f.port.close?.());
+  const other = vi.fn();
+  f.port.subscribe(vi.fn(), first);
+  f.port.subscribe(vi.fn(), other);
+  f.events.exit(0);
+  expect(first).toHaveBeenCalledOnce();
+  expect(other).toHaveBeenCalledExactlyOnceWith({ id: f.processId, exitCode: 0 });
+  expect(f.handle.stop).not.toHaveBeenCalled();
+});
+
 it("revocation cancels pending reads before any old result can be returned", async () => {
   const f = await fixture(async () => ({ stop() {}, write() {}, resize() {} }));
   const result = (await f.call("yomni.process.start", {
