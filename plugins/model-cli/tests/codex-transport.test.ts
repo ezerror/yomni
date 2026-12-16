@@ -162,6 +162,13 @@ it.runIf(executable)(
       expect(await server.request("thread/loaded/list", {})).toMatchObject({
         data: [],
       });
+      // An ephemeral empty thread does not submit a turn or call a model.
+      const { thread } = await server.request<{ thread: { id: string } }>("thread/start", {
+        cwd, ephemeral: true, model: "gpt-5.4",
+      });
+      expect(thread.id).toBeTruthy();
+      const list = await server.request("thread/backgroundTerminals/list", { threadId: thread.id });
+      expect(list).toMatchObject({ data: [] });
     } finally {
       await server.close();
     }

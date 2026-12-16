@@ -23,6 +23,7 @@ import { CodexApprovals, independentCallback } from "./codex-approvals";
 import { CodexChildren } from "./codex-children";
 import { codexThreadId, codexTurnId } from "./codex-frame-identity";
 import { CodexBacklog } from "./codex-backlog";
+import { CodexBackgroundCommands } from "./codex-background-commands";
 import { recoverCodexInterruption } from "./codex-interruption";
 import { CodexStart, replayedCodexFrame } from "./codex-start";
 import { codexEditBase, codexReplacement, rewindCodexEdit, verifyCodexRetained } from "./codex-rewind";
@@ -108,6 +109,7 @@ export class CodexRuntime implements AgentRuntime {
     const approvals = new CodexApprovals(rpc);
     let wake: (() => void) | undefined;
     const children = new CodexChildren(rpc, request, this.ports, lease);
+    const commands = new CodexBackgroundCommands();
     const queue = new CodexBacklog(rpc);
     const early = new CodexBacklog(rpc);
     let parentConfirmed = false;
@@ -149,6 +151,7 @@ export class CodexRuntime implements AgentRuntime {
         (held,size) => route(held,size,true), () => wake?.())) return;
       const frame = turnId ? children.receive(message, threadId, turnId, recovering) : { message };
       if (!frame || (!frame.child && !approvals.receive(message, threadId, turnId))) return;
+      commands.observe(message, frame.child?.thread ?? threadId, frame.child?.turn ?? turnId);
       if (!frame.child) questions.receive(message,threadId,turnId);
       queue.push(frame, bytes);
       wake?.();
@@ -556,6 +559,12 @@ export class CodexRuntime implements AgentRuntime {
       children.close();
       if (watchdog) clearTimeout(watchdog);
       unsubscribe();
+      if (!isRemotePath(request.workspacePath)) {
+        const unconfirmed = await commands.finish(rpc, disconnected);
+        if (unconfirmed) this.ports.diagnostic?.({
+          operation: "cli.codex.background.unconfirmed." + unconfirmed, level: "warn",
+        }, request.sessionId);
+      }
     }
   }
 }

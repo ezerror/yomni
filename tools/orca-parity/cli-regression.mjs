@@ -7,6 +7,7 @@ export const regressionFiles = [
   "acp-reopen", "acp-vendor-tools", "antigravity", "claude-dispatch", "claude-edit",
   "cli-ownership", "codex-inspection", "codex-rewind", "codex-runtime", "model-listings", "unsent-recovery",
   "codex-handoff-rollout", "codex-question-order",
+  "codex-background-commands",
   "cli-run-failure", "model-cli-owner",
   "cursor-history", "pi/receipts",
   "pi/native-blocks", "codex-recorded-reopen", "codex-history-items", "codex-rollout-interruptions",
@@ -617,10 +618,20 @@ export function regressionEvidence(regression, catalog, desktop) {
   ]) link(id, "codex-children",
     [[new RegExp("^projects only live child turns through interruption and " + mode + " notifications$"), 1]],
     "protocols/codex-children", "逐步核对 App Server 活动行，不轮询 Hook 日志。" + note);
-  link("f3918152146d0d5e", "cli-transport", [[/^keeps a second private CLI alive/, 3]], pipe,
-    "两组独立子进程，关闭只结束本组后台命令。未模拟共享服务器中脱离进程树的命令", true);
-  link("0f377f9b679746ba", "codex-thread-ownership", [[/^keeps the native writer after a bounded cleanup wait/, 3]], opening,
-    "连接未确认退出时保留占用，不依赖终端清单。未比较旧版共享进程的清理请求", true);
+  const commands = "tests/codex-background-commands.test.ts";
+  combined("f3918152146d0d5e", "plugins/model-cli/src/protocols/codex-background-commands.ts",
+    "两个独立 CLI 和真实后台子进程，按本轮命令项限定分页清单，只结束当前命令并回读。验证兄弟仍可响应、命令幸存告警、停止与正常收尾。未复刻共享服务。", [
+      [commands, /^checks only the owned Codex command/, 3],
+      [commands, /^checks owned child commands separately/, 1],
+      [commands, /^does not infer a stopped command/, 3],
+      ["tests/cli-transport.test.ts", /^keeps a second private CLI alive/, 3],
+    ]);
+  combined("0f377f9b679746ba", "plugins/model-cli/src/protocols/codex-background-commands.ts",
+    "旧版私有进程明确拒绝列表时才请求本线程清理，仍记录退出未确认；不对共享连接整组清理。管道实际关闭前保留写入占用。", [
+      [commands, /^records unconfirmed cleanup and calls only thread clean/, 1],
+      [commands, /^never uses a thread-wide legacy cleanup/, 1],
+      ["tests/codex-thread-ownership.test.ts", /^keeps the native writer after a bounded cleanup wait/, 3],
+    ]);
   link("cc4959b30ff86177", "opencode-history", [
     [/^recovers a 2500-message OpenCode 2 WAL gap/, 1], [/^follows OpenCode cursors/, 4],
   ], "opencode-history", "隔离 WAL 补齐 2,500 条后再追加，交接前检查每条内容及顺序。使用主动刷新，未验证实时订阅和替换通知", true);
