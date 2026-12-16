@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type {
@@ -62,6 +62,132 @@ function fixture(enabled = true) {
   const ids = async () => (await service.profiles())[0]?.models;
   return { service, adapter, store, list, sync, row, ids };
 }
+
+it.each([true, false])("keeps the saved menu off the live picker and recovers a repaired program (cached=%s)", async cached => {
+  const { service, store, sync, list, row, ids } = fixture(cached);
+  vi.mocked(service.findAgentExecutable).mockRestore();
+  const file = join(root, "catalog.cjs");
+  await writeFile(file, "");
+  await sync(file);
+  const active = await row();
+  expect(await ids()).toEqual(["a", "b", "c"]);
+  await rm(file);
+  const missing = await service.discover({ adapterId: "test", executable: file, version: false });
+  expect(missing[0]?.error).toMatch(/not found/i);
+  expect(missing[0]?.error).not.toContain(root);
+  expect(await service.syncLaunchModels(command(file), false)).toBe(true);
+  const saved = await new ConnectionStore(root).get(active.id);
+  expect(saved.inspection).toMatchObject({
+    status: { state: "unavailable", windows: [] }, connected: false,
+    models: menu("a", "b", "c"), account: { state: "connected" },
+  });
+  expect(await ids()).toEqual([]);
+  expect(saved.availableModels).toEqual([]);
+  expect(await sync(file)).toBe(false);
+  expect(list).toHaveBeenCalledTimes(1);
+  await writeFile(file, "updated");
+  list.mockResolvedValue(menu("fixed"));
+  expect(await service.syncLaunchModels(command(file), false)).toBe(true);
+  expect(await ids()).toEqual(["fixed"]);
+  expect((await row()).id).toBe(active.id);
+  expect((await store.metadata(active.id))?.status).toBeUndefined();
+  expect(list).toHaveBeenCalledTimes(2);
+});
+
+it.each([true, false])("publishes a restored managed menu after direct inspection without another discovery cycle (cached=%s)", async cached => {
+  const { list, service, sync, row, ids } = fixture(cached);
+  vi.mocked(service.findAgentExecutable).mockRestore();
+  const executable = join(root, "inspect.cjs");
+  await writeFile(executable, "");
+  await sync(executable);
+  const current = await row();
+  await rm(executable);
+  await sync(executable);
+  expect(await ids()).toEqual([]);
+  await writeFile(executable, "fixed");
+  list.mockResolvedValue(menu("restored"));
+  expect((await service.inspect(current.id)).models).toEqual(menu("restored"));
+  expect(await ids()).toEqual(["restored"]);
+  const saved = await new ConnectionStore(root).get(current.id);
+  expect(saved.models).toEqual(["restored"]);
+  expect(saved.availableModels).toEqual(["restored"]);
+});
+
+it("does not recover stale menus or entitlements from a copied inspection in another connection row", async () => {
+  const { store, sync, row } = fixture();
+  await sync();
+  const managed = await row();
+  await store.save({ name: "Other", adapterId: "test", executable: "other",
+    authentication: "cli", enabled: true, models: ["other"] });
+  const connections = JSON.parse(await readFile(join(root, "connections.json"), "utf8"));
+  expect(connections.find((item: { id: string }) => item.id === managed.id)).not.toHaveProperty("inspection");
+  await rm(join(root, "metadata", managed.id + ".json"));
+  expect((await new ConnectionStore(root).get(managed.id)).inspection).toBeUndefined();
+});
+
+it("distinguishes an unsupported command from a missing file and a repaired launcher by folder", async () => {
+  const { service } = fixture();
+  const other = join(root, "other");
+  await mkdir(other);
+  const commandA = join(root, "test.cmd");
+  const commandB = join(other, "test.cmd");
+  const discover = async (executable: string) => (await service.discover({ adapterId: "test", executable, version: false }))[0]!;
+  await writeFile(commandA, "@echo broken");
+  await writeFile(commandB, '@"node" "%dp0%\\program.cjs" %*');
+  await writeFile(join(other, "program.cjs"), "");
+  expect((await discover(commandA)).error).toMatch(/not runnable/i);
+  expect((await discover(commandA)).error).not.toContain(root);
+  expect((await discover(commandB)).executable).toBe(join(other, "program.cjs"));
+  await rm(commandA);
+  const absent = await discover(commandA);
+  expect(absent.error).toMatch(/not found/i);
+  expect(absent.error).not.toMatch(/not runnable/i);
+  await writeFile(commandA, '@"node" "%dp0%\\program.cjs" %*');
+  await writeFile(join(root, "program.cjs"), "");
+  expect(await discover(commandA)).toEqual({ adapterId: "test", executable: join(root, "program.cjs") });
+});
+
+it("does not publish a previous account after switching to an unavailable command", async () => {
+  const { service, sync, row, ids, list } = fixture(false);
+  await sync("one");
+  vi.mocked(service.findAgentExecutable).mockReturnValue(undefined);
+  expect(await sync("two")).toBe(true);
+  expect((await row()).inspection).toBeUndefined();
+  expect(await ids()).toEqual([]);
+  expect(await sync("two")).toBe(false);
+  vi.mocked(service.findAgentExecutable).mockReturnValue("two");
+  list.mockResolvedValue(menu("other"));
+  await service.syncLaunchModels(command("two"), false);
+  expect(await ids()).toEqual(["other"]);
+});
+
+it("does not treat a failed probe as a logout or retain stale account entitlements", async () => {
+  const { sync, ids, row, service, adapter } = fixture(false);
+  const inspect = vi.spyOn(adapter, "inspect");
+  inspect.mockResolvedValueOnce({
+    connected: true, models: menu("one"),
+    account: { state: "connected", managed: false, subscription: true, label: "Test" },
+    status: { state: "ready", observedAt: 5, windows: [{ id: "day", remainingPercent: 8 }] },
+  });
+  await sync();
+  inspect.mockRejectedValueOnce(new Error("simulated transient failure at private path"));
+  await sync();
+  const failed = (await row()).inspection!;
+  expect(failed.connected).toBe(false);
+  expect(failed.account).toEqual({ state: "connected", managed: false, label: "Test" });
+  expect(failed.status).toMatchObject({ state: "unavailable", windows: [] });
+  expect(JSON.stringify(failed)).not.toContain("private");
+  expect(failed.models).toEqual(menu("one"));
+  expect(await ids()).toEqual([]);
+  inspect.mockResolvedValueOnce({
+    connected: true, models: menu("signin"),
+    account: { state: "sign-in-required", managed: false, label: "Test" },
+  });
+  await service.syncLaunchModels(command(), false);
+  expect((await row()).inspection?.account.state).toBe("sign-in-required");
+  expect(await ids()).toEqual([]);
+  expect((await row()).inspection?.models).toEqual(menu("signin"));
+});
 
 it("keeps a short menu usable in profiles and chat but only writes the actual probe to disk", async () => {
   const { service, list, sync, row, ids } = fixture();

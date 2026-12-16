@@ -1,7 +1,7 @@
 import { isRemotePath } from "@yomni/plugin-sdk/workspace-path";
 import { spawn as spawnWorkspace } from "@yomni/plugin-sdk/workspace-process";
 import type { ChildProcessWithoutNullStreams } from "node:child_process";
-import { closeSync, openSync, readFileSync, readSync, readdirSync, statSync } from "node:fs";
+import { closeSync, existsSync, openSync, readFileSync, readSync, readdirSync, statSync } from "node:fs";
 import {
   dirname,
   extname,
@@ -113,17 +113,26 @@ type Launch = {
   nodePath?: string;
 };
 
+/** Shared by discovery and actual launches. Keep local paths out of errors. */
+export function cliCommandError(command: string, found: boolean) {
+  const unsupported = found || (/[/\\]/.test(command) && existsSync(command));
+  return unsupported
+    ? Object.assign(new Error("Unsupported CLI wrapper or command is not runnable. Select a native executable or Node entrypoint."),
+        { code: "CLI_COMMAND_NOT_RUNNABLE" })
+    : Object.assign(new Error("CLI executable not found. Check the selected program or install the CLI."),
+        { code: "CLI_EXECUTABLE_MISSING" });
+}
+
 export function resolveLaunch(
   executable: string,
   env: NodeJS.ProcessEnv = process.env,
 ): Launch {
   const candidates = resolveLaunchCandidates(executable, env);
-  if (!candidates.length) throw new Error(`CLI executable not found: ${executable}`);
   for (const path of candidates) {
     const launch = resolveCandidate(path, env);
     if (launch) return launch;
   }
-  throw new Error("Unsupported CLI wrapper; select the native executable or Node entrypoint");
+  throw cliCommandError(executable, !!candidates.length);
 }
 
 function resolveCandidate(path: string, env: NodeJS.ProcessEnv): Launch | undefined {

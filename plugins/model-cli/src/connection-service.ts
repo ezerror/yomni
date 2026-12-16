@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { mkdir } from "node:fs/promises";
-import { join } from "node:path";
+import { isAbsolute, join } from "node:path";
 import { writeJson } from "./atomic-json";
 import { runConnectionTask } from "./connection-task-runner";
 import { isRemotePath } from "@yomni/plugin-sdk/workspace-path";
@@ -31,7 +31,7 @@ import { prepareRemoteCli } from "./transport/remote-cli";
 import { currentCliProcessScope } from "./transport/process-scope";
 import { CliMaintenance } from "./cli-maintenance";
 import { AgentInstallation, type AgentInstallPhase } from "./agent-installation";
-import { resolveLaunch, resolveLaunchCandidates } from "./transport/launch";
+import { agentModelCatalogInputStamp, resolveLaunch, resolveLaunchCandidates } from "./transport/launch";
 import { CodexRpc } from "./adapters/codex-rpc";
 import type { CodexSandboxSetup } from "./adapters/codex-sandbox-setup";
 import { codexApproval } from "./adapters/codex-permissions";
@@ -147,15 +147,22 @@ export class ConnectionService {
   hasDueListing() {
     return [...this.registry.values()].some(adapter => adapter.listings?.hasDueListing());
   }
+  private launchStamp(executable: string) {
+    return isAbsolute(executable)
+      ? agentModelCatalogInputStamp({ command: executable, env: this.discoveryEnv })
+      : undefined;
+  }
   async syncLaunchModels(catalog: AgentLaunchCatalog, refresh: boolean, discover?: true | string) {
     const rows = await this.store.list(false);
     let changed = false;
     for (const agent of catalog.agents) {
       if (!agent.adapterId || agent.custom) continue;
       const adapter = this.adapter(agent.adapterId);
+      const requested = discover === true || discover === agent.id;
+      if (requested) adapter.refreshHarnessModels?.();
       if (!adapter.descriptor.capabilities.modelDiscovery) continue;
       const configured = !!catalog.preferences.overrides[agent.id] ||
-        catalog.preferences.defaultAgentId === agent.id || discover === true || discover === agent.id;
+        catalog.preferences.defaultAgentId === agent.id || requested;
       const command = this.findAgentExecutable(agent.executable, agent.adapterId);
       const native = rows.filter(row => row.adapterId === agent.adapterId);
       const managed = native.find(row => row.launchManaged);
@@ -168,7 +175,7 @@ export class ConnectionService {
       if (managed || (configured && agent.enabled && command && !manual)) {
         const executable = command ?? agent.executable;
         if (!managed || refresh || managed.executable !== executable || !command && managed.models.length ||
-            command && adapter.listings?.due(managed))
+            command && (!managed.inspection?.connected || adapter.listings?.due(managed)))
           targets.push({ id: managed?.id ?? randomUUID(), name: agent.name,
             adapterId: agent.adapterId, executable, authentication: "cli",
             enabled: true, models: managed?.models ?? [], launchManaged: true,
@@ -176,9 +183,10 @@ export class ConnectionService {
       }
       for (const target of targets) {
         const listings = adapter.listings;
-        let info: ConnectionInspection;
+        const stamp = this.launchStamp(target.executable);
+        let info: ConnectionInspection | undefined;
         try {
-          const shared = listings && (discover === true || discover === agent.id)
+          const shared = listings && requested
             ? await listings.manualRefresh(target) : undefined;
           if (!shared && listings && command && !listings.due(target)) continue;
           if (!this.findAgentExecutable(target.executable, agent.adapterId)) throw new Error("CLI missing");
@@ -189,8 +197,19 @@ export class ConnectionService {
           if (!command) listings?.forget(target.id);
           if (command && listings?.models(target)?.length) continue;
           if (!target.launchManaged || !managed) continue;
-          info = { connected: false, models: [], account: { state: "sign-in-required", label: agent.name, managed: false } };
+          // A failed launch says nothing about sign-in. Keep only the saved
+          // menu for this exact installation, never a different account's
+          // entitlements or a live model selection for an absent program.
+          const previous = managed.executable === target.executable ? managed.inspection : undefined;
+          if (previous) {
+            const { subscription: _subscription, ...account } = previous.account;
+            const observedAt = !previous.connected && previous.status?.state === "unavailable"
+              ? previous.status.observedAt : Date.now();
+            info = { connected: false, models: previous.models, account,
+              status: { state: "unavailable", observedAt, windows: [] } };
+          }
         }
+        if (stamp !== this.launchStamp(target.executable)) continue;
         if (await this.store.syncLaunchConnection(rows.find(row => row.id === target.id), target, info,
           catalog.preferences.revision ?? 0)) changed = true;
       }
@@ -200,7 +219,9 @@ export class ConnectionService {
   async inspect(id: string) {
     const connection = await this.store.get(id, false);
     const adapter = this.adapter(connection.adapterId);
+    const stamp = this.launchStamp(connection.executable);
     const result = await adapter.listings?.manualRefresh(connection) ?? await adapter.inspect(connection);
+    if (stamp !== this.launchStamp(connection.executable)) throw new ListingChanged();
     const { resetOffer: _resetOffer, ...metadata } = result;
     await this.store.saveInspection(connection, metadata);
     const models = adapter.listings?.models(connection);

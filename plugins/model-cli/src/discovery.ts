@@ -6,7 +6,7 @@ import type {
   CliInstallation,
   ConnectionAdapterDescriptor,
 } from "@yomni/contracts";
-import { resolveLaunch, resolveLaunchCandidates } from "./transport/launch";
+import { cliCommandError, resolveLaunch, resolveLaunchCandidates } from "./transport/launch";
 import { probeCli } from "./transport/probe";
 
 const exec = promisify(execFile);
@@ -62,8 +62,10 @@ export function findCli(
   const preferWindowsCodexBundle =
     process.platform === "win32" && adapterId === "codex" && /^codex(?:\.exe)?$/i.test(command);
   let fallback: CliInstallation | undefined;
+  let found = false;
   if (command) {
     for (const candidate of resolveLaunchCandidates(command, env)) {
+      found = true;
       try {
         const launch = resolveLaunch(candidate, env);
         const installation = { adapterId, executable: launch.wrapper ?? launch.args[0] ?? launch.executable };
@@ -81,7 +83,7 @@ export function findCli(
       }
     }
   }
-  return fallback ?? { adapterId, error: "CLI executable not found or unsupported" };
+  return fallback ?? { adapterId, error: cliCommandError(command, found).message };
 }
 
 /** Version reporting is optional. A failed probe does not make the binary disappear. */

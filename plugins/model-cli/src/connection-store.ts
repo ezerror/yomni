@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from "node:util";
 import { createHash, randomUUID } from "node:crypto";
-import { readdir, unlink } from "node:fs/promises";
+import { readdir, rm, unlink } from "node:fs/promises";
 import { join } from "node:path";
 import type {
   AgentConnection,
@@ -13,6 +13,16 @@ import type { ThreadBinding } from "./adapter";
 import { matchesNativeHome } from "./native-session-home";
 import { assertThreadBinding, readThreadBinding, writeThreadBinding } from "./thread-binding";
 
+function inspectionMetadata({ resetOffer: _offer, ...metadata }: ConnectionInspection) {
+  return metadata;
+}
+
+// Inspection facts have their own lifecycle. Older writes could accidentally
+// copy another connection's transient inspection into connections.json.
+function configuration({ inspection: _ignored, ...row }: AgentConnection) {
+  return row;
+}
+
 export class ConnectionStore {
   private writes: Promise<unknown> = Promise.resolve();
   constructor(
@@ -23,13 +33,16 @@ export class ConnectionStore {
     return this.writes;
   }
   visibleModels?: (row: AgentConnection) => ConnectionInspection["models"] | undefined;
+  private saveRows(rows: AgentConnection[]) {
+    return writeJson(join(this.root, "connections.json"), rows.map(configuration));
+  }
   async list(project = true): Promise<AgentConnection[]> {
     const rows = await readJson<AgentConnection[]>(
       join(this.root, "connections.json"),
       [],
     );
     return Promise.all(
-      rows.map(async (row) => {
+      rows.map(configuration).map(async (row) => {
         const inspection = await this.metadata(row.id);
         const models = project && inspection?.connected ? this.visibleModels?.(row) : undefined;
         if (!inspection || !models?.length) return inspection ? { ...row, inspection } : row;
@@ -58,14 +71,14 @@ export class ConnectionStore {
         id: randomUUID(), name: "Codex", adapterId: "codex", authentication: "cli", executable,
         enabled: true, models: [model], updatedAt: new Date().toISOString(),
       };
-      await writeJson(join(this.root, "connections.json"), [...rows, created]);
+      await this.saveRows([...rows, created]);
       return created;
     });
   }
   async syncLaunchConnection(
     previous: AgentConnection | undefined,
     connection: AgentConnection,
-    info: ConnectionInspection,
+    info: ConnectionInspection | undefined,
     revision: number,
   ) {
     return this.mutate(async () => {
@@ -75,20 +88,24 @@ export class ConnectionStore {
       if (previous && !rows.some(row => row.id === previous.id && row.updatedAt === previous.updatedAt)) return false;
       if (!previous && rows.some(row => row.adapterId === connection.adapterId &&
           row.authentication === "cli" && (row.executable === connection.executable || row.launchManaged))) return false;
-      const { resetOffer: _offer, ...metadata } = info;
-      const models = info.account.state === "connected" ? info.models.map(model => model.id) : [];
-      const current = rows.find(row => row.id === connection.id);
-      if (current && isDeepStrictEqual(current.inspection, metadata) &&
-          (!connection.launchManaged || current.executable === connection.executable && isDeepStrictEqual(current.models, models))) return false;
-      await this.saveMetadata(connection.id, metadata);
-      if (connection.launchManaged) {
-        await writeJson(join(this.root, "connections.json"), [
-          ...rows.filter(row => row.id !== connection.id),
-          { ...connection, inspection: undefined, models, availableModels: models, updatedAt: new Date().toISOString() },
-        ]);
-      }
-      return true;
+      return this.applyListing(rows, connection, info);
     });
+  }
+  private async applyListing(rows: AgentConnection[], connection: AgentConnection, info?: ConnectionInspection) {
+    const metadata = info && inspectionMetadata(info);
+    const models = info?.connected && info.account.state === "connected" ? info.models.map(model => model.id) : [];
+    const current = rows.find(row => row.id === connection.id);
+    if (current && isDeepStrictEqual(current.inspection, metadata) &&
+        (!connection.launchManaged || current.executable === connection.executable && isDeepStrictEqual(current.models, models))) return false;
+    if (metadata) await this.saveMetadata(connection.id, metadata);
+    else await rm(join(this.root, "metadata", `${connection.id}.json`), { force: true });
+    if (connection.launchManaged) {
+      await this.saveRows([
+        ...rows.filter(row => row.id !== connection.id),
+        { ...connection, models, availableModels: models, updatedAt: new Date().toISOString() },
+      ]);
+    }
+    return true;
   }
   save(input: AgentConnectionInput): Promise<AgentConnection> {
     return this.mutate(async () => {
@@ -113,7 +130,7 @@ export class ConnectionStore {
         id: input.id ?? randomUUID(),
         updatedAt: new Date().toISOString(),
       };
-      await writeJson(join(this.root, "connections.json"), [
+      await this.saveRows([
         ...rows.filter((c) => c.id !== item.id),
         item,
       ]);
@@ -122,10 +139,7 @@ export class ConnectionStore {
   }
   remove(id: string) {
     return this.mutate(async () => {
-      await writeJson(
-        join(this.root, "connections.json"),
-        (await this.list(false)).filter((c) => c.id !== id),
-      );
+      await this.saveRows((await this.list(false)).filter((c) => c.id !== id));
     });
   }
   metadata(id: string) {
@@ -139,11 +153,14 @@ export class ConnectionStore {
   }
   saveInspection(expected: AgentConnection, value: ConnectionInspection, projected = false) {
     return this.mutate(async () => {
-      const { inspection: _before, ...before } = expected;
-      const { inspection: _now, ...now } = await this.get(expected.id, projected);
-      if (!isDeepStrictEqual(before, now))
+      const rows = await this.list(projected);
+      const current = rows.find(row => row.id === expected.id);
+      if (!current || !isDeepStrictEqual(configuration(expected), configuration(current)))
         throw new Error("CLI connection changed. Refresh the model list.");
-      await this.saveMetadata(expected.id, value);
+      // Only a complete discovery can replace a managed menu. A model-options
+      // probe can contain just the selected entry.
+      if (expected.launchManaged && !projected) await this.applyListing(rows, current, value);
+      else await this.saveMetadata(expected.id, value);
     });
   }
   agentLaunchPreferences(fallback: AgentLaunchPreferences) {

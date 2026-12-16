@@ -1,8 +1,11 @@
-import { afterEach, beforeEach, expect, it } from "vitest";
-import { mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { mkdir, mkdtemp, readFile, rename, rm, rmdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { CodexAdapter } from "../src/adapters/codex-adapter";
+import type { AgentLaunchCatalog } from "@yomni/contracts";
+import { ConnectionService } from "../src/connection-service";
+import { ConnectionStore } from "../src/connection-store";
 
 let root: string, path: string, adapter: CodexAdapter;
 beforeEach(async () => {
@@ -11,6 +14,7 @@ beforeEach(async () => {
   adapter = new CodexAdapter(root, async () => {});
 });
 afterEach(async () => {
+  vi.restoreAllMocks();
   await rm(root, { recursive: true, force: true, maxRetries: 3 });
 });
 
@@ -28,10 +32,24 @@ function program(mode: string, model = "默认 🌳") {
         if (mode !== "hang-init") send({ id, result: {} });
         return;
       }
-      if (method !== "model/list" || mode === "hang-list") return;
+      if (method !== "model/list") return send({ id, result: {} });
+      if (mode === "hang-list") return;
       if (++n > 5) return send({ id, error: { message:"repeated cursor" } });
       const model = ${JSON.stringify(model)};
       const data = [{ model, displayName: "目录/rené 钩子🐾" }];
+      if (mode === "empty") return send({ id, result: { data: [] } });
+      if (mode === "refusal" || mode === "in-flight") {
+        const result = fs.existsSync(__filename+".fixed")
+          ? { id, result: { data } } : { id, error: { code:-32000, message:"not ready" } };
+        if (mode === "refusal" || fs.existsSync(__filename+".release")) return send(result);
+        fs.writeFileSync(__filename+".ready", "ready");
+        const tick = setInterval(() => {
+          if (!fs.existsSync(__filename+".release")) return;
+          clearInterval(tick);
+          send(result);
+        }, 10);
+        return;
+      }
       if (mode === "loop" || mode === "cycle") {
         const nextCursor = mode === "loop" || n % 2 ? "one" : "two";
         return send({ id, result: { data: n === 1 ? data : [], nextCursor } });
@@ -67,6 +85,147 @@ it.each(["hang-init", "hang-list"])("reaps the dedicated Codex model probe at it
   expect(await adapter.harnessModels(path)).toEqual([]);
   expect(await starts()).toEqual(runs);
 }, 12_000);
+
+function codexLaunch(executable: string): AgentLaunchCatalog {
+  return {
+    preferences: { overrides: {}, defaultAgentId: "codex" },
+    agents: [{ id: "codex", adapterId: "codex", name: "Codex", enabled: true, executable }],
+  } as unknown as AgentLaunchCatalog;
+}
+
+it("reports a direct Codex listing refusal without leaking its path, and rechecks a repaired command", async () => {
+  const store = new ConnectionStore(root);
+  const service = new ConnectionService(store, async () => {}, [adapter]);
+  const wrapper = join(root, "codex.cmd");
+  const item = await store.save({ name: "Local", enabled: true, executable: wrapper, adapterId: "codex",
+    authentication: "cli", models: ["saved"] });
+  const inspect = () => service.inspect(item.id);
+  await writeFile(wrapper, "@echo unsupported");
+  await expect(inspect()).rejects.toMatchObject({
+    code: "CLI_COMMAND_NOT_RUNNABLE", message: expect.stringMatching(/not runnable/i),
+  });
+  await rm(wrapper);
+  await expect(inspect()).rejects.toMatchObject({
+    code: "CLI_EXECUTABLE_MISSING", message: expect.not.stringContaining(root),
+  });
+  expect((await store.get(item.id)).models).toEqual(["saved"]);
+  await writeFile(path, program("unicode", "back"));
+  await writeFile(wrapper, '@"node" "%dp0%\\目录 rené.cjs" %*');
+  expect((await inspect()).models.map(m => m.id)).toEqual(["back"]);
+  expect(await starts()).toHaveLength(1);
+});
+
+it.each(["missing", "directory"])("keeps saved Codex choices after an unavailable launcher and restores the same connection on repair (%s)", async mode => {
+  const store = new ConnectionStore(root);
+  const service = new ConnectionService(store, async () => {}, [adapter]);
+  const launch = codexLaunch(path);
+  await writeFile(path, program("page", "saved"));
+  await service.syncLaunchModels(launch, true);
+  const initial = (await store.list())[0]!;
+  expect(initial.models).toEqual(["saved", "second"]);
+  await rm(path);
+  if (mode === "directory") await mkdir(path);
+  await service.syncLaunchModels(launch, false);
+  const read = async () => new ConnectionStore(root).get(initial.id);
+  expect((await read()).inspection?.models.map(model => model.id)).toEqual(["saved", "second"]);
+  expect((await read()).models).toEqual([]);
+  const savedOnly = async () => (await service.discover({ adapterId: "codex", executable: path, version: false }))[0]?.error;
+  if (mode === "directory") {
+    expect(await savedOnly()).toMatch(/not runnable/i);
+    await rmdir(path);
+  }
+  expect(await savedOnly()).toMatch(/not found/i);
+  await writeFile(path, program("unicode", "restored"));
+  expect(await savedOnly()).toBeUndefined();
+  expect(await starts()).toHaveLength(1);
+  await service.syncLaunchModels(launch, false);
+  expect((await read()).models).toEqual(["restored"]);
+  expect(await starts()).toHaveLength(2);
+});
+
+it("does not apply a held Codex refusal to a command of the same name in another folder", async () => {
+  const { read } = catalogRequests();
+  const other = join(root, "another workspace");
+  await mkdir(other);
+  const second = join(other, "目录 rené.cjs");
+  await writeFile(path, program("refusal"));
+  await writeFile(second, program("unicode", "right"));
+  expect(await read()).toEqual([]);
+  expect(await read()).toEqual([]);
+  expect(await read(second)).toEqual(["right"]);
+  expect(await starts()).toHaveLength(1);
+});
+
+it("does not persist Codex account choices if the executable changes while listing", async () => {
+  const store = new ConnectionStore(root);
+  const service = new ConnectionService(store, async () => {}, [adapter]);
+  const launch = codexLaunch(path);
+  await writeFile(path, program("delayed", "old"));
+  const pending = service.syncLaunchModels(launch, true);
+  await expect.poll(() => readFile(path + ".ready", "utf8").catch(() => ""), { timeout: 4000 }).toBe("ready");
+  await writeFile(path, program("unicode", "new"));
+  await writeFile(path + ".release", "release");
+  expect(await pending).toBe(false);
+  expect(await store.list()).toEqual([]);
+  await service.syncLaunchModels(launch, false);
+  expect((await store.list())[0]?.models).toEqual(["new"]);
+}, 10_000);
+
+function catalogRequests() {
+  const service = new ConnectionService(new ConnectionStore(root), async () => {}, [adapter]);
+  // No connected account. The harness uses its private home and the configured
+  // launcher, while Agent Launch discovery can be refreshed separately.
+  const launch = codexLaunch(path);
+  const refresh = () => service.syncLaunchModels({
+    ...launch, agents: launch.agents.map(agent => ({ ...agent, enabled: false })),
+  }, true, "codex");
+  const read = async (command = path) => (await service.harnessModels("codex", command))?.map(m => m.id);
+  return { read, refresh };
+}
+
+it.each(["refusal", "empty"])("holds a Codex catalog miss until exactly the retry deadline (%s)", async mode => {
+  const { read } = catalogRequests();
+  const now = Date.now();
+  const clock = vi.spyOn(Date, "now").mockReturnValue(now);
+  await writeFile(path, program(mode));
+  expect(await read()).toEqual([]);
+  await writeFile(path + ".fixed", "ok");
+  clock.mockReturnValue(now + 14_999);
+  expect(await read()).toEqual([]);
+  expect(await starts()).toHaveLength(1);
+  clock.mockReturnValue(now + 15_000);
+  expect(await read()).toEqual(mode === "empty" ? [] : ["默认 🌳"]);
+  expect(await starts()).toHaveLength(2);
+});
+
+it.each(["fixed", "still refused"])("rechecks held Codex failures on explicit refresh (%s)", async outcome => {
+  const { read, refresh } = catalogRequests();
+  await writeFile(path, program("refusal"));
+  expect(await read()).toEqual([]);
+  if (outcome === "fixed") await writeFile(path + ".fixed", "ok");
+  await refresh();
+  const models = outcome === "fixed" ? ["默认 🌳"] : [];
+  expect(await Promise.all([read(), read()])).toEqual([models, models]);
+  expect(await read()).toEqual(models);
+  expect(await starts()).toHaveLength(2);
+});
+
+it.each(["fixed", "still refused", "success"])("preserves a refresh during a running Codex lookup (%s)", async outcome => {
+  const { read, refresh } = catalogRequests();
+  await writeFile(path, program("in-flight"));
+  if (outcome === "success") await writeFile(path + ".fixed", "ok");
+  const first = read();
+  await expect.poll(() => readFile(path + ".ready", "utf8").catch(() => ""), { timeout: 3000 }).toBe("ready");
+  if (outcome === "fixed") await writeFile(path + ".fixed", "ok");
+  await refresh();
+  const next = Promise.all([read(), read()]);
+  await writeFile(path + ".release", "release");
+  const models = outcome === "still refused" ? [] : ["默认 🌳"];
+  expect(await first).toEqual(outcome === "success" ? models : []);
+  expect(await next).toEqual([models, models]);
+  expect(await read()).toEqual(models);
+  expect(await starts()).toHaveLength(outcome === "success" ? 1 : 2);
+}, 10_000);
 
 it("reads a split non-ASCII CLI model path without corrupting the handshake", async () => {
   await writeFile(path, program("unicode"));

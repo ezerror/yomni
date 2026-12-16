@@ -92,6 +92,7 @@ export interface ConnectionAdapter {
   redeemResetCredit?(connection: AgentConnection, token: string): Promise<CliResetOutcome>;
   invalidateAccount?(id: string): void;
   harnessModels?(executable: string): Promise<ConnectionInspection["models"]>;
+  refreshHarnessModels?(): void;
   runtime(
     connection: AgentConnection,
     input: StartRunInput,

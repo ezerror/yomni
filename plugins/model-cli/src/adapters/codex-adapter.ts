@@ -112,6 +112,8 @@ export class CodexAdapter implements ConnectionAdapter {
   private harnessCatalog?: {
     stamp: string;
     expires: number;
+    pending: boolean;
+    refresh: boolean;
     models: Promise<ConnectionInspection["models"]>;
   };
   constructor(
@@ -157,23 +159,33 @@ export class CodexAdapter implements ConnectionAdapter {
       return this.transport(connection, home, undefined, undefined, hostTools, sandbox);
     return sandbox ? this.transport(connection, home, cwd, undefined, undefined, sandbox) : this.transport(connection, home);
   }
+  refreshHarnessModels() {
+    // An explicit refresh may overlap a profile read. Share a success but
+    // allow one fresh probe on the next read if that lookup was refused.
+    if (this.harnessCatalog?.pending) this.harnessCatalog.refresh = true;
+    else delete this.harnessCatalog;
+  }
   harnessModels(executable: string): Promise<ConnectionInspection["models"]> {
     const stamp = agentModelCatalogInputStamp({ command: executable });
     const previous = this.harnessCatalog;
-    if (previous?.stamp === stamp && previous.expires > Date.now())
-      return previous.models;
+    if (previous?.stamp === stamp && previous.expires > Date.now()) {
+      if (!previous.refresh) return previous.models;
+      return previous.models.then(models => {
+        if (models.length || agentModelCatalogInputStamp({ command: executable }) !== stamp) return models;
+        return this.harnessModels(executable);
+      });
+    }
     const catalog = {
       stamp,
-      expires: Date.now() + 5 * 60_000,
-      models: this.readHarnessModels(executable).then(models => {
-        if (agentModelCatalogInputStamp({ command: executable }) !== stamp) {
-          catalog.expires = 0;
-          return [];
-        }
-        return models;
-      }).catch(() => {
-        catalog.expires = Date.now() + 15_000;
-        return [];
+      pending: true,
+      refresh: false,
+      expires: Infinity,
+      models: this.readHarnessModels(executable).catch(() => []).then(models => {
+        const changed = agentModelCatalogInputStamp({ command: executable }) !== stamp;
+        catalog.expires = changed || (!models.length && catalog.refresh)
+          ? 0 : Date.now() + (models.length ? 5 * 60_000 : 15_000);
+        catalog.pending = catalog.refresh = false;
+        return changed ? [] : models;
       }),
     };
     this.harnessCatalog = catalog;

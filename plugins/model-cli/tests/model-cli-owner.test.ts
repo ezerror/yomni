@@ -589,6 +589,7 @@ describe("native CLI owner", () => {
   });
   it("does not start management subprocesses through a read-only or reduced-budget call", async () => {
     const f = await fixture();
+    await f.client.discover({ version: false });
     const connection = await f.save();
     for (const policy of [
       { readOnly: true },
@@ -613,10 +614,14 @@ describe("native CLI owner", () => {
     ).rejects.toMatchObject({ code: "ENOENT" });
   });
   it("rejects readonly and reduced-budget native model requests before spawning", async () => {
-    const f = await fixture(),
-      connection = await f.save();
+    const f = await fixture();
+    // Finish the owner's initial discovery before installing the fixture.
+    // Its authorized background probe would otherwise use the very same log.
+    await f.client.discover({ version: false });
+    const connection = await f.save();
     await f.client.modelOptions(connection.id, "fixture");
-    await writeFile(join(f.root, "complete.jsonl"), "");
+    const before = await f.logs();
+    expect(before.filter(row => row.kind === "spawn")).toHaveLength(1);
     for (const policy of [
       { readOnly: true },
       { permissionBudget: ["yomni.models.generate"] },
@@ -628,7 +633,7 @@ describe("native CLI owner", () => {
           return drain(call.stream);
         }),
       ).rejects.toMatchObject({ code: "PERMISSION" });
-    expect(await readFile(join(f.root, "complete.jsonl"), "utf8")).toBe("");
+    expect(await f.logs()).toEqual(before);
   });
   it("runs isolated native image jobs through a standard service with snapshotted bytes", async () => {
     const f = await fixture();
