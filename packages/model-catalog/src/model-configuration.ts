@@ -2,6 +2,7 @@ import type {
   AgentModel,
   CatalogModel,
   ModelProfile,
+  ModelSelection,
   ReasoningEffort,
 } from "@yomni/contracts";
 
@@ -129,6 +130,56 @@ export function validateModelHeaders(
     )
       throw new Error(`Invalid or reserved header: ${name}`);
   }
+}
+
+/** Project an older, combined native ID onto the current picker's model
+ * and level. Never infer a variant from a name, mutate a saved selection,
+ * or use a disabled model's metadata to make another model selectable. */
+export function resolveCliModelVariant(
+  profile: ModelProfile | undefined,
+  value: ModelSelection,
+): ModelSelection {
+  if (
+    !profile?.enabled ||
+    profile.id !== value.profileId ||
+    profile.purpose === "embedding" ||
+    profile.connection?.kind !== "agent" ||
+    !value.model ||
+    profile.models.includes(value.model) ||
+    profile.availableModels?.includes(value.model)
+  )
+    return value;
+
+  let match: ModelSelection | undefined;
+  for (const model of profile.models) {
+    const levels = profile.modelConfigurations?.[model]?.cliReasoningOptions;
+    if (!levels) continue;
+    for (const level of levels) {
+      if (level.variantModelId !== value.model) continue;
+      // Ambiguous mappings and unavailable user overrides require reselection.
+      if (
+        match ||
+        (value.cliReasoning && !levels.some((item) => item.id === value.cliReasoning))
+      )
+        return value;
+      match = { ...value, model, cliReasoning: value.cliReasoning ?? level.id };
+    }
+  }
+  return match ?? value;
+}
+
+/** A stale native selection stays identifiable as a disabled row. This
+ * list is for display only. Availability always uses profile.models. */
+export function pickerModelIds(profile: ModelProfile, selection: ModelSelection) {
+  const models = new Set(profile.models);
+  const model = selection.model;
+  if (
+    model &&
+    profile.id === selection.profileId &&
+    (profile.connection?.kind === "agent" || profile.modelLifecycle?.[model])
+  )
+    models.add(model);
+  return [...models];
 }
 
 /** Native IDs need not belong to the API effort enum. */

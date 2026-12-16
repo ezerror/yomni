@@ -2,7 +2,9 @@ import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
 import {
   modelLabel,
   cliReasoningLevel,
+  resolveCliModelVariant,
   pickerEngines,
+  pickerModelIds,
   modelHarnesses,
   modelSupportsFastMode,
   harnessEfforts,
@@ -39,7 +41,7 @@ interface Props {
 
 export function ModelMenu({
   profiles,
-  selection,
+  selection: savedSelection,
   projectId,
   sessionId,
   disabled,
@@ -64,8 +66,10 @@ export function ModelMenu({
   const modelKey = (profileId: string, model: string) =>
     JSON.stringify([scopeKey, profileId, model]);
   useEffect(() => setOptionError(""), [scopeKey]);
-  const profile = profiles.find((item) => item.id === selection.profileId);
+  const profile = profiles.find((item) => item.id === savedSelection.profileId);
+  const selection = resolveCliModelVariant(profile, savedSelection);
   const isCli = profile?.connection?.kind === "agent";
+  const missingCliModel = isCli && !profile.models.includes(selection.model);
   const engines = pickerEngines(profiles, selection);
   const routes = modelHarnesses(profile, selection.model);
   const initialHarness = routes[0]?.id;
@@ -82,7 +86,7 @@ export function ModelMenu({
   const nativeModel =
     nativeCache[modelKey(selection.profileId, selection.model)];
   useEffect(() => {
-    if (!inline || !isCli || nativeModel || !selection.model) return;
+    if (!inline || !isCli || missingCliModel || nativeModel || !selection.model) return;
     const key = modelKey(selection.profileId, selection.model);
     let current = true;
     void services.connections
@@ -104,6 +108,7 @@ export function ModelMenu({
   }, [
     inline,
     isCli,
+    missingCliModel,
     nativeModel,
     project,
     selection.profileId,
@@ -152,15 +157,7 @@ export function ModelMenu({
   const models = profiles
     .filter((item) => item.enabled)
     .flatMap((item) =>
-      [
-        ...new Set([
-          ...item.models,
-          ...(item.id === selection.profileId &&
-          item.modelLifecycle?.[selection.model]
-            ? [selection.model]
-            : []),
-        ]),
-      ].filter(model => !item.nativeProfileId || !profiles.some(native => native.enabled &&
+      pickerModelIds(item, selection).filter(model => !item.nativeProfileId || !profiles.some(native => native.enabled &&
         native.id === item.nativeProfileId && native.models.includes(model))).map((model) => {
         const linked = selection.harness && profiles.find(candidate => candidate.enabled &&
           candidate.nativeProfileId === item.id && candidate.models.includes(model) &&

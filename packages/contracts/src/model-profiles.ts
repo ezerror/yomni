@@ -5,6 +5,9 @@ export type ModelProtocol =
 export interface CliReasoningOption {
   id: string;
   label: string;
+  /** Exact native ID a saved selection may use for this model and level.
+   * Only the reporting CLI adapter can declare this mapping. */
+  variantModelId?: string;
   /** The configured or model-reported initial level, when available. */
   isDefault?: boolean;
 }

@@ -3,6 +3,7 @@ import { mkdir } from "node:fs/promises";
 import { isAbsolute, join } from "node:path";
 import { writeJson } from "./atomic-json";
 import { runConnectionTask } from "./connection-task-runner";
+import { resolveCliModelVariant } from "@yomni/model-catalog";
 import { isRemotePath } from "@yomni/plugin-sdk/workspace-path";
 import { releaseRemoteAttachments } from "./protocols/local-attachments";
 import type {
@@ -269,8 +270,12 @@ export class ConnectionService {
   }
   async modelOptions(id: string, model: string, workspace?: string) {
     const connection = await this.store.get(id);
-    if (!connection.models.includes(model))
-      throw new Error("CLI model is disabled");
+    if (!connection.models.includes(model)) {
+      model = resolveCliModelVariant(this.profile(connection), {
+        profileId: id, model, reasoningEffort: "none",
+      }).model;
+      if (!connection.models.includes(model)) throw new Error("CLI model is disabled");
+    }
     const adapter = this.adapter(connection.adapterId);
     if (isRemotePath(workspace)) {
       if (!connection.enabled) throw new Error("CLI model is disabled");
@@ -316,47 +321,45 @@ export class ConnectionService {
     const connection = await this.store.get(id);
     await this.adapter(connection.adapterId).cancelLogin?.(id);
   }
+  private profile(c: AgentConnection): ModelProfile {
+    const descriptor = this.adapter(c.adapterId).descriptor;
+    const catalog = new Map(c.inspection?.models.map((model) => [model.id, model]));
+    return {
+      id: c.id,
+      name: c.name,
+      enabled: c.enabled,
+      updatedAt: c.updatedAt,
+      connection: {
+        kind: "agent",
+        adapterId: c.adapterId,
+        adapterName: descriptor.name,
+        instanceId: c.id,
+      },
+      providerId: descriptor.providerId,
+      protocol: "openai-chat",
+      baseUrl: "",
+      hasApiKey: false,
+      models: c.models,
+      defaultModel: c.models[0] ?? "",
+      modelConfigurations: Object.fromEntries(
+        c.models.map((model) => {
+          const metadata = catalog.get(model);
+          return [
+            model,
+            {
+              reasoningEfforts: metadata?.reasoningEfforts ?? [],
+              cliReasoningOptions: metadata?.reasoningOptions ?? [],
+              ...(metadata?.supportsFastMode ? { supportsFastMode: true } : {}),
+              cliImages: metadata?.images ?? false,
+              cliFiles: true,
+            },
+          ];
+        }),
+      ),
+    };
+  }
   async profiles(): Promise<ModelProfile[]> {
-    return Promise.all(
-      (await this.store.list()).map(async (c) => {
-        const info = c.inspection;
-        return {
-          id: c.id,
-          name: c.name,
-          enabled: c.enabled,
-          updatedAt: c.updatedAt,
-          connection: {
-            kind: "agent" as const,
-            adapterId: c.adapterId,
-            adapterName: this.adapter(c.adapterId).descriptor.name,
-            instanceId: c.id,
-          },
-          providerId: this.adapter(c.adapterId).descriptor.providerId,
-          protocol: "openai-chat" as const,
-          baseUrl: "",
-          hasApiKey: false,
-          models: c.models,
-          defaultModel: c.models[0] ?? "",
-          modelConfigurations: Object.fromEntries(
-            c.models.map((model) => {
-              const metadata = info?.models.find((m) => m.id === model);
-              return [
-                model,
-                {
-                  reasoningEfforts: metadata?.reasoningEfforts ?? [],
-                  cliReasoningOptions: metadata?.reasoningOptions ?? [],
-                  ...(metadata?.supportsFastMode
-                    ? { supportsFastMode: true }
-                    : {}),
-                  cliImages: metadata?.images ?? false,
-                  cliFiles: true,
-                },
-              ];
-            }),
-          ),
-        };
-      }),
-    );
+    return (await this.store.list()).map((connection) => this.profile(connection));
   }
   async subscriptionProfiles(native: readonly ModelProfile[]): Promise<ModelProfile[]> {
     const profiles: ModelProfile[] = [];
@@ -394,11 +397,12 @@ export class ConnectionService {
     ask?: RuntimePorts["ask"],
   ): Promise<AgentRuntime> {
     const connection = await this.store.get(id);
-    if (
-      !connection.enabled ||
-      !connection.models.includes(input.selection.model)
-    )
-      throw new Error("CLI model is disabled");
+    if (!connection.enabled) throw new Error("CLI model is disabled");
+    if (!connection.models.includes(input.selection.model)) {
+      const selection = resolveCliModelVariant(this.profile(connection), input.selection);
+      if (!connection.models.includes(selection.model)) throw new Error("CLI model is disabled");
+      input = { ...input, selection };
+    }
     if (isRemotePath(input.workspacePath)) {
       return this.boundRuntime(
         id,

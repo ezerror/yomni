@@ -2,7 +2,7 @@ import {
   profile as catalogProfile,
   document,
 } from "../../../tools/test-fixtures/catalog-reasoning";
-import { withCatalogModels, parseModelCatalog } from "@yomni/model-catalog";
+import { withCatalogModels, parseModelCatalog, pickerModelIds } from "@yomni/model-catalog";
 import { expect, it } from "vitest";
 import type { ModelProfile, ModelSelection } from "@yomni/contracts";
 import { reconcileModel } from "../ui/app/useGlobalModel";
@@ -95,4 +95,44 @@ it("reconciles missing or unsupported global reasoning choices to the catalog de
       profile,
     ]).reasoningEffort,
   ).toBe("high");
+});
+
+it("reopens a grouped CLI model with its saved level even when the first model and default differ", () => {
+  const profile: ModelProfile = {
+    ...catalogProfile,
+    connection: { kind: "agent", instanceId: "native", adapterId: "test" },
+    models: ["gpt-oss-120b-medium", "gemini-4-neon"],
+    defaultModel: "gpt-oss-120b-medium",
+    modelConfigurations: {
+      "gemini-4-neon": {
+        cliReasoningOptions: ["low", "medium", "high"].map((id) => ({
+          id, label: id, isDefault: id === "medium", variantModelId: "gemini-4-neon-" + id,
+        })),
+      },
+    },
+  };
+  const saved = Object.freeze({ profileId: profile.id, model: "gemini-4-neon-high", reasoningEffort: "none" as const });
+  const selected = reconcileModel(saved, [profile]);
+  expect(selected).toMatchObject({ model: "gemini-4-neon", cliReasoning: "high" });
+  expect(modelAvailable([profile], selected)).toBe(true);
+  expect(reconcileModel({ ...saved, cliReasoning: "low" }, [profile])).toMatchObject({
+    model: "gemini-4-neon", cliReasoning: "low",
+  });
+  expect(reconcileModel({ ...saved, model: "gpt-oss-120b-medium" }, [profile]).model).toBe("gpt-oss-120b-medium");
+  const unknown = { ...saved, model: "gemini-9-ultra-high" };
+  expect(reconcileModel(unknown, [profile])).toBe(unknown);
+  expect(modelAvailable([profile], unknown)).toBe(false);
+  expect(pickerModelIds(profile, selected)).toEqual(profile.models);
+  expect(pickerModelIds(profile, unknown)).toEqual([...profile.models, unknown.model]);
+  expect(pickerModelIds(profile, { ...unknown, profileId: "other" })).toEqual(profile.models);
+  for (const unavailable of [
+    { ...profile, enabled: false },
+    { ...profile, models: [profile.defaultModel] },
+    { ...profile, availableModels: [...profile.models, saved.model] },
+    { ...profile, modelConfigurations: {
+      ...profile.modelConfigurations,
+      [profile.defaultModel]: profile.modelConfigurations!["gemini-4-neon"]!,
+    } },
+  ]) expect(reconcileModel(saved, [unavailable])).toBe(saved);
+  expect(saved.model).toBe("gemini-4-neon-high");
 });

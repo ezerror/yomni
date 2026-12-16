@@ -46,7 +46,18 @@ function catalog(session: AcpSession) {
       return label ? [{ id:value, label:/\(([^()]+)\)$/.exec(label)?.[1] ?? value,
         ...(current === variant && { isDefault:true }) }] : [];
     });
-    return { id, name, reasoningEfforts: [], reasoningOptions: id === current && live.length ? live : variants };
+    // Only the adapter knows which native IDs denote a model + level.
+    // A separately selectable model always keeps its own identity.
+    const options = id === current && live.length ? live : variants;
+    const reasoningOptions = options.map(option => {
+      const variantModelId = id + "-" + option.id;
+      // A live config-only menu lists levels on its active family instead
+      // of publishing the old IDs through availableModels.
+      if (!levels.includes(option.id) || choices.has(variantModelId)) return option;
+      if (!available.has(variantModelId) && !config) return option;
+      return { ...option, variantModelId };
+    });
+    return { id, name, reasoningEfforts: [], reasoningOptions };
   });
 }
 

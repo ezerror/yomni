@@ -394,6 +394,41 @@ describe("independent model owner", () => {
     ).rejects.toThrow("CLI reasoning");
   });
 
+  it("resolves only a listed native variant in its own enabled profile without rewriting the preference", async () => {
+    const f = await fixture();
+    const profile = {
+      id: "cli.profile", name: "CLI", enabled: true, protocol: "openai-chat",
+      baseUrl: "", hasApiKey: false, updatedAt: new Date().toISOString(), defaultModel: "family", models: ["family"],
+      connection: { kind: "agent", adapterId: "example", instanceId: "native" },
+      modelConfigurations: {
+        family: { cliReasoningOptions: [
+          { id: "low", label: "Low", variantModelId: "family-low", isDefault: true },
+          { id: "high", label: "High", variantModelId: "family-high" },
+        ] },
+      },
+    };
+    const publish = (changes = {}) => f.call("providers", "publish", {
+      id: "cli", kind: "cli", profiles: [{ ...profile, ...changes }],
+      service: { id: "test.consumer.cli", contract: "test.cli.transport", apiVersion: 1 },
+    });
+    await publish();
+    const saved = { profileId: profile.id, model: "family-high", reasoningEffort: "none" };
+    await f.call("operations", "setDefault", { selection: saved });
+    const expected = { ...saved, model: "family", cliReasoning: "high" };
+    expect(await f.call("profiles", "getDefault")).toEqual(expected);
+    expect(await f.call("selection", "resolve", saved)).toMatchObject({ selection: expected });
+    expect(await f.call("selection", "resolve", { ...saved, cliReasoning: "low" })).toMatchObject({
+      selection: { ...expected, cliReasoning: "low" },
+    });
+    for (const changes of [{ model: "stale-high" }, { cliReasoning: "unsupported" }, { profileId: "other" }])
+      await expect(f.call("selection", "resolve", { ...saved, ...changes })).rejects.toThrow("unavailable");
+    await publish({ models: ["family", saved.model] });
+    expect(await f.call("profiles", "getDefault")).toEqual(saved);
+    expect(await f.call("selection", "resolve", saved)).toMatchObject({ selection: saved });
+    await publish({ enabled: false });
+    await expect(f.call("selection", "resolve", saved)).rejects.toThrow("unavailable");
+  });
+
   it("keeps default reads ordered with overlapping settings updates", async () => {
     const f = await fixture();
     const saved = (await f.call("operations", "save", input)) as ModelProfile;

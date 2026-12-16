@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { AgentConnection, AgentEvent, ModelRequest } from "@yomni/contracts";
+import { pickerModelIds, resolveCliModelVariant } from "@yomni/model-catalog";
 import type { RuntimePorts, ThreadBinding } from "../src/adapter";
 import { createAdapters } from "../src/adapters/registry";
 import { ConnectionStore } from "../src/connection-store";
@@ -296,4 +297,113 @@ it("does not confirm a failure notice when the matching end_turn receipt is abse
   await expect(test.run()).rejects.toThrow("MODEL_CONNECTION_AUTH");
   expect(test.saved.map(s=>!!s.pending)).toEqual([true]);
   expect(test.events).toEqual([]);
+});
+
+const neon = "gemini-4-neon";
+const familyMenu = {
+  models: {
+    currentModelId: neon + "-medium",
+    availableModels: [
+      ...["high", "medium", "low"].map(level => ({
+        modelId: neon + "-" + level, name: "Gemini 4 Neon (" + level + ")",
+      })),
+      { modelId: "gpt-oss-120b-medium", name: "GPT-OSS 120B (Medium)" },
+    ],
+  },
+};
+
+async function listedConnection() {
+  const test = await fixture([], familyMenu);
+  const store = new ConnectionStore(root);
+  const service = new ConnectionService(store, async () => {}, [test.adapter]);
+  await store.syncLaunchConnection(undefined, { ...test.connection, launchManaged: true }, await test.inspect(), 0);
+  return { test, service, store };
+}
+
+it("projects a saved variant into its listed family without splitting a single model", async () => {
+  const { service, store } = await listedConnection();
+  const [profile] = await service.profiles();
+  expect(profile?.models).toEqual([neon, "gpt-oss-120b-medium"]);
+  const saved = { profileId: "test", model: neon + "-high", reasoningEffort: "none" as const };
+  const current = resolveCliModelVariant(profile, saved);
+  expect(current).toEqual({ ...saved, model: neon, cliReasoning: "high" });
+  expect(pickerModelIds(profile!, current)).toEqual([neon, "gpt-oss-120b-medium"]);
+  expect(resolveCliModelVariant(profile, { ...saved, cliReasoning: "low" })).toEqual({
+    ...current, cliReasoning: "low",
+  });
+  for (const model of ["gpt-oss-120b-medium", "gemini-9-ultra-high"]) {
+    const selected = { ...saved, model };
+    expect(resolveCliModelVariant(profile, selected)).toBe(selected);
+    expect(pickerModelIds(profile!, selected)).toContain(model);
+  }
+  const variant = await service.modelOptions("test", neon + "-high");
+  expect(variant.id).toBe(neon);
+  expect(variant.reasoningOptions?.map(option => [option.id, option.variantModelId])).toEqual([
+    ["low", neon + "-low"], ["medium", neon + "-medium"], ["high", neon + "-high"],
+  ]);
+  expect(profile?.modelConfigurations?.[neon]?.cliReasoningOptions).toEqual(variant.reasoningOptions);
+  expect((await service.modelOptions("test", "gpt-oss-120b-medium")).id).toBe("gpt-oss-120b-medium");
+  await expect(service.modelOptions("test", "gemini-9-ultra-high")).rejects.toThrow("disabled");
+  expect((await store.get("test", false)).models).toEqual([neon, "gpt-oss-120b-medium"]);
+});
+
+it("sends the saved level and a manual override across a real ACP reload with no earlier prompt", async () => {
+  const { service, test } = await listedConnection();
+  const saved = Object.freeze({ profileId: "test", model: neon + "-high", reasoningEffort: "none" as const });
+  const sessionId = "neon-chat" as ModelRequest["sessionId"];
+  for (const [i, selection] of [saved, { ...saved, cliReasoning: "low" }].entries()) {
+    const runtime = await service.runtime("test", {
+      projectId: "test", sessionId, content: i ? "two" : "one", workspacePath: root, selection,
+    });
+    const events: AgentEvent[] = [];
+    for await (const event of runtime.run({
+      sessionId, runId: ("neon-" + i) as ModelRequest["runId"], workspacePath: root,
+      tools: [], signal: AbortSignal.timeout(7000),
+      messages: (i ? ["one", "two"] : ["one"]).map(id => ({ id, role: "user", content: id, createdAt: "" })),
+    })) events.push(event);
+  }
+  expect(saved).toEqual({ profileId: "test", model: neon + "-high", reasoningEffort: "none" });
+  const calls = await test.rows();
+  expect(calls.filter(row => row.method === "session/load").map(row => row.params.sessionId)).toEqual(["stable"]);
+  expect(calls.filter(row => row.method === "session/set_model").map(row => row.params.modelId)).toEqual([
+    neon + "-high", neon + "-low",
+  ]);
+  expect(calls.filter(row => row.method === "session/prompt").map(row => row.params.prompt)).toEqual([
+    [{ type: "text", text: "user: one" }], [{ type: "text", text: "two" }],
+  ]);
+  await expect(service.runtime("test", {
+    projectId: "test", sessionId, content: "three", selection: { ...saved, cliReasoning: "max" },
+  })).rejects.toThrow(/disabled|unavailable/);
+  expect((await test.rows()).length).toBe(calls.length);
+});
+
+it("keeps a live family and its saved source distinct when the ACP menu also offers other levels", async () => {
+  const original = Object.freeze({ profileId: "test", model: neon + "-high", reasoningEffort: "none" as const });
+  const test = await fixture([], {
+    // A live provider can expose only the normalized config options.
+    configOptions: [
+      { ...config[0], currentValue: neon, options: [{ value: neon, name: "Gemini 4 Neon" }] },
+      { ...config[1], currentValue: "medium" },
+    ],
+  });
+  const store = new ConnectionStore(root);
+  const service = new ConnectionService(store, async () => {}, [test.adapter]);
+  await store.syncLaunchConnection(undefined, { ...test.connection, launchManaged: true }, await test.inspect(), 0);
+  const checkLive = async () => {
+    const [profile] = await service.profiles();
+    expect(profile?.models).toEqual([neon]);
+    const selected = resolveCliModelVariant(profile, original);
+    expect(selected).toEqual({ ...original, model: neon, cliReasoning: "high" });
+    expect(pickerModelIds(profile!, selected)).toEqual([neon]);
+    return selected;
+  };
+  const selected = await checkLive();
+  const info = await service.modelOptions("test", original.model);
+  expect(info.id).toBe(neon);
+  expect(info.reasoningOptions?.map(level => level.id)).toEqual(levels);
+  await test.run(selected.model, selected.cliReasoning);
+  await checkLive();
+  expect((await test.rows()).filter(row => row.method === "session/set_config_option").map(row => row.params.value))
+    .toEqual(["high"]);
+  expect(original).toEqual({ profileId: "test", model: neon + "-high", reasoningEffort: "none" });
 });

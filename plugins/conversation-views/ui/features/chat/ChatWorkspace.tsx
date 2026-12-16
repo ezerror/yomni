@@ -97,7 +97,7 @@ import type {
   ModelSelection,
 } from "@yomni/contracts";
 import { localizeMetadata, runSaveIssue, unwrapHostResult } from "@yomni/contracts";
-import { modelEfforts } from "@yomni/model-catalog";
+import { modelEfforts, resolveCliModelVariant } from "@yomni/model-catalog";
 import {
   ChatComposer,
   useChatComposer,
@@ -401,26 +401,30 @@ export function ChatWorkspace({
   const draftExecution = executionDraftKey
     ? readComposerDraft(executionDraftKey).execution
     : undefined;
-  const sessionModel = conversationModel(
+  const savedSessionModel = conversationModel(
     conversation,
     presentation.defaultSelection ?? selectedModel,
   );
   useEffect(() => {
-    if (!conversation || !sessionModel.profileId || !sessionModel.model) return;
+    if (!conversation || !savedSessionModel.profileId || !savedSessionModel.model) return;
     try {
       // The model picker may have filled in CLI defaults in a child effect.
       // Only seed a missing selection, never overwrite that newer choice.
       if (!readWorkbenchModel(conversationModelKey(conversation.projectId, conversation.id)))
-        saveConversationModel(conversation, sessionModel);
+        saveConversationModel(conversation, savedSessionModel);
     } catch (cause) {
       setError(String(cause));
     }
-  }, [conversation?.id, sessionModel]);
-  const nextModel =
+  }, [conversation?.id, savedSessionModel]);
+  const listedSelection = (value: ModelSelection) =>
+    resolveCliModelVariant(profiles.find((item) => item.id === value.profileId), value);
+  const sessionModel = listedSelection(savedSessionModel);
+  const nextModel = listedSelection(
     draftExecution?.selection ??
     (conversation ? sessionModel : workbenchModel) ??
     presentation.defaultSelection ??
-    selectedModel;
+    selectedModel,
+  );
   const sideParent = !sidePanel && !conversationPending && conversation?.recordRevision !== undefined && !conversation.archived && !conversation.sideConversation
     ? conversation
     : null;
@@ -629,7 +633,7 @@ export function ChatWorkspace({
     !activeComposerDraft &&
     roleExecution &&
     conversationModelLocked(conversation)
-      ? roleExecution.selection
+      ? listedSelection(roleExecution.selection)
       : workbenchView
         ? nextModel
         : sessionModel;

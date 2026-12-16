@@ -1,6 +1,7 @@
 import {
   harnessEfforts,
   cliReasoningLevel,
+  resolveCliModelVariant,
   harnessDefaultEffort,
   modelDefaultEffort,
   modelSupportsFastMode,
@@ -44,8 +45,18 @@ export function reconcileModel(
 ): ModelSelection {
   const profile = profiles.find((p) => p.id === value.profileId) ?? profiles[0];
   if (!profile) return value;
+  value = resolveCliModelVariant(profile, value);
   const retained =
     profile.id === value.profileId && profile.models.includes(value.model);
+  // Keep an unavailable native choice visible until the user reselects.
+  // Silently substituting the first model could send a prompt elsewhere.
+  if (
+    !retained &&
+    profile.id === value.profileId &&
+    value.model &&
+    profile.connection?.kind === "agent"
+  )
+    return value;
   const model = retained
     ? value.model
     : profile.models.includes(profile.defaultModel)

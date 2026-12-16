@@ -11,6 +11,7 @@ import type {
 import {
   catalogEfforts,
   cliReasoningLevel,
+  resolveCliModelVariant,
   withCatalogModels,
   withCatalogBudgets,
   modelEfforts,
@@ -188,6 +189,7 @@ export class ModelsOwner {
     const profile =
       local ??
       this.providers.profiles().find((item) => item.id === selection.profileId);
+    selection = resolveCliModelVariant(profile, selection);
     if (
       !profile?.enabled ||
       profile.purpose === "embedding" ||
@@ -318,9 +320,11 @@ export class ModelsOwner {
     // Keep profile refreshes and settings updates ordered while replacing the file on Windows.
     const pending = this.selectionQueue.then(async () => {
       const saved = await readJson<ModelSelection | null>(this.selectionPath, null);
-      if (!saved || saved.cliReasoning) return saved;
+      if (!saved) return saved;
       const profile = this.providers.profiles().find((item) => item.id === saved.profileId);
       if (profile?.connection?.kind !== "agent") return saved;
+      const current = resolveCliModelVariant(profile, saved);
+      if (current !== saved || saved.cliReasoning) return current;
       const cliReasoning = cliReasoningLevel(
         profile.modelConfigurations?.[saved.model]?.cliReasoningOptions,
       );
