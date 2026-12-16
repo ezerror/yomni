@@ -59,6 +59,62 @@ export async function verifyStartDelivery({
   await app.evaluate(({ app }, mode) => {
     app.testRunScenario = mode;
   }, action);
+  if (["prepare", "escape", "restore", "clear"].includes(action)) {
+    const prepared = "Unsent draft " + action;
+    const fault = action === "restore" || action === "clear"
+      ? await page.evaluateHandle(({ original, clear }) => {
+          const links = globalThis.__yomniTrustedRenderer?.composerDraftLinks;
+          const owner = [...(links?.values() ?? [])].find((link) => link.current)?.current;
+          const write = owner.updateComposerDraft;
+          const state = { calls: 0 };
+          owner.updateComposerDraft = (key, patch, revision) => {
+            const matches = clear
+              ? patch.input === "" && owner.readComposerDraft(key).input === original
+              : patch.input === original && patch.attachments && patch.references;
+            if (matches && !state.calls) {
+              state.calls++;
+              owner.updateComposerDraft = write;
+              throw new Error("Synthetic draft failure");
+            }
+            return write(key, patch, revision);
+          };
+          return state;
+        }, { original: prepared, clear: action === "clear" })
+      : undefined;
+    await editor().fill(prepared);
+    await editor().press("Enter");
+    if (action !== "clear") {
+      await expect.poll(() => receipt(app)).toEqual({ count: 0, phase: "preparing" });
+      await expect(page.locator(".composer .send-button:visible").last()).toHaveAttribute("aria-label", "Sending");
+      if (action !== "prepare") await editor().press("Escape");
+    }
+    const getText = () =>
+      editor().evaluate((element) => element instanceof HTMLTextAreaElement
+        ? element.value : element.innerText.trim());
+    if (fault) {
+      await expect.poll(() => fault.evaluate((s) => s.calls), { timeout: 4000 }).toBe(1);
+      await fault.dispose();
+    }
+    const expected = action === "restore" ? "" : prepared;
+    await expect.poll(getText, { timeout: action === "prepare" ? 39000 : 4000 }).toBe(expected);
+    const notice = page.getByText("Your message wasn’t sent. Check the draft and try again.");
+    if (action === "prepare" || action === "clear") await expect(notice.first()).toBeVisible();
+    else await expect(notice).toHaveCount(0);
+    if (action === "restore") {
+      await expect(page.getByText(/Couldn’t restore your draft/).first()).toBeVisible();
+      await expect(page.locator("body")).not.toContainText("Synthetic draft failure");
+      await checkOne(prepared);
+    } else {
+      await expect(page.locator(".composer .send-button:visible").last()).toBeEnabled();
+    }
+    await shot("preparation-" + action);
+    if (action !== "clear") {
+      await app.evaluate(({ app }) => app.emit("test:release-preparation"));
+      await expect.poll(() => receipt(app)).toEqual({ count: 0, phase: "prepared" });
+    } else assert.deepEqual(await receipt(app), { count: 0, phase: "ready" });
+    await expect.poll(getText).toBe(expected);
+    assert.equal(deliveries.length, 0);
+  }
   await editor().fill(prompt);
   await page.locator(".composer .send-button:visible").last().dblclick();
   await expect.poll(() => deliveries.length).toBe(1);

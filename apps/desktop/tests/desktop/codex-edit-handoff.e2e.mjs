@@ -81,7 +81,7 @@ assert.ok(!newChat || delivery, "New-chat probe requires a receipt scenario");
 if (delivery) {
   assert.ok(
     !first &&
-      ["delay", "lost", "reopen", "early", "repeat", "late"].includes(delivery),
+      ["delay", "lost", "reopen", "early", "repeat", "late", "prepare", "escape", "restore", "clear"].includes(delivery),
   );
 }
 const reopenBeforeEdit = process.argv.includes("--reopen-before-edit");
@@ -419,6 +419,8 @@ async function setup() {
   }
   await page.reload();
   if (newChat) {
+    if (["prepare", "escape", "restore"].includes(delivery))
+      await app.evaluate(({ app }, mode) => { app.testRunScenario = mode; }, delivery);
     await page
       .locator(".app-sidebar")
       .getByText("Test project", { exact: true })
@@ -802,7 +804,7 @@ try {
     await verifySavedReply(profile, conversation.id, reply("reopened"));
     await verifySaveArchive(app, page, output, firstFailure, saveRecovery);
   }
-  const checkReceipt = ["early", "lost", "repeat", "late"].includes(delivery);
+  const checkReceipt = ["early", "lost", "repeat", "late", "prepare", "restore", "clear"].includes(delivery);
   if ((checkReceipt || busy || handoffChecks) && !busyStore) {
     phase = "delivery and terminal archive";
     const { zip, report } = await readDiagnosticArchive(app, page, output);
@@ -843,17 +845,22 @@ try {
       );
     }
     if (checkReceipt) {
-      const operation =
-        delivery === "repeat"
-          ? "conversation.start.unconfirmed"
-          : "conversation.start.receipt.recovered";
+      const operation = {
+        clear: "conversation.start.clear",
+        prepare: "conversation.start.prepare.timeout",
+        restore: "conversation.start.restore",
+        repeat: "conversation.start.unconfirmed",
+      }[delivery] ?? "conversation.start.receipt.recovered";
       const receipts = report.timeline.filter(
         (event) =>
           event.source === "yomni.app-conversations" &&
           event.operation === operation,
       );
       assert.equal(receipts.length, 1);
-      assert.ok(receipts[0].trace);
+      if (delivery === "prepare") assert.equal(receipts[0].level, "warn");
+      else if (delivery === "restore" || delivery === "clear") assert.equal(receipts[0].level, "error");
+      else assert.ok(receipts[0].trace);
+      assert.doesNotMatch(JSON.stringify(report.timeline), /Unsent draft|Synthetic draft failure/);
       receiptOperation = operation;
       console.log("receipt ZIP verified", receiptOperation);
     }

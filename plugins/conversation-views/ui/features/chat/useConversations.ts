@@ -24,6 +24,7 @@ import {
   useComposerDrafts,
 } from "@yomni/plugin-sdk/composer-ui";
 import { runApi } from "../../app/run-api";
+import type { SendPreparation } from "./send-preparation";
 import { observeRunStart, runStartErrorKey } from "./run-start-receipt";
 import { conversationApi } from "../../app/conversation-api";
 import type {
@@ -730,9 +731,11 @@ export function useConversations(
     },
     executorDefault?: ConversationExecutorRef,
     turnExecutor?: ConversationExecutorRef,
+    preparation?: SendPreparation,
   ): Promise<{ sessionId: string; runId: string }> {
+    const prepare = <T>(request: Promise<T>) => preparation?.wait(request) ?? request;
     const restoringVersion = selectionVersion.current;
-    if (!activeRef.current && restoration.current) await restoration.current;
+    if (!activeRef.current && restoration.current) await prepare(restoration.current);
     if (
       restoringVersion !== selectionVersion.current ||
       scopeRef.current !== selectionKey ||
@@ -758,13 +761,15 @@ export function useConversations(
       !hidden && !draftBinding && !activeRef.current
         ? preparedEnvironmentDraft(version)
         : undefined;
-    const reservedDraft = prepared ? await prepared : undefined;
-    if (
-      version !== selectionVersion.current ||
-      scopeRef.current !== selectionKey ||
-      projectRef.current !== projectId
-    )
-      throw new Error(t("conversation.refreshFailed"));
+    const reservedDraft = prepared ? await prepare(prepared) : undefined;
+    const checkTarget = () => {
+      if (
+        version !== selectionVersion.current ||
+        scopeRef.current !== selectionKey ||
+        projectRef.current !== projectId
+      ) throw new Error(t("conversation.refreshFailed"));
+    };
+    checkTarget();
     // create() allocates an unsaved draft. RunService persists the first user message.
     const startsFromNewDraft = !activeRef.current;
     const newSession =
@@ -783,12 +788,13 @@ export function useConversations(
       executionMode === "default"
     ) {
       const handlers = (
-        await scopedComposer(projectId)
-          .list()
-          .catch(() => [])
+        await prepare(scopedComposer(projectId).list().catch(() => []))
       ).filter((item) => item.handlesSubmit);
+      checkTarget();
       stage("renderer.composer.list");
       for (const handler of handlers) {
+        checkTarget();
+        preparation?.forward();
         const receipt = await scopedComposer(projectId).call({
           id: handler.id,
           operation: "submit",
@@ -829,8 +835,10 @@ export function useConversations(
       }
     }
     const target =
-      activeRef.current ?? reservedDraft ?? (await createDraft(hidden));
+      activeRef.current ?? reservedDraft ?? (await prepare(createDraft(hidden)));
+    checkTarget();
     stage("renderer.session.create", target.id);
+    preparation?.forward();
     const starting = runApi.start(
       {
         projectId: target.projectId,

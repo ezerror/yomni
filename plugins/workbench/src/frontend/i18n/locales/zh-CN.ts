@@ -172,6 +172,8 @@ export const zhCN = {
   "conversation.editFailed": "未能更新这轮消息。请重新打开对话，核对最新回复后再试。",
   "conversation.editHistoryChanged": "对话已变化，请核对最新一轮后重试。",
   "conversation.editToolBoundary": "这轮消息包含未完成或跨轮次的工具调用。请核对结果后追加消息。",
+  "conversation.startNotSent": "消息未发送。请检查草稿后重试。",
+  "conversation.startRestoreFailed": "未能恢复草稿。请复制消息，核对对话记录后再重试。",
   "conversation.startUnconfirmed": "无法确认消息是否已送达。请重新打开对话，核对最新一轮后再发送。",
   "conversation.startConflict": "对话已变化或有任务正在运行。请核对最新一轮后再试。",
   "conversation.startHookRefused": "启动钩子阻止了本次任务。请检查钩子设置后重试。",

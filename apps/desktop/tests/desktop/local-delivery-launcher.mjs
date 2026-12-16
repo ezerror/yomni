@@ -1,5 +1,5 @@
 // Faults are confined to the isolated Electron acceptance process. Only hold
-// the reply to a real launch. The model, event journal and UI remain live.
+// the selected preparation or reply. The model, journal and UI remain live.
 import { app, ipcMain } from "electron";
 import { once } from "node:events";
 
@@ -11,6 +11,20 @@ ipcMain.handle = (channel, handler) =>
   register(channel, async (event, ...args) => {
     const request = args[0]?.request;
     const call = request?.operation === "service" ? request.request : undefined;
+    if (
+      channel === "plugins:slot-call" &&
+      call?.alias === "composerQuery" &&
+      call.method === "list" &&
+      ["ready", "preparing"].includes(receipt.phase) &&
+      ["prepare", "escape", "restore"].includes(app.testRunScenario)
+    ) {
+      receipt.phase = "preparing";
+      await once(app, "test:release-preparation", {
+        signal: AbortSignal.timeout(60000),
+      });
+      receipt.phase = "prepared";
+      return handler(event, ...args);
+    }
     if (
       channel !== "plugins:slot-call" ||
       call?.operation !== "call" ||

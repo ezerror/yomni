@@ -12,6 +12,10 @@ export const deliveryCases = [
   { id: "lost", operation: recovered },
   { id: "repeat", operation: "conversation.start.unconfirmed" },
   { id: "reopen" },
+  { id: "prepare", newChat: true, operation: "conversation.start.prepare.timeout" },
+  { id: "escape", newChat: true },
+  { id: "restore", newChat: true, operation: "conversation.start.restore" },
+  { id: "clear", newChat: true, operation: "conversation.start.clear" },
 ];
 
 export function verifyDelivery(test, report) {
@@ -42,12 +46,12 @@ export async function deliveryEvidence(catalog, launch) {
     const result = await launch("delivery-" + test.id, [script, ...flags]);
     verifyDelivery(test, result);
   }
-  function link(id, line, status, cases, note) {
+  function link(id, line, status, cases, note, file = "run-start-receipt.ts") {
     const row = catalog.rows.find(r => r.id === id);
     assert(row?.file === source && row.line === line, "Unexpected sender declaration " + id);
     assert(cases.every(id => deliveryCases.some(test => test.id === id)));
     evidence.set(id, { status, source: "delivery",
-      implementation: "plugins/conversation-views/ui/features/chat/run-start-receipt.ts",
+      implementation: "plugins/conversation-views/ui/features/chat/" + file,
       matched: cases, note: "codex-edit-handoff.e2e.mjs · " + cases.join(" / ") + " · " + note });
   }
   link("501ceaf9ffe74c03", 53, "passed", ["delay", "reopen"],
@@ -58,5 +62,11 @@ export async function deliveryEvidence(catalog, launch) {
     "已受理后丢失回执保留单条消息，不自动重发。无受理证明时保留草稿，未实现 Orca 的未确认气泡。");
   link("3b2eb956f4c48468", 118, "partial", ["repeat"],
     "同文第二次提交在转发前断开，保留草稿和之前的历史。未覆盖配对变更和截止后才收到明确拒绝。");
+  link("f718a35f7b996534", 150, "passed", ["restore", "clear"],
+    "准备中取消后注入草稿写入异常，界面保留原文并提示，ZIP 记录一次失败，下一条可正常发送。", "ChatWorkspace.tsx");
+  link("58c8b12d066258fc", 168, "passed", ["prepare"],
+    "阻塞首条消息的准备查询，30 秒归还草稿并提示，放行旧查询后仍为零次启动，下一条仅发送一次。", "send-preparation.ts");
+  link("569ff7127e07f824", 184, "passed", ["escape"],
+    "准备查询未返回时按 Esc，立即无提示归还原文，迟到查询不再启动本轮。", "send-preparation.ts");
   return evidence;
 }

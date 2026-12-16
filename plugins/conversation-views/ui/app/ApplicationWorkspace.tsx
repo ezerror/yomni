@@ -2425,6 +2425,7 @@ function ProjectApp({
     ) : (
       <StreamingChatWorkspace
         firstSend={firstSend}
+        onSendNotice={(text) => surfaceCommands.execute("yomni.toast.show", { level: "error", text })}
         composerPreparation={retained ? undefined : composerPreparation}
         restoredSessionId={retained ? undefined : conversations.restoredSessionId}
         accountKey={accountKey}
@@ -2512,11 +2513,11 @@ function ProjectApp({
         selection={selection}
         onSelection={setSelection}
         onStatusModelChange={(profile, remote) => updateStatusSelection(sessionId, profile, remote)}
-        onSend={(content, model, attachments, contextMode, contextInput, binding, executionMode, hidden, workspace, turnExecutor) =>
+        onSend={(content, model, attachments, contextMode, contextInput, binding, executionMode, hidden, workspace, turnExecutor, preparation) =>
           conversations.send(
             content, model, attachments, contextMode, contextInput, binding, executionMode, hidden,
             workspace, presentation.executor,
-            turnExecutor,
+            turnExecutor, preparation,
           )
         }
         onOpenConnectors={(page) => {

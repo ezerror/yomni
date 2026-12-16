@@ -50,6 +50,7 @@ import {
 } from "react";
 import { AppMark } from "../../app/AppMark";
 import { runApi } from "../../app/run-api";
+import { SendPreparation, UnsentMessage } from "./send-preparation";
 import { WorkModePicker } from "@yomni/ui/agent-tool-results";
 import { conversationApi } from "../../app/conversation-api";
 import { resolveContextReferences } from "./resolve-context-references";
@@ -169,6 +170,7 @@ interface SentDraft {
   original: ComposerDraft;
   visible: boolean;
   requested: boolean;
+  preparation?: SendPreparation;
   receipt?: { sessionId: string; runId: string };
 }
 
@@ -243,6 +245,7 @@ interface Props {
   readonly onStatusModelChange?: (profileId: string, remoteWorkspace: boolean | undefined) => void;
   readonly draftGeneration: number;
   readonly selectionGeneration?: number;
+  readonly onSendNotice?: (text: string) => Promise<unknown>;
   readonly onSend: (
     content: string,
     selection: ModelSelection,
@@ -257,6 +260,7 @@ interface Props {
       guard?: "ask" | "allow" | undefined;
     },
     turnExecutor?: import("@yomni/contracts").ConversationExecutorRef,
+    preparation?: SendPreparation,
   ) => Promise<{ sessionId: string; runId: string }>;
   readonly conversation: Conversation | null;
   readonly profiles: readonly ModelProfile[];
@@ -298,6 +302,7 @@ export function ChatWorkspace({
   draftGeneration,
   selectionGeneration = 0,
   onSend,
+  onSendNotice,
   conversation,
   profiles,
   onOpenConnectors,
@@ -1789,6 +1794,7 @@ export function ChatWorkspace({
       path?: string | undefined;
       guard?: "ask" | "allow" | undefined;
     },
+    preparation?: SendPreparation,
   ) {
     return {
       ...(await onSend(
@@ -1802,6 +1808,7 @@ export function ChatWorkspace({
         hidden,
         workspace,
         turnExecutor,
+        preparation,
       )),
     };
   }
@@ -1878,6 +1885,13 @@ export function ChatWorkspace({
       }),
     [paneVisible],
   );
+  function showSendError(text: string) {
+    // The welcome page hides the transcript, including its inline alert.
+    if (!lastUserMessage && !workbenchView && !sidePanel && onSendNotice) {
+      void onSendNotice(text).catch((cause) =>
+        services.diagnostics?.failure("conversation.start.notice", cause, 1, conversation?.id));
+    } else setError(text);
+  }
   async function send(
     override?: string,
     timing: "after-turn" | "steer" = "after-turn",
@@ -2011,22 +2025,27 @@ export function ChatWorkspace({
           },
           requested: false,
           visible: false,
+          ...(!sidePanel ? { preparation: new SendPreparation() } : {}),
         }
       : undefined;
     if (retractable) sentDraft.current = retractable;
-    if (override === undefined && !draft) {
-      setInput("");
-      setAttachments([]);
-      setReferences([]);
-      if (sendingAgent) setTurnAgent(undefined);
-      setSkill(undefined);
-    }
-    stickToBottom.current = true;
-    readingHistory.current = false;
+    const preparation = retractable?.preparation;
+    const prepare = <T,>(task: Promise<T>) => preparation?.wait(task) ?? task;
+    let clearingDraft = override === undefined && !draft;
     try {
+      if (clearingDraft) {
+        setInput("");
+        setAttachments([]);
+        setReferences([]);
+        if (sendingAgent) setTurnAgent(undefined);
+        setSkill(undefined);
+        clearingDraft = false;
+      }
+      stickToBottom.current = true;
+      readingHistory.current = false;
       if (
         environmentActions.size &&
-        !(await Promise.all(environmentActions)).every(Boolean)
+        !(await prepare(Promise.all(environmentActions))).every(Boolean)
       )
         throw new Error(
           i18n.language.startsWith("zh")
@@ -2066,14 +2085,14 @@ export function ChatWorkspace({
             );
         }
       }
-      const resolvedContent = await resolveReferences(
+      const resolvedContent = await prepare(resolveReferences(
         content,
         workbenchContextReferences(
           sendingReferences,
           draft?.reference ?? graphReference,
           draft?.consumedReferences,
         ),
-      );
+      ));
       void recordWorkbenchTiming({
         phase: "renderer.references",
         traceId: timingTraceId,
@@ -2149,6 +2168,9 @@ export function ChatWorkspace({
           graphReference ? content : undefined,
           undefined,
           modeOverride ?? executionMode,
+          false,
+          undefined,
+          preparation,
         );
         if (retractable && sentDraft.current === retractable) {
           sentDraft.current.receipt = started;
@@ -2158,22 +2180,48 @@ export function ChatWorkspace({
       }
     } catch (cause) {
       if (sentDraft.current === retractable) sentDraft.current = undefined;
-      setSubmission(undefined);
-      if (override === undefined && !draft) {
-        restore({
-          input: override ?? input,
-          attachments: sendingAttachments,
-          references: override === undefined ? references : [],
-          ...(sendingAgent ? { turnAgent: sendingAgent } : {}),
-          ...(selectedSkill ? { skill: selectedSkill } : {}),
-        });
+      if (clearingDraft) {
+        void services.diagnostics?.failure("conversation.start.clear", cause, 1, conversation?.id);
+        setError(t("conversation.startNotSent"));
+        if (throwOnFailure) throw cause;
+        return;
       }
-      setError(
-        sendingAgent ? t("conversation.turnAgentFailed") :
-        `${draft && startedComposerDrafts.current.has(draft.draftId) ? (i18n.language.startsWith("zh") ? "任务已启动，请勿重复发送。" : "Task started; do not resend. ") : ""}${cause instanceof Error ? cause.message : String(cause)}`,
-      );
+      const unsent = cause instanceof UnsentMessage;
+      if (unsent && cause.reason === "timeout") {
+        void services.diagnostics?.record({
+          operation: "conversation.start.prepare.timeout",
+          level: "warn",
+        }, conversation?.id);
+      }
+      if (override === undefined && !draft) {
+        try {
+          restore({
+            input,
+            attachments: sendingAttachments,
+            references: sendingReferences,
+            ...(sendingAgent ? { turnAgent: sendingAgent } : {}),
+            ...(selectedSkill ? { skill: selectedSkill } : {}),
+          });
+        } catch (error) {
+          // Leave the original text visible for copying if the draft owner failed.
+          void services.diagnostics?.failure("conversation.start.restore", error, 1, conversation?.id);
+          setError(t("conversation.startRestoreFailed"));
+          if (throwOnFailure) throw cause;
+          return;
+        }
+      }
+      setSubmission(undefined);
+      if (unsent) {
+        if (cause.reason === "timeout") showSendError(t("conversation.startNotSent"));
+      } else {
+        setError(
+          sendingAgent ? t("conversation.turnAgentFailed") :
+          `${draft && startedComposerDrafts.current.has(draft.draftId) ? (i18n.language.startsWith("zh") ? "任务已启动，请勿重复发送。" : "Task started; do not resend. ") : ""}${cause instanceof Error ? cause.message : String(cause)}`,
+        );
+      }
       if (throwOnFailure) throw cause;
     } finally {
+      preparation?.dispose();
       pendingRef.current = false;
       setPending(false);
     }
@@ -4050,6 +4098,7 @@ export function ChatWorkspace({
                     current.project === projectId && current.scope === draftScope &&
                     current.generation === draftGeneration &&
                     current.originSessionId === conversation?.id) {
+                  if (current.preparation?.stop()) return true;
                   current.requested = true;
                   if (stream.runId)
                     void runApi.cancel(stream.runId).catch(() => setError(t("conversation.retractionFailed")));

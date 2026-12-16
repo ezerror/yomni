@@ -182,6 +182,8 @@ export const en: Record<keyof typeof zhCN, string> &
   "conversation.editFailed": "Couldn’t update this turn. Reopen the conversation and check the latest reply before retrying.",
   "conversation.editHistoryChanged": "The conversation changed. Review the latest turn and try again.",
   "conversation.editToolBoundary": "This turn contains an unfinished or shared tool call. Check the result before sending a follow-up.",
+  "conversation.startNotSent": "Your message wasn’t sent. Check the draft and try again.",
+  "conversation.startRestoreFailed": "Couldn’t restore your draft. Copy your message and check the conversation before trying again.",
   "conversation.startUnconfirmed": "Couldn’t confirm delivery. Reopen this chat and check the latest turn before sending again.",
   "conversation.startConflict": "The conversation changed or another task is running. Check the latest turn before retrying.",
   "conversation.startHookRefused": "A startup hook stopped this task. Check your hook settings and try again.",
