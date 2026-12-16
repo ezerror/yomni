@@ -5,6 +5,12 @@ import { bindImports, csvLine, sha256 } from "./catalog.mjs";
 // A partial finding stays partial by default. Supersede only a reviewed
 // declaration with its exact prior evidence, after the named lane has passed.
 const promotions = new Map([
+// Explicit Codex refresh joins or replaces a pending program lookup.
+  ["60ed780a8c2f1ce9", ["plugin", "0ef3526bc92441d3eb23c34bb4e512577c329a2dceb8ed74881f76d212fd5a6c"]],
+  ["121048ac387d83ad", ["plugin", "e4a15f45bdb0103af7c854c309628357425b13e431cd00155abc1ed7ee01aaad"]],
+  ["249481418f20f161", ["plugin", "1ff2c142e5370f7a34dc0a82e18f8ec700b102c65020b9db0f17eee6ee798e2c"]],
+  ["e1808f2ce764db26", ["plugin", "1e39b14105f779da923a98de2d3bd5fe8cfec7000d9d1493d97defdf4bea2ce7"]],
+
   // Transport behavior, including a dedicated app-server session deadline.
   ["c31c66566b58e0e4", ["plugin", "877265e9207d072d79f560660f98afe656c9aebc141cf4f97899214eb98d1476"]],
   ["a3bf317d8f00d37b", ["plugin", "dcedfe9e66fa8829fdc4e641d4e81871ac03be79de8360fd763fada11cbf76f8"]],

@@ -66,13 +66,25 @@ export function regressionEvidence(regression, catalog) {
     "protocols/acp-runtime", "Kiro ACP 提示结束有无回复，工具输出均不进入正文，未重放重复 Stop 钩子", true);
   link("e272c3175c64ba4a", "codex-runtime", [[/interrupts once without replay when the accepted turn loses its /, 3]],
     "protocols/codex-runtime", "轮次回执写入失败、回执丢失、并发停止，阻止重发。未覆盖 Orca 命令事务重试", true);
-  const listing = (id, pattern, note) => link(id, "model-listings", [[pattern, 1]],
-    "model-listings", "已测 ACP 列表缓存，未测 Orca 的 Codex 工作目录命令解析。" + note, true);
-  listing("60ed780a8c2f1ce9", /^retries a failed discovery at 30 seconds/, "失败后限时重查");
-  listing("121048ac387d83ad", /^holds a temporary probe failure/, "手动刷新跳过等待");
-  listing("249481418f20f161", /^handles manual refresh .*\(fixed\)$/, "在途失败后合并重查并显示新列表");
-  listing("e1808f2ce764db26", /^handles manual refresh .*\(still refused\)$/, "重查仍失败保留限时等待");
-const opening = "protocols/codex-runtime";
+  const catalogCheck = (id, pattern, count, note, partial = false, implementation = adapter) =>
+    link(id, "codex-catalog", [[pattern, count]], implementation, note, partial);
+  catalogCheck("3864cbc62f790cf3", /^keeps saved Codex choices after an unavailable launcher/, 2,
+    "找不到程序或同名目录不可用时，发现接口报告原因，独立读取保留的账户菜单。未测同一选择器同时展示原因与菜单", true, "connection-service");
+  catalogCheck("60ed780a8c2f1ce9", /^holds a Codex catalog miss until exactly the retry deadline/, 2,
+    "Codex 独立查询被拒或返回空列表时，按子进程启动次数验证 15 秒到期前不重试，到期后重新读取");
+  catalogCheck("5fbcae71daa7f13f", /^reports a direct Codex listing refusal/, 1,
+    "实际请求 Codex 模型列表时区分启动脚本不可用与文件缺失，错误不回显本机路径，修复后重查成功", false, "transport/launch");
+  catalogCheck("36d7259d9d4945b6", /^does not apply a held Codex refusal/, 1,
+    "两个目录下同名 Codex 程序分别探测，不共用失败缓存。未模拟相对 PATH 和按项目读取 shell 环境", true);
+  catalogCheck("121048ac387d83ad", /^rechecks held Codex failures .* \(fixed\)$/, 1,
+    "启动设置主动刷新后立即重读先前被拒的 Codex 列表，两次并发读取只启动一次");
+  catalogCheck("249481418f20f161", /^preserves a refresh during a running Codex lookup/, 3,
+    "刷新与旧查询重叠时共享成功，旧查询失败才补一次新请求。核对三个结果的进程数和菜单");
+  catalogCheck("e1808f2ce764db26", /^rechecks held Codex failures .* \(still refused\)$/, 1,
+    "主动刷新后仍遭拒，后续普通读取复用新的短期失败记录，不重复启动");
+  catalogCheck("959178f73f460fea", /^keeps saved Codex choices .*\(directory\)$/, 1,
+    "仅检查程序，不运行版本探测。目录变为缺失再修复，拒绝原因即时更新，按启动次数确认读取没有执行 CLI", false, "discovery");
+  const opening = "protocols/codex-runtime";
   const pipe = "transport/stdio-rpc";
   link("9b8fe66fbef9a890", "codex-children", [
     [/^keeps a yielded command's later writeStdin approval/, 1], [/^uses a separate action for a writeStdin callback/, 1],
