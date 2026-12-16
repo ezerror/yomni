@@ -209,3 +209,68 @@ it("continues across an unreadable Codex year, including records waiting for the
   expect(result.partial).toBe(true);
   expect(result.records.map(r => r.id).sort()).toEqual(["old", "recent"]);
 });
+
+it.each(["resume", "resume-chat", "fork-terminal", "handoff", "open-log", "copy-path"] as const)(
+  "keeps the selected rollout across archive + compression and reactivation on %s", async action => {
+    await writeFile(path, rollout());
+    const key = (await scan()).records[0]!.entry.key;
+    await history.refresh(context(), ["codex"]);
+    const archive = join(root, "archived_sessions", "rollout-native.jsonl.zst");
+    await mkdir(dirname(archive));
+    for (const [target, from, answer] of [[archive, path, "archived"], [path, archive, "live"]] as const) {
+      await unlink(from);
+      const text = rollout("native", answer);
+      await writeFile(target, target === path ? text : compress(text));
+      const value = await history.perform(key, action, context());
+      if (action === "copy-path") expect(value.text).toBe(target);
+      else if (action === "open-log") expect(value.log).toBe(text);
+      else if (action === "resume" || action === "fork-terminal") {
+        expect(value.launchRecord?.path).toBe(target);
+        expect(value.launch).toMatchObject({
+          args: [action === "resume" ? "resume" : "fork", "native"], env: { CODEX_HOME: root },
+        });
+      } else {
+        expect(value.conversation?.path).toBe(target);
+        expect(value.conversation?.messages.at(-1)?.text).toBe(answer);
+      }
+      expect(history.details(key).entry.key).toBe(key);
+    }
+  },
+);
+
+it.each(["account", "renamed", "thread", "day", "removed"])(
+  "does not substitute a different rollout after the original disappears (%s)", async change => {
+    await writeFile(path, rollout());
+    const key = (await scan()).records[0]!.entry.key;
+    await history.refresh(context(), ["codex"]);
+    await unlink(path);
+    const folder = change === "day" ? join(root, "sessions", "2026", "07", "21") :
+      join(change === "account" ? join(home, "other-home") : root, "archived_sessions");
+    await mkdir(folder, { recursive: true });
+    const file = join(folder, change === "renamed" ? "rollout-different.jsonl" : "rollout-native.jsonl");
+    if (change !== "removed") await writeFile(file, rollout(change === "thread" ? "other" : "native", "wrong"));
+    await expect(history.perform(key, "resume-chat", context())).rejects.toThrow();
+    expect(history.page({agents:["codex"], text:"answer"}, context()).total).toBe(0);
+  },
+);
+
+it("tracks the native filename and account when only the archive and a different home's plain copy remain", async () => {
+  const id = "0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a51";
+  const filename = "rollout-2026-07-20T10-00-00-" + id + ".jsonl";
+  const local = join(dirname(path), filename);
+  await writeFile(local, rollout(id));
+  const key = (await scan()).records[0]!.entry.key;
+  await history.refresh(context(), ["codex"]);
+  const archive = join(root, "archived_sessions", filename + ".zst");
+  const other = join(home, "other-home", "sessions", "2026", "07", "20", filename);
+  await mkdir(dirname(archive));
+  await mkdir(dirname(other), { recursive: true });
+  await unlink(local);
+  await writeFile(archive, compress(rollout(id, "original account")));
+  await writeFile(other, rollout(id, "wrong account"));
+  const { conversation } = await history.perform(key, "resume-chat", context());
+  expect(conversation?.path).toBe(archive);
+  expect(conversation?.messages.at(-1)?.text).toBe("original account");
+  expect((await readCodexHistory(conversation!.path, id, signal)).get("t1")?.at(-1)?.content).toBe("original account");
+  expect(history.page({ agents: ["codex"] }, context()).total).toBe(2);
+});

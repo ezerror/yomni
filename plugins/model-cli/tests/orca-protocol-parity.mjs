@@ -61,11 +61,14 @@ const win32CopySkips = process.platform === "win32" ? [
   "swaps when one home links its lock folder to the other home",
 ] : [];
 const historyImportTest = "src/main/codex/history/import/codex-history-import.test.ts";
+const forkCleanupTest = "src/main/workspaces/cleanup/chat-history/deleted-workspace-codex-history.test.ts";
 const allowedSkips = new Map([
   [folderTest, win32FolderSkips],
   [copyTest, win32CopySkips],
   [historyImportTest, process.platform === "win32" || process.getuid?.() === 0 ?
     ["imports the other years when one year folder cannot be read"] : []],
+  [forkCleanupTest, process.platform === "win32" ?
+    ["deletes every name a rollout has across Codex homes unless any copy ran elsewhere"] : []],
 ]);
 function platformSkips(suites) {
   return suites.flatMap(({test}) => allowedSkips.get(test) ?? []);
@@ -655,6 +658,7 @@ async function run(target, temp, suites = reference) {
     if (test === folderTest) assert.equal(file.assertionResults.length, 10);
     if (test === copyTest) assert.equal(file.assertionResults.length, 26);
     if (test === historyImportTest) assert.equal(file.assertionResults.length, 5);
+    if (test === forkCleanupTest) assert.equal(file.assertionResults.length, process.platform === "win32" ? 6 : 7);
     if (test === shimTest) assert.equal(file.assertionResults.length, 29);
     for (const item of file.assertionResults) {
       if (comparingShims && test === shimTest && shimDifferences.includes(item.title)) {

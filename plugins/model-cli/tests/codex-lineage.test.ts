@@ -152,3 +152,86 @@ it("rechecks references created after the last scan before deleting an archived 
     history.close();
   }
 });
+
+it.each(["archived", "returned", "compressed", "hidden"])(
+  "retains a parent for a %s fork even before the fork appears in the history list", async kind => {
+    await unlink(branch);
+    const history = new SessionHistory((s, _h, _e, agents, cache, notify) =>
+      scanSessionHistory(s, home, {}, agents, cache, notify));
+    try {
+      const key = (await scanSessionHistory(signal, home, {}, new Set(["codex"]))).records[0]!.entry.key;
+      await history.refresh({ signal }, ["codex"]);
+      const target = join(dirname(source), name(child) + (kind === "compressed" ? ".zst" : ""));
+      const header = { type: "session_meta", payload: {
+        history_base: { thread_id: parent },
+        ...(kind === "hidden" && { id: child, source: "internal" }),
+      } };
+      const body = JSON.stringify(header) + "\n";
+      if (kind === "returned" || kind === "compressed") {
+        await writeChild();
+        await history.refresh({ signal }, ["codex"], true);
+        await unlink(branch);
+        await history.refresh({ signal }, ["codex"], true);
+      }
+      await writeFile(target, kind === "compressed" ? zstdCompressSync(Buffer.from(body)) : body);
+      await expect(history.perform(key, "delete", { signal })).rejects.toThrow();
+      expect(await readFile(source, "utf8")).toBe(prefix);
+      await history.refresh({ signal }, ["codex"], true);
+      expect(history.details(key).actions).not.toContain("delete");
+      expect(history.page({ agents: ["codex"] }, { signal }).total).toBe(1);
+      await unlink(target);
+      await history.refresh({ signal }, ["codex"], true);
+      expect(history.details(key).actions).toContain("delete");
+    } finally {
+      history.close();
+    }
+  },
+);
+
+it.each(["rewrite", "remove", "compress"])("rechecks a fork's ancestor before handoff (%s)", async change => {
+  const history = new SessionHistory((s, _h, _e, agents, cache, notify) =>
+    scanSessionHistory(s, home, {}, agents, cache, notify));
+  try {
+    const key = (await scanSessionHistory(signal, home, {}, new Set(["codex"]))).records.find(r => r.id === child)!.entry.key;
+    const context = { signal, projectId: "project", chatSources: [] };
+    await history.refresh(context, ["codex"]);
+    if (change === "rewrite") await writeFile(source, prefix.replace("原文", "新文"));
+    else {
+      if (change === "compress") await writeFile(source + ".zst", zstdCompressSync(Buffer.from(prefix)));
+      await unlink(source);
+    }
+    const request = history.perform(key, "handoff", context);
+    if (change === "remove") await expect(request).rejects.toThrow();
+    else expect((await request).conversation?.messages[0]?.text).toBe(change === "rewrite" ? "新文 🎨" : "原文 🎨");
+  } finally {
+    history.close();
+  }
+});
+
+it("scopes hidden fork dependencies to their Codex home and parent", async () => {
+  await unlink(branch);
+  const other = join(home, "other");
+  await mkdir(join(other, "archived_sessions"), { recursive: true });
+  const header = (id: string) => JSON.stringify({
+    type: "session_meta", payload: { history_base: { thread_id: id } },
+  }) + "\n";
+  await writeFile(join(other, "archived_sessions", name(child)), header(parent));
+  await writeFile(branch, header(child));
+  const history = new SessionHistory((s, _h, _e, agents, cache, notify) =>
+    scanSessionHistory(s, home, { CODEX_HOME: other }, agents, cache, notify));
+  try {
+    await history.refresh({ signal }, ["codex"]);
+    const key = history.page({ agents: ["codex"] }, { signal }).entries[0]!.key;
+    expect(history.details(key).actions).toContain("delete");
+    await writeFile(branch, header(parent.toUpperCase()));
+    await history.refresh({ signal }, ["codex"], true);
+    expect(history.details(key).actions).not.toContain("delete");
+    await history.refresh({ signal }, ["claude"], true);
+    expect(history.details(key).actions).not.toContain("delete");
+    await unlink(branch);
+    await history.refresh({ signal }, ["codex"], true);
+    expect(history.details(key).actions).toContain("delete");
+  } finally {
+    history.close();
+  }
+});

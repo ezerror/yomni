@@ -6,7 +6,7 @@ import type {
   AgentSessionHistoryAction, AgentSessionHistoryDetails, AgentSessionHistoryEntry,
   AgentSessionHistoryPage, AgentSessionHistoryQuery,
 } from "@yomni/contracts/model-cli";
-import { historyAgents, historyCompanion, historyFingerprint, scanSessionHistory, type HistoryFileCache, type HistoryRecord } from "./session-history";
+import { historyAgents, historyCompanion, historyFingerprint, scanSessionHistory, type HistoryFileCache, type HistoryFileSnapshot, type HistoryRecord } from "./session-history";
 import { hasNativeTarget, resumeCommand, sessionResume, sessionTerminalFork, type HistoryResume } from "./session-history-resume";
 import { historyDisplayText } from "./session-history-text";
 import { codexRolloutPath, transcriptStream } from "./codex-rollout";
@@ -146,14 +146,28 @@ async function recordFingerprint(path: string, record: HistoryRecord) {
   return current?.fingerprint;
 }
 
+function movedCodexRollout(previous: HistoryRecord, current: HistoryRecord) {
+  if (previous.entry.agent !== "codex" || current.entry.agent !== "codex" ||
+      !previous.scanDirectory || !current.scanDirectory ||
+      dirname(previous.scanDirectory.resolved) !== dirname(current.scanDirectory.resolved)) return false;
+  const from = relative(previous.root, previous.path).split(sep);
+  const to = relative(current.root, current.path).split(sep);
+  const active = from[0] === "sessions" ? from : to;
+  const archive = active === from ? to : from;
+  if (archive.length !== 2 || archive[0] !== "archived_sessions" || active.length !== 5 ||
+      active[0] !== "sessions" || !/^\d{4}\/\d{2}\/\d{2}$/.test(active.slice(1, 4).join("/"))) return false;
+  const file = active[4]!.replace(/\.zst$/, "");
+  return /^rollout-.+\.jsonl$/.test(file) && file === archive[1]!.replace(/\.zst$/, "");
+}
+
 // The scanner streams previews before it finishes. Keep its cache writes and
 // eviction request private until the corresponding rows can be indexed.
 function stageHistoryScan(cache: HistoryFileCache) {
-  const writes = new Map<string, { fingerprint: string; records: HistoryRecord[] }>();
+  const writes = new Map<string, HistoryFileSnapshot>();
   let prune: (() => void) | undefined;
   const staged: HistoryFileCache = {
     read: path => writes.get(path) ?? cache.read(path),
-    write: (path, fingerprint, records) => writes.set(path, { fingerprint, records }),
+    write: (path, fingerprint, records, codexBase) => writes.set(path, { fingerprint, records, ...(codexBase && { codexBase }) }),
     prune: (paths, agents) => { prune = () => cache.prune(paths, agents); },
   };
   async function commit(signal: AbortSignal) {
@@ -169,8 +183,8 @@ function stageHistoryScan(cache: HistoryFileCache) {
       }));
     }
     signal.throwIfAborted();
-    for (const [path, { fingerprint, records }] of writes)
-      if (!stale.has(path)) cache.write(path, fingerprint, records);
+    for (const [path, { fingerprint, records, codexBase }] of writes)
+      if (!stale.has(path)) cache.write(path, fingerprint, records, codexBase);
     if (!stale.size) prune?.();
     return stale;
   }
@@ -178,7 +192,7 @@ function stageHistoryScan(cache: HistoryFileCache) {
 }
 
 export class SessionHistory {
-  private readonly files = new Map<string, { fingerprint: string; records: HistoryRecord[] }>();
+  private readonly files = new Map<string, HistoryFileSnapshot>();
   private readonly records = new Map<string, HistoryRecord>();
   private readonly loaded = new Set<string>();
   private readonly scans = new Map<string, Promise<void>>();
@@ -190,10 +204,11 @@ export class SessionHistory {
   private nextIndexRow = 0;
   private readonly cache: HistoryFileCache = {
     read: (path) => this.files.get(path),
-    write: (path, fingerprint, records) => this.files.set(path, { fingerprint, records }),
+    write: (path, fingerprint, records, codexBase) => this.files.set(path, { fingerprint, records, ...(codexBase && { codexBase }) }),
     prune: (paths, agents) => {
       for (const [path, cached] of this.files)
-        if (!paths.has(path) && cached.records.every((record) => agents.has(record.entry.agent))) this.files.delete(path);
+        if (!paths.has(path) && (!cached.codexBase || agents.has("codex")) &&
+            cached.records.every((record) => agents.has(record.entry.agent))) this.files.delete(path);
     },
   };
 
@@ -458,10 +473,15 @@ export class SessionHistory {
     if (record.entry.agent !== "codex" || record.hasCompressedTwin || record.parentId ||
         basename(dirname(record.path)) !== "archived_sessions") return false;
     const physical = physicalThread(record.path) ?? record.id;
-    return [...this.files.values()].filter((file) =>
-        file.records.some((item) => item.entry.key === record.entry.key ||
-          (item.root === record.root && (item.parentId === record.id || item.codexAncestors?.includes(physical)))),
-      ).length === 1;
+    if (!this.files.has(record.path)) return false;
+    for (const [path, file] of this.files) {
+      if (path === record.path) continue;
+      if (file.codexBase?.root === record.root && file.codexBase.id === physical.toLowerCase()) return false;
+      if (file.records.some(item => item.entry.key === record.entry.key ||
+          (item.root === record.root && (item.parentId === record.id || item.codexAncestors?.includes(physical)))))
+        return false;
+    }
+    return true;
   }
 
   private async checkDirectory(record: HistoryRecord) {
@@ -507,17 +527,25 @@ export class SessionHistory {
     }
     if (action !== "copy-id" && !record.ownedChat) {
       const candidate = record.entry.agent === "codex" ? await codexRolloutPath(record.path) : record.path;
-      const changed = async () => {
-        const cached = this.files.get(candidate);
-        if (!cached) return false;
-        return await recordFingerprint(candidate, record) !== cached.fingerprint;
+      const status = async (item: HistoryRecord) => {
+        const cached = this.files.get(item.path);
+        if (!cached) return "unchanged";
+        try {
+          return await recordFingerprint(item.path, item) === cached.fingerprint ? "unchanged" : "changed";
+        } catch (error) {
+          if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+          return "missing";
+        }
       };
-      if (candidate !== record.path || await changed()) {
-        // An unchanged path can now contain a different conversation.
+      const state = candidate === record.path ? await status(record) : "changed";
+      if (state !== "unchanged" || record.codexAncestors?.length) {
+        // A fork can be unchanged while its parent has moved or been rewritten.
         const previous = record;
         await this.refresh(context, [record.entry.agent], true);
         record = this.record(key);
-        if (record.path !== candidate || record.root !== previous.root || record.id !== previous.id || await changed())
+        if (record.root !== previous.root || record.id !== previous.id ||
+            (record.path !== candidate && !(state === "missing" && movedCodexRollout(previous, record))) ||
+            await status(record) !== "unchanged")
           throw new Error("Transcript changed. Refresh history.");
       }
     }

@@ -139,7 +139,7 @@ function grokMessage(row: Json, messages: AgentSessionHistoryMessage[]) {
   addMessage(messages, row.type, text);
 }
 
-type Cursor = ReturnType<typeof transcriptCursor>;
+type Cursor = ReturnType<typeof transcriptCursor> & { codexBase?: CodexBase };
 
 async function readPairedTranscript(path: string, signal: AbortSignal, agent: "kiro" | "grok", cursor: Cursor) {
   const messages: AgentSessionHistoryMessage[] = [];
@@ -336,6 +336,10 @@ async function readEntry(
         createdAt ??= string(row.timestamp) ?? string(row.createdAt);
         if (agent === "codex") {
           if (row.type === "session_meta" && !id) {
+            // A just-created or internal fork can reference a parent before
+            // it has a discoverable session of its own.
+            const base = string(object(payload.history_base).thread_id);
+            if (base) cursor.codexBase = { root, id: base.toLowerCase() };
             id ??= string(payload.id);
             paginated = payload.history_mode === "paginated";
             if (id && paginated) physicalThread(path, id);
@@ -555,9 +559,15 @@ export const historyAgents = [
   "pi", "prime-agent", "qoder", "rovo", "zcode",
 ] as const satisfies readonly HistoryAgent[];
 
+type CodexBase = { root: string; id: string };
+export interface HistoryFileSnapshot {
+  fingerprint: string;
+  records: HistoryRecord[];
+  codexBase?: CodexBase;
+}
 export interface HistoryFileCache {
-  read(path: string): { fingerprint: string; records: HistoryRecord[] } | undefined;
-  write(path: string, fingerprint: string, records: HistoryRecord[]): void;
+  read(path: string): HistoryFileSnapshot | undefined;
+  write(path: string, fingerprint: string, records: HistoryRecord[], codexBase?: CodexBase): void;
   prune(paths: Set<string>, agents: ReadonlySet<string>): void;
 }
 
@@ -635,7 +645,7 @@ export async function scanSessionHistory(
       // A child can stay unchanged while a referenced parent is moved or rewritten.
       const matched = existing?.fingerprint === fingerprint && !existing.records.some(r =>
         r.codexAncestors || r.scanDirectory?.resolved !== directory?.resolved);
-      const cursor = transcriptCursor();
+      const cursor: Cursor = transcriptCursor();
       const records = matched ? existing.records : await reader(cursor, paired ? companion : undefined);
       if (!matched && directory) for (const record of records) record.scanDirectory = directory;
       if (cursor.skippedRecords.length) {
@@ -643,7 +653,8 @@ export async function scanSessionHistory(
         for (const record of records) record.skippedRecords = cursor.skippedRecords;
       }
       if (matched && records.some(record => record.skippedRecords?.length)) partial = true;
-      if (!matched && (records.length || !cursor.skippedRecords.length)) cache?.write(path, fingerprint, records);
+      if (!matched && (records.length || !cursor.skippedRecords.length))
+        cache?.write(path, fingerprint, records, cursor.codexBase);
       const titled = records.filter(record => record.entry.agent !== "antigravity" ||
         !agyPaths.has(record.id) || agyPaths.get(record.id) === record.path).map((record) => {
         if (record.entry.agent === "antigravity" && agyPaths.has(record.id) && enrichAgy) return enrichAgy(record);
