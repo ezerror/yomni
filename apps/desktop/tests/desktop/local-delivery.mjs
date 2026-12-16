@@ -41,12 +41,15 @@ async function replaceWindow(app, page) {
 async function addDeliveryContext(page, editor, prompt) {
   await expect.poll(() => page.evaluate((prompt) => {
     const links = globalThis.__yomniTrustedRenderer?.composerDraftLinks;
-    const key = Object.keys(localStorage).find(key => key.startsWith("yomni.composer.draft.v1:") &&
-      JSON.parse(localStorage.getItem(key)).input === prompt);
-    if (!key) return false;
-    for (const link of links?.values() ?? []) {
+    for (const [account, link] of links ?? []) {
       const owner = link.current;
-      if (owner?.readComposerDraft(key).input === prompt)
+      if (!owner || owner.signal.aborted) continue;
+      const prefix = "yomni.composer.account:" + encodeURIComponent(account) + ":";
+      const stored = Object.keys(localStorage).find(key => key.startsWith(prefix + "yomni.composer.draft.v1:") &&
+        JSON.parse(localStorage.getItem(key)).input === prompt);
+      if (!stored) continue;
+      const key = stored.slice(prefix.length);
+      if (owner.readComposerDraft(key).input === prompt)
         return owner.updateComposerDraft(key, {
           input: prompt + " \uFFFC",
           skill: { id: "fixture.review", name: "review" },

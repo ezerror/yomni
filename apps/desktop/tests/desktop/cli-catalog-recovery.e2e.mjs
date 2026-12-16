@@ -81,13 +81,19 @@ async function openHistory(id, dark) {
   await editor().waitFor({ state: "visible", timeout: 30000 });
   await page.locator('.app-sidebar [data-sidebar-session="' + id + '"]:visible').last().click();
   const toggle = page.locator(".yomni-agent-activity-toggle").first();
-  const tools = page.locator(".yomni-tool-execution");
+  const tools = page.locator(".yomni-agent-tool-list .yomni-tool-execution-summary");
   await expect(toggle).toBeVisible();
-  if (!await tools.first().isVisible()) await toggle.click();
+  if (await toggle.getAttribute("aria-expanded") !== "true") await toggle.click();
+  const group = page.locator(".yomni-agent-tool-group-toggle").first();
+  await expect(group).toBeVisible();
+  if (await group.getAttribute("aria-expanded") !== "true") await group.click();
   await expect(tools).toHaveCount(2);
-  await expect(tools.first()).toContainText("menu.ts");
-  const detail = tools.last();
-  const button = detail.locator(".yomni-tool-execution-summary").first();
+  const read = page.locator(".cli-command-activity");
+  const readToggle = read.getByRole("button", { name: /Read file src\/menu\.ts/ });
+  if (await readToggle.getAttribute("aria-expanded") !== "true") await readToggle.click();
+  await expect(read).toContainText("count = 8");
+  const detail = page.locator('.yomni-tool-execution[data-kind="edit"]');
+  const button = detail.locator(".yomni-tool-execution-summary");
   if (await button.getAttribute("aria-expanded") !== "true") await button.click();
   await expect(detail).toContainText("count = 12");
   await expect(detail).toContainText("count = 8");
@@ -164,13 +170,22 @@ async function interactions(connection) {
   await editor().waitFor({ state: "visible", timeout: 30000 });
   const row = page.locator('.app-sidebar [data-sidebar-session="' + id + '"]:visible').last();
   await row.click();
+  await expect(row).toHaveAttribute("aria-current", "page");
+  const active = page.locator('.conversation-pane[data-conversation-visible="true"][data-conversation-id="' + id + '"]');
+  await expect(active.locator(".composer")).toBeVisible();
+  await expect(page.getByText(/Conversation refresh failed/)).not.toBeVisible();
+  await shot("empty-selected");
+  await expect(page.getByText("The menu now shows twelve entries.", { exact: true })).not.toBeVisible();
   await expect(page.locator(".composer .yomni-model-trigger").last()).toContainText(restored);
   await editor().fill("Local questions");
   await editor().press("Enter");
   const form = page.locator('.yomni-question-interaction[data-status="waiting"]:visible').last();
   const approval = page.locator(".yomni-agent-tool-approval:visible").last();
-  const state = value => expect(row.locator(".conversation-activity." + value)).toBeVisible();
+  const status = page.locator(".conversation-row").filter({ has: page.locator('[data-sidebar-session="' + id + '"]') });
+  const state = value => expect(status.locator(".conversation-activity." + value)).toBeVisible();
   await expect(form).toContainText("First choice?");
+  // Hovering the sidebar row replaces its status indicator with row actions.
+  await form.hover();
   await state("waiting");
   await shot("questions-first");
   await writeFile(join(output, "approval-ready"), "1");
@@ -191,7 +206,7 @@ async function interactions(connection) {
     await form.getByRole("button", { name: i === 2 ? /^(Finish|Submit answers)$/ : /^(Continue|Next)$/ }).click();
   }
   await expect(page.getByText("All answers received", { exact:true }).last()).toBeVisible();
-  await expect(row.locator(".conversation-activity")).toHaveCount(0);
+  await expect(status.locator(".conversation-activity")).toHaveCount(0);
   const recorded = (await readFile(join(output,"catalog.jsonl"),"utf8")).trim().split("\n").map(line => JSON.parse(line));
   const result = recorded.filter(e => e.id === 701);
   assert.equal(result.length, 1);
@@ -212,7 +227,18 @@ async function openRefusal(id, connection) {
   await page.reload();
   await editor().waitFor({ state: "visible", timeout: 30_000 });
   await page.locator('.app-sidebar [data-sidebar-session="' + id + '"]:visible').last().click();
-  await expect(page.locator(".composer .yomni-model-trigger").last()).toContainText(restored);
+  // The existing conversation keeps its own saved model until explicitly changed.
+  const picker = page.locator(".composer .yomni-model-trigger").last();
+  await expect(picker).toBeVisible();
+  if (!(await picker.innerText()).includes(restored)) {
+    await picker.click();
+    const card = page.locator(".yomni-model-selector-card:visible");
+    await expect(card).toBeVisible();
+    await shot("catalog-picker");
+    await card.getByText(restored, { exact: true }).first().click();
+    if (await card.isVisible()) await page.keyboard.press("Escape");
+  }
+  await expect(picker).toContainText(restored);
   await editor().fill("Open this local fixture");
   await editor().press("Enter");
   const notice = page.getByText(/The CLI could not open this session/);
