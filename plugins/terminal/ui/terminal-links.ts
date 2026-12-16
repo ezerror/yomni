@@ -21,7 +21,7 @@ type Row = {
   right: number;
   width: number;
   wrapped: boolean;
-  writtenPadding: boolean;
+  writtenEnd: number;
   cells: CellRange[];
 };
 type LinkFragment = { row: Row; offset: number; start: number; length: number };
@@ -36,23 +36,25 @@ function readRow(buffer: IBuffer, index: number, allowFrame = false): Row | unde
   const cell = buffer.getNullCell();
   const cells: CellRange[] = [];
   let text = "";
+  let writtenEnd = 0;
   for (let column = 0; column < line.length; column++) {
     line.getCell(column, cell);
     const width = cell.getWidth();
     if (!width) continue;
-    const chars = cell.getChars() || " ";
+    const written = cell.getChars();
+    if (written) writtenEnd = column + width;
+    const chars = written || " ";
     text += chars;
     for (let i = 0; i < chars.length; i++)
       cells.push({ start: column, end: column + width });
   }
-  const writtenPadding = cell.getChars() === " ";
   text = text.trimEnd();
   if (!text || (!allowFrame && verticalFrame.test(text))) return;
   return {
     index,
     text,
     cells,
-    writtenPadding,
+    writtenEnd,
     padding: text.length - text.trimStart().length,
     right: cells[text.length - 1]!.end,
     width: line.length,
@@ -65,15 +67,16 @@ function follows(
   next: Row,
   rightPadding: number,
   leftPadding: number,
+  width: number,
 ) {
   if (next.wrapped) return next.padding === 0;
   if (
     next.padding !== leftPadding ||
-    (rightPadding > 0 && !previous.writtenPadding)
+    (rightPadding > 0 && (previous.writtenEnd !== width || previous.right >= width))
   )
     return false;
   const content = next.text.slice(leftPadding);
-  const right = previous.width - rightPadding;
+  const right = width - rightPadding;
   if (
     startsWithScheme.test(content) ||
     label.test(content) ||
@@ -124,6 +127,7 @@ function edgeLinks(
   lineNumber: number,
   activate: ILink["activate"],
   pointer?: HttpLinkPointer,
+  widths?: readonly number[],
 ): ILink[] {
   const target = lineNumber - 1;
   const line = buffer.getLine(target);
@@ -152,8 +156,27 @@ function edgeLinks(
     if (startOffset === undefined) continue;
     const continuation = read(start + 1);
     if (!continuation) continue;
-    const leftPadding = continuation.padding;
-    const rightPadding = head.right === head.width ? 0 : head.padding;
+    let leftPadding = continuation.padding;
+    let rightPadding = head.right === head.width ? 0 : head.padding;
+    let reflowWidth = 0;
+    // A padded TUI line can itself soft-wrap when a side pane opens.
+    // Only join the next hard line if the literal trailing spaces still
+    // end at a known former grid edge. Blank, unwritten cells do not count.
+    if (head.padding && continuation.wrapped && widths?.length) {
+      let prefix = head.width;
+      let last = continuation;
+      while (last.index < start + maxRows) {
+        const next = read(last.index + 1);
+        if (!next?.wrapped) break;
+        prefix += last.width;
+        last = next;
+      }
+      const measured = prefix + last.writtenEnd;
+      if (last.writtenEnd - last.right === head.padding && widths.includes(measured)) {
+        reflowWidth = measured;
+        leftPadding = rightPadding = head.padding;
+      }
+    }
     if (
       leftPadding &&
       (leftPadding < head.padding ||
@@ -164,12 +187,14 @@ function edgeLinks(
     let value = "";
     let previous = head;
     let hardWrapped = false;
+    let prefix = 0;
     const parts: LinkFragment[] = [];
     for (let index = start; index < start + maxRows; index++) {
       const row = read(index);
       if (
         !row ||
-        (index !== start && !follows(previous, row, rightPadding, leftPadding))
+        (index !== start && !follows(previous, row, rightPadding, leftPadding,
+          reflowWidth ? reflowWidth - prefix : previous.width))
       )
         break;
       const offset =
@@ -180,6 +205,7 @@ function edgeLinks(
       parts.push({ row, offset, start: value.length, length: token.length });
       value += token;
       hardWrapped ||= index !== start && !row.wrapped;
+      prefix = index !== start && row.wrapped ? prefix + previous.width : 0;
       previous = row;
       if (
         value.length > maxUrlLength ||
@@ -301,13 +327,22 @@ export function terminalHttpLinks(
   const providers: ReturnType<Terminal["registerLinkProvider"]>[] = [];
   return {
     activate(terminal) {
+      const widths: number[] = [];
+      // Remember only grids on which the shell wrote text. An animated
+      // layout can pass through many intermediate widths without output.
+      const parsed = terminal.onWriteParsed?.(() => {
+        if (terminal.cols === widths[0]) return;
+        widths.unshift(terminal.cols);
+        if (widths.length > 8) widths.pop();
+      });
+      if (parsed) providers.push(parsed);
       for (const findLinks of [edgeLinks, ordinaryLinks])
         providers.push(terminal.registerLinkProvider({
           provideLinks: (line, done) => {
             const buffer = terminal.buffer.active;
             const links = findLinks(buffer, line, (event, uri) => {
               if (terminal.buffer.active === buffer) activate(event, uri);
-            }, pointer);
+            }, pointer, widths);
             done(links.length ? links : undefined);
           },
         }));

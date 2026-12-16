@@ -62,7 +62,28 @@ export async function localAuthFixture() {
       })
       .end(JSON.stringify(result));
   });
-  await new Promise((done) => server.listen(0, "127.0.0.1", done));
+  // Some Windows ephemeral ranges include ports (e.g. 6566) rejected by
+  // fetch. Verify the fixture before launching Electron, never retry login.
+  for (let attempt = 0; ; attempt++) {
+    await new Promise((done, fail) => {
+      server.once("error", fail);
+      server.listen(0, "127.0.0.1", () => {
+        server.off("error", fail);
+        done();
+      });
+    });
+    try {
+      const result = await fetch(
+        "http://127.0.0.1:" + server.address().port + "/auth/v1/settings",
+        { signal: AbortSignal.timeout(3000) },
+      );
+      await result.json();
+      break;
+    } catch (error) {
+      await new Promise((done) => server.close(done));
+      if (error.cause?.message !== "bad port" || attempt >= 4) throw error;
+    }
+  }
   return {
     credentials,
     config: {

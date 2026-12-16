@@ -11,7 +11,7 @@ import {
 } from "@yomni/plugin-sdk/application-react-context";
 import { MessageFollowUp } from "./MessageFollowUp";
 import { HostPanelErrorBoundary } from "./HostPanelErrorBoundary";
-import { publicCommandId } from "@yomni/contracts";
+import { publicCommandId, terminalHandoffCode } from "@yomni/contracts";
 import {
   focusRingReset,
   publicDialogStyles,
@@ -108,6 +108,7 @@ type Entry = {
   slotId?: string;
   projectId: string | undefined;
   sessionId: string;
+  release(): Promise<unknown>;
   closed: boolean;
   active: boolean;
   view: PluginSurfaceSnapshot["view"];
@@ -120,7 +121,7 @@ function closePanelEntry(entry: Entry) {
   // Stop event callbacks synchronously, before the close IPC can broadcast changes.
   entry.closed = true;
   entry.active = false;
-  void entry.platform.ui.hostPanelCall(entry.token, "close").catch(() => {});
+  void entry.release().catch(() => {});
 }
 
 async function setPanelEntryActive(entry: Entry, active: boolean) {
@@ -142,7 +143,9 @@ export function HostPanelRenderer({
   errorFallback,
   loadingFallback,
   onOpenFailure,
+  onBound,
 }: {
+  onBound?: (() => () => void) | undefined;
   errorFallback?: React.ReactNode;
   loadingFallback?: React.ReactNode;
   onOpenFailure?: ((cause: unknown) => void) | undefined;
@@ -178,6 +181,16 @@ export function HostPanelRenderer({
   }, [onOpenFailure]);
   const lastProject = React.useRef<string | undefined>(undefined);
   const [error, setError] = React.useState("");
+  const { t } = useTranslation();
+  // Managed launches route their own hints through the requester's failure callback.
+  const terminalCode = !onOpenFailure && error && terminalHandoffCode(error);
+  const terminalHint = terminalCode
+    ? t("terminal.launch." + terminalCode.slice("TERMINAL_".length).toLowerCase(), {
+        defaultValue: t("terminal.launch.process", {
+          defaultValue: "Could not start the terminal. Check the shell and working directory, then retry.",
+        }),
+      })
+    : undefined;
   const [theme, setTheme] = React.useState(pluginThemeSnapshot);
   const requestKey = JSON.stringify(request);
   const revision = codeRevisions[owner] ?? 0;
@@ -259,6 +272,14 @@ export function HostPanelRenderer({
         return;
       }
       const opened = await platform.ui.hostPanelOpen(request);
+      const unbound = alive ? onBound?.() : undefined;
+      const release = () => {
+        unbound?.();
+        // The workspace removes the instance synchronously on an explicit
+        // close. A temporary renderer replacement still owns the checkpoint.
+        const viewOnly = workspace?.restored?.reconnect === true;
+        return platform.ui.hostPanelCall(opened.token, "close", viewOnly ? { viewOnly } : undefined);
+      };
       lastProject.current = opened.projectId;
       try {
         const panelServices = createFrontendServiceTransport(
@@ -297,7 +318,7 @@ export function HostPanelRenderer({
           rendererPlatform,
         )) as unknown as Entry["renderer"];
         if (!alive) {
-          await platform.ui.hostPanelCall(opened.token, "close");
+          await release();
           return;
         }
         const call = (
@@ -313,6 +334,7 @@ export function HostPanelRenderer({
           rendererPlatform,
           key,
           token: opened.token,
+          release,
           slot: opened.slot,
           ...(opened.slotId ? { slotId: opened.slotId } : {}),
           projectId: opened.projectId,
@@ -599,7 +621,7 @@ export function HostPanelRenderer({
         setEntries(records.current);
         setSelected(key);
       } catch (error) {
-        await platform.ui.hostPanelCall(opened.token, "close").catch(() => {});
+        await release().catch(() => {});
         throw error;
       }
     })().catch((error) => {
@@ -628,7 +650,7 @@ export function HostPanelRenderer({
       {error && (
         <div role="alert">
           <span>
-            {errorFallback ??
+            {terminalHint ?? errorFallback ??
               (request.locale.startsWith("zh")
                 ? "无法打开插件页面。请重试或重新打开相关页面。"
                 : "Could not open plugin content. Retry or reopen the page.")}

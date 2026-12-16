@@ -21,10 +21,27 @@ const visibility = ["\x1b[1t", "\x1b[2t"];
 const prefixes = [query, ...visibility];
 
 /** ConPTY asks for primary device attributes before a view may be attached. */
-function startup(raw: IPty, emit: (text: string) => void) {
+function startup(
+  raw: IPty,
+  emit: (text: string) => void,
+  waitForSize: boolean,
+) {
   let pending = "";
+  let acknowledge: ((send: boolean) => void) | undefined;
+  let wait: ReturnType<typeof setTimeout> | undefined;
+  const ready = () => {
+    waitForSize = false;
+    clearTimeout(wait);
+    const reply = acknowledge;
+    acknowledge = undefined;
+    reply?.(true);
+  };
   let active = true;
   const finish = () => {
+    clearTimeout(wait);
+    const reply = acknowledge;
+    acknowledge = undefined;
+    reply?.(false);
     if (!active) return;
     active = false;
     clearTimeout(deadline);
@@ -36,7 +53,15 @@ function startup(raw: IPty, emit: (text: string) => void) {
   deadline.unref();
   return {
     finish,
+    ready,
     output(chunk: string) {
+      if (acknowledge) {
+        // Keep coalesced startup modes ahead of later writes, including when
+        // they arrive split. Do not hold a process producing bulk output.
+        pending += chunk;
+        if (pending.length >= 65536) ready();
+        return;
+      }
       if (!active) return emit(chunk);
       const data = pending + chunk;
       pending = "";
@@ -45,14 +70,25 @@ function startup(raw: IPty, emit: (text: string) => void) {
       const rest = data.slice(offset);
       if (rest.startsWith(query)) {
         finish();
-        try {
-          // Match xterm-256color. Only consume the startup query on success.
-          raw.write("\x1b[?1;2c");
-        } catch {
-          return emit(data);
-        }
-        const output = data.slice(0, offset) + rest.slice(query.length);
-        if (output) emit(output);
+        acknowledge = (send) => {
+          const tail = pending;
+          pending = "";
+          if (send) {
+            try {
+              raw.write("\x1b[?1;2c");
+            } catch {
+              return emit(data + tail);
+            }
+          }
+          const output =
+            data.slice(0, offset) + rest.slice(query.length) + tail;
+          if (output) emit(output);
+        };
+        // An interactive shell may cache its initial input column, even if a
+        // subsequent resize reflows the prompt. Let the first view fit first.
+        if (waitForSize && rest.length < 65536)
+          wait = setTimeout(ready, 1500).unref();
+        else ready();
       } else if (prefixes.some((prefix) => prefix.startsWith(rest))) {
         // At most three bytes retained, even across repeated visibility events.
         pending = rest;
@@ -69,11 +105,12 @@ export function observeWindowsPty(
   raw: IPty & WindowsNative,
   emit: (text: string) => void,
   broken: () => void,
+  waitForSize = false,
 ) {
   const agent = raw._agent;
   if (agent?._useConpty === false) return;
   const relay = agent?._conoutSocketWorker;
-  const handshake = startup(raw, emit);
+  const handshake = startup(raw, emit, waitForSize);
   let closed = false;
   let size: [number, number] | undefined;
   const exited = () => closed || typeof agent?.exitCode === "number";
@@ -97,6 +134,7 @@ export function observeWindowsPty(
   });
   return {
     exited,
+    beforeInput: handshake.ready,
     output(chunk: string) {
       handshake.output(chunk);
       // node-pty replays deferred resize on its first data event, even if the
@@ -106,11 +144,12 @@ export function observeWindowsPty(
           if (!size || exited() || raw._isReady === false) return;
           const [cols, rows] = size;
           size = undefined;
-          if (raw.cols === cols && raw.rows === rows) return;
           try {
-            raw.resize(cols, rows);
+            if (raw.cols !== cols || raw.rows !== rows) raw.resize(cols, rows);
           } catch (error) {
             report("resize", error as NodeJS.ErrnoException);
+          } finally {
+            handshake.ready();
           }
         });
     },
@@ -119,6 +158,7 @@ export function observeWindowsPty(
       else {
         size = undefined;
         if (raw.cols !== cols || raw.rows !== rows) raw.resize(cols, rows);
+        handshake.ready();
       }
     },
     close(code: number | undefined, done: (code: number | null) => void) {

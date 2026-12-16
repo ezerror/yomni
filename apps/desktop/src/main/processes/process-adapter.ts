@@ -9,6 +9,7 @@ import type { WorkspacePty } from "@yomni/plugin-sdk/workspace-transport";
 import * as pty from "node-pty";
 import { observeWindowsPty } from "./windows-pty";
 import { startIsolatedPty } from "./pty-host";
+import type { PtyTicket } from "./pty-protocol";
 
 // node-pty 1.1 treats literal outer quotes as already quoted when deciding
 // whether to group an argument, then escapes those same quotes. Its Windows
@@ -61,6 +62,9 @@ export interface ProcessStart {
   cols?: number;
   rows?: number;
   timeoutMs?: number;
+  /** Optional stable identity for a session-scoped local terminal. */
+  terminalKey?: string;
+  waitForSize?: boolean;
 }
 export interface ProcessHandle {
   pid?: number | undefined;
@@ -72,9 +76,16 @@ export interface ProcessHandle {
   remoteConnection?: WorkspacePty["remoteConnection"];
   forwardLoopback?: WorkspacePty["forwardLoopback"];
   setOutputPaused?(paused: boolean): void;
+  setRetention?(ticket: PtyTicket | null): Promise<void>;
+  detach?(): void;
+  initialSize?: { cols: number; rows: number };
+  frame?: import("@yomni/contracts").TerminalReplayFrame;
+  clearScrollback?(through: number): void;
+  hasExited?(): boolean;
   stop(): void;
 }
 export interface ProcessEvents {
+  replayFrom?(offset: number): void;
   output(stream: "stdout" | "stderr" | "pty", data: string): void;
   exit(code: number | null, signal?: string): void;
 }
@@ -148,7 +159,7 @@ export async function startProcess(
 ): Promise<ProcessHandle> {
   if (
     input.mode === "pty" &&
-    process.platform === "win32" &&
+    (process.platform === "win32" || !!input.terminalKey) &&
     !isRemotePath(input.cwd)
   )
     return startIsolatedPty(input, events, workerFile);
@@ -197,10 +208,15 @@ export async function startNativeProcess(
     const emit = (data: string) => events.output("pty", data);
     const windows =
       !remote && process.platform === "win32"
-        ? observeWindowsPty(raw as pty.IPty, emit, () => {
-            stop();
-            close(undefined, "error");
-          })
+        ? observeWindowsPty(
+            raw as pty.IPty,
+            emit,
+            () => {
+              stop();
+              close(undefined, "error");
+            },
+            input.waitForSize,
+          )
         : undefined;
     const output = raw.onData((data) => {
       if (exited) return;
@@ -243,6 +259,14 @@ export async function startNativeProcess(
     }
     return {
       pid: raw.pid,
+      hasExited: () => !!ended(),
+      ...(windows
+        ? {
+            clearScrollback: () => {
+              if (!stopping && !ended() && "clear" in raw) raw.clear();
+            },
+          }
+        : {}),
       ...("remoteConnection" in raw && raw.remoteConnection
         ? { remoteConnection: raw.remoteConnection.bind(raw) }
         : {}),
@@ -251,6 +275,7 @@ export async function startNativeProcess(
         : {}),
       write: (data) => {
         if (stopping || ended()) throw new ProcessInputClosedError();
+        windows?.beforeInput();
         raw.write(data);
       },
       ...(!remote && "pause" in raw && "resume" in raw

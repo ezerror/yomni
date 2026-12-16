@@ -3,6 +3,16 @@ import type {
   PluginPermissionDefinition,
 } from "./plugin-declarations";
 
+export const PTY_RETENTION_CODES = [
+  "PTY_ENDED",
+  "PTY_IN_USE",
+  "PTY_ACCOUNT",
+  "PTY_STORAGE",
+  "PTY_CONNECTION",
+  "PTY_WORKSPACE",
+] as const;
+export type PtyRetentionCode = (typeof PTY_RETENTION_CODES)[number];
+
 export interface ProcessSnapshot {
   processId: string;
   mode: "pipe" | "pty";
@@ -13,6 +23,14 @@ export interface ProcessSnapshot {
   baseCursor: number;
   nextCursor: number;
   exit?: { code: number | null; signal?: string; reason?: string };
+  /** Present only on reconnect-capable local session PTYs. */
+  terminal?: {
+    retained: boolean;
+    reconnected: boolean;
+    executable: string;
+    cols: number;
+    rows: number;
+  };
 }
 export interface ProcessReadResult extends ProcessSnapshot {
   lostOutput: boolean;
@@ -61,10 +79,24 @@ export const PROCESS_COMMAND_DEFINITIONS: readonly PluginCommandDeclaration[] =
           },
         },
         timeoutMs: integer(1, 1800000),
+        terminalKey: id,
+        waitForSize: { type: "boolean" },
         cols: integer(2, 500),
         rows: integer(1, 300),
       },
     },
+    {
+      name: "reconnect",
+      required: ["terminalKey"],
+      properties: { terminalKey: id },
+    },
+    {
+      name: "retain",
+      required: ["processId", "enabled"],
+      properties: { processId: id, enabled: { type: "boolean" } },
+    },
+    // The caller and conversation come solely from the bound command context.
+    { name: "release-retained", required: [], properties: {} },
     {
       name: "read",
       required: ["processId"],

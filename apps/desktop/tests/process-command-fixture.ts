@@ -8,6 +8,9 @@ export function processCommandFixture(
   signal: AbortSignal,
   owner = "yomni.terminal",
   start?: ConstructorParameters<typeof ProcessCommandService>[2],
+  retention?: ConstructorParameters<typeof ProcessCommandService>[5],
+  diagnostics?: ConstructorParameters<typeof ProcessCommandService>[6],
+  bindingValid?: ConstructorParameters<typeof ProcessCommandService>[3],
 ) {
   const registry = new CommandRegistry(
     () => !signal.aborted,
@@ -24,6 +27,10 @@ export function processCommandFixture(
     runtime as never,
     () => signal,
     start,
+    bindingValid,
+    undefined,
+    retention,
+    diagnostics,
   );
   processes.register();
   const api: Pick<DesktopPluginContext, "command" | "processPort"> = {

@@ -6,7 +6,6 @@ import manifest from "../yomni-manifest.json";
 import {
   browserLoopbackTarget,
   normalizeBrowserUrl,
-  operationErrorDetail,
   diagnosticError,
   terminalFailureCode,
   terminalHandoffError,
@@ -25,6 +24,39 @@ import type { QuickCommandChange } from "../shared/quick-commands";
 import { terminalReferenceFocusCommand } from "../shared/terminal-reference";
 
 type DomainPluginContext = PluginContext & AgentPluginCapabilities & DesktopPluginCapabilities;
+
+function reconnectNotice(error: unknown, locale: string) {
+  const zh = locale.startsWith("zh");
+  switch (diagnosticError(error).code) {
+    case "PTY_ENDED":
+      return zh
+        ? "原终端已结束或保留记录已失效。请新建终端。"
+        : "The original terminal ended or its saved connection expired. Open a new terminal.";
+    case "PTY_IN_USE":
+      return zh
+        ? "原终端已在其他窗口打开。请切换到该窗口。"
+        : "This terminal is already open. Switch to its other window.";
+    case "PTY_ACCOUNT":
+      return zh
+        ? "无法确认原终端所属账号。请检查当前账号后重新打开对话。"
+        : "Could not verify the terminal account. Check your account and reopen the conversation.";
+    case "PTY_STORAGE":
+    case "EACCES":
+    case "EIO":
+      return zh
+        ? "无法读取终端保留记录。请检查本地存储，或新建终端。"
+        : "Could not read the saved terminal connection. Check local storage or open a new terminal.";
+    case "PTY_WORKSPACE":
+    case "ENOENT":
+      return zh
+        ? "原终端的工作目录不可用。请检查项目目录后重试。"
+        : "The original working directory is unavailable. Check the project directory and try again.";
+    default:
+      return zh
+        ? "无法接回原终端。请重新打开对话，或新建终端。"
+        : "Could not reconnect to this terminal. Reopen the conversation or open a new terminal.";
+  }
+}
 
 export function terminalStartupFailure(error: unknown, prepared: boolean, signal: AbortSignal) {
   const deadline = signal.aborted && signal.reason?.name === "TimeoutError";
@@ -132,6 +164,8 @@ export function registerTerminalPanel(
             return control.focusReference(value as Parameters<TerminalControl["focusReference"]>[0], context);
           case "yomni.terminal.restart":
             return control.restart({ tabId: String(value.tabId) }, context);
+          case "yomni.terminal.retain":
+            return control.retain(String(value.tabId), value.enabled === true, context);
           case "yomni.terminal.split":
             return withWorkspaceOperation(yomni.context, context, async () => {
               const panels = yomni.context.panels;
@@ -285,10 +319,13 @@ export function registerTerminalPanel(
     ]);
   const ensureTab = async (request: PluginUiRequest, context: ToolContext) => {
     const { tabId: explicit, ticket, handoffSession } = resourceInput(request);
-    if (explicit) {
+    if (request.reconnectOnly && ticket) throw new Error("Retained terminal unavailable");
+    if (explicit && control.list(context).terminals.some((tab) => tab.tabId === explicit)) {
       control.assertOwned(explicit, context);
       return explicit;
     }
+    if (explicit && (ticket || !/^[a-f0-9-]{36}$/i.test(explicit)))
+      throw new Error("Terminal tab unavailable");
     const { tabs, pending, transfers, signal } = stateFor(context);
     const scope = key(request, context);
     const existing = tabs.get(scope);
@@ -337,7 +374,8 @@ export function registerTerminalPanel(
             };
           }
         }
-        const tab = await control.open({}, context, false, request.resource ?? "", program);
+        const tab = await control.open({}, context, false, request.resource ?? "", program,
+          explicit || request.reconnectOnly ? { tabId: explicit } : undefined);
         if (ticket) {
           const port = control.port(tab.tabId, { ...context, signal });
           const abort = () => {
@@ -389,7 +427,7 @@ export function registerTerminalPanel(
     // Temporary action transport: 65536 characters may expand sixfold in JSON.
     commandLimits: { maxInputChars: 400_000 },
     commands: [
-      ...["input", "resize", "close", "read", "list", "link", "scrollback", "split", "restart"].map(
+      ...["input", "resize", "close", "read", "list", "link", "scrollback", "split", "restart", "retain"].map(
         (name) => `yomni.terminal.${name}`,
       ),
       "yomni.files.open",
@@ -436,9 +474,9 @@ export function registerTerminalPanel(
       return {
         ...port,
         get processId() { return port.processId; },
-        close() {
-          port.close?.();
-          if (tabs.get(resource) === tabId) tabs.delete(resource);
+        close(options) {
+          port.close?.(options);
+          if (!options?.viewOnly && tabs.get(resource) === tabId) tabs.delete(resource);
         },
       };
     },
@@ -457,6 +495,7 @@ export function registerTerminalPanel(
       const title = request.locale.startsWith("zh") ? "终端" : "Terminal";
       const { ticket, handoffSession } = resourceInput(request);
       const agentLaunch = !!ticket;
+      const scope = stateFor(context).signal;
       const binding = {
         projectId: context.projectId,
         sessionId: context.sessionId,
@@ -473,6 +512,7 @@ export function registerTerminalPanel(
             binding,
             cwd: terminal.cwd,
             restartable: terminal.restartable,
+            ...(terminal.retained !== undefined ? { retained: terminal.retained } : {}),
             shiftEnter: terminal.shiftEnter,
             windowsInputRecords:
               process.platform === "win32" &&
@@ -483,18 +523,27 @@ export function registerTerminalPanel(
           children: [],
         };
       } catch (error) {
-        console.warn("Terminal panel startup failed", error);
+        console.warn("Terminal panel startup failed", diagnosticError(error));
         if (agentLaunch && handoffSession === context.sessionId) throw error;
+        const reconnect = request.reconnectOnly || resourceInput(request).tabId ||
+          diagnosticError(error).code?.startsWith("PTY_");
+        // A new shell has no port to bind after a failed launch. Propagate
+        // its classified error before binding so the host can retry opening
+        // the panel and capture the actual cause in diagnostics.
+        if (!agentLaunch && !reconnect && !scope.aborted)
+          throw terminalStartupFailure(error, true, context.signal);
         return {
           title,
           data: {
             binding,
-            ...(agentLaunch ? { newLaunchRequired: true } : {}),
+            newLaunchRequired: true,
             startupError: agentLaunch
               ? request.locale.startsWith("zh")
                 ? "无法启动智能体。请检查启动命令，再从标签栏重新打开。"
                 : "Could not start the agent. Check the launch command and open a new tab."
-              : operationErrorDetail(error),
+              : reconnect ? reconnectNotice(error, request.locale)
+                : request.locale.startsWith("zh") ? "原会话已关闭。请重新打开对话。"
+                  : "This session closed. Reopen the conversation.",
             cwd: context.workspacePath,
             config: {},
           },

@@ -35,14 +35,12 @@ body,
   position: absolute;
   right: 12px;
   bottom: 12px;
-  padding: 8px 10px;
-  border-radius: 7px;
-  border: 1px solid var(--yomni-line, #727986);
-  background: var(--yomni-page, #101318);
-  color: var(--yomni-ink, #e6e9ef);
-  min-height: 32px;
-  cursor: pointer;
-  font: 12px system-ui;
+}
+.terminal-notice {
+  margin: 8px;
+  color: var(--yomni-ink);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 .xterm {
   height: 100%;

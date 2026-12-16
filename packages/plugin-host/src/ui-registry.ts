@@ -1169,7 +1169,7 @@ export class UiRegistry {
         if (signal.aborted) resume();
         return resume;
       },
-      close: () => port.close?.(),
+      close: (options) => options ? port.close?.(options) : port.close?.(),
       snapshot: () => {
         check();
         return port.snapshot();

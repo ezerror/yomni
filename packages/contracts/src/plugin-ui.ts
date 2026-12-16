@@ -411,6 +411,8 @@ export interface PluginUiDescriptor {
   icon?: "checklist" | "box";
 }
 export interface PluginUiRequest extends PluginCallRequest {
+  /** A retained terminal panel must only attach to its existing process. */
+  reconnectOnly?: true;
   /** Stable for one mounted view; omitted for one-shot UI requests. */
   mountId?: string;
   /** Host-selected presentation; does not grant additional authority. */

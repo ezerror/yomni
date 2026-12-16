@@ -1,4 +1,5 @@
 import { WORKSPACE_BINDING_CONTRACT } from "@yomni/contracts/workspace-bindings";
+import { USER_ACCOUNTS_SESSION_CONTRACT } from "@yomni/contracts/user-accounts";
 import { PROJECT_CATALOG_CONTRACT } from "@yomni/contracts/projects";
 import { WORKSPACE_RESOURCES_CONTRACT, CONVERSATION_FOLDERS_CONTRACT, CONVERSATION_FOLDERS_READ } from "@yomni/contracts/workspace-resources";
 import { WORKTREE_CATALOG_CONTRACT } from "@yomni/contracts/worktrees";
@@ -85,6 +86,7 @@ export const desktopWorkspaceSource: PluginSource = {
     permissions: [
       "yomni.app-workspaces.read",
       "yomni.app-workspaces.write",
+      "yomni.user-accounts.read",
       CONVERSATION_FOLDERS_READ,
       "yomni.app-projects.read",
       "yomni.workspace-resources.manage",
@@ -94,6 +96,7 @@ export const desktopWorkspaceSource: PluginSource = {
       "yomni.storage.read",
     ],
     optionalPermissions: [
+      "yomni.user-accounts.read",
       "yomni.app-projects.read",
       CONVERSATION_FOLDERS_READ,
       "yomni.workspace-resources.manage",
@@ -105,6 +108,12 @@ export const desktopWorkspaceSource: PluginSource = {
     declarations: {},
     consumes: {
       workspaceBindings: { ...WORKSPACE_BINDING_CONTRACT, autoBind: true },
+      accountSession: {
+        ...USER_ACCOUNTS_SESSION_CONTRACT,
+        autoBind: true,
+        optional: true,
+        bindingMode: "dynamic",
+      },
       conversationFolders: {...CONVERSATION_FOLDERS_CONTRACT, autoBind:true, optional:true, bindingMode:"dynamic"},
       projects: {
         ...PROJECT_CATALOG_CONTRACT,

@@ -11,6 +11,44 @@ export interface WorkspaceSnapshot {
   version: 1;
   tabs: PanelTab[];
   layout: DockLayout;
+  main?: MainPlacement | undefined;
+}
+export interface MainPlacement {
+  ids: readonly string[];
+  splits: readonly DockNode[];
+}
+
+// The main strip refers to live panel instances, while IndexedDB must contain
+// only stable workspace keys. Collapse splits whose other panes were temporary.
+function mainPlacement(tabs: PanelTab[], main: MainPlacement | undefined, saving: boolean) {
+  if (!main || !Array.isArray(main.ids) || !Array.isArray(main.splits)) return;
+  const mapping = new Map<string, string>();
+  for (const tab of tabs) {
+    if (tab.instance && tab.checkpoint?.reconnect === true && !tab.transient && !tab.stageId && !tab.local)
+      mapping.set(saving ? tab.instance : tab.key, saving ? tab.key : tab.instance);
+  }
+  const ids = new Set(main.ids.map((key) => mapping.get(key)).filter((id): id is string => !!id));
+  if (!ids.size) return;
+  const available = new Set(ids);
+  const seen = new Set<DockNode>();
+  function convert(node: DockNode): DockNode | undefined {
+    if (!node || seen.has(node)) return;
+    seen.add(node);
+    if (node.kind === "pane") {
+      const id = mapping.get(node.id);
+      return id && available.delete(id) ? { kind: "pane", id } : undefined;
+    }
+    if (node.kind !== "split" || !["horizontal", "vertical"].includes(node.axis)) return;
+    const first = convert(node.first);
+    const second = convert(node.second);
+    if (!first || !second) return first ?? second;
+    return {
+      kind: "split", id: saving ? node.id : crypto.randomUUID(), axis: node.axis, first, second,
+      ratio: Number.isFinite(node.ratio) ? Math.max(0.15, Math.min(0.85, node.ratio)) : 0.5,
+    };
+  }
+  const splits = main.splits.map(convert).filter((node): node is DockNode => node?.kind === "split");
+  return { ids: [...ids], splits };
 }
 const database = () =>
   new Promise<IDBDatabase>((resolve, reject) => {
@@ -52,6 +90,7 @@ export async function saveWorkspace(
     key,
     {
       version: 1,
+      main: mainPlacement(value.tabs, value.main, true),
       layout: closeTabs(value.layout, value.tabs.filter((tab) => tab.transient).map((tab) => tab.key)),
       tabs: value.tabs
         .filter((tab) => !tab.stageId && !tab.transient && tab.id !== "host.injected")
@@ -166,9 +205,11 @@ export async function loadWorkspace(
     )
       ? value.layout.expandedPane
       : null;
+  const kept = tabs.filter((tab) => assigned.has(tab.key));
   return {
     version: 1,
-    tabs: tabs.filter((tab) => assigned.has(tab.key)),
+    tabs: kept,
+    main: mainPlacement(kept, value.main, false),
     layout,
   };
 }

@@ -3,7 +3,9 @@ import type { DesktopPluginCapabilities } from "@yomni/plugin-sdk/desktop";
 import type { PluginContext } from "@yomni/plugin-sdk";
 import type { ToolContext } from "@yomni/plugin-sdk/agent";
 import type { ProcessSnapshot } from "@yomni/plugin-sdk/desktop";
+import type { TerminalReplayFrame } from "@yomni/contracts";
 
+import { extractPartialEscapeTail } from "./terminal-partial-escape-tail";
 import { TerminalReplayBuffer } from "./terminal-replay-buffer";
 import { notifyTerminalListeners } from "./terminal-listeners";
 
@@ -12,6 +14,11 @@ type DomainPluginContext = PluginContext & DesktopPluginCapabilities;
 export interface HostPty {
   processId: string;
   pid: number;
+  terminal?: ProcessSnapshot["terminal"];
+  cwd: string;
+  baseCursor: number;
+  frame?: TerminalReplayFrame;
+  clearScrollback?(behind: number): void;
   remoteConnection?(): object | undefined;
   write(data: string): void;
   resize(cols: number, rows: number): void;
@@ -20,27 +27,34 @@ export interface HostPty {
   onData(listener: (data: string) => void): { dispose(): void };
   onExit(listener: (event: { exitCode: number }) => void): { dispose(): void };
 }
+export interface HostPtyLaunch {
+  executable: string;
+  args: string[];
+  env?: Readonly<Record<string, string | null>>;
+  cwd: string;
+  cols: number;
+  rows: number;
+  terminalKey?: string;
+  waitForSize?: boolean;
+}
 /** Terminal business state observes the host resource; it never owns a raw PTY. */
 export async function createHostPty(
   host: DomainPluginContext,
   context: ToolContext,
-  input: {
-    executable: string;
-    args: string[];
-    env?: Readonly<Record<string, string | null>>;
-    cwd: string;
-    cols: number;
-    rows: number;
-  },
+  input: HostPtyLaunch | { reconnect: string },
 ): Promise<HostPty> {
   const commands = host.command?.(context);
   if (!commands || !host.processPort)
     throw new Error("Host process commands unavailable");
-  const resource = (await commands.execute("yomni.process.start", {
-    ...input,
-    mode: "pty",
-    scope: "session",
-  })) as ProcessSnapshot;
+  const resource = (await ("reconnect" in input
+    ? commands.execute("yomni.process.reconnect", {
+        terminalKey: input.reconnect,
+      })
+    : commands.execute("yomni.process.start", {
+        ...input,
+        mode: "pty",
+        scope: "session",
+      }))) as ProcessSnapshot;
   let port;
   const stop = () =>
     commands
@@ -56,6 +70,8 @@ export async function createHostPty(
   const exits = new Set<(event: { exitCode: number }) => void>();
   let pending: TerminalReplayBuffer | undefined = new TerminalReplayBuffer();
   let cursor = 0;
+  let frame: TerminalReplayFrame | undefined;
+  let baseCursor = resource.baseCursor ?? 0;
   let closed = false;
   let ended: number | undefined;
   let unsubscribe: (() => void) | undefined;
@@ -123,6 +139,16 @@ export async function createHostPty(
     );
     const initial = port.snapshot();
     cursor = initial.nextCursor;
+    baseCursor = initial.baseOffset ?? baseCursor;
+    if (
+      initial.frame &&
+      initial.frame.cursor >= baseCursor &&
+      initial.frame.cursor <= cursor
+    ) {
+      const boundary = initial.raw.length - (cursor - initial.frame.cursor);
+      const partial = extractPartialEscapeTail(initial.raw.slice(0, boundary));
+      frame = { ...initial.frame, data: initial.frame.data + partial };
+    }
     pending.append(initial.raw);
     for (const event of beforeSnapshot) append(event.data, event.offset);
     beforeSnapshot = undefined;
@@ -140,6 +166,14 @@ export async function createHostPty(
   return {
     processId: resource.processId,
     pid: resource.pid ?? 0,
+    terminal: resource.terminal,
+    cwd: resource.cwd,
+    ...(frame ? { frame } : {}),
+    baseCursor,
+    clearScrollback: (behind) => {
+      if (!closed && ended === undefined)
+        port.clearScrollback?.(cursor - behind);
+    },
     remoteConnection: () => port.remoteConnection?.(),
     write: (value) => {
       if (closed || ended !== undefined)

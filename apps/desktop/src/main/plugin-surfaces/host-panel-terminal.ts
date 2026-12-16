@@ -24,7 +24,8 @@ export class HostPanelTerminal {
   private deferredExit: TerminalExitEvent | undefined;
   constructor(
     private readonly port: PluginTerminalPort,
-    private readonly release: () => void = () => port.close?.(),
+    private readonly release: (viewOnly?: boolean) => void = (viewOnly) =>
+      viewOnly ? port.close?.({ viewOnly: true }) : port.close?.(),
     private readonly terminalId?: string,
   ) {}
   resourceIds() {
@@ -180,14 +181,14 @@ export class HostPanelTerminal {
     }
     sendGroup();
   }
-  close() {
+  close(viewOnly = false) {
     if (this.closed) return;
     this.closed = true;
     this.takePending();
     this.releaseProducer();
     this.stop?.();
     this.stop = undefined;
-    this.release();
+    this.release(viewOnly);
   }
 }
 
@@ -205,12 +206,15 @@ export class HostPanelTerminals {
     this.groups.set(key, group);
     group.references++;
     let released = false;
-    const close = () => {
+    const close = (viewOnly = false) => {
       if (released) return;
       released = true;
       if (--group.references === 0) {
         this.groups.delete(key);
-        for (const port of group.ports) port.close?.();
+        for (const port of group.ports) {
+          if (viewOnly) port.close?.({ viewOnly: true });
+          else port.close?.();
+        }
         group.ports.clear();
       }
     };

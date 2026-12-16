@@ -10,6 +10,7 @@ import { ProcessCommandService } from "../src/main/processes/process-command-ser
 import { nativeWorkspaceSource } from "../src/main/platform/native-workspace-source";
 import { namedUiOwner } from "./fixtures/named-ui-owner";
 import { terminalModelPermissions } from "./fixtures/terminal-model-permissions";
+import { registerTerminalSurfaceCommands } from "./fixtures/terminal-surface-commands";
 
 it("runs a command through the terminal package and the public tools owner", async () => {
   const root = await mkdtemp(join(tmpdir(), "yomni-terminal-standalone-"));
@@ -24,6 +25,7 @@ it("runs a command through the terminal package and the public tools owner", asy
     root,
     configure(runtime) {
       new ProcessCommandService(runtime, () => account.signal).register();
+      registerTerminalSurfaceCommands(runtime);
     },
   });
   const context = {

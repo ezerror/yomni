@@ -31,6 +31,61 @@ import { TerminalControl } from "../src/control";
 
 beforeEach(() => spawned.splice(0));
 
+it("reconnects without resolving a changed shell and keeps raw history separate from the screen", async () => {
+  const lifetime = new AbortController();
+  const context = {
+    sessionId: "s", projectId: "p", runId: "r", workspacePath: process.cwd(), signal: lifetime.signal,
+  };
+  const executable = process.execPath;
+  const read = vi.fn(async () => ({ values: { integratedShell: "/a/missing/changed/shell" } }));
+  const execute = vi.fn(async (name, input) => {
+    if (name === "yomni.process.retain") return { terminal: { retained: input.enabled } };
+    if (name !== "yomni.process.reconnect") throw new Error("Unexpected fresh launch");
+    return {
+      processId: "detached", pid: 123, cwd: process.cwd(), baseCursor: 15,
+      terminal: { retained: true, reconnected: true, cols: 113, rows: 38, executable },
+    };
+  });
+  const clearScrollback = vi.fn();
+  const raw = "old\x1b[32mgreen";
+  const frame = { data: "visible", cols: 113, rows: 38, cursor: 20 };
+  const close = vi.fn();
+  const control = new TerminalControl({
+    signal: lifetime.signal, config: { read }, command: () => ({ execute }),
+    processPort: () => ({
+      snapshot: () => ({ frame, raw, baseOffset: 15, nextCursor: 15 + raw.length, alive: true }),
+      subscribe: () => () => {}, close, clearScrollback,
+    }),
+  } as never);
+  try {
+    const tabId = "b69623cb-f76e-442e-a398-624e32d00463";
+    const info = await control.open({}, context, false, JSON.stringify({ tabId }), undefined, { tabId });
+    expect(info).toMatchObject({ tabId, retained: true, pid: 123, shellPath: executable, cols: 113, rows: 38 });
+    expect(read).not.toHaveBeenCalled();
+    expect(execute).toHaveBeenCalledExactlyOnceWith("yomni.process.reconnect", {
+      terminalKey: expect.stringMatching(/^[0-9a-f]{64}$/),
+    });
+    const port = control.port(tabId, context);
+    expect(port.snapshot()).toMatchObject({ raw, baseOffset: 15, frame: { ...frame, data: "visible\x1b[" } });
+    expect(control.read({ tabId }, context).text).toBe("oldgreen");
+    control.scrollback({ tabId, clearThrough: 22 }, context);
+    control.scrollback({ tabId, clearThrough: 22 }, context);
+    expect(clearScrollback).toHaveBeenCalledExactlyOnceWith(22);
+    expect(port.snapshot().frame).toBeUndefined();
+    port.close?.({ viewOnly: true });
+    const rebound = control.port(tabId, context);
+    expect(rebound.snapshot().raw).toBe(raw);
+    await control.retain(tabId, false, context);
+    expect(control.list(context).terminals[0]?.retained).toBe(false);
+    expect(close).not.toHaveBeenCalled();
+    rebound.close?.({ viewOnly: true });
+    expect(close).toHaveBeenCalledOnce();
+  } finally {
+    lifetime.abort();
+  }
+  expect(close).toHaveBeenCalledOnce();
+});
+
 function restartFixture(start?: (attempt: number, pty: FakePty) => void | Promise<void>) {
   const lifetime = new AbortController();
   const ptys: FakePty[] = [];
@@ -188,6 +243,9 @@ it("never implicitly restarts an agent launch", async () => {
       name: "Agent", executable: process.execPath, args: [], cwd: context.workspacePath,
     });
     expect(restartable).toBe(false);
+    expect(fixture.launchInputs[0]).not.toHaveProperty("terminalKey");
+    expect(fixture.launchInputs[0]).not.toHaveProperty("waitForSize");
+    await expect(control.retain(tabId, true, context)).rejects.toThrow();
     ptys[0]!.exit?.({ exitCode: 0 });
     await expect(control.restart({ tabId }, context)).rejects.toThrow("Only an exited shell");
     expect(ptys).toHaveLength(1);

@@ -7,6 +7,40 @@ import {
 
 afterEach(() => vi.unstubAllGlobals());
 
+it("remaps only opted-in main tabs and their splits to fresh panel instances", async () => {
+  vi.resetModules();
+  storage();
+  const { saveWorkspace, loadWorkspace } = await import("../src/features/panels/workspace-storage");
+  const ids = ["left", "temporary", "right", "agent", "dock"];
+  const tabs = ids.map((key) => ({
+    key, instance: "old-" + key, sessionId: "s", id: "fixture.panel", title: "Panel", frontend: false,
+    checkpoint: { version: 1, data: {}, ...(key !== "temporary" ? { reconnect: true as const } : {}) },
+    transient: key === "agent",
+  }));
+  const pane = (key: string): DockNode => ({ kind: "pane", id: "old-" + key });
+  await saveWorkspace("session", {
+    version: 1, tabs, layout: ids.reduce((layout, key) => openTab(layout, key), initialDockLayout()),
+    main: {
+      ids: ids.slice(0, 4).map((key) => "old-" + key),
+      splits: [{
+        kind: "split", id: "split", axis: "vertical", ratio: 0.62, second: pane("right"),
+        first: { kind: "split", id: "nested", axis: "horizontal", ratio: 0.5,
+          first: pane("left"), second: pane("temporary") },
+      }],
+    },
+  });
+  const restored = await loadWorkspace("session");
+  const [left, right] = ["left", "right"].map((key) => restored?.tabs.find((tab) => tab.key === key)?.instance);
+  expect(left).toBeTruthy();
+  expect(right).toBeTruthy();
+  expect(restored?.main?.ids).toEqual([left, right]);
+  expect(restored?.main?.splits).toMatchObject([{
+    kind: "split", axis: "vertical", ratio: 0.62, first: { id: left }, second: { id: right },
+  }]);
+  expect(JSON.stringify(restored?.main)).not.toContain("old-");
+  expect(restored?.tabs.map((tab) => tab.key)).toEqual(["left", "temporary", "right", "dock"]);
+});
+
 // Exercise the persistence boundary without a browser dependency in the unit suite.
 function storage() {
   const values = new Map<string, unknown>();

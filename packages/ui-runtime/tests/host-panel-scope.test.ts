@@ -59,7 +59,13 @@ vi.mock("react", async (original) => {
   };
 });
 vi.mock("react-i18next", () => ({
-  useTranslation: () => ({ i18n: { language: "en" } }),
+  useTranslation: () => ({
+    i18n: { language: "en" },
+    t: (key: string, { defaultValue }: { defaultValue: string }) =>
+      key === "terminal.launch.executable"
+        ? "Check the configured shell."
+        : defaultValue,
+  }),
 }));
 vi.mock("../src/page-transition", () => ({
   usePagePreparation: (pending: boolean, error?: unknown) =>
@@ -199,6 +205,20 @@ it("passes the actual open failure once to the requesting panel without printing
   expect(notify).toHaveBeenCalledTimes(1);
   expect(notify).toHaveBeenCalledWith(failure);
   expect(text(tree)).not.toMatch(/TERMINAL_PENDING|PRIVATE|host-panel-open/);
+  expect(text(tree)).not.toContain("Check the shell");
+});
+
+it("shows a safe shell hint only for a classified ordinary terminal failure", async () => {
+  hooks.open.mockRejectedValueOnce(
+    new Error("RemoteHostError: TERMINAL_EXECUTABLE: ENOENT PRIVATE"),
+  );
+  const input = request("project-a");
+  render(input);
+  await flush();
+  const message = text(render(input));
+  expect(message).toContain("Check the configured shell.");
+  expect(message).toContain("Retry");
+  expect(message).not.toMatch(/TERMINAL_|PRIVATE|RemoteHostError|ENOENT/);
 });
 
 it.each(["independent", "recent", "project-a"])(

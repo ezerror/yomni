@@ -53,7 +53,7 @@ test("copies visible and recent text, joining soft wraps before trimming", () =>
 function menuFixture(
   withDrafts = true,
   terminalReference?: () => string | undefined,
-  actions: Partial<Pick<Parameters<typeof createTerminalContextMenu>[3], "canSplit" | "split" | "canRestart" | "restart" | "locale">> = {},
+  actions: Partial<Pick<Parameters<typeof createTerminalContextMenu>[3], "canSplit" | "split" | "canRestart" | "restart" | "locale" | "retained" | "retain">> = {},
 ) {
   let available = true;
   let trimSelection = true;
@@ -118,6 +118,44 @@ test.each([
     ],
   });
   expect(split).toHaveBeenCalledExactlyOnceWith(axis);
+});
+
+test("shows a per-shell retention action in English and Chinese and rechecks the current terminal", async () => {
+  let enabled: boolean | undefined;
+  let locale = "en";
+  const retain = vi.fn(async (next: boolean) => { enabled = next; });
+  const fixture = menuFixture(true, undefined, { retained: () => enabled, retain, locale: () => locale });
+  fixture.api.menu.show.mockResolvedValue("retain");
+  await fixture.menu.show(12, 24);
+  expect(fixture.api.menu.show.mock.calls[0]?.[0].items.some((item) => item.id === "retain")).toBe(false);
+  expect(retain).not.toHaveBeenCalled();
+  enabled = false;
+  await fixture.menu.show(12, 24);
+  expect(fixture.api.menu.show.mock.calls[1]?.[0].items).toContainEqual({ id: "retain", label: "Keep After Restart" });
+  expect(retain).toHaveBeenCalledExactlyOnceWith(true);
+  locale = "zh-CN";
+  await fixture.menu.show(12, 24);
+  expect(fixture.api.menu.show.mock.calls[2]?.[0].items).toContainEqual({ id: "retain", label: "退出时关闭终端" });
+  expect(retain).toHaveBeenLastCalledWith(false);
+  fixture.api.menu.show.mockImplementationOnce(async () => {
+    enabled = undefined;
+    return "retain";
+  });
+  await fixture.menu.show(12, 24);
+  expect(retain).toHaveBeenCalledTimes(2);
+});
+
+test("a failed retention change has a localized next step and leaves the action available", async () => {
+  const fixture = menuFixture(true, undefined, {
+    locale: () => "zh-CN",
+    retained: () => false,
+    retain: async () => { throw new Error("internal detail"); },
+  });
+  fixture.api.menu.show.mockResolvedValue("retain");
+  await fixture.menu.show(12, 24);
+  expect(fixture.api.toast.show).toHaveBeenCalledExactlyOnceWith({
+    level: "error", text: "未能更改此终端的保留设置，请检查账号和本地存储后重试。",
+  });
 });
 
 test("offers restart only when an exited shell is eligible and rechecks before activation", async () => {

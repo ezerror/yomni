@@ -210,6 +210,8 @@ it("keeps a bound terminal's process identity current after an in-place restart"
   expect(bound.processId).toBe("process-b");
   expect(bound.snapshot().id).toBe("pty-a");
   expect(bindTerminal).toHaveBeenCalledOnce();
+  bound.close?.({ viewOnly: true });
+  expect(source.close).toHaveBeenCalledExactlyOnceWith({ viewOnly: true });
   controller.abort();
 });
 
@@ -234,6 +236,23 @@ it("reserves a replacement before render and releases its PTY only after the las
   next.close();
   expect(f.port.close).toHaveBeenCalledTimes(1);
 });
+it("releases the view's stream and pressure while distinguishing a remount from explicit close", () => {
+  const f = fixture();
+  const groups = new HostPanelTerminals();
+  const first = groups.reserve("tab").bind(f.port);
+  first.attach(vi.fn(), true);
+  f.output("x".repeat(257 * 1024));
+  first.close(true);
+  first.close();
+  expect(f.stop).toHaveBeenCalledOnce();
+  expect(f.resume).toHaveBeenCalledOnce();
+  expect(f.port.close).toHaveBeenCalledExactlyOnceWith({ viewOnly: true });
+  const next = groups.reserve("tab").bind(f.port);
+  next.close();
+  expect(f.port.close).toHaveBeenLastCalledWith();
+  expect(f.port.close).toHaveBeenCalledTimes(2);
+});
+
 it("releases a failed replacement and never shares processes across resources", () => {
   const f = fixture(),
     g = fixture(),

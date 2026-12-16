@@ -68,6 +68,18 @@ it("starts fresh without reading old profiles and lets explicit launch paths ove
   expect(profileLocation(home)).toBe(target);
   expect(profileLocation(home, join(home, "test"))).toBe(join(home, "test"));
 });
+it("does not migrate process reconnect records bound to the old data directory", async () => {
+  const { home, source, target } = await fixture();
+  const leases = join(source, "processes", "retained-pty");
+  await mkdir(leases, { recursive: true });
+  await writeFile(join(leases, "record.json"), "{}");
+  await writeFile(join(source, "processes", "other.json"), "{}");
+  const relocation = new ProfileRelocation(home, source);
+  await relocation.request(target);
+  await relocation.finish();
+  expect(await readdir(join(target, "processes"))).toEqual(["other.json"]);
+  expect(await readdir(leases)).toEqual(["record.json"]);
+});
 it("copies and verifies files, rebases structured paths and links, preserves prose and switches the bootstrap pointer last", async () => {
   const { home, source, target } = await fixture();
   const data = join(source, "data");

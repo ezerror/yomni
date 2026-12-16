@@ -34,7 +34,17 @@ export interface TerminalApi {
   onExit(listener: (event: TerminalExitEvent) => void): () => void;
 }
 
+/** Optional in-memory screen, distinct from the raw process transcript. */
+export interface TerminalReplayFrame {
+  data: string;
+  cursor: number;
+  cols: number;
+  rows: number;
+}
 export interface TerminalAttachment extends TerminalSessionInfo {
+  frame?: TerminalReplayFrame;
+  /** Grid used by the producer before the renderer measured its container. */
+  size?: TerminalCreateOptions;
   /** Replay data may start with a parser prefix outside the retained offsets. */
   raw: string;
   baseOffset: number;
@@ -44,14 +54,17 @@ export interface TerminalAttachment extends TerminalSessionInfo {
 }
 /** Backend-only port. The host validates ownership before exposing it over IPC. */
 export interface PluginTerminalPort {
+  /** Apply a user-initiated clear to a retained screen at a raw stream cursor. */
+  clearScrollback?(through: number): void;
   /** Revalidate the stream lease without materializing its replay buffer. */
   assertAvailable?(): void;
   /** Host process ledger identity when the port is backed by an owned PTY. */
   readonly processId?: string | undefined;
   /** Backend-only identity for comparing live remote workspace PTYs. */
   remoteConnection?(): object | undefined;
-  /** Host calls only on actual surface disposal, not navigation or stream detach. */
-  close?(): void;
+  /** Release a surface. Only explicitly retained terminals can outlive a
+   * view-only unmount. An ordinary close always ends the logical terminal. */
+  close?(options?: { viewOnly: true }): void;
   snapshot(): TerminalAttachment;
   write(data: string): void;
   resize(cols: number, rows: number): void;

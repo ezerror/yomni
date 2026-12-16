@@ -21,6 +21,7 @@ import {
 import {
   loadWorkspace,
   saveWorkspace,
+  type MainPlacement,
   type WorkspaceSnapshot,
 } from "./workspace-storage";
 
@@ -41,10 +42,14 @@ export function useWorkspacePanels(
   sessionId: string,
   account = "",
   adoptedDraftSessionId?: string,
+  main?: MainPlacement,
+  restoreMain?: (layout: MainPlacement) => void,
 ) {
   const key = JSON.stringify([account, projectId, sessionId]);
   const byScope = useRef(new Map<string, RecordState>()).current;
   const byId = useRef(new Map<string, RecordState>()).current;
+  const mainRef = useRef(main);
+  mainRef.current = main;
   const [, render] = useReducer((value: number) => value + 1, 0);
   let current = byScope.get(key);
   if (!current) {
@@ -86,7 +91,7 @@ export function useWorkspacePanels(
     state.changed = false;
     const previousScope = state.adoptedFrom;
     delete state.adoptedFrom;
-    void saveWorkspace(state.scope, state, previousScope).catch((error) => {
+    void saveWorkspace(state.scope, { ...state, main: mainRef.current }, previousScope).catch((error) => {
       state.changed = true;
       if (previousScope) state.adoptedFrom = previousScope;
       console.error("Workspace checkpoint could not be saved", error);
@@ -102,6 +107,12 @@ export function useWorkspacePanels(
     [flush],
   );
   useEffect(() => {
+    // Moving or resizing a retained main pane need not change the dock layout.
+    for (const state of byId.values()) {
+      if (state.loaded && state.tabs.some((tab) => tab.checkpoint?.reconnect)) changed(state);
+    }
+  }, [byId, main, changed]);
+  useEffect(() => {
     const state = current;
     if (state.adoptedFrom) flush(state);
     if (state.loaded) return;
@@ -110,7 +121,10 @@ export function useWorkspacePanels(
       .then((saved) => {
         if (!alive) return;
         // An explicit user action during startup takes precedence over an old snapshot.
-        if (saved && !state.changed) Object.assign(state, saved);
+        if (saved && !state.changed) {
+          Object.assign(state, saved);
+          if (saved.main) restoreMain?.(saved.main);
+        }
         state.loaded = true;
         render();
         if (state.changed) changed(state);
@@ -125,7 +139,7 @@ export function useWorkspacePanels(
       alive = false;
       flush(state);
     };
-  }, [current, key, changed, flush]);
+  }, [current, key, changed, flush, restoreMain]);
   useEffect(() => {
     const save = () => byId.forEach(flush);
     const hide = () => {
@@ -240,13 +254,16 @@ export function useWorkspacePanels(
       const state = byId.get(scope);
       if (!state || !state.tabs.some((tab) => tab.key === tabKey)) return;
       let modified = false;
+      let retentionChanged = false;
       state.tabs = state.tabs.map((tab) => {
         if (tab.key !== tabKey || tab.instance !== instance) return tab;
         const value = next(tab);
         modified ||= value !== tab;
+        retentionChanged ||= value.checkpoint?.reconnect !== tab.checkpoint?.reconnect;
         return value;
       });
       if (modified) changed(state);
+      if (retentionChanged) flush(state);
     },
   };
 }

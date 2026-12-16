@@ -516,6 +516,14 @@ app.whenReady().then(async () => {
     [],
     {
       profileRoot: paths.root,
+      terminalAccount: () => {
+        const connection = plugins.serviceConnections(DESKTOP_WORKSPACE_OWNER)
+          .find((item) => item.alias === "accountSession" && !item.selection);
+        if (connection && !connection.binding &&
+          (connection.state === "provider-disabled" || connection.state === "provider-missing"))
+          return undefined;
+        return nativeHandle(DESKTOP_WORKSPACE_OWNER, "accountSession");
+      },
       clearLocalData: clearPluginLocalData,
       directoryGrants,
       diagnostics,
@@ -804,6 +812,9 @@ app.whenReady().then(async () => {
     throw error;
   });
   startupMark("window-plugins-initialized");
+  void plugins.initializeRetainedTerminals()?.catch((error) =>
+    diagnostics.failure("desktop", "terminal.reconnect.initialize", error),
+  );
   applicationWindows = new PluginWindowHost({
     delivery: windowDelivery,
     preload: join(__dirname, "../preload/application.cjs"),
@@ -954,6 +965,9 @@ app.whenReady().then(async () => {
     powerMonitor.off("resume", refreshSupply);
     workPower.close();
     shutdownMark("begin");
+    // A surface close normally ends its PTY. Release the explicitly retained
+    // workers before any panel disposes its scoped port.
+    if (!profileRelocation.pending) plugins.prepareTerminalShutdown();
     applicationWindows?.beginQuit();
     for (const window of mainWindows) if (!window.isDestroyed()) window.hide();
     desktopWindows?.dispose();
@@ -969,6 +983,7 @@ app.whenReady().then(async () => {
           try {
             if (results.some((result) => result.status === "rejected"))
               throw new Error("Some data owners could not close");
+            await plugins.releaseTerminalsForRelocation();
             if (await profileRelocation.prepareRestart()) app.relaunch();
           } catch (error) {
             console.error("Storage relocation failed", error);

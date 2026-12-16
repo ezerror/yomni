@@ -1,14 +1,34 @@
 import type { Readable, Writable } from "node:stream";
+import type { TerminalReplayFrame } from "@yomni/contracts";
 import type { ProcessStart } from "./process-adapter";
+
+/** Private to the local desktop and its single-terminal helper. */
+export interface PtyTicket {
+  id: string;
+  secret: string;
+}
 
 export type PtyRequest =
   | { type: "start"; input: ProcessStart }
+  | { type: "claim"; proof: string }
+  | { type: "retention"; ticket: PtyTicket | null }
+  | { type: "detach" }
   | { type: "write"; data: string }
   | { type: "resize"; cols: number; rows: number }
   | { type: "pause"; value: boolean }
+  | { type: "clear"; through: number }
   | { type: "stop" };
 export type PtyReply =
-  | { type: "started"; pid: number }
+  | { type: "hello"; challenge: string; proof: string }
+  | { type: "retention"; ok: boolean }
+  | { type: "replay"; offset: number }
+  | {
+      type: "started";
+      pid: number;
+      cols: number;
+      rows: number;
+      frame?: TerminalReplayFrame;
+    }
   | { type: "data"; data: string }
   | { type: "exit"; code: number | null; signal?: string }
   | { type: "failure"; message: string; code?: string };

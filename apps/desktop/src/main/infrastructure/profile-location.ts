@@ -203,6 +203,8 @@ export class ProfileRelocation {
     const files: string[] = [];
     const copy = async (from: string) => {
       const part = relative(source, from);
+      // Local terminal connections are bound to the original data root.
+      if (part === join("processes", "retained-pty")) return;
       if (
         /^(?:runtime[/\\]electron[/\\])?(?:SingletonLock|SingletonSocket|SingletonCookie|lockfile)$/.test(
           part,

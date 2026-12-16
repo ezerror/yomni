@@ -171,6 +171,9 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
           )
             plans.delete(id);
         await sessions.deleteSession(event, signal);
+        // There may also be shells from a prior desktop with no open panel.
+        await host.command?.({ ...event, signal, runId: "" })
+          .execute("yomni.process.release-retained", {});
       },
       tools: [
         {

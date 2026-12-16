@@ -5,14 +5,14 @@ import { isRemotePath } from "@yomni/plugin-sdk/workspace-path";
 import { access } from "@yomni/plugin-sdk/workspace-fs";
 import { constants } from "node:fs";
 import { basename } from "@yomni/plugin-sdk/workspace-path";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { MANAGED_TERMINAL_BUSY, terminalHandoffError } from "@yomni/contracts";
 import type {
   ManagedTerminalAgentLaunch,
   ManagedTerminalFinishResult,
   TerminalAgentLaunch,
 } from "@yomni/contracts";
-import { createHostPty, type HostPty } from "./host-pty";
+import { createHostPty, type HostPty, type HostPtyLaunch } from "./host-pty";
 import { notifyTerminalListeners } from "./terminal-listeners";
 import type { PluginContext } from "@yomni/plugin-sdk";
 import type { ToolContext } from "@yomni/plugin-sdk/agent";
@@ -48,7 +48,8 @@ interface ControlledTerminal {
   cleanup: () => void;
   stopObserving?: () => void;
   panelResource?: string;
-  restartLaunch?: Omit<Parameters<typeof createHostPty>[2], "cols" | "rows">;
+  retained?: boolean;
+  restartLaunch?: Omit<HostPtyLaunch, "cols" | "rows">;
   requestFinish?: ManagedTerminalAgentLaunch["requestFinish"];
   finishing?: boolean;
   checkingFinish?: boolean;
@@ -146,6 +147,7 @@ export class TerminalControl {
       alive: item.alive,
       exitCode: item.exitCode,
       restartable: !!item.restartLaunch,
+      ...(item.retained !== undefined ? { retained: item.retained } : {}),
     };
   }
   private async shell(input: OpenTerminalInput, context: ToolContext) {
@@ -157,9 +159,16 @@ export class TerminalControl {
     let shell = input.shellPath?.trim() || config.integratedShell;
     if (!shell || shell === "auto")
       shell = (await detectTerminalOptions())[0]?.path ?? "";
-    if (!shell) throw new Error("No terminal shell was detected");
-    if (shell.includes("/") || shell.includes("\\"))
-      await access(shell, constants.X_OK);
+    if (!shell) throw terminalHandoffError("TERMINAL_EXECUTABLE", "No terminal shell was detected");
+    if (shell.includes("/") || shell.includes("\\")) {
+      try {
+        await access(shell, constants.X_OK);
+      } catch (cause) {
+        if (["ENOENT", "ENOTDIR"].includes((cause as NodeJS.ErrnoException).code ?? ""))
+          throw terminalHandoffError("TERMINAL_EXECUTABLE", "The configured shell is unavailable.", cause);
+        throw cause;
+      }
+    }
     return { shell, config };
   }
   private async shellProgram(
@@ -168,6 +177,11 @@ export class TerminalControl {
     cwd: string,
   ): Promise<TerminalProgram> {
     const { shell, config } = await this.shell(input, context);
+    return this.shellCommand(shell, cwd, input, config);
+  }
+  private shellCommand(
+    shell: string, cwd: string, input: OpenTerminalInput = {}, config = terminalConfiguration(undefined),
+  ) {
     const name = basename(shell);
     const lowerName = name.toLowerCase();
     const isWsl = lowerName === "wsl.exe" || lowerName === "wsl";
@@ -200,6 +214,7 @@ export class TerminalControl {
     show = true,
     panelResource?: string,
     program?: TerminalLaunch,
+    reconnect?: { tabId: string },
   ) {
     const managed = program && "release" in program ? program : undefined;
     let released: Promise<void> | undefined;
@@ -210,7 +225,7 @@ export class TerminalControl {
       (error) => console.warn("Terminal model lease cleanup failed", error),
     );
     try {
-      return await this.startTerminal(input, context, show, panelResource, program, managed, release, releaseInBackground);
+      return await this.startTerminal(input, context, show, panelResource, program, managed, release, releaseInBackground, reconnect);
     } catch (error) {
       await releaseInBackground();
       throw error;
@@ -225,6 +240,7 @@ export class TerminalControl {
     managed: ManagedTerminalAgentLaunch | undefined,
     release: () => Promise<void>,
     releaseInBackground: () => Promise<void>,
+    reconnect?: { tabId: string },
   ) {
     context.signal.throwIfAborted();
     this.host.signal.throwIfAborted();
@@ -248,30 +264,37 @@ export class TerminalControl {
     );
     if (scoped.length >= 8)
       throw terminalHandoffError("TERMINAL_LIMIT", "At most 8 terminal tabs may be open");
-    const cwd = program?.cwd ?? await workingDirectory(context.workspacePath, input.cwd || ".");
-    const launch = program ?? (await this.shellProgram(input, context, cwd));
+    const cwd = reconnect ? context.workspacePath :
+      program?.cwd ?? await workingDirectory(context.workspacePath, input.cwd || ".");
+    const launch = reconnect ? undefined : program ?? await this.shellProgram(input, context, cwd);
     const agent = program && !("readyMarker" in program) ? program : undefined;
-    const wsl = process.platform === "win32" && !isRemotePath(cwd)
+    const wsl = launch && process.platform === "win32" && !isRemotePath(cwd)
       ? await wslTerminalLaunch(launch.executable, launch.args, cwd, AbortSignal.any([context.signal, resourceSignal]))
       : undefined;
     const cols = Math.max(2, Math.min(500, Math.floor(input.cols ?? 100)));
     const rows = Math.max(1, Math.min(300, Math.floor(input.rows ?? 30)));
     check();
     managed?.signal.throwIfAborted();
-    const launchInput = {
+    const id = reconnect?.tabId || randomUUID();
+    const eligible = !program && !wsl && !isRemotePath(cwd);
+    if (reconnect && (!eligible || this.sessions.has(id)))
+      throw new Error("Terminal cannot be reconnected");
+    const terminalKey = eligible ? createHash("sha256")
+      .update(panelResource ?? JSON.stringify({ tabId: id })).digest("hex") : undefined;
+    const launchInput = launch ? {
       executable: launch.executable,
       args: [...(wsl?.args ?? launch.args)],
       ...(launch.env ? { env: launch.env } : {}),
       cwd,
-    };
-    const processHandle = await createHostPty(this.host, context, {
-      ...launchInput,
-      cols,
-      rows,
-    });
+      ...(terminalKey ? { terminalKey, waitForSize: true } : {}),
+    } : undefined;
+    const processHandle = await createHostPty(this.host, context,
+      launchInput ? { ...launchInput, cols, rows } : { reconnect: terminalKey! });
     try {
       check();
       managed?.signal.throwIfAborted();
+      if (this.sessions.has(id) || (reconnect && !processHandle.terminal?.reconnected))
+        throw new Error("Terminal could not reconnect");
       if (
         [...this.sessions.values()].filter(
           (item) =>
@@ -286,28 +309,37 @@ export class TerminalControl {
       } catch {}
       throw error;
     }
+    const restored = processHandle.terminal?.reconnected ? processHandle.terminal : undefined;
+    const activeShell = restored?.executable ?? launch!.executable;
+    const activeCwd = restored ? processHandle.cwd : cwd;
+    const restartLaunch = restored ? {
+      executable: activeShell, args: this.shellCommand(activeShell, activeCwd).args,
+      cwd: activeCwd, terminalKey: terminalKey!,
+      waitForSize: true,
+    } : launchInput;
     const item: ControlledTerminal = {
-      id: randomUUID(),
+      id,
       ownerSession: context.sessionId,
       root: context.workspacePath,
       cleanup: () => {},
       panelResource,
-      ...(!program && !isRemotePath(cwd) && (!wsl || wsl.location.distribution)
-        ? { restartLaunch: launchInput }
+      ...(eligible && processHandle.terminal ? { retained: processHandle.terminal.retained } : {}),
+      ...(restartLaunch && !program && !isRemotePath(cwd) && (!wsl || wsl.location.distribution)
+        ? { restartLaunch }
         : {}),
       requestFinish: managed?.requestFinish,
       releaseProgram: managed ? release : undefined,
       projectId: context.projectId,
       process: processHandle,
-      title: launch.name,
+      title: launch && !restored ? launch.name : basename(activeShell),
       ...(program && "readyMarker" in program ? { panelTitle: program.name } : {}),
-      shell: launch.executable,
+      shell: activeShell,
       ...(agent ? { shiftEnter: agent.shiftEnter ?? "escape-return" } : {}),
-      cwd,
+      cwd: activeCwd,
       wslLocation: wsl?.location,
-      cols,
-      rows,
-      output: new TerminalReplayBuffer(),
+      cols: restored?.cols ?? cols,
+      rows: restored?.rows ?? rows,
+      output: new TerminalReplayBuffer(processHandle.baseCursor),
       outputEscape: "",
       revision: 0,
       delivered: 0,
@@ -376,6 +408,7 @@ export class TerminalControl {
       if (item.invalidationTimer) clearTimeout(item.invalidationTimer);
       item.invalidationTimer = undefined;
       item.alive = false;
+      if (item.retained !== undefined) item.retained = false;
       item.exitCode = exitCode;
       finishModel?.();
       item.revision++;
@@ -389,6 +422,21 @@ export class TerminalControl {
       outputSubscription.dispose();
       exitSubscription.dispose();
     };
+  }
+  async retain(tabId: string, enabled: boolean, context: ToolContext) {
+    const item = this.owned(context, tabId);
+    if (!item.alive || item.retained === undefined || !this.host.command)
+      throw new Error("Terminal retention unavailable");
+    const process = item.process;
+    const result = await this.host.command(context).execute("yomni.process.retain", {
+      processId: process.processId, enabled,
+    }) as import("@yomni/plugin-sdk/desktop").ProcessSnapshot;
+    if (this.owned(context, tabId) !== item || item.process !== process ||
+        !item.alive || result.terminal?.retained !== enabled)
+      throw new Error("Terminal retention changed");
+    item.retained = enabled;
+    this.host.invalidateUi?.(item.ownerSession);
+    return { retained: enabled };
   }
   async restart(input: { tabId: string }, context: ToolContext) {
     const item = this.owned(context, input.tabId);
@@ -415,6 +463,9 @@ export class TerminalControl {
       clearTimeout(item.invalidationTimer);
       item.invalidationTimer = undefined;
       item.process = replacement;
+      if (item.retained !== undefined) item.retained = !!replacement.terminal?.retained;
+      item.shell = item.restartLaunch.executable;
+      item.title = basename(item.shell);
       item.output = new TerminalReplayBuffer(item.output.nextCursor);
       item.outputEscape = "";
       item.scrollbackClears = undefined;
@@ -510,7 +561,11 @@ export class TerminalControl {
     if (clearThrough !== undefined) {
       if (!Number.isSafeInteger(clearThrough) || clearThrough < 0 || clearThrough > item.output.nextCursor)
         throw new Error("Terminal output position unavailable");
-      if (clearThrough > (clearOffsets.at(-1) ?? -1)) clearOffsets.push(clearThrough);
+      if (clearThrough > (clearOffsets.at(-1) ?? -1)) {
+        // Restart keeps the panel's logical cursor but starts a new PTY at zero.
+        item.process.clearScrollback?.(item.output.nextCursor - clearThrough);
+        clearOffsets.push(clearThrough);
+      }
     }
     item.scrollbackClears = clearOffsets;
     return { clearOffsets };
@@ -528,15 +583,21 @@ export class TerminalControl {
     return {
       get processId() { return item.process.processId; },
       assertAvailable: () => { this.owned(context, tabId); },
-      close: () => {
+      close: (options) => {
+        if (options?.viewOnly && item.retained && item.alive) return;
         if (this.sessions.get(item.id) === item) this.kill(item);
       },
       snapshot: () => {
         const current = this.owned(context, tabId);
+        const frame = current.process.frame;
         return {
           id: current.id,
           shell: current.shell,
           cwd: current.cwd,
+          size: { cols: current.cols, rows: current.rows },
+          ...(frame && !current.scrollbackClears?.length &&
+            frame.cursor >= current.output.baseOffset && frame.cursor <= current.output.nextCursor
+            ? { frame } : {}),
           raw: current.output.replay(),
           baseOffset: current.output.baseOffset,
           nextCursor: current.output.nextCursor,

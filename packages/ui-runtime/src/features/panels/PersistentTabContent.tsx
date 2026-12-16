@@ -45,6 +45,8 @@ function PluginPanelContent({
 }) {
   const panels = usePanels();
   const stateRef = useRef(panels.panelState(workspaceKey, tab.key));
+  // Keep the initial request stable when a live panel changes its retention.
+  const reconnect = useRef(tab.restored && tab.checkpoint?.reconnect === true && tab.checkpoint.version === 1).current;
   const [resumed, setResumed] = useState(!tab.restored);
   const { i18n } = useTranslation();
   const { projectId, resolveProjectId, codeRevisions } = usePluginUi();
@@ -67,7 +69,8 @@ function PluginPanelContent({
   const restorable =
     !!descriptor?.restoreVersion &&
     (!tab.checkpoint || tab.checkpoint.version === descriptor.restoreVersion);
-  const permitted = resumed || restorable || tab.restored !== true;
+  const reconnectOnly = reconnect && !!descriptor?.hostRenderer && descriptor.nativeCapabilities?.includes("terminal");
+  const permitted = resumed || reconnectOnly || restorable || tab.restored !== true;
   const { view, error, busy, act, retry } = usePluginView(
     tab.id,
     undefined,
@@ -106,6 +109,7 @@ function PluginPanelContent({
           owner={descriptor.owner}
           active={active}
           workspace={stateRef.current}
+          onBound={reconnectOnly && tab.instance ? () => panels.panelBound(tab.instance!) : undefined}
           onOpenFailure={
             tab.onOpenFailure && ((cause) => {
               if (tab.instance) panels.closeMainPanel(tab.instance);
@@ -115,6 +119,7 @@ function PluginPanelContent({
           request={{
             id: tab.id,
             sessionId,
+            ...(reconnectOnly ? { reconnectOnly: true } : {}),
             ...(projectScoped && ownerProject
               ? { projectId: ownerProject }
               : {}),
@@ -183,7 +188,8 @@ export function PersistentTabContent({
             paneIds(panels.layout.regions[region]).includes(pane),
         ),
     ));
-  const [loaded, setLoaded] = useState(visible);
+  // Claim parked retained panels too, so closing an unselected tab releases its process.
+  const [loaded, setLoaded] = useState(visible || !!(tab.restored && tab.checkpoint?.reconnect));
   useEffect(() => {
     if (visible) setLoaded(true);
   }, [visible]);

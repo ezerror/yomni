@@ -2,6 +2,8 @@
 export interface PanelCheckpoint {
   version: number;
   data: unknown;
+  /** Rejoin an explicitly retained native terminal. Never start a replacement. */
+  reconnect?: true;
 }
 export interface PanelMetadata {
   /** Current content title; an empty value restores the localized launcher title. */

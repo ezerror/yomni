@@ -105,6 +105,7 @@ const Context = createContext({
     updateMetadata() {},
     saveState() {},
   }),
+  panelBound: (_instance: string) => () => {},
   layout: initialDockLayout(),
   geometry: (
     _value: Pick<
@@ -220,15 +221,23 @@ export function PanelProvider({
     signal?: AbortSignal | undefined;
   }[]>([]);
   const [launchError, setLaunchError] = useState("");
+  const [detached, setDetached] = useState<readonly string[]>([]);
+  const [mainSplitTrees, setMainSplitTrees] = useState<readonly DockNode[]>([]);
+  const mainPlacement = useMemo(() => ({ ids: detached, splits: mainSplitTrees }), [detached, mainSplitTrees]);
+  const restoreMain = useStableEvent(({ ids, splits }: typeof mainPlacement) => {
+    if (!mainPanelsEnabled) return;
+    setDetached((current) => [...current, ...ids]);
+    if (splits.length) setMainSplitTrees((current) => [...current, ...splits]);
+  });
   const workspace = useWorkspacePanels(
     projectId,
     sessionId,
     accountKey,
     adoptedDraftSessionId,
+    mainPlacement,
+    restoreMain,
   );
   const { tabs, setTabs, layout: preferredLayout, setLayout } = workspace;
-  const [detached, setDetached] = useState<readonly string[]>([]);
-  const [mainSplitTrees, setMainSplitTrees] = useState<readonly DockNode[]>([]);
   const [requestedMainPanel, setMainPanel] = useState("");
   const mainPanels = detached.flatMap((id) => {
     const entry = workspace.retained.find(({ tab }) => tab.instance === id);
@@ -444,6 +453,19 @@ export function PanelProvider({
       : current);
   };
   const closingLocal = useRef(new Set<string>());
+  const boundPanels = useRef(new Map<string, number>());
+  const panelBound = useStableEvent((instance: string) => {
+    const live = boundPanels.current;
+    live.set(instance, (live.get(instance) ?? 0) + 1);
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      const count = live.get(instance) ?? 0;
+      if (count <= 1) live.delete(instance);
+      else live.set(instance, count - 1);
+    };
+  });
   const closeKeys = useStableEvent((keys: Set<string>, owner = workspace.workspaceKey) => {
     if (keys.size === 0) return;
     const owned = workspace.retained.flatMap(({ workspaceKey, tab }) =>
@@ -461,6 +483,17 @@ export function PanelProvider({
     const guarded = owned.filter((tab) => tab.local && beforeCloseLocal);
     for (const tab of guarded) keys.delete(tab.key);
     for (const tab of owned) {
+      const bound = tab.instance && boundPanels.current.delete(tab.instance);
+      if (!bound && tab.restored && tab.checkpoint?.reconnect && keys.has(tab.key)) {
+        // A restored header can be closed before its contribution has mounted.
+        // Acquire and immediately release the same reference-counted lease.
+        // The host refuses a fresh launch for a reconnect-only request.
+        void platform.ui.hostPanelOpen({
+          id: tab.id, sessionId: tab.sessionId, locale: i18n.language, reconnectOnly: true,
+          ...(tab.resource ? { resource: tab.resource } : {}),
+        }).then(({ token }) => platform.ui.hostPanelCall(token, "close"))
+          .catch(() => console.warn("Could not release the parked terminal panel"));
+      }
       if (keys.has(tab.key) && tab.nativeSurfaceId)
         void platform.surfaces.close(tab.nativeSurfaceId).catch(() => {});
     }
@@ -871,6 +904,7 @@ export function PanelProvider({
       detachPanel,
       returnMainPanel,
       panelState,
+      panelBound,
       geometry: (value) => setLayout((current) => ({ ...current, ...value })),
       layout,
       visible: layout.visible.right || layout.visible.bottom,

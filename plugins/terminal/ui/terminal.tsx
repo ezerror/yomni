@@ -25,7 +25,7 @@ import { WebglAddon } from "@xterm/addon-webgl";
 import { Terminal } from "@xterm/xterm";
 import { useEffect, useRef, useState } from "react";
 import React from "react";
-import { UiProvider } from "@yomni/ui";
+import { Button, UiProvider } from "@yomni/ui";
 // @ts-expect-error Host renderer bundles CSS as text.
 import css from "./terminal.css";
 // @ts-expect-error Host renderer bundles CSS as text.
@@ -35,6 +35,7 @@ import uiCss from "@yomni/ui/styles.css";
 // @ts-expect-error The host overlay mirrors shared menu styles from the terminal.
 import menuCss from "@yomni/ui/menu.css";
 import type {
+  PanelWorkspaceApi,
   PluginFrontendApi,
   PluginSurfaceSnapshot,
 } from "@yomni/contracts";
@@ -63,6 +64,7 @@ export default function TerminalPanel({
   overlayRoot,
 }: {
   api: TerminalLinkApi & Pick<PluginFrontendApi, "services"> & {
+    workspace?: PanelWorkspaceApi;
     terminal: Pick<
       PluginFrontendApi["terminal"],
       "attach" | "write" | "writeMotion" | "acknowledge" | "onOutput" | "onExit"
@@ -75,6 +77,7 @@ export default function TerminalPanel({
   const { clipboard } = useApplicationPlatform();
   const element = useRef<HTMLDivElement>(null);
   const terminalRef = useRef<Terminal | null>(null);
+  const fitOnActivation = useRef<(() => void) | undefined>(undefined);
   const linkActionsRef = useRef<ReturnType<typeof createTerminalLinkActions> | null>(null);
   const contextMenuRef = useRef<ReturnType<typeof createTerminalContextMenu> | null>(null);
   const linkHintControls = useRef<{ hold(): void; leave(): void; close(): void } | null>(null);
@@ -98,7 +101,7 @@ export default function TerminalPanel({
   const themeRef = useRef(snapshot.theme);
   themeRef.current = snapshot.theme;
   const startup = snapshot?.view.data as
-    | { kind?: "conversation"; startupError?: string; newLaunchRequired?: boolean; restartable?: boolean; shiftEnter?: "escape-return" | "csi-u"; windowsInputRecords?: boolean }
+    | { kind?: "conversation"; tabId?: string; startupError?: string; newLaunchRequired?: boolean; restartable?: boolean; retained?: boolean; shiftEnter?: "escape-return" | "csi-u"; windowsInputRecords?: boolean }
     | undefined;
   const startupError = startup?.startupError;
   const shellControls = startup?.kind !== "conversation";
@@ -106,6 +109,12 @@ export default function TerminalPanel({
   const windowsInputRecords = startup?.windowsInputRecords === true;
   const restartableRef = useRef(false);
   restartableRef.current = startup?.restartable === true;
+  const retainedRef = useRef(startup?.retained);
+  // A workspace checkpoint can re-render the old panel snapshot before the
+  // host sends fresh metadata. Preserve an acknowledged toggle in that gap.
+  useEffect(() => {
+    retainedRef.current = startup?.retained;
+  }, [startup?.tabId, startup?.retained]);
   const values =
     (snapshot?.view.data as { config?: Record<string, unknown> } | undefined)
       ?.config ?? {};
@@ -317,6 +326,16 @@ export default function TerminalPanel({
         return commands.execute("yomni.terminal.split", { tabId: id, axis, ...(cwd ? { cwd } : {}) });
       },
       canRestart: () => available() && !!id && exited && !restarting && restartableRef.current,
+      retained: () => shellControls && api.workspace && available() && !!id && !exited && !restarting
+        ? retainedRef.current : undefined,
+      async retain(enabled) {
+        const result = await commands.execute<{ retained: boolean }>("yomni.terminal.retain", { tabId: id, enabled });
+        if (result.retained !== enabled) throw new Error("Terminal retention unavailable");
+        if (!stopped) {
+          retainedRef.current = result.retained;
+          api.workspace?.saveState({ version: 1, data: null, ...(result.retained ? { reconnect: true } : {}) });
+        }
+      },
       async restart() {
         restarting = true;
         try {
@@ -486,11 +505,38 @@ export default function TerminalPanel({
     let sentRevision = 0;
     let resizingPty = false;
     let desiredSize: { cols: number; rows: number } | undefined;
+    // xterm can receive keystrokes as soon as it has focus. The stream ID
+    // and the first PTY resize travel over separate asynchronous channels.
+    // Keep those keys local to this mount until both have settled.
+    let firstKeys: string[] | undefined = [];
+    const writeInput = (data: string) => {
+      if (stopped || exited || startupError) return;
+      if (firstKeys) {
+        firstKeys.push(data);
+        return;
+      }
+      if (id)
+        void (stream.write ? stream.write(id, data) :
+          commands.execute("yomni.terminal.input", { tabId: id, data }))
+          .catch(() => {
+            if (!stopped && !exited && activeRef.current)
+              setError(localeRef.current.startsWith("zh")
+                ? "输入未送达终端。请检查终端状态后重试。"
+                : "Input did not reach the terminal. Check its status and retry.");
+          });
+    };
+    const releaseInput = () => {
+      if (!firstKeys) return;
+      const keys = firstKeys;
+      firstKeys = undefined;
+      for (const data of keys) writeInput(data);
+    };
     const flushPtySize = () => {
       const host = element.current;
       if (
         stopped ||
         exited ||
+        !activeRef.current ||
         !id ||
         !host ||
         resizingPty ||
@@ -510,18 +556,22 @@ export default function TerminalPanel({
           sentRevision = revision;
           succeeded = true;
         })
-        .catch((e) => {
-          if (!stopped) setError(String(e));
+        .catch(() => {
+          if (!stopped && !exited && activeRef.current && revision === sizeRevision)
+            setError(localeRef.current.startsWith("zh")
+              ? "终端尺寸未同步，请重试。"
+              : "Could not resize the terminal. Try again.");
         })
         .finally(() => {
           resizingPty = false;
+          releaseInput();
           // A newer size is eligible only after its own quiet period ends.
           if (succeeded) flushPtySize();
         });
     };
     const resizePty = () => {
       // A conversation transcript wraps in xterm and has no operating-system PTY to resize.
-      if (!shellControls) return;
+      if (!shellControls || replaying || !activeRef.current) return;
       const host = element.current;
       if (
         stopped ||
@@ -538,6 +588,8 @@ export default function TerminalPanel({
         return;
       desiredSize = { cols: terminal.cols, rows: terminal.rows };
       sizeRevision++;
+      // The first prompt and keyboard input need the real grid immediately.
+      if (sizeRevision === 1) return flushPtySize();
       if (resizeTimer) clearTimeout(resizeTimer);
       // ConPTY can repaint the entire screen on resize. Like Snow, update the
       // local terminal immediately but notify the shell only after dragging settles.
@@ -547,6 +599,7 @@ export default function TerminalPanel({
       }, 120);
     };
     const fitVisible = () => {
+      if (replaying || !activeRef.current) return;
       const host = element.current;
       const dimensions = fit.proposeDimensions();
       if (
@@ -568,6 +621,10 @@ export default function TerminalPanel({
         fit.fit();
       // Also synchronize when xterm's default size already equals the measured size.
       resizePty();
+    };
+    fitOnActivation.current = () => {
+      fitVisible();
+      flushPtySize();
     };
     fitVisible();
     const buffered: TerminalOutputEvent[] = [];
@@ -633,6 +690,10 @@ export default function TerminalPanel({
       }
       if (event.id !== id || exited) return;
       exited = true;
+      if (retainedRef.current) {
+        retainedRef.current = false;
+        api.workspace?.saveState({ version: 1, data: null });
+      }
       outputPosition.reset(id);
       terminal.writeln(`\r\n[process exited with code ${event.exitCode}]`);
     };
@@ -682,33 +743,44 @@ export default function TerminalPanel({
         shell = info.shell ?? "";
         attachmentDirectory = info.cwd;
         scrollback.remember(state?.clearOffsets ?? []);
-        if (info.raw) {
-          replaying = true;
-          scrollback.write(info.raw, info.nextCursor, () => {
+        replaying = true;
+        let replay = info.raw;
+        const frame = info.frame;
+        if (frame && frame.cursor >= info.baseOffset && frame.cursor <= info.nextCursor) {
+          // Parse the serialized cells at their original width before fitting
+          // to the restored panel. The raw tail is newer than the frame.
+          terminal.resize(frame.cols, frame.rows);
+          replay = frame.data + info.raw.slice(info.raw.length - (info.nextCursor - frame.cursor));
+        } else if (info.size && replay) {
+          terminal.resize(info.size.cols, info.size.rows);
+        }
+        if (replay) {
+          scrollback.write(replay, info.nextCursor, () => {
             replaying = false;
+            if (stopped) return;
             parsed(info.nextCursor);
+            if (info.alive) fitVisible();
           });
-        } else parsed(info.nextCursor);
+        } else {
+          replaying = false;
+          parsed(info.nextCursor);
+        }
         cursor = info.nextCursor;
         outputPosition.anchor(id, cursor);
         drainOutput();
         if (!info.alive) exit({ id, exitCode: info.exitCode ?? -1 });
         if (info.alive) fitVisible();
+        if (!shellControls) releaseInput();
       })
-      .catch((e) => {
+      .catch(() => {
         if (!stopped) {
+          firstKeys = undefined;
           buffered.length = 0;
-          setError(startupError ?? `[Terminal] failed to start: ${operationErrorDetail(e)}`);
+          setError(startupError ?? (localeRef.current.startsWith("zh")
+            ? "无法连接终端。请重试，或重新打开对话。"
+            : "Could not connect to the terminal. Retry or reopen the conversation."));
         }
       });
-    const writeInput = (data: string) => {
-      if (id && !exited)
-        void (stream.write ? stream.write(id, data) :
-          commands.execute("yomni.terminal.input", { tabId: id, data }))
-          .catch((e) => {
-            if (!stopped) setError(String(e));
-          });
-    };
     let motionFrame = 0;
     let pendingMotion: string | undefined;
     const flushMotion = () => {
@@ -717,7 +789,7 @@ export default function TerminalPanel({
       const motion = pendingMotion;
       pendingMotion = undefined;
       if (!motion) return;
-      if (id && !exited && stream.writeMotion) stream.writeMotion(id, motion);
+      if (!firstKeys && id && !exited && stream.writeMotion) stream.writeMotion(id, motion);
       else writeInput(motion);
     };
     const forwardInput = (data: string) => {
@@ -783,18 +855,21 @@ export default function TerminalPanel({
       clearTimeout(ackTimer);
       if (resizeTimer) clearTimeout(resizeTimer);
       terminalResize.dispose();
+      fitOnActivation.current = undefined;
       input.dispose();
       terminal.dispose();
       if (terminalRef.current === terminal) terminalRef.current = null;
     };
   }, [api, clipboard, shellControls, startupError, shiftEnter, windowsInputRecords, retry]);
   useEffect(() => {
-    if (!active) {
-      linkHintControls.current?.close();
-      linkActionsRef.current?.dismiss();
-      contextMenuRef.current?.dismiss();
-      setQuickCommandsDialog(null);
+    if (active) {
+      const frame = requestAnimationFrame(() => fitOnActivation.current?.());
+      return () => cancelAnimationFrame(frame);
     }
+    linkHintControls.current?.close();
+    linkActionsRef.current?.dismiss();
+    contextMenuRef.current?.dismiss();
+    setQuickCommandsDialog(null);
   }, [active]);
   useEffect(() => {
     const terminal = terminalRef.current;
@@ -881,7 +956,9 @@ export default function TerminalPanel({
         style={{ height: "100%", ...palette } as React.CSSProperties}
       >
         <main className="terminal-shell">
-          <div ref={element} className="terminal-host" />
+          {startupError && startup?.newLaunchRequired
+            ? <p role="status" className="terminal-notice">{startupError}</p>
+            : <div ref={element} className="terminal-host" />}
           {active && linkHint && linkHintControls.current && (
             <TerminalLinkHint
               data={linkHint}
@@ -910,12 +987,12 @@ export default function TerminalPanel({
             />
           )}
           {error && !startup?.newLaunchRequired && (
-            <button
+            <Button
               className="terminal-retry"
               onClick={() => setRetry((value) => value + 1)}
             >
               {locale.startsWith("zh") ? "重试" : "Retry"}
-            </button>
+            </Button>
           )}
         </main>
       </UiProvider>

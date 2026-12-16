@@ -25,6 +25,11 @@ const labels = {
     splitDown: "Split Down",
     splitFailed: "Could not split the terminal. Check its working directory and try again.",
     restart: "Restart Terminal",
+    keep: "Keep After Restart",
+    release: "Close on App Exit",
+    kept: "This shell will keep running. Reopen this panel after restarting Yomni.",
+    released: "This shell will close when Yomni exits.",
+    retentionFailed: "Could not change this terminal. Check your account and local storage, then try again.",
     restartFailed: "Could not restart the shell. Check that its directory and shell are still available.",
     clear: "Clear Scrollback",
     quickCommands: "Quick Commands",
@@ -56,6 +61,11 @@ const labels = {
     splitDown: "向下拆分",
     splitFailed: "无法拆分终端。请检查终端的当前目录后重试。",
     restart: "重启终端",
+    keep: "重启后保留终端",
+    release: "退出时关闭终端",
+    kept: "终端将继续运行。重启 Yomni 后重新打开此面板即可接回。",
+    released: "退出 Yomni 时将关闭此终端。",
+    retentionFailed: "未能更改此终端的保留设置，请检查账号和本地存储后重试。",
     restartFailed: "无法重启终端。请确认原来的目录和 Shell 仍可用。",
     clear: "清除终端滚动历史",
     quickCommands: "快捷命令",
@@ -94,6 +104,8 @@ export function createTerminalContextMenu(
     canSplit?(): boolean;
     restart?(): Promise<unknown>;
     canRestart?(): boolean;
+    retained?(): boolean | undefined;
+    retain?(enabled: boolean): Promise<void>;
     canClear(): boolean;
     clear(): void;
     quickCommands?: {
@@ -188,6 +200,7 @@ export function createTerminalContextMenu(
       const t = strings();
       const selection = terminal.getSelection();
       const reference = options.terminalReference?.();
+      const retained = options.retained?.();
       try {
         const quick = options.quickCommands;
         const quickList = quick ? await quick.load().catch(() => undefined) : undefined;
@@ -200,7 +213,7 @@ export function createTerminalContextMenu(
         const action = await menu.show({
           x, y,
           variant: "context",
-          width: 168,
+          width: options.locale().startsWith("zh") ? 168 : 208,
           tokens: terminal.element ? readUiThemeTokens(terminal.element) : undefined,
           items: [
             { id: "copy", label: t.copy, disabled: !selection },
@@ -222,6 +235,9 @@ export function createTerminalContextMenu(
               ],
             }] : []),
             ...(options.canRestart?.() ? [{ id: "restart", label: t.restart }] : []),
+            ...(retained !== undefined && options.retain ? [{
+              id: "retain", label: retained ? t.release : t.keep,
+            }] : []),
             ...(commandItems ? [{
               id: "quickCommands",
               label: t.quickCommands,
@@ -275,6 +291,16 @@ export function createTerminalContextMenu(
           case "restart":
             if (options.canRestart?.())
               await options.restart?.().catch(() => notify(t.restartFailed, "error"));
+            break;
+          case "retain":
+            if (retained !== undefined && options.retained?.() === retained && options.retain) {
+              try {
+                await options.retain(!retained);
+                await notify(retained ? t.released : t.kept, "success");
+              } catch {
+                await notify(t.retentionFailed, "error");
+              }
+            }
             break;
           case "clear":
             if (options.canClear()) options.clear();

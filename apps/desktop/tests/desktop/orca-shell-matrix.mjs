@@ -16,8 +16,35 @@ function findGitBash() {
   return locations.map((path) => join(dirname(path), "..", "bin", "bash.exe"));
 }
 
-export async function shellMatrixLaunch(shell, output, fixture) {
+export async function windowsShellPath(shell) {
   const system = process.env.SystemRoot ?? "C:\\Windows";
+  if (shell === "powershell")
+    return join(
+      system,
+      "System32",
+      "WindowsPowerShell",
+      "v1.0",
+      "powershell.exe",
+    );
+  if (shell === "cmd") return join(system, "System32", "cmd.exe");
+  assert.equal(shell, "git-bash");
+  for (const executable of findGitBash()) {
+    try {
+      await access(executable);
+      return executable;
+    } catch {
+      continue;
+    }
+  }
+}
+
+export async function shellMatrixLaunch(shell, output, fixture) {
+  const executable = await windowsShellPath(shell);
+  if (!executable)
+    return {
+      blocked:
+        "Git Bash executable is unavailable beside the installed Git for Windows.",
+    };
   const directory = join(output, `launch ${shell} with spaces`);
   await mkdir(directory);
   const script = join(directory, "agent with spaces.cjs");
@@ -26,13 +53,7 @@ export async function shellMatrixLaunch(shell, output, fixture) {
   const args = [process.execPath, script, log, shell];
   if (shell === "powershell") {
     return {
-      executable: join(
-        system,
-        "System32",
-        "WindowsPowerShell",
-        "v1.0",
-        "powershell.exe",
-      ),
+      executable,
       args: [
         "-NoLogo",
         "-NoProfile",
@@ -49,32 +70,19 @@ export async function shellMatrixLaunch(shell, output, fixture) {
       `@echo off\r\n"${process.execPath}" "%~1" "%~2" cmd\r\n`,
     );
     return {
-      executable: join(system, "System32", "cmd.exe"),
+      executable,
       args: ["/d", "/c", "call", entry, script, log],
       log,
     };
   }
-  const candidates = findGitBash();
-  for (const executable of candidates) {
-    try {
-      await access(executable);
-    } catch {
-      continue;
-    }
-    return {
-      executable,
-      args: [
-        "--noprofile",
-        "--norc",
-        "-c",
-        "exec " + args.map(literal.bash).join(" "),
-      ],
-      log,
-    };
-  }
-  assert.equal(shell, "git-bash");
   return {
-    blocked:
-      "Git Bash executable is unavailable beside the installed Git for Windows.",
+    executable,
+    args: [
+      "--noprofile",
+      "--norc",
+      "-c",
+      "exec " + args.map(literal.bash).join(" "),
+    ],
+    log,
   };
 }

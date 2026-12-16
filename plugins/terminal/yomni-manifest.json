@@ -1000,6 +1000,25 @@
           }
         },
         {
+          "id": "yomni.terminal.retain",
+          "title": "Keep a terminal across restarts",
+          "description": "Keep or release the current local shell when Yomni exits.",
+          "locales": {
+            "zh-CN": {
+              "title": "重启后保留终端",
+              "description": "选择退出 Yomni 时是否保留当前本机终端。"
+            }
+          },
+          "effect": "execute",
+          "scope": "conversation",
+          "group": {
+            "id": "yomni.terminal",
+            "title": "Terminals",
+            "locales": { "zh-CN": { "title": "终端" } }
+          },
+          "target": { "kind": "command", "id": "yomni.terminal.retain" }
+        },
+        {
           "id": "yomni.terminal.restart",
           "title": "Restart shell",
           "description": "Restart an exited shell in the same terminal.",
@@ -1798,6 +1817,22 @@
           }
         },
         {
+          "id": "yomni.terminal.retain",
+          "title": "Change local terminal retention",
+          "visibility": "private",
+          "readOnly": false,
+          "requiredPermissions": ["yomni.process.spawn"],
+          "inputSchema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "tabId": { "type": "string", "minLength": 36, "maxLength": 36 },
+              "enabled": { "type": "boolean" }
+            },
+            "required": ["tabId", "enabled"]
+          }
+        },
+        {
           "id": "yomni.terminal.restart",
           "title": "Restart an exited shell in its terminal",
           "visibility": "private",
@@ -2095,6 +2130,18 @@
         {
           "id": "yomni.process.resize",
           "reason": "使用宿主进程资源与生命周期"
+        },
+        {
+          "id": "yomni.process.reconnect",
+          "reason": "Reattach an existing local terminal without launching a new command"
+        },
+        {
+          "id": "yomni.process.retain",
+          "reason": "Keep a selected local terminal across application restarts"
+        },
+        {
+          "id": "yomni.process.release-retained",
+          "reason": "Close retained terminals when their conversation is deleted"
         },
         {
           "id": "yomni.process.stop",

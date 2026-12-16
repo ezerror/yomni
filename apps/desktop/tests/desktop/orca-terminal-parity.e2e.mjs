@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
+import { createServer } from "node:http";
 import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join, normalize, resolve } from "node:path";
@@ -91,6 +92,8 @@ for (const key of [
 ])
   delete env[key];
 
+// Windows hides a window spawned with windowsHide. A hidden window correctly
+// suspends PTY output, including the live rows these tests need to observe.
 const app = spawn(
   electron,
   [
@@ -99,7 +102,7 @@ const app = spawn(
     "--remote-debugging-port=0",
     join(host, "tests/desktop/bootstrap.mjs"),
   ],
-  { cwd: host, env, windowsHide: true, stdio: ["ignore", "ignore", "pipe"] },
+  { cwd: host, env, stdio: ["ignore", "ignore", "pipe"] },
 );
 let log = "";
 app.stderr.setEncoding("utf8");
@@ -129,7 +132,7 @@ async function run(id, test) {
 const strip = () => page.locator(".conversation-tabs");
 const launcher = () =>
   page.getByRole("dialog", { name: "Add tab", exact: true });
-const terminal = () => page.locator(".panel-main-content .xterm:visible");
+const terminal = () => page.locator(".panel-mounted-content .xterm:visible");
 const visibleRows = () =>
   terminal()
     .locator(".xterm-rows > div")
@@ -259,7 +262,11 @@ async function configureAgent({
   await launcher()
     .getByRole("button", { name: "CLI launch settings", exact: true })
     .click();
-  await page.getByRole("radio", { name: "Terminal", exact: true }).click();
+  const surface = page
+    .getByRole("group", { name: "Open agents in", exact: true })
+    .getByRole("button", { name: "Terminal", exact: true });
+  await surface.click();
+  await expect(surface).toHaveAttribute("aria-pressed", "true");
   await page
     .getByRole("button", { name: "Add CLI agent", exact: true })
     .click();
@@ -274,7 +281,10 @@ async function configureAgent({
     .getByRole("textbox", { name: "Terminal arguments", exact: true })
     .fill(args.join("\n"));
   await editor.getByRole("button", { name: "Save", exact: true }).click();
-  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(editor).toBeHidden();
+  await page
+    .getByRole("button", { name: "Back to workspace", exact: true })
+    .click();
 }
 
 async function openAgent(name = "Parity fixture") {
@@ -335,15 +345,40 @@ try {
     if (message.type() === "warning" || message.type() === "error")
       log += `\nRenderer [${message.type()}] ${message.text()}\n`;
   });
+  await page.waitForLoadState("domcontentloaded");
   await page.evaluate(() => localStorage.setItem("yomni.locale", "en"));
   await page.reload();
+  await page.bringToFront();
   page.setDefaultTimeout(12_000);
   await expect(
     strip().getByRole("button", { name: "Add tab", exact: true }),
   ).toBeVisible();
 
+  // visibleRows and the color assertions read the DOM renderer, not WebGL.
+  const id = "yomni.terminal";
+  const current = await call("pluginConfiguration", "read", { id });
+  await call("pluginConfiguration", "save", {
+    id,
+    revision: current.revision,
+    overrides: { ...current.overrides, gpuRendering: false },
+  });
   await run("fresh-profile-terminal", async () => {
-    await openShell();
+    await openLauncher();
+    await launcher()
+      .getByRole("button", { name: "Terminal", exact: true })
+      .click();
+    const picker = page.getByRole("dialog", {
+      name: "Select project",
+      exact: true,
+    });
+    await expect(terminal().or(picker)).toBeVisible();
+    if (await picker.isVisible()) {
+      return {
+        status: "blocked",
+        missing: "Yomni requires a project before launching a terminal.",
+      };
+    }
+    await focusTerminal();
     const shell = await readyShell();
     await marker("PARITY_HOME", shell);
     const cwd = await outputBetween(
@@ -355,6 +390,19 @@ try {
     );
     samePath(cwd, homedir());
   });
+  const projectPicker = page.getByRole("dialog", {
+    name: "Select project",
+    exact: true,
+  });
+  if (await projectPicker.isVisible()) {
+    await page.keyboard.press("Escape");
+    await expect(projectPicker).toBeHidden();
+    // Isolate the seeded journeys from the unfulfilled home launch.
+    await page.reload();
+    await expect(
+      strip().getByRole("button", { name: "Add tab", exact: true }),
+    ).toBeVisible();
+  }
   if (
     await strip()
       .getByRole("button", { name: "Close panel tab", exact: true })
@@ -447,29 +495,34 @@ setTimeout(() => process.stdout.write("1mPARITY_STREAM_RED\x1b[0m\r\n"), 120);`,
       join(workspace, "terminal-link-fixture.cjs"),
       await readFile(fixture),
     );
-    await typeCommand("node terminal-link-fixture.cjs");
-    const receiptPath = join(workspace, "terminal-link-evidence.json");
-    const readReceipt = () => readFile(receiptPath, "utf8").catch(() => "");
-    await expect.poll(readReceipt).not.toBe("");
-    const { url, rows } = JSON.parse(await readReceipt());
-    await expect.poll(visibleRows).toEqual(expect.arrayContaining(rows));
-
+    // Links go through the terminal menu and the browser provider. Observe
+    // actual requests on loopback; window.open is not on that path.
     const opened = [];
-    await page.exposeFunction("recordParityTerminalUrl", (value) =>
-      opened.push(value),
-    );
-    const restoreOpen = await page.evaluateHandle(() => {
-      const open = window.open;
-      window.open = (target) => {
-        globalThis.recordParityTerminalUrl(String(target));
-        return null;
-      };
-      return () => {
-        window.open = open;
-      };
+    const server = createServer((request, response) => {
+      if (request.url?.startsWith("/p")) opened.push(request.url);
+      response.writeHead(200, {
+        "content-type": "text/html",
+        "cache-control": "no-store",
+      });
+      response.end("<title>Parity link</title><p>Local terminal link</p>");
     });
+    server.listen(0, "127.0.0.1");
+    await once(server, "listening");
     try {
-      for (const row of rows.slice(0, 2)) {
+      await typeCommand(
+        "node terminal-link-fixture.cjs " + server.address().port,
+      );
+      const receiptPath = join(workspace, "terminal-link-evidence.json");
+      const readReceipt = () => readFile(receiptPath, "utf8").catch(() => "");
+      await expect.poll(readReceipt).not.toBe("");
+      const { url, rows } = JSON.parse(await readReceipt());
+      await expect.poll(visibleRows).toEqual(expect.arrayContaining(rows));
+
+      const path = new URL(url).pathname;
+      for (const [index, row] of rows.slice(0, 2).entries()) {
+        // The first navigation may have narrowed and reflowed the PTY.
+        // Its padded continuation must still route the whole link.
+        await expect.poll(visibleRows).toContain(row);
         const point = await terminal()
           .locator(".xterm-rows > div")
           .evaluateAll((elements, text) => {
@@ -482,14 +535,41 @@ setTimeout(() => process.stdout.write("1mPARITY_STREAM_RED\x1b[0m\r\n"), 120);`,
         await page.mouse.move(point.x, point.y);
         await delay(150);
         await page.mouse.click(point.x, point.y);
+        await page
+          .getByRole("menuitem", { name: "Open in Yomni", exact: true })
+          .click();
+        const prompt = page.getByRole("dialog", {
+          name: "Terminal requests: Open web pages",
+        });
+        await expect(prompt).toContainText(url);
+        await prompt
+          .getByRole("button", { name: "Allow once", exact: true })
+          .click();
+        await expect.poll(() => opened).toEqual(Array(index + 1).fill(path));
+        await page.screenshot({
+          path: join(output, "terminal-link-target-" + index + ".png"),
+        });
+        const browserTab = page
+          .locator(".yomni-panel-dock-tab")
+          .filter({ hasText: "Parity link" })
+          .getByRole("button", { name: "Close tab", exact: true });
+        await browserTab.click();
+        await expect(browserTab).toHaveCount(0);
+        await delay(500);
+        await expect(terminal()).toBeVisible();
       }
-      await expect.poll(() => opened).toEqual([url, url]);
+      assert.deepEqual(opened, [path, path]);
       await page.screenshot({ path: join(output, "terminal-link.png") });
       return { checks: ["both PTY rows open the complete HTTP URL"] };
     } finally {
-      await restoreOpen.evaluate((restore) => restore());
-      await restoreOpen.dispose();
-      await closePanel();
+      server.close();
+      server.closeAllConnections();
+      const prompt = page.getByRole("dialog", {
+        name: "Terminal requests: Open web pages",
+      });
+      if (await prompt.isVisible())
+        await prompt.getByRole("button", { name: "Deny", exact: true }).click();
+      if (await terminal().count()) await closePanel();
     }
   });
 

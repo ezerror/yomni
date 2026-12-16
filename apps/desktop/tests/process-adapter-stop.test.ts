@@ -42,6 +42,7 @@ function fixture() {
     cols: 80,
     rows: 24,
     kill: vi.fn(),
+    clear: vi.fn(),
     write: vi.fn(),
     resize: vi.fn(),
     pause: vi.fn(),
@@ -60,8 +61,11 @@ function fixture() {
   hooks.remotePty.mockResolvedValue(raw);
   hooks.spawn.mockReturnValue(killer);
   const events = { output: vi.fn(), exit: vi.fn() };
-  const start = (cwd = "D:/fixture") =>
-    startProcess({ mode: "pty", executable: "shell", cwd }, events);
+  const start = (cwd = "D:/fixture", waitForSize = false) =>
+    startProcess(
+      { mode: "pty", executable: "shell", cwd, waitForSize },
+      events,
+    );
   return { raw, killer, data, exit, events, start };
 }
 
@@ -179,6 +183,62 @@ it("preserves pipe tree fallback and remote child stop", () => {
   stopProcessTree(remote as never);
   expect(remote.kill).toHaveBeenCalledOnce();
   expect(hooks.spawn).toHaveBeenCalledOnce();
+});
+
+it.each(["resize", "input", "timeout", "exit"] as const)(
+  "releases the first visible shell prompt on %s without a late DA1 reply",
+  async (action) => {
+    const f = fixture();
+    const handle = await f.start("D:/fixture", true);
+    f.data("\x1b[c");
+    expect(f.raw.write).not.toHaveBeenCalled();
+    if (action === "resize") {
+      handle.resize(152, 41);
+      expect(f.raw.resize).toHaveBeenCalledBefore(f.raw.write);
+    } else if (action === "input") handle.write("x");
+    else if (action === "exit") f.exit({ exitCode: 0 });
+    vi.advanceTimersByTime(1550);
+    const writes = f.raw.write.mock.calls.map(([text]) => text);
+    expect(writes).toEqual(
+      action === "exit"
+        ? []
+        : action === "input"
+          ? ["\x1b[?1;2c", "x"]
+          : ["\x1b[?1;2c"],
+    );
+  },
+);
+
+it.each(["coalesced", "fragmented", "exit"] as const)(
+  "keeps startup modes in order when a ConPTY query is %s and the view has not measured yet",
+  async (variant) => {
+    const f = fixture();
+    const handle = await f.start("D:/fixture", true);
+    const modes = "\x1b[?1004h\x1b[?9001h";
+    if (variant === "coalesced") f.data("\x1b[1t\x1b[c" + modes);
+    else {
+      f.data("\x1b[1t\x1b[");
+      f.data("c" + modes.slice(0, 4));
+      f.data(modes.slice(4));
+    }
+    expect(f.raw.write).not.toHaveBeenCalled();
+    if (variant === "exit") f.exit({ exitCode: 0 });
+    else handle.resize(141, 43);
+    vi.runAllTimers();
+    expect(f.raw.write).toHaveBeenCalledTimes(variant === "exit" ? 0 : 1);
+    expect(f.events.output.mock.calls.map((entry) => entry[1]).join("")).toBe(
+      "\x1b[1t" + modes,
+    );
+  },
+);
+
+it("clears native ConPTY state only while the shell is live", async () => {
+  const f = fixture();
+  const handle = await f.start();
+  handle.clearScrollback?.(0);
+  f.exit({ exitCode: 0 });
+  handle.clearScrollback?.(0);
+  expect(f.raw.clear).toHaveBeenCalledOnce();
 });
 
 it("answers one fragmented ConPTY startup query, preserving visibility, text and later queries", async () => {

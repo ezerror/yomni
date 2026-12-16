@@ -212,7 +212,7 @@ export function registerPluginUiIpc(
   const closedHostPanels = new Map<string, number>();
   const hostPanelTerminals = new HostPanelTerminals();
   const frontendServices = new FrontendServiceBroker();
-  const closeHostPanel = (token: string) => {
+  const closeHostPanel = (token: string, viewOnly = false) => {
     const panel = hostPanels.get(token);
     if (!panel) return;
     frontendServices.revoke(panel);
@@ -223,7 +223,7 @@ export function registerPluginUiIpc(
       webPages?.().containers.release(token);
     } finally {
       try {
-        panel.terminal?.close();
+        panel.terminal?.close(viewOnly);
       } finally {
         const reason = new HostPanelCancelledError();
         panel.lifetime.abort(reason);
@@ -455,7 +455,7 @@ export function registerPluginUiIpc(
       const senderId = event.sender.id;
       const closeOwned = () => {
         for (const [token, panel] of hostPanels)
-          if (panel.sender === senderId) closeHostPanel(token);
+          if (panel.sender === senderId) closeHostPanel(token, true);
         for (const [token, sender] of closedHostPanels)
           if (sender === senderId) closedHostPanels.delete(token);
       };
@@ -477,7 +477,7 @@ export function registerPluginUiIpc(
         },
       );
     }
-    const request = requestSchema.parse(raw);
+    const request = requestSchema.extend({ reconnectOnly: z.literal(true).optional() }).parse(raw);
     if (
       request.action ||
       request.tool ||
@@ -485,7 +485,8 @@ export function registerPluginUiIpc(
       request.approvalId
     )
       throw new Error("Invalid host panel request");
-    const admitted = await bindUiRequest(request);
+    const { reconnectOnly, ...scopeRequest } = request;
+    const admitted = await bindUiRequest(scopeRequest);
     const projectId = admitted.context.projectId ?? "";
     const descriptor = plugins
       .uiList(projectId, request.sessionId)
@@ -502,6 +503,8 @@ export function registerPluginUiIpc(
       throw new Error("Host panel unavailable");
     if (request.presentation && !descriptor.messagePresentation)
       throw new Error("Message presentation unavailable");
+    if (reconnectOnly && !descriptor.nativeCapabilities?.includes("terminal"))
+      throw new Error("Panel does not support terminal reconnection");
     const ownerSignal = plugins.resourceSignal(descriptor.owner);
     ownerSignal.throwIfAborted();
     await plugins.hostRenderer(
@@ -513,6 +516,7 @@ export function registerPluginUiIpc(
     const workspacePath = admitted.context.workspacePath;
     const bound: import("@yomni/contracts").PluginUiRequest = {
       id: request.id,
+      ...(reconnectOnly ? { reconnectOnly } : {}),
       sessionId: request.sessionId,
       locale: request.locale,
       ...(admitted.context.projectId
@@ -697,7 +701,7 @@ export function registerPluginUiIpc(
       }
     }
     if (operation === "close") {
-      closeHostPanel(token);
+      closeHostPanel(token, (input as { viewOnly?: boolean } | undefined)?.viewOnly === true);
       return;
     }
     if (operation === "suspend") {

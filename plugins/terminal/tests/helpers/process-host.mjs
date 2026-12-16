@@ -30,6 +30,12 @@ export function processHost(scope, createPty) {
     exit: item.exit,
   });
   const execute = async (context, id, input) => {
+    // This fixture only owns processes from the current app instance.
+    if (id === "yomni.process.release-retained") {
+      if (!context.sessionId)
+        throw new Error("A bound conversation is required");
+      return;
+    }
     if (id === "yomni.process.start") {
       const signal = scope(context.projectId);
       signal.throwIfAborted();

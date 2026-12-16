@@ -25,8 +25,11 @@ import {
   startProcess,
   ProcessInputClosedError,
   type ProcessHandle,
+  type ProcessEvents,
   type ProcessStart,
 } from "./process-adapter";
+import { reconnectPty } from "./pty-host";
+import { retentionError, type PtyRetention, type SavedPty } from "./pty-retention";
 
 interface Resource {
   id: string;
@@ -41,6 +44,10 @@ interface Resource {
   status: ProcessSnapshot["status"];
   handle?: ProcessHandle;
   outputPauses?: number;
+  terminalKey?: string;
+  saved?: SavedPty | undefined;
+  reconnected?: boolean;
+  changingRetention?: boolean;
   chunks: { stream: "stdout" | "stderr" | "pty"; data: string }[];
   base: number;
   end: number;
@@ -66,6 +73,8 @@ export class ProcessCommandService {
       context: ToolContext,
     ) => Promise<boolean> = async () => true,
     private readonly conversationRoots?: (context: ToolContext, callers: readonly string[]) => Promise<readonly string[]>,
+    private readonly retention?: PtyRetention,
+    private readonly diagnostics?: Pick<import("../infrastructure/diagnostic-log").DiagnosticLog, "failure" | "record">,
   ) {
     // Resolving the host's workspace binding may require an SSH metadata read.
     // Only this verifier runs in the host's creation context.
@@ -85,11 +94,25 @@ export class ProcessCommandService {
             definition.id,
             input as Record<string, unknown>,
             execution,
-          ),
+          ).catch((error) => {
+            const operation = definition.id === "yomni.process.release-retained" ? "terminal.retention.release"
+              : definition.id === "yomni.process.retain" ? "terminal.retention.change"
+              : definition.id === "yomni.process.reconnect" ? "terminal.reconnect"
+              : definition.id === "yomni.process.start" && (input as ProcessStart).terminalKey
+                ? "terminal.start"
+                : undefined;
+            if (operation && !execution.context.signal.aborted)
+              void this.diagnostics?.failure(execution.callers?.at(-1) ?? "desktop", operation, error);
+            throw error;
+          }),
       })),
       new AbortController().signal,
       true,
     );
+  }
+  private terminalEvent(item: Resource, action: string) {
+    if (item.terminalKey)
+      void this.diagnostics?.record(item.owner, { operation: "terminal." + action, level: "info" }, item.context.sessionId);
   }
   private notify(item: Resource): void {
     for (const listener of [...item.listeners]) listener();
@@ -121,6 +144,14 @@ export class ProcessCommandService {
       },
       baseCursor: item.base,
       nextCursor: item.end,
+      ...(item.terminalKey && item.handle?.initialSize ? {
+        terminal: {
+          retained: !!item.saved,
+          reconnected: !!item.reconnected,
+          executable: item.executable,
+          ...item.handle.initialSize,
+        },
+      } : {}),
       ...(item.exit ? { exit: item.exit } : {}),
     };
   }
@@ -143,6 +174,7 @@ export class ProcessCommandService {
   }
   private stop(item: Resource, reason: string): void {
     if (item.status !== "running") return;
+    this.forget(item);
     item.status = "stopping";
     item.exit = { code: null, reason };
     if (item.outputPauses) {
@@ -161,8 +193,9 @@ export class ProcessCommandService {
       this.notify(item);
     }
   }
-  private revoke(item: Resource): void {
+  private revoke(item: Resource, cause = "scope"): void {
     if (this.resources.get(item.id) !== item) return;
+    if (item.saved) this.terminalEvent(item, "release." + cause);
     this.resources.delete(item.id);
     try {
       this.stop(item, "revoked");
@@ -170,6 +203,79 @@ export class ProcessCommandService {
       item.cleanup();
       this.notify(item);
       this.endStreams(item, -1);
+    }
+  }
+  private forget(item: Resource) {
+    if (!item.saved) return;
+    const saved = item.saved;
+    item.saved = undefined;
+    void this.retention?.forget(saved).catch(() =>
+      console.warn("[ProcessCommandService] Retained PTY cleanup failed", item.id),
+    );
+  }
+  private detach(item: Resource) {
+    if (this.resources.get(item.id) !== item) return;
+    this.terminalEvent(item, "detach");
+    this.resources.delete(item.id);
+    item.cleanup();
+    item.handle?.detach?.();
+    this.notify(item);
+    // A detached shell has not exited. Its panel checkpoint remains live.
+    item.streams.clear();
+  }
+  /** Must run before disposing panels and plugin generations on application quit. */
+  prepareForQuit() {
+    for (const item of [...this.resources.values()]) {
+      if (!item.saved || item.status !== "running" || item.lifetime.aborted) continue;
+      if (item.changingRetention || !item.handle?.detach) this.revoke(item);
+      else this.detach(item);
+    }
+    this.retention?.close();
+  }
+  private async retain(item: Resource, enabled: boolean, execution: PluginCommandExecution) {
+    const { context, callers = [] } = execution;
+    if (!this.retention || !item.terminalKey || !item.handle?.setRetention ||
+        item.status !== "running" || item.changingRetention)
+      throw new Error("Terminal retention unavailable");
+    if (enabled === !!item.saved) return this.snapshot(item);
+    item.changingRetention = true;
+    try {
+      if (enabled) {
+        const saved = await this.retention.save(
+          item.terminalKey, item.cwd, item.executable, item.handle,
+          { owner: item.owner, projectId: context.projectId, sessionId: context.sessionId },
+        );
+        try {
+          this.assert(item, context, callers);
+          if (!(await this.bindingValid(context)))
+            throw retentionError("PTY_WORKSPACE", "Terminal workspace binding changed");
+          this.assert(item, context, callers);
+          // An exit while the binding was checked cannot see a pending record.
+          if (item.status !== "running")
+            throw retentionError("PTY_ENDED", "Terminal ended while enabling retention");
+          this.retention.track(saved, () => this.revoke(item, "account"));
+          item.saved = saved;
+          this.terminalEvent(item, "retention.enabled");
+        } catch (error) {
+          await item.handle.setRetention(null).catch(() => {});
+          await this.retention.forget(saved);
+          throw error;
+        }
+      } else if (item.saved) {
+        await item.handle.setRetention(null);
+        // The helper has closed the reconnect endpoint. A storage failure
+        // cannot make the process retainable again.
+        const saved = item.saved;
+        item.saved = undefined;
+        await this.retention.forget(saved).catch((error) => {
+          void this.diagnostics?.failure(item.owner, "terminal.retention.forget", error);
+        });
+        this.terminalEvent(item, "retention.disabled");
+      }
+      this.assert(item, context, callers);
+      return this.snapshot(item);
+    } finally {
+      item.changingRetention = false;
     }
   }
   private prune(): void {
@@ -189,6 +295,7 @@ export class ProcessCommandService {
   private async create(
     input: ProcessStart,
     execution: PluginCommandExecution,
+    reconnectOnly = false,
   ): Promise<ProcessSnapshot> {
     const context = execution.context,
       callers = execution.callers ?? [],
@@ -204,8 +311,10 @@ export class ProcessCommandService {
       throw new Error("Project-scoped process requires a bound project");
     if (scope === "session" && !context.sessionId)
       throw new Error("Process requires a bound session");
-    if (!(await this.bindingValid(context)))
+    if (!(await this.bindingValid(context))) {
+      if (reconnectOnly) throw retentionError("PTY_WORKSPACE", "Terminal workspace binding changed");
       throw new Error("Process workspace binding changed");
+    }
     const lifetime = AbortSignal.any([
       ...(input.lifetime === "request" ? [context.signal] : []),
       this.accountSignal(),
@@ -221,6 +330,18 @@ export class ProcessCommandService {
     ]);
     context.signal.throwIfAborted();
     lifetime.throwIfAborted();
+    if (input.terminalKey && (
+      scope !== "session" || input.mode !== "pty" || input.lifetime === "request" ||
+      input.timeoutMs || isRemotePath(context.workspacePath) || isRemotePath(input.cwd)
+    )) throw new Error("Only local session terminals can be retained");
+    const terminalKey = input.terminalKey && this.retention?.key({
+      owner, projectId: context.projectId, sessionId: context.sessionId,
+      workspacePath: context.workspacePath, terminalKey: input.terminalKey,
+    });
+    const saved = terminalKey ? await this.retention!.find(terminalKey) : undefined;
+    if (reconnectOnly && !saved)
+      throw retentionError("PTY_ENDED", "Retained terminal unavailable");
+    if (saved) input = { ...input, cwd: saved.cwd, executable: saved.executable };
     let cwd: string;
     if (isRemotePath(context.workspacePath)) {
       const transport = remoteTransport();
@@ -253,6 +374,8 @@ export class ProcessCommandService {
     const active = [...this.resources.values()].filter(
       (r) => r.status !== "exited",
     );
+    if (terminalKey && active.some((item) => item.terminalKey === terminalKey))
+      throw retentionError("PTY_IN_USE", "Terminal is already connected");
     if (
       active.length >= 128 ||
       active.filter((r) => r.owner === owner).length >= 32
@@ -269,6 +392,7 @@ export class ProcessCommandService {
       cwd,
       executable: input.executable,
       status: "running",
+      ...(terminalKey ? { terminalKey } : {}),
       chunks: [],
       base: 0,
       end: 0,
@@ -280,7 +404,7 @@ export class ProcessCommandService {
     this.resources.set(item.id, item);
     let timeout: ReturnType<typeof setTimeout> | undefined;
     const revoked = () => this.revoke(item);
-    const abandoned = () => this.revoke(item);
+    const abandoned = () => saved ? this.detach(item) : this.revoke(item);
     lifetime.addEventListener("abort", revoked, { once: true });
     context.signal.addEventListener("abort", abandoned, { once: true });
     item.cleanup = () => {
@@ -291,12 +415,13 @@ export class ProcessCommandService {
     };
     execution.onResult?.((accepted) => {
       if (accepted) context.signal.removeEventListener("abort", abandoned);
-      else this.revoke(item);
+      else abandoned();
     });
     try {
-      item.handle = await this.start(
-        { ...input, cwd },
-        {
+      const events: ProcessEvents = {
+          replayFrom: (offset) => {
+            if (!item.chunks.length) item.base = item.end = offset;
+          },
           output: (stream, data) => {
             if (this.resources.get(item.id) !== item || lifetime.aborted || item.status === "exited")
               return;
@@ -330,6 +455,8 @@ export class ProcessCommandService {
           exit: (code, signal) => {
             if (this.resources.get(item.id) !== item || item.status === "exited") return;
             item.status = "exited";
+            if (item.saved) this.terminalEvent(item, "exit");
+            this.forget(item);
             item.finishedAt = Date.now();
             clearTimeout(timeout);
             item.operationCleanup?.();
@@ -337,8 +464,17 @@ export class ProcessCommandService {
             this.endStreams(item, code ?? -1);
             this.notify(item);
           },
-        },
-      );
+      };
+      item.handle = saved
+        ? await reconnectPty(saved.ticket, events).catch((cause) => {
+            const code = (cause as NodeJS.ErrnoException).code;
+            if (code === "ENOENT" || code === "ECONNREFUSED")
+              throw retentionError("PTY_ENDED", "Retained terminal ended", cause);
+            if (code === "EBUSY")
+              throw retentionError("PTY_IN_USE", "Terminal is already connected", cause);
+            throw retentionError("PTY_CONNECTION", "Retained terminal connection failed", cause);
+          })
+        : await this.start({ ...input, cwd }, events);
       context.signal.throwIfAborted();
       lifetime.throwIfAborted();
       if (!(await this.bindingValid(context)))
@@ -347,6 +483,14 @@ export class ProcessCommandService {
       lifetime.throwIfAborted();
       if (this.resources.get(item.id) !== item)
         throw new Error("Process creation revoked");
+      if (saved) {
+        if (item.status !== "running")
+          throw retentionError("PTY_ENDED", "Terminal ended while reconnecting");
+        this.retention!.track(saved, () => this.revoke(item, "account"));
+        item.saved = saved;
+        item.reconnected = true;
+        this.terminalEvent(item, "reconnected");
+      }
       if (!execution.onResult)
         context.signal.removeEventListener("abort", abandoned);
       if (input.timeoutMs && item.status === "running") {
@@ -356,7 +500,12 @@ export class ProcessCommandService {
       return this.snapshot(item);
     } catch (error) {
       try {
-        item.handle?.stop();
+        if (saved && context.signal.aborted && !lifetime.aborted) item.handle?.detach?.();
+        else {
+          item.handle?.stop();
+          if (saved && (item.handle || (error as NodeJS.ErrnoException).code === "PTY_ENDED"))
+            await this.retention?.forget(saved);
+        }
       } finally {
         item.status = "stopping";
         this.resources.delete(item.id);
@@ -372,12 +521,25 @@ export class ProcessCommandService {
   ): Promise<unknown> {
     if (id === "yomni.process.start")
       return this.create(input as unknown as ProcessStart, execution);
+    if (id === "yomni.process.reconnect")
+      return this.create({
+        mode: "pty", scope: "session", terminalKey: String(input.terminalKey),
+        executable: "", cwd: ".",
+      }, execution, true);
     const callers = execution.callers ?? [],
       context = execution.context;
     if (!callers.length)
       throw new Error("Process command requires a host-bound caller");
     context.signal.throwIfAborted();
     this.prune();
+    if (id === "yomni.process.release-retained") {
+      // A deleted conversation no longer resolves a workspace. This operation
+      // can only close the caller's own retained PTYs in its current scope.
+      if (!context.sessionId) throw new Error("A bound conversation is required");
+      return this.retention?.releaseSession({
+        owner: callers.at(-1)!, projectId: context.projectId, sessionId: context.sessionId,
+      });
+    }
     if (!(await this.bindingValid(context)))
       throw new Error("Process workspace binding changed");
     context.signal.throwIfAborted();
@@ -395,6 +557,7 @@ export class ProcessCommandService {
     const item = this.resources.get(String(input.processId));
     if (!item) throw new Error("Process unavailable");
     this.assert(item, context, callers);
+    if (id === "yomni.process.retain") return this.retain(item, input.enabled === true, execution);
     if (id === "yomni.process.release") {
       this.revoke(item);
       return { released: true };
@@ -570,10 +733,12 @@ export class ProcessCommandService {
     return {
       snapshot: () => {
         assert();
+        const frame = item.handle?.frame;
         return {
           id: item.id,
           shell: item.executable,
           cwd: item.cwd,
+          ...(frame && frame.cursor >= item.base && frame.cursor <= item.end ? { frame } : {}),
           raw: item.chunks.map((c) => c.data).join(""),
           baseOffset: item.base,
           nextCursor: item.end,
@@ -603,7 +768,12 @@ export class ProcessCommandService {
       },
       write: (data) => active().write(data),
       resize: (cols, rows) => active().resize(cols, rows),
-      close: () => this.revoke(item),
+      clearScrollback: (through) => {
+        writable();
+        if (Number.isSafeInteger(through) && through >= item.base && through <= item.end)
+          item.handle?.clearScrollback?.(through);
+      },
+      close: () => this.revoke(item, "panel"),
       subscribe: (output, exit) => {
         assert();
         if (item.status === "exited") return () => {};

@@ -74,6 +74,7 @@ import {
 import { GrantLedger, manifestFingerprint } from "./grant-ledger";
 import { FileCommandService } from "./files/file-command-service";
 import { ProcessCommandService } from "../processes/process-command-service";
+import { PtyRetention } from "../processes/pty-retention";
 import { backendCommandClient } from "@yomni/plugin-host";
 import {
   COMPOSITION_FILE,
@@ -110,6 +111,7 @@ export interface PluginServiceOptions {
   /** Electron-owned credentials and persistent browser data for this owner. */
   readonly clearLocalData?: (owner: string) => Promise<void>;
   readonly profileRoot?: string;
+  readonly terminalAccount?: () => import("@yomni/contracts/plugin").ServiceHandle | undefined;
   readonly directoryGrants?: import("../platform/directory-grants-source").DirectoryGrantRegistry;
   readonly conversationFolderRoots?: (context: import("@yomni/contracts").ToolContext) => Promise<readonly string[]>;
   /** Product-owned features use the same manifest and runtime as installed plugins. */
@@ -189,6 +191,16 @@ export class PluginService {
     return this.providerDelegations.revoke(id, projectId);
   }
   private processCommands?: ProcessCommandService;
+  private retainedTerminals?: PtyRetention;
+  initializeRetainedTerminals() {
+    return this.retainedTerminals?.initialize();
+  }
+  prepareTerminalShutdown() {
+    this.processCommands?.prepareForQuit();
+  }
+  releaseTerminalsForRelocation() {
+    return this.retainedTerminals?.releaseProfile();
+  }
   processResourceInventory() {
     return this.processCommands?.resourceInventory() ?? [];
   }
@@ -1584,6 +1596,10 @@ export class PluginService {
     });
     registerAttachmentCapabilities(this.runtime);
     registerClipboardCommands(this.runtime, writeClipboardText);
+    if (this.options.profileRoot && this.options.terminalAccount)
+      this.retainedTerminals = new PtyRetention(
+        this.options.profileRoot, this.profile, this.options.terminalAccount,
+      );
     this.processCommands = new ProcessCommandService(
       this.runtime,
       () => this.publicCapabilities.accountSignal,
@@ -1595,6 +1611,8 @@ export class PluginService {
         return !!path && path === context.workspacePath;
       },
       relatedRoots,
+      this.retainedTerminals,
+      this.options.diagnostics,
     );
     this.processCommands.register();
     const processes = this.processCommands;
@@ -3514,6 +3532,7 @@ export class PluginService {
   }
   close(): Promise<void> {
     return this.serialize(async () => {
+      this.retainedTerminals?.close();
       for (const dispose of this.hostCommandDisposers.splice(0)) dispose();
       this.fileCommands?.dispose();
       await this.runtime.close();
@@ -3583,6 +3602,7 @@ export class PluginService {
       application ? startupPlugins(application) : new Set(),
       initialSlot,
     );
+    this.retainedTerminals?.bindingChanged();
     this.dependentCatalog = undefined;
     await this.configurationReady?.();
     if (notify) this.notify();
