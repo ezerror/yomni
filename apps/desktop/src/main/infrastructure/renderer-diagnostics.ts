@@ -17,6 +17,39 @@ export function observeRenderer(
       return undefined;
     }
   };
+  // Chromium can report one layout notification to both window.onerror and
+  // the console. Pair only opposite channels in this document. Repeated
+  // notifications from a single channel are still useful evidence.
+  let layout:
+    | {
+        owner: string;
+        channel: "ipc" | "console";
+        at: number;
+        count: number;
+      }
+    | undefined;
+  const layoutWarning = (
+    source: NonNullable<ReturnType<typeof target>>,
+    channel: "ipc" | "console",
+  ) => {
+    const at = performance.now();
+    if (!layout || layout.owner !== source.owner || at - layout.at > 50)
+      layout = { owner: source.owner, channel, at, count: 0 };
+    if (layout.channel !== channel) {
+      if (--layout.count === 0) layout = undefined;
+      return;
+    }
+    layout.count++;
+    void log.record(source.owner, {
+      operation: "renderer.resize",
+      level: "warn",
+      component: source.component,
+      reason: "resize-observer-loop",
+    });
+  };
+  contents.on("did-start-navigation", () => {
+    layout = undefined;
+  });
   contents.ipc.on("yomni.diagnostic.renderer", (event, data) => {
     const source = target();
     if (
@@ -26,6 +59,12 @@ export function observeRenderer(
       !["renderer.error", "renderer.rejection"].includes(data.operation)
     )
       return;
+    if (
+      data.operation === "renderer.error" &&
+      data.reason === "resize-observer-loop" &&
+      !data.frames?.length
+    )
+      return layoutWarning(source, "ipc");
     void log.record(source.owner, {
       component: source.component,
       operation: data.operation,
@@ -43,6 +82,8 @@ export function observeRenderer(
       return;
     const source = target();
     const error = diagnosticError(event.message);
+    if (source && error.reason === "resize-observer-loop" && !event.lineNumber)
+      return layoutWarning(source, "console");
     void log.record(source?.owner ?? "desktop", {
       component: source?.component ?? "other",
       operation: /^Uncaught \(in promise\)/.test(event.message)

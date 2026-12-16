@@ -57,6 +57,8 @@ export function diagnosticSyscall(value: unknown) {
 }
 
 const reasons = {
+  "resize-observer-loop":
+    /^ResizeObserver loop (?:limit exceeded|completed with undelivered notifications)\.?$/,
   "image-count": /MODEL_INPUT_IMAGE_BUDGET/,
   "payload-size": /MODEL_INPUT_MEDIA_LIMIT/,
   "output-limit": /output token limit/i,

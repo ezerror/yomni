@@ -11,6 +11,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import JSZip from "jszip";
+import { diagnosticError } from "@yomni/contracts";
 import { PluginRuntime, ServiceRegistry } from "@yomni/plugin-host";
 import { DiagnosticsClient } from "@yomni/plugin-sdk";
 import { DiagnosticLog } from "../src/main/infrastructure/diagnostic-log";
@@ -323,6 +324,72 @@ it("keeps old v1 recorders working and drops raw errors before transport", async
   expect(call).toHaveBeenCalledTimes(2);
   expect(call.mock.calls[1]![1]).not.toHaveProperty("causes");
   expect(JSON.stringify(call.mock.calls)).not.toContain("PRIVATE");
+});
+
+it("pairs a browser layout warning across channels without losing repeats, other windows or exceptions", async () => {
+  const log = await fixture();
+  const observe = () => {
+    const contents = Object.assign(new EventEmitter(), {
+      ipc: new EventEmitter(),
+      mainFrame: {},
+    });
+    observeRenderer(contents as never, log, () => ({
+      owner: "example.panel",
+      component: "plugin",
+    }));
+    const message =
+      "ResizeObserver loop completed with undelivered notifications.";
+    return {
+      ipc: () =>
+        contents.ipc.emit(
+          "yomni.diagnostic.renderer",
+          { senderFrame: contents.mainFrame },
+          { operation: "renderer.error", ...diagnosticError(message) },
+        ),
+      console: (input = message, lineNumber = 0) =>
+        contents.emit("console-message", {
+          level: "error",
+          message: input,
+          lineNumber,
+        }),
+      navigate: () => contents.emit("did-start-navigation"),
+    };
+  };
+  const a = observe();
+  const b = observe();
+  a.ipc();
+  a.console();
+  a.console();
+  a.ipc();
+  a.ipc();
+  b.console();
+  a.navigate();
+  a.console();
+  a.console("ResizeObserver loop limit exceeded");
+  a.console("TypeError: ResizeObserver loop limit exceeded PRIVATE", 47);
+  a.console(
+    "ResizeObserver loop completed with undelivered notifications.",
+    13,
+  );
+  const { report: data } = await report(log);
+  expect(data.warnings).toBe(6);
+  expect(data.errors).toBe(2);
+  for (const row of data.timeline.slice(0, 6))
+    expect(row).toMatchObject({
+      source: "example.panel",
+      operation: "renderer.resize",
+      level: "warn",
+      reason: "resize-observer-loop",
+    });
+  expect(data.timeline[6]).toMatchObject({
+    operation: "renderer.console",
+    code: "TypeError",
+    frames: ["47:0"],
+  });
+  expect(data.timeline[7]).toMatchObject({
+    operation: "renderer.console",
+    frames: ["13:0"],
+  });
 });
 
 it("attributes renderer failures without accepting supplied owners or script URLs", async () => {
