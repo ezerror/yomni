@@ -85,13 +85,30 @@ export async function checkWorktreeSwitch({
       .split(/\r?\n/)
       .filter((line) => line.startsWith("worktree "))
       .map((line) => line.slice(9));
+  const model = "worktree-test-" + crypto.randomUUID().slice(0, 8);
   let worktreeCountAtRequest;
+  let receivedModel;
   const server = createServer((request, response) => {
     if (request.method !== "POST" || request.url !== "/v1/chat/completions") {
       response.writeHead(404).end();
       return;
     }
+    let body = "";
+    request.setEncoding("utf8");
+    request.on("data", (data) => {
+      body += data;
+    });
     request.on("end", () => {
+      try {
+        receivedModel = JSON.parse(body).model;
+      } catch {
+        response.writeHead(400).end();
+        return;
+      }
+      if (receivedModel !== model) {
+        response.writeHead(422).end();
+        return;
+      }
       worktreeCountAtRequest = worktrees().length;
       const delta = {
         choices: [
@@ -143,14 +160,18 @@ export async function checkWorktreeSwitch({
     "fixture starts with exactly one worktree",
   );
   try {
-    await call("modelOperations", "save", {
+    const connection = await call("modelOperations", "save", {
       name: "Loopback fixture",
       protocol: "openai-chat",
       baseUrl: `http://127.0.0.1:${server.address().port}/v1`,
       apiKey: "fixture-only",
-      models: ["fixture"],
-      defaultModel: "fixture",
+      models: [model],
+      defaultModel: model,
       enabled: true,
+    });
+    assert.ok(connection.id);
+    await call("modelOperations", "setDefault", {
+      selection: { profileId: connection.id, model, reasoningEffort: "none" },
     });
     await selectParent();
     await openShell();
@@ -179,10 +200,18 @@ export async function checkWorktreeSwitch({
     const prompt = "Create and switch worktree fixture";
     const composer = page.locator(".composer textarea:visible");
     await composer.fill(prompt);
+    // A saved connection alone need not be selected on a machine with a native CLI.
+    // Abort before sending if the composer did not pick this run's loopback model.
+    await expect(
+      page.locator(".composer .yomni-picker-trigger-name:visible"),
+    ).toHaveText(model);
     await composer.press("Enter");
     await expect(
-      page.getByText("Fixture worktree ready.", { exact: true }),
+      page
+        .getByLabel("Conversation", { exact: true })
+        .getByText("Fixture worktree ready.", { exact: true }),
     ).toBeVisible({ timeout: 35_000 });
+    assert.equal(receivedModel, model);
     await expect.poll(worktrees).toHaveLength(2);
     assert.equal(
       worktreeCountAtRequest,

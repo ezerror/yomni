@@ -3,7 +3,7 @@ import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
 import { createServer } from "node:http";
 import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
-import { homedir } from "node:os";
+import { localTerminalEnvironment } from "./local-terminal-environment.mjs";
 import { join, normalize, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
@@ -75,22 +75,12 @@ git("commit", "-m", "Seed parity fixture");
 await writeFile(configPath, stringify(config));
 const plugins =
   process.env.YOMNI_E2E_PLUGINS ?? (await prepareBundledPlugins());
-const env = {
-  ...process.env,
-  YOMNI_DATA_DIR: profile,
-  YOMNI_TEST_DATA: profile,
-  YOMNI_DEFAULT_CONFIG: configPath,
-  YOMNI_PLUGINS_DIR: plugins,
-  YOMNI_TRUSTED_CORE_PLUGINS_DIR: plugins,
-  ELECTRON_RENDERER_URL: "",
-};
-for (const key of [
-  "ELECTRON_RUN_AS_NODE",
-  "YOMNI_CONFIG",
-  "YOMNI_DEV_BRIDGE_DIR",
-  "YOMNI_DEV_BRIDGE_ENABLED",
-])
-  delete env[key];
+const env = await localTerminalEnvironment({
+  output,
+  profile,
+  plugins,
+  configPath,
+});
 
 // Windows hides a window spawned with windowsHide. A hidden window correctly
 // suspends PTY output, including the live rows these tests need to observe.
@@ -388,7 +378,7 @@ try {
           ? "echo PARITY_BEGIN & cd & echo PARITY_END"
           : "printf 'PARITY_BEGIN\\n'; pwd; printf 'PARITY_END\\n'",
     );
-    samePath(cwd, homedir());
+    samePath(cwd, env.HOME);
   });
   const projectPicker = page.getByRole("dialog", {
     name: "Select project",
