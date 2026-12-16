@@ -3,6 +3,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import { startProcess } from "../src/main/processes/process-adapter";
+import { ptyWorker } from "./fixtures/pty-worker";
+
+const worker = ptyWorker();
 
 const literals = [
   'say "hi" to "bob"',
@@ -89,6 +92,7 @@ it.runIf(process.platform === "win32").each([
           env: { ELECTRON_RUN_AS_NODE: "1" },
         },
         { output() {}, exit: finish },
+        worker(),
       );
       const timeout = setTimeout(() => handle.stop(), 10_000);
       try {

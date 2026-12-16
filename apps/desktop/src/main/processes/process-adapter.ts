@@ -7,6 +7,8 @@ import { isRemotePath, join } from "@yomni/plugin-sdk/workspace-path";
 import { remoteTransport } from "@yomni/plugin-sdk/workspace-transport";
 import type { WorkspacePty } from "@yomni/plugin-sdk/workspace-transport";
 import * as pty from "node-pty";
+import { observeWindowsPty } from "./windows-pty";
+import { startIsolatedPty } from "./pty-host";
 
 // node-pty 1.1 treats literal outer quotes as already quoted when deciding
 // whether to group an argument, then escapes those same quotes. Its Windows
@@ -104,14 +106,22 @@ export function stopProcessTree(child: ChildProcess): void {
     }
     return;
   }
-  stopWindowsProcessTree(child.pid, () => child.kill());
+  stopWindowsProcessTree(child.pid, () => {
+    if (child.exitCode == null && child.signalCode == null) child.kill();
+  });
 }
 function stopWindowsProcessTree(pid: number, fallback: () => void): void {
-  const killer = spawn(
-    join(process.env.SystemRoot ?? "C:\\Windows", "System32", "taskkill.exe"),
-    ["/PID", String(pid), "/T", "/F"],
-    { windowsHide: true, stdio: "ignore" },
-  );
+  let killer: ChildProcess;
+  try {
+    killer = spawn(
+      join(process.env.SystemRoot ?? "C:\\Windows", "System32", "taskkill.exe"),
+      ["/PID", String(pid), "/T", "/F"],
+      { windowsHide: true, stdio: "ignore" },
+    );
+  } catch {
+    fallback();
+    return;
+  }
   let fellBack = false;
   const fail = () => {
     clearTimeout(timer);
@@ -125,10 +135,28 @@ function stopWindowsProcessTree(pid: number, fallback: () => void): void {
   }, 2000);
   timer.unref();
   killer.once("error", fail);
-  killer.once("close", () => clearTimeout(timer));
+  killer.once("close", (code) => {
+    clearTimeout(timer);
+    if (code !== 0) fail();
+  });
 }
 /** OS/SSH handles never leave the host. Each adapter reports one final close. */
 export async function startProcess(
+  input: ProcessStart,
+  events: ProcessEvents,
+  workerFile = join(__dirname, "pty-host.worker.cjs"),
+): Promise<ProcessHandle> {
+  if (
+    input.mode === "pty" &&
+    process.platform === "win32" &&
+    !isRemotePath(input.cwd)
+  )
+    return startIsolatedPty(input, events, workerFile);
+  return startNativeProcess(input, events);
+}
+
+/** Local worker entry and the in-process adapters for pipes, POSIX and SSH. */
+export async function startNativeProcess(
   input: ProcessStart,
   events: ProcessEvents,
 ): Promise<ProcessHandle> {
@@ -163,15 +191,56 @@ export async function startProcess(
           useConptyDll: process.platform === "win32",
         });
     let exited = false,
-      stopping = false;
-    const output = raw.onData((data) => events.output("pty", data));
-    const exit = raw.onExit(({ exitCode, signal }) => {
+      stopping = false,
+      paused = false;
+    let exit: { dispose(): void } | undefined;
+    const emit = (data: string) => events.output("pty", data);
+    const windows =
+      !remote && process.platform === "win32"
+        ? observeWindowsPty(raw as pty.IPty, emit, () => {
+            stop();
+            close(undefined, "error");
+          })
+        : undefined;
+    const output = raw.onData((data) => {
+      if (exited) return;
+      if (windows) windows.output(data);
+      else emit(data);
+    });
+    function close(exitCode: number | undefined, signal?: string) {
       if (exited) return;
       exited = true;
       output.dispose();
-      exit.dispose();
-      events.exit(exitCode, signal === undefined ? undefined : String(signal));
-    });
+      exit?.dispose();
+      if (windows) windows.close(exitCode, (code) => events.exit(code, signal));
+      else events.exit(exitCode ?? null, signal);
+    }
+    exit = raw.onExit(({ exitCode, signal }) =>
+      close(exitCode, signal === undefined ? undefined : String(signal)),
+    );
+    if (exited) exit.dispose();
+    const ended = () => exited || windows?.exited();
+    function stop() {
+      if (stopping || exited) return;
+      stopping = true;
+      if (paused && "resume" in raw) raw.resume();
+      if (ended()) return;
+      if (remote || process.platform !== "win32") {
+        raw.kill();
+        return;
+      }
+      // The owned tree stop is independent of first data and never asks
+      // node-pty to target a console after the native shell has exited.
+      stopWindowsProcessTree(raw.pid, () => {
+        if (ended()) return;
+        try {
+          process.kill(raw.pid);
+        } catch (error) {
+          if ((error as NodeJS.ErrnoException).code !== "ESRCH")
+            console.error("[ProcessAdapter] PTY stop failed", raw.pid, error);
+        }
+      });
+    }
     return {
       pid: raw.pid,
       ...("remoteConnection" in raw && raw.remoteConnection
@@ -180,41 +249,30 @@ export async function startProcess(
       ...("forwardLoopback" in raw && raw.forwardLoopback
         ? { forwardLoopback: raw.forwardLoopback.bind(raw) }
         : {}),
-      write: (data) => raw.write(data),
-      ...(!remote && "pause" in raw && "resume" in raw ? {
-        setOutputPaused: (paused: boolean) => {
-          if (!exited && !stopping) {
-            if (paused) raw.pause();
-            else raw.resume();
+      write: (data) => {
+        if (stopping || ended()) throw new ProcessInputClosedError();
+        raw.write(data);
+      },
+      ...(!remote && "pause" in raw && "resume" in raw
+        ? {
+            setOutputPaused: (value: boolean) => {
+              if (!exited && !stopping && value !== paused) {
+                paused = value;
+                if (paused) raw.pause();
+                else raw.resume();
+              }
+            },
           }
-        },
-      } : {}),
+        : {}),
       resize: (cols, rows) => {
         // ConPTY may redraw even for an unchanged size; compare at the handle
         // so both commands and native port callers share the same protection.
+        if (stopping || ended()) return;
+        if (windows) return windows.resize(cols, rows);
         if (raw.cols === cols && raw.rows === rows) return;
         raw.resize(cols, rows);
       },
-      stop: () => {
-        if (exited || stopping) return;
-        stopping = true;
-        if (remote || process.platform !== "win32") {
-          raw.kill();
-          return;
-        }
-        // node-pty's system-ConPTY kill forks a console-list helper immediately
-        // before killing that console. Reuse the owned tree stop instead; native
-        // PTY exit/output cleanup remains authoritative, including the fallback.
-        stopWindowsProcessTree(raw.pid, () => {
-          if (exited) return;
-          try {
-            process.kill(raw.pid);
-          } catch (error) {
-            if ((error as NodeJS.ErrnoException).code !== "ESRCH")
-              console.error("[ProcessAdapter] PTY stop failed", raw.pid, error);
-          }
-        });
-      },
+      stop,
     };
   }
   const child = spawn(input.executable, input.args ?? [], {

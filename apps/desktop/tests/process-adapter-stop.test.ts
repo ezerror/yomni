@@ -14,7 +14,7 @@ vi.mock("@yomni/plugin-sdk/workspace-transport", () => ({
   remoteTransport: () => ({ pty: hooks.remotePty }),
 }));
 import {
-  startProcess,
+  startNativeProcess as startProcess,
   stopProcessTree,
 } from "../src/main/processes/process-adapter";
 
@@ -44,6 +44,8 @@ function fixture() {
     kill: vi.fn(),
     write: vi.fn(),
     resize: vi.fn(),
+    pause: vi.fn(),
+    resume: vi.fn(),
     onData: vi.fn((listener: (value: string) => void) => {
       data.mockImplementation(listener);
       return { dispose: vi.fn() };
@@ -105,13 +107,14 @@ it("does not target a Windows PTY whose exit was already observed", async () => 
   expect(f.raw.kill).not.toHaveBeenCalled();
 });
 
-it.each(["error", "timeout"])(
+it.each(["error", "timeout", "nonzero"])(
   "falls back from taskkill %s to the current shell PID without invoking node-pty kill",
   async (trigger) => {
     const f = fixture();
     const handle = await f.start();
     handle.stop();
     if (trigger === "error") f.killer.emit("error", new Error("Spawn failed"));
+    else if (trigger === "nonzero") f.killer.emit("close", 128);
     else vi.advanceTimersByTime(2000);
     if (trigger === "timeout")
       f.killer.emit("error", new Error("Late failure"));
@@ -124,7 +127,7 @@ it.each(["error", "timeout"])(
   },
 );
 
-it.each(["error", "timeout"])(
+it.each(["error", "timeout", "nonzero"])(
   "does not apply the taskkill %s fallback after that PTY has exited",
   async (trigger) => {
     const f = fixture();
@@ -132,6 +135,7 @@ it.each(["error", "timeout"])(
     handle.stop();
     f.exit({ exitCode: 0 });
     if (trigger === "error") f.killer.emit("error", new Error("Spawn failed"));
+    else if (trigger === "nonzero") f.killer.emit("close", 128);
     else vi.advanceTimersByTime(2000);
     expect(process.kill).not.toHaveBeenCalled();
     expect(f.raw.kill).not.toHaveBeenCalled();
@@ -175,4 +179,95 @@ it("preserves pipe tree fallback and remote child stop", () => {
   stopProcessTree(remote as never);
   expect(remote.kill).toHaveBeenCalledOnce();
   expect(hooks.spawn).toHaveBeenCalledOnce();
+});
+
+it("answers one fragmented ConPTY startup query, preserving visibility, text and later queries", async () => {
+  const f = fixture();
+  await f.start();
+  for (const value of ["\x1b", "[1", "t\x1b[2t\x1b[", "cfirst\x1b[c", "last"])
+    f.data(value);
+  expect(f.raw.write).toHaveBeenCalledExactlyOnceWith("\x1b[?1;2c");
+  expect(f.events.output.mock.calls.map((entry) => entry[1]).join("")).toBe(
+    "\x1b[1t\x1b[2tfirst\x1b[clast",
+  );
+});
+
+it.each(["posix", "remote", "winpty", "late", "cpr", "failed-write"])(
+  "forwards %s output without swallowing a terminal query",
+  async (variant) => {
+    const f = fixture();
+    if (variant === "posix") setPlatform("linux");
+    if (variant === "winpty")
+      Object.assign(f.raw, { _agent: { _useConpty: false } });
+    if (variant === "failed-write")
+      f.raw.write.mockImplementation(() => {
+        throw new Error("closed");
+      });
+    await f.start(variant === "remote" ? "ssh://fixture/path" : "D:/fixture");
+    if (variant === "late") vi.advanceTimersByTime(5500);
+    const bytes = (variant === "cpr" ? "\x1b[6n" : "") + "\x1b[c";
+    f.data(bytes);
+    expect(f.events.output).toHaveBeenCalledExactlyOnceWith("pty", bytes);
+    expect(f.raw.write).toHaveBeenCalledTimes(
+      variant === "failed-write" ? 1 : 0,
+    );
+  },
+);
+
+it.each(["exit", "timeout"])(
+  "flushes an incomplete startup prefix on %s",
+  async (variant) => {
+    const f = fixture();
+    await f.start();
+    f.data("\x1b[");
+    expect(f.events.output).not.toHaveBeenCalled();
+    if (variant === "timeout") vi.advanceTimersByTime(5500);
+    else f.exit({ exitCode: 0 });
+    expect(f.events.output).toHaveBeenCalledExactlyOnceWith("pty", "\x1b[");
+    f.exit({ exitCode: 0 });
+    vi.runAllTimers();
+    expect(f.events.output).toHaveBeenCalledOnce();
+    expect(f.events.exit).toHaveBeenCalledOnce();
+  },
+);
+
+it("drains a paused tail on stop and rejects late control and output", async () => {
+  const f = fixture();
+  const handle = await f.start();
+  handle.setOutputPaused!(true);
+  handle.stop();
+  expect(f.raw.resume).toHaveBeenCalledOnce();
+  f.data("last");
+  handle.resize(40, 10);
+  expect(() => handle.write("late")).toThrow();
+  f.exit({ exitCode: 7 });
+  f.data("too late");
+  expect(f.events.output).toHaveBeenCalledExactlyOnceWith("pty", "last");
+  expect(f.raw.write).not.toHaveBeenCalled();
+  expect(f.raw.resize).not.toHaveBeenCalled();
+});
+
+it("waits briefly for native exit after EOF without guessing success or re-targeting a PID", async () => {
+  const f = fixture();
+  const agent = { exitCode: undefined as number | undefined };
+  Object.assign(f.raw, { _agent: agent });
+  const handle = await f.start();
+  f.exit({ exitCode: undefined });
+  handle.stop();
+  vi.advanceTimersByTime(20);
+  expect(f.events.exit).not.toHaveBeenCalled();
+  agent.exitCode = 0;
+  vi.runAllTimers();
+  expect(f.events.exit).toHaveBeenCalledExactlyOnceWith(0, undefined);
+  expect(hooks.spawn).not.toHaveBeenCalled();
+});
+
+it("ends once with an unknown exit if the native status never arrives", async () => {
+  const f = fixture();
+  Object.assign(f.raw, { _agent: {} });
+  await f.start();
+  f.exit({ exitCode: undefined });
+  f.exit({ exitCode: undefined });
+  vi.advanceTimersByTime(1500);
+  expect(f.events.exit).toHaveBeenCalledExactlyOnceWith(null, undefined);
 });
