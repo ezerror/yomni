@@ -198,6 +198,52 @@ it("restores an in-flight attempt as uncertain after a host restart without send
   expect((await runs.offer(original)).state).toBe("unconfirmed");
 });
 
+it.each(["cancelled", "refused"] as const)(
+  "retains the earlier uncertain continuation when a manual retry is %s before dispatch",
+  async outcome => {
+    const send = vi.fn(async () => { throw new Error("response lost"); });
+    const runs = new RunContinuations(open(), async () => chat(original), report);
+    await expect(runs.start(input, send)).rejects.toThrow("response lost");
+    const before = await runs.offer(original);
+    expect(before.state).toBe("unconfirmed");
+    close();
+
+    const db = open();
+    db.recover();
+    const reopened = new RunContinuations(db, async () => chat(original), report);
+    const refused = vi.fn(async () => { throw new HostError("MODEL_UNAVAILABLE", "run", "offline", false); });
+    if (outcome === "cancelled") {
+      await expect(reopened.start(input, refused, AbortSignal.abort())).rejects.toMatchObject({ name: "AbortError" });
+      expect(refused).not.toHaveBeenCalled();
+    } else {
+      await expect(reopened.start(input, refused)).rejects.toMatchObject({ code: "MODEL_UNAVAILABLE" });
+      expect(refused).toHaveBeenCalledOnce();
+    }
+    close();
+
+    const after = new RunContinuations(open(), async () => chat(original), report);
+    const offer = await after.offer(original);
+    expect(offer.state).toBe("unconfirmed");
+    expect(offer.witness).not.toBe(before.witness);
+    expect((await after.dismiss({ ...original, ...before })).dismissed).toBe(false);
+    expect(await after.dismiss({ ...original, ...offer })).toEqual({ dismissed: true, unconfirmed: true });
+    expect(send).toHaveBeenCalledOnce();
+  },
+);
+
+it("clears the uncertain continuation after an explicitly requested retry is confirmed", async () => {
+  const runs = new RunContinuations(open(), async () => chat(original), report);
+  await expect(runs.start(input, async () => { throw new Error("response lost"); })).rejects.toThrow();
+  expect((await runs.offer(original)).state).toBe("unconfirmed");
+  const send = vi.fn(async () => ({ runId: "retried" as RunId }));
+  await expect(runs.start(input, send)).resolves.toEqual({ runId: "retried" });
+  close();
+  const reopened = new RunContinuations(open(), async () => chat(original), report);
+  expect((await reopened.offer(original)).state).toBe("hidden");
+  await expect(reopened.start(input, send)).rejects.toMatchObject({ code: "CONFLICT" });
+  expect(send).toHaveBeenCalledOnce();
+});
+
 it("preserves an interrupted task after preflight denial and retracts only a never-started retry", async () => {
   const runs = new RunContinuations(open(), async () => chat(original), report);
   const denied = vi.fn(async () => { throw new HostError("MODEL_UNAVAILABLE", "run", "private model", false); });

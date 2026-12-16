@@ -48,7 +48,16 @@ test("a continuation, a dismissed offer and an edit are not interchangeable", ()
   ]) assert.throws(() => checkRecovery("resume", { ...report, ...bad }));
   assert.throws(() => checkRecovery("hide", report));
   assert.throws(() => checkRecovery("catalog", { passed: true }));
-  assert.equal(Object.keys(recoveryCases).length, 10);
+  const changed = ["anchor", "interrupt", "edited", "terminal", "reopened"];
+  const uncertain = {
+    ...report, resumeCheck: false, dismissCheck: true, lostResume: true,
+    deliveries: changed.map((stage, i) => ({ stage, history: changed.slice(0, i + 1)
+      .filter(s => stage === "interrupt" || s !== "interrupt") })),
+  };
+  checkRecovery("uncertain", uncertain);
+  assert.throws(() => checkRecovery("hide", uncertain));
+  assert.throws(() => checkRecovery("uncertain", { ...uncertain, lostResume: false }));
+  assert.equal(Object.keys(recoveryCases).length, 11);
 });
 
 test("history checks require the live append after a 2,500-row gap and the older transcript checks", () => {

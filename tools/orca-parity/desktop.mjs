@@ -8,6 +8,7 @@ const desktop = "apps/desktop/tests/desktop/";
 const startup = "--check-terminal-startup";
 export const recoveryCases = {
   hide: ["--dismiss-resume", startup],
+  uncertain: ["--lost-resume", startup],
   resume: ["--resume-receipt", startup],
   catalog: [],
   history: [],
@@ -95,7 +96,8 @@ export function checkRecovery(name, report) {
   assert.deepEqual(report.refused, []);
   assert.deepEqual(report.notes, []);
   assert.equal(report.first, name === "first-state");
-  assert.equal(report.dismissCheck, name === "hide");
+  assert.equal(report.dismissCheck, name === "hide" || name === "uncertain");
+  assert.equal(report.lostResume ?? false, name === "uncertain");
   assert.equal(report.resumeCheck, name === "resume");
   if (flags.includes(startup)) {
     assert(Number.isFinite(report.terminalReadyMs) && report.terminalReadyMs >= 0);

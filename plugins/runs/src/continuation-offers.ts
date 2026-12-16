@@ -81,13 +81,15 @@ export class ContinuationOffers {
   settle(reservation: Reservation, result: "pending" | "refused" | "unconfirmed" | "completed") {
     // A newer interruption can arrive while the first start is awaiting its
     // receipt. Release the operation without replacing that newer head.
+    // A retry refused before dispatch says nothing about an older lost reply.
+    // Keep the dismissal warning until a continuation is actually confirmed.
     return this.db.prepare(`UPDATE continuations SET
       state = CASE WHEN active_run = run AND state NOT IN ('dismissed','completed')
-        THEN ? ELSE state END,
+        AND (state <> 'unconfirmed' OR ? = 'completed') THEN ? ELSE state END,
       witness = CASE WHEN active_run = run THEN ? ELSE witness END,
       active = NULL, active_run = NULL
       WHERE scope = ? AND active = ?`)
-      .run(result, randomUUID(), scope(reservation), reservation.operation).changes === 1;
+      .run(result, result, randomUUID(), scope(reservation), reservation.operation).changes === 1;
   }
 
   witness(target: Target) {

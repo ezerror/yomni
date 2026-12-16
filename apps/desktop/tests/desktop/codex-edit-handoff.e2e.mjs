@@ -67,7 +67,8 @@ let terminalStarted;
 let terminalOutput = 0;
 const first = process.argv.includes("--first");
 const resumeCheck = process.argv.includes("--resume-receipt");
-const dismissCheck = process.argv.includes("--dismiss-resume");
+const lostResume = process.argv.includes("--lost-resume");
+const dismissCheck = lostResume || process.argv.includes("--dismiss-resume");
 assert.ok(!dismissCheck || (!first && !resumeCheck), "Dismissal requires its own interrupted turn");
 const completedStage = resumeCheck ? "continued" : "edited";
 const holdTerminal = process.argv.includes("--hold-terminal");
@@ -341,7 +342,7 @@ async function launch(zh = false) {
       join(
         host,
         "tests/desktop",
-        (delivery || holdTerminal || resumeCheck) && !conversation
+        lostResume || ((delivery || holdTerminal || resumeCheck) && !conversation)
           ? "local-delivery-launcher.mjs"
           : "bootstrap.mjs",
       ),
@@ -493,6 +494,31 @@ try {
       assert.equal(deliveries.length, 2);
     };
     await verifyHistory();
+    if (lostResume) {
+      // Model a shutdown between recording this manual attempt and its reply.
+      // Only this test's closed profile is touched. The next launch runs the
+      // real provider recovery, refusal, dismissal and re-open paths.
+      await quit();
+      const { DatabaseSync } = await import("node:sqlite");
+      const db = new DatabaseSync(join(profile, "data/plugins/storage/yomni.runs/run-submissions.sqlite"));
+      try {
+        assert.equal(db.prepare("SELECT count(*) AS n FROM continuations").get().n, 1);
+        assert.equal(db.prepare(`UPDATE continuations
+          SET active='fixture-in-flight', active_run=run
+          WHERE state='pending' AND active IS NULL`).run().changes, 1);
+      } finally {
+        db.close();
+      }
+      await launch();
+      await activate();
+      await verifyHistory();
+      await app.evaluate(({ app }) => { app.testRunScenario = "resume"; });
+      await button("Resume").click();
+      await expect.poll(() => app.evaluate(({ app }) => app.testRunReceipt)).toEqual({ count: 1, phase: "refused" });
+      await expect(page.getByText(/Select an available model to continue/).first()).toBeVisible();
+      await verifyHistory();
+      await shot("resume-retry-refused");
+    }
     await call("appearance", "setMode", { mode: "light" });
     await resizeNativeWorkbench(app, page, 1360, 850);
     await button("Resume").click({ button: "right" });
@@ -517,6 +543,8 @@ try {
     await shot("resume-menu-zh");
     await page.keyboard.press("Enter");
     await expect(hide).not.toBeVisible();
+    if (lostResume)
+      await expect(page.getByText(/之前的任务可能仍在运行/).first()).toBeVisible();
     await expect(button("发送")).toBeDisabled();
     await expect(button("继续")).not.toBeVisible();
     await verifyHistory();
@@ -1090,6 +1118,7 @@ try {
     first,
     newChat,
     dismissCheck,
+    ...(lostResume && { lostResume }),
     resumeCheck,
     checkBars,
     reopenBeforeEdit,

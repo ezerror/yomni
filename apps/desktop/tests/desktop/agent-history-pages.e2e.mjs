@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { DatabaseSync } from "node:sqlite";
 import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
@@ -95,6 +94,7 @@ env.XDG_DATA_HOME = join(env.HOME, ".local", "share");
 env.YOMNI_AGENT_HISTORY_HOME = env.HOME;
 const dbDir = join(env.XDG_DATA_HOME, "opencode");
 await mkdir(dbDir, { recursive: true });
+const { DatabaseSync } = await import("node:sqlite");
 const db = new DatabaseSync(join(dbDir, "opencode.db"));
 db.exec(`PRAGMA journal_mode=WAL;
   CREATE TABLE session_v2(id TEXT PRIMARY KEY, directory TEXT, title TEXT, time_created INTEGER,

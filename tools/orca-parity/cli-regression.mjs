@@ -79,14 +79,14 @@ export function regressionEvidence(regression, catalog, desktop) {
   const runs = "runs/tests/run-storage-reconciliation.test.ts";
   const retry = "runs/tests/run-queue-continuation.test.ts";
   const pi = "tests/pi/receipts.test.ts";
-  function combined(id, implementation, note, checks) {
+  function combined(id, implementation, note, checks, partial = false) {
     assert(ids.has(id) && !evidence.has(id), "Missing or duplicate combined check " + id);
     const matched = checks.flatMap(([suite, rule, count]) => {
       const names = regression.tests.get(suite)?.filter(name => rule.test(name));
       assert.equal(names?.length, count, suite + " " + rule);
       return names.map(name => suite + " · " + name);
     });
-    evidence.set(id, { source: "plugin", status: "passed", implementation, note, matched });
+    evidence.set(id, { source: "plugin", status: partial ? "partial" : "passed", implementation, note, matched });
   }
   combined("23ba44e376e9cbc3", "plugins/model-cli/src/native-workspace.ts",
     "真正导入并重开原生历史，使用新操作编号验证更换工作目录、工作区来源、WSL 路径及 SSH 目标均在启动前被拒。核对未送达回退、完成写回和 Codex 终端交接。目标仅作为路由输入，不连接 WSL 或 SSH。", [
@@ -112,6 +112,12 @@ export function regressionEvidence(regression, catalog, desktop) {
       [offers, /^warns on dismissal only when/, 1],
       [offers, /^restores an in-flight attempt/, 1],
     ]);
+  combined("8958aa9c9e3c42ce", offerStore,
+    "继续操作的回执丢失后，重新打开不自动重发。手动重试在启动前取消或被拒仍保留未知状态。未实现 Orca 按额度变化自动继续的队列。", [
+      [offers, /^restores an in-flight attempt/, 1],
+      [offers, /^retains the earlier uncertain continuation/, 2],
+      [offers, /^clears the uncertain continuation after/, 1],
+    ], true);
   combined("8a92138276238b61", offerStore,
     "忽略只统计本次移除且无人继续的中断；正在交接与重复忽略不计入未继续任务。", [
       [offers, /^counts only unused offers/, 1],
