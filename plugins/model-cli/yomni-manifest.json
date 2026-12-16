@@ -124,12 +124,6 @@
       "optional": true,
       "autoBind": true
     },
-    "historyCommands": {
-      "contract": "yomni.commands.invocations",
-      "apiVersion": 1,
-      "optional": true,
-      "autoBind": true
-    },
     "historyProjects": {
       "contract": "yomni.projects.catalog",
       "apiVersion": 1,

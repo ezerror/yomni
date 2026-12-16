@@ -8,6 +8,7 @@ import type { ConversationRecordCreate } from "@yomni/contracts/conversation-rec
 import { ConnectionService } from "../src/connection-service";
 import { ConnectionStore } from "../src/connection-store";
 import { ModelCliOwner } from "../src/owner";
+import { historyWorkspaces } from "../src/session-history-workspaces";
 import { sessionHistoryPanel, type HistoryPanelView } from "../src/session-history-panel";
 import { sessionRecord } from "../src/session-history";
 import { SessionHistory } from "../src/session-history-service";
@@ -26,6 +27,34 @@ const other = sessionRecord("claude", root, resolve(root, "other.jsonl"), "other
 });
 const child = sessionRecord("codex", root, resolve(root, "child.jsonl"), "child", new Date("2026-12-07T00:00:00Z"), {
   cwd: workspacePath, title: "Child", parentId: current.id, messages: [],
+});
+
+test("retains the active history page when the initial delayed filters repeat the current query", async () => {
+  const row = { ...current, messages: Array.from({ length: 20 }, (_, i) => ({
+    role: "user" as const, text: "history " + (i + 1),
+  })) };
+  const history = new SessionHistory(async () => ({ records: [row], partial: false }));
+  const view = sessionHistoryPanel(history, {
+    workspaces: async () => [{ path: workspacePath, projectId: "project", projectName: "Project" }],
+    prepareTerminal: async () => { throw new Error("Reading history should never launch a terminal"); },
+    reveal: async () => {}, openWorkspace: async () => {},
+  });
+  const request: PluginUiRequest = { id: view.id, sessionId: "session", locale: "zh-CN", mountId: "new-panel" };
+  const render = async () => (await view.render(request, context)).data as HistoryPanelView;
+  const act = (id: string, value: string) => view.act!({ id, value }, context, request);
+  try {
+    await render();
+    await act("details", row.entry.key);
+    const latest = (await render()).details!.window!;
+    await act("message-page", JSON.stringify({ key: row.entry.key, version: latest.version, before: latest.start }));
+    const previous = (await render()).details!.window!;
+    expect(previous).toMatchObject({ start: 4, end: 12, total: 20 });
+    const filters = { scope: "workspace", text: "", hideEmpty: false, sort: "updated" };
+    await act("query", JSON.stringify(filters));
+    expect((await render()).details?.window).toEqual(previous);
+    await act("query", JSON.stringify({ ...filters, agents: [] }));
+    expect((await render()).details).toBeUndefined();
+  } finally { history.close(); }
 });
 
 test("switches scope, finds later message text, and reads details without a rescan", async () => {
@@ -100,6 +129,36 @@ test("shows and searches available records while the first scan is still pending
   }
 });
 
+test("uses the mount's command only once when paging and rejects a stale worktree catalog", async () => {
+  const project = { id: "project", source: "local" as const, name: "Project", path: workspacePath, resourceId: "root" };
+  const workspaces = historyWorkspaces(async () => ({ items: [project], activeId: project.id }));
+  const history = new SessionHistory(async () => ({ records: [other], partial: false }));
+  const view = sessionHistoryPanel(history, {
+    workspaces, prepareTerminal: async () => { throw new Error("Unexpected terminal"); },
+    reveal: async () => {}, openWorkspace: async () => {},
+  });
+  const request: PluginUiRequest = { id: view.id, sessionId: "session", mountId: "test-1", locale: "en" };
+  const execute = vi.fn(async () => ({ entries: [
+    { path: workspacePath, resourceId: "root" }, { path: sibling, branch: "feature", resourceId: "registered" },
+  ] }));
+  const execution = { request, context, command: { execute } };
+  const action = { id: "query", value: '{"scope":"project"}' };
+  const data = async () => (await view.render({ ...request, action }, context, execution)).data as HistoryPanelView;
+  try {
+    await view.act!(action, context, request);
+    expect((await data()).entries[0]?.worktree).toBe("feature");
+    expect(execute).toHaveBeenCalledWith("yomni.worktrees.list", {});
+    expect((await data()).entries[0]?.worktree).toBe("feature");
+    expect(execute).toHaveBeenCalledTimes(1);
+    project.resourceId = "replaced";
+    expect((await data()).entries).toHaveLength(0);
+    await view.unmount!(request, context);
+    expect(((await view.render(request, context)).data as HistoryPanelView).entries).toHaveLength(0);
+  } finally {
+    history.close();
+  }
+});
+
 test("uses the original registered worktree for chat resume and scopes a terminal fork to its new chat", async () => {
   const root = await mkdtemp(join(tmpdir(), "yomni-history-route-"));
   const path = join(root, "transcript.jsonl");
@@ -111,7 +170,9 @@ test("uses the original registered worktree for chat resume and scopes a termina
   const pending: unknown[][] = [];
   const worktree = { path: sibling, projectId: "project", projectName: "Project", worktree: "feature", resourceId: "registered" };
   const view = sessionHistoryPanel(history, {
-    workspaces: async () => [worktree],
+    workspaces: historyWorkspaces(async () => ({ activeId: "project", items: [
+      { id: "project", source: "local", path: workspacePath, resourceId: "root", name: "Project" },
+    ] })),
     chatSources: async () => [{ agent: "claude", root }],
     canBindWorkspace: true,
     prepareTerminal: async (result, _context, fork) => {
@@ -131,7 +192,8 @@ test("uses the original registered worktree for chat resume and scopes a termina
   });
   try {
     const request: PluginUiRequest = { id: view.id, sessionId: "session", locale: "en" };
-    const data = async () => (await view.render(request, context)).data as HistoryPanelView;
+    const execution = { request, context, command: { execute: async () => ({ entries: [{ ...worktree, branch: worktree.worktree }] }) } };
+    const data = async () => (await view.render(request, context, execution)).data as HistoryPanelView;
     const act = async (action: string) => view.act!({ id: "session-action", value: JSON.stringify({ key: record.entry.key, action }) }, context, request);
     await view.act!({ id: "query", value: '{"scope":"project"}' }, context, request);
     expect((await data()).entries[0]?.actions).toEqual(expect.arrayContaining(["resume-chat", "resume", "fork-terminal"]));

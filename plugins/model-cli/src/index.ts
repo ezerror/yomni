@@ -19,14 +19,15 @@ import { modelInferenceService } from "@yomni/model-transport";
 import manifest from "../yomni-manifest.json";
 import { ModelCliOwner } from "./owner";
 import { sessionHistoryPanel } from "./session-history-panel";
-import { SessionHistory, type HistoryActionResult, type HistoryContext, type HistoryWorkspace } from "./session-history-service";
+import { SessionHistory, type HistoryActionResult, type HistoryContext } from "./session-history-service";
 import { apiHarnessServices } from "./api-harness";
 import { HandoffFiles } from "./protocols/handoff-files";
 import { piContributions } from "./pi";
 import { PiOwner } from "./pi/owner";
 import { piStoragePath } from "./pi/storage";
 import { piTerminalService } from "./pi/identity";
-import { basename, dirname, join, relative } from "node:path";
+import { dirname, join } from "node:path";
+import { historyWorkspaces } from "./session-history-workspaces";
 import { workspaceServices } from "@yomni/plugin-sdk/workspace-services";
 import { ConversationWorkspaceClient } from "@yomni/plugin-sdk/workspace-bindings";
 import {
@@ -55,26 +56,7 @@ export const activate: PluginModule["activate"] = async (host) => {
   await HandoffFiles.cleanAbandoned(join(host.storagePath, "handoffs"));
   await owner.publish();
   owner.startDiscovery();
-  const workspaces = async (context: HistoryContext): Promise<HistoryWorkspace[]> => {
-    const catalog = await projects(context.signal)?.catch(() => undefined);
-    const entries: HistoryWorkspace[] = (catalog?.items ?? [])
-      .filter((project) => project.source === "local")
-      .map((project) => ({ path: project.path, projectId: project.id, projectName: project.name, resourceId: project.resourceId }));
-    const project = entries.find((item) => item.projectId === context.projectId);
-    if (project) {
-      const listed = await host.services?.historyCommands?.call("execute", {
-        id: "yomni.worktrees.list", input: {}, workspacePath: project.path,
-      }, { projectId: project.projectId!, signal: context.signal })
-        .catch(() => undefined) as { entries?: { path: string; branch?: string; resourceId?: string }[] } | undefined;
-      for (const item of listed?.entries ?? []) {
-        if (relative(project.path, item.path)) entries.push({
-          path: item.path, projectId: project.projectId!, projectName: project.projectName,
-          worktree: item.branch ?? basename(item.path), ...(item.resourceId ? { resourceId: item.resourceId } : {}),
-        });
-      }
-    }
-    return entries;
-  };
+  const workspaces = historyWorkspaces(projects);
   const canNavigate = !!host.services?.windowDelivery;
   const canBindWorkspace = !!host.services?.workspaceContext && host.grantedPermissions.has("yomni.app-workspaces.write");
   const queuePresentation = (presentation: AgentSessionHistoryPresentation, conversationId: string, projectId: string) => {
@@ -121,7 +103,7 @@ export const activate: PluginModule["activate"] = async (host) => {
         const { context } = execution;
         const delivery = host.services?.windowDelivery;
         if (!delivery) throw new Error("Open this action from the conversation workspace.");
-        const [entries, chatSources] = await Promise.all([workspaces(context), owner.historyChatSources(context.signal)]);
+        const [entries, chatSources] = await Promise.all([workspaces(context, execution.command), owner.historyChatSources(context.signal)]);
         const resolved = { ...context, workspaces: entries, ...(chatSources ? { chatSources } : {}), canBindWorkspace, canNavigate };
         const result = await history.perform(key, "resume", resolved);
         const { conversationId, projectId } = await prepareTerminal(result, resolved, false);

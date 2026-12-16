@@ -1,6 +1,7 @@
 import { isAbsolute } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
-import type { PluginUiRenderer } from "@yomni/contracts";
+import type { PluginCommandExecution, PluginUiRenderer } from "@yomni/contracts";
 import type {
   AgentSessionHistoryAction, AgentSessionHistoryPage, AgentSessionHistoryPresentation,
   AgentSessionHistoryQuery,
@@ -43,7 +44,10 @@ export type HistoryPanelView = AgentSessionHistoryPage & {
   localWorkspace: boolean;
 };
 
+const defaultQuery = { scope: "workspace", hideEmpty: false, sort: "updated" } as const;
+
 type State = {
+  published?: Pick<HistoryContext, "projectId" | "workspacePath" | "workspaces">;
   query: AgentSessionHistoryQuery;
   pages: number;
   selected?: string;
@@ -61,7 +65,7 @@ type State = {
 
 export function sessionHistoryPanel(history: SessionHistory, ports: {
   background?: { signal: AbortSignal; invalidate: () => void };
-  workspaces: (context: HistoryContext) => Promise<readonly HistoryWorkspace[]>;
+  workspaces: (context: HistoryContext, command?: PluginCommandExecution["command"]) => Promise<readonly HistoryWorkspace[]>;
   prepareTerminal: (result: HistoryActionResult, context: HistoryContext, fork: boolean) => Promise<{ conversationId: string; projectId: string }>;
   jumpWorkspace?: (workspace: HistoryWorkspace, context: HistoryContext) => Promise<string>;
   queuePresentation?: (presentation: AgentSessionHistoryPresentation, conversationId: string, projectId: string) => void;
@@ -94,8 +98,15 @@ export function sessionHistoryPanel(history: SessionHistory, ports: {
     for (const key of views.keys()) discard(key);
   }, { once: true });
   let token = 0;
-  const resolveScope = async (context: HistoryContext): Promise<HistoryContext> => {
-    const [workspaces, chatSources] = await Promise.all([ports.workspaces(context), ports.chatSources?.(context.signal)]);
+  const resolveScope = async (state: State, context: HistoryContext, command?: PluginCommandExecution["command"]): Promise<HistoryContext> => {
+    // Panel actions have no command port. Only carry the displayed catalogue into
+    // the same mount and workspace. Never retain an execution, signal or grants.
+    const snapshot = state.published;
+    const reuse = snapshot && snapshot.projectId === context.projectId && snapshot.workspacePath === context.workspacePath;
+    const [workspaces, chatSources] = await Promise.all([
+      ports.workspaces(reuse && snapshot.workspaces ? { ...context, workspaces: snapshot.workspaces } : context, command),
+      ports.chatSources?.(context.signal),
+    ]);
     return { ...context, workspaces, canBindWorkspace: ports.canBindWorkspace === true, canNavigate: ports.canNavigate === true, ...(chatSources ? { chatSources } : {}) };
   };
   const stateKey = (request: Parameters<PluginUiRenderer["render"]>[0], context: HistoryContext) =>
@@ -103,7 +114,7 @@ export function sessionHistoryPanel(history: SessionHistory, ports: {
   const stateFor = (key: string) => {
     const saved = views.get(key);
     if (saved) return saved;
-    const state: State = { query: { scope: "workspace" }, pages: 1 };
+    const state: State = { query: defaultQuery, pages: 1 };
     if (views.size >= 64) discard(views.keys().next().value!);
     views.set(key, state);
     return state;
@@ -144,6 +155,7 @@ export function sessionHistoryPanel(history: SessionHistory, ports: {
         state.refresh = true;
         delete state.scanFailed;
         delete state.scope;
+        delete state.published;
         return;
       }
       if (action.id === "details") {
@@ -169,12 +181,15 @@ export function sessionHistoryPanel(history: SessionHistory, ports: {
       if (action.id === "close-details") { follow(state); delete state.selected; delete state.selectedSubagent; return; }
       if (action.id === "query") {
         const parsed = queryInput.parse(JSON.parse(action.value ?? "{}"));
-        state.query = {
-          scope: parsed.scope ?? "workspace", hideEmpty: parsed.hideEmpty ?? false,
+        const query: AgentSessionHistoryQuery = {
+          scope: parsed.scope ?? defaultQuery.scope,
+          hideEmpty: parsed.hideEmpty ?? defaultQuery.hideEmpty,
+          sort: parsed.sort ?? defaultQuery.sort,
           ...(parsed.agents ? { agents: parsed.agents } : {}),
           ...(parsed.text ? { text: parsed.text } : {}),
-          ...(parsed.sort ? { sort: parsed.sort } : {}),
         };
+        if (!state.scanFailed && isDeepStrictEqual(query, state.query)) return;
+        state.query = query;
         state.pages = 1;
         follow(state);
         delete state.scanFailed;
@@ -183,7 +198,7 @@ export function sessionHistoryPanel(history: SessionHistory, ports: {
         return;
       }
       const input = rowActionInput.parse(JSON.parse(action.value ?? "{}"));
-      const resolved = await resolveScope(context);
+      const resolved = await resolveScope(state, context);
       const result = await history.perform(input.key, input.action satisfies AgentSessionHistoryAction, resolved);
       const targetProject = result.conversationWorkspace?.projectId ?? context.projectId;
       const openConversation = (conversationId: string, projectId = targetProject, chat = false) => {
@@ -220,7 +235,7 @@ export function sessionHistoryPanel(history: SessionHistory, ports: {
       if (input.action === "delete") { follow(state); delete state.selected; }
     },
     unmount(request, context) { discard(stateKey(request, context)); },
-    async render(request, context) {
+    async render(request, context, execution) {
       const state = stateFor(stateKey(request, context));
       const title = request.locale.startsWith("zh") ? "代理会话历史" : "Agent Session History";
       const localWorkspace = isAbsolute(context.workspacePath ?? "");
@@ -228,6 +243,10 @@ export function sessionHistoryPanel(history: SessionHistory, ports: {
       try {
         const background = ports.background;
         const refresh = state.refresh === true;
+        const command = request.action && readActions.includes(request.action.id) &&
+          request.action.id !== "refresh" && state.published?.projectId === context.projectId &&
+          state.published?.workspacePath === context.workspacePath && state.published?.workspaces
+          ? undefined : execution?.command;
         delete state.refresh;
         const pending = state.scanFailed ? undefined : history.refresh(
           { ...context, signal: background?.signal ?? context.signal }, state.query.agents, refresh,
@@ -247,7 +266,7 @@ export function sessionHistoryPanel(history: SessionHistory, ports: {
         let scoped: HistoryContext;
         if (background && pending) {
           if (!state.scope || state.scope.projectId !== context.projectId || state.scope.workspacePath !== context.workspacePath) {
-            const promise = resolveScope({ ...context, signal: background.signal });
+            const promise = resolveScope(state, { ...context, signal: background.signal }, command);
             state.scope = { projectId: context.projectId, workspacePath: context.workspacePath, promise };
           }
           const scope = state.scope;
@@ -259,10 +278,11 @@ export function sessionHistoryPanel(history: SessionHistory, ports: {
           }
         } else {
           delete state.scope;
-          [scoped] = await Promise.all([resolveScope(context), pending]);
+          [scoped] = await Promise.all([resolveScope(state, context, command), pending]);
         }
         context.signal.throwIfAborted();
         const page = history.page(state.query, scoped, state.pages * 50);
+        if (scoped.workspaces) state.published = { projectId: context.projectId, workspacePath: context.workspacePath, workspaces: scoped.workspaces };
         data = { ...page, localWorkspace,
           ...(background && pending && state.pending === pending ? { loading: true } : {}),
           ...(state.scanFailed ? { failed: true } : {}),
