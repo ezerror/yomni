@@ -66,7 +66,7 @@ export function findCli(
     for (const candidate of resolveLaunchCandidates(command, env)) {
       try {
         const launch = resolveLaunch(candidate, env);
-        const installation = { adapterId, executable: launch.args[0] ?? launch.executable };
+        const installation = { adapterId, executable: launch.wrapper ?? launch.args[0] ?? launch.executable };
         if (!preferWindowsCodexBundle) return installation;
         const folder = dirname(installation.executable);
         // Keep setup and command execution in the same Codex distribution.

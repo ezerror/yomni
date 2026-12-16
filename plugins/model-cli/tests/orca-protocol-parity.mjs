@@ -62,7 +62,20 @@ const win32CopySkips = process.platform === "win32" ? [
 function platformSkips(suites) {
   return suites.flatMap(({test}) => test === folderTest ? win32FolderSkips : test === copyTest ? win32CopySkips : []);
 }
+const shimTest = "src/shared/__tests__/process-host/windows-cmd-shim-resolution.test.ts";
+const shimModule = root + "/src/packages/process-host/src/windows-cmd-shim-resolution.ts";
+const shimAdapter = canonical(fileURLToPath(new URL("./orca-windows-shim.mjs", import.meta.url)));
+// Orca's kill switch and cmd.exe / PATHEXT fallback do not apply to the
+// plugin's own Node runtime. Still run all 29 with --baseline.
+const shimDifferences = [
+  "honours the kill switch",
+  "gives up when cmd would resolve `node` to a non-.exe PATHEXT spelling",
+  "falls back to cmd.exe when the cached interpreter has been uninstalled",
+];
 const reference = [
+  ...(process.platform === "win32" ? [{
+    test: shimTest, imports: ["@orca/process-host/windows-cmd-shim-resolution"], target: shimAdapter,
+  }] : []),
   {
     test: "src/shared/agent-hook-listener/providers/claude/transcripts/claude-transcript-reply-model.test.ts",
     imports: ["./claude-transcript-reply-model"],
@@ -183,6 +196,7 @@ const reference = [
   },
 ];
 const redirect = new Map();
+redirect.set(root + "/src/packages/process-host/src/spawn-resolution.ts::./windows-cmd-shim-resolution", shimAdapter);
 // The record writers share a module with an unrelated Orca parsing helper.
 // Keep the actual writers, fail if a fixture tries to parse with that helper.
 redirect.set(root + "/src/main/ai-vault-search/indexing/session-search-transcript-fixtures.ts::../../ai-vault/parse-cache/session-scanner-parse-cache",
@@ -535,6 +549,8 @@ async function replayCatalogs(temp) {
 }
 
 async function run(target, temp, suites = reference) {
+  const comparingShims = suites === reference && process.platform === "win32";
+  const differences = [];
   const report = join(temp, target + ".json");
   const resolved = new Set();
   const transformed = new Set();
@@ -556,7 +572,8 @@ async function run(target, temp, suites = reference) {
       if (id === "proper-lockfile" && importer && canonical(importer).startsWith(root + "/"))
         return fileURLToPath(import.meta.resolve(id));
       const workspace = /^@orca\/([a-z0-9-]+)(\/[a-z0-9/-]+)?$/.exec(id);
-      if (workspace && importer && canonical(importer).startsWith(root + "/")) {
+      if (workspace && importer && canonical(importer).startsWith(root + "/") &&
+          !(target === "yomni" && redirect.has(canonical(importer) + "::" + id))) {
         const dir = root + "/src/packages/" + workspace[1];
         const pkg = JSON.parse(await readFile(dir + "/package.json","utf8"));
         const entry = pkg.exports?.["." + (workspace[2] ?? "")]?.["orca-source"];
@@ -595,6 +612,8 @@ async function run(target, temp, suites = reference) {
   };
   const ctx = await startVitest("test", suites.map(item => item.test), {
     config: false,
+    ...(comparingShims && { testNamePattern: new RegExp("^(?!.*resolveWindowsCmdShim (?:" +
+      shimDifferences.map(title => title.replaceAll(".", "\\.")).join("|") + ")$)") }),
     // Match Orca config/vitest.config.ts. Some process fixtures deliberately
     // wait 5 s before cleanup, exactly Vitest's default test deadline.
     testTimeout: 30_000,
@@ -626,7 +645,13 @@ async function run(target, temp, suites = reference) {
     assert(file?.assertionResults.length, "Missing tests in " + test);
     if (test === folderTest) assert.equal(file.assertionResults.length, 10);
     if (test === copyTest) assert.equal(file.assertionResults.length, 26);
+    if (test === shimTest) assert.equal(file.assertionResults.length, 29);
     for (const item of file.assertionResults) {
+      if (comparingShims && test === shimTest && shimDifferences.includes(item.title)) {
+        assert.equal(item.status, "skipped");
+        differences.push(item.title);
+        continue;
+      }
       if (item.status === "skipped" && platformSkips([{test}]).includes(item.title)) {
         skipped.push(item.title);
         continue;
@@ -636,7 +661,7 @@ async function run(target, temp, suites = reference) {
     }
     for (const id of imports) {
       const replacement = redirect.get(root + "/" + test + "::" + id);
-      const original = canonical(resolve(root, test, "..", id + ".ts"));
+      const original = test === shimTest ? shimModule : canonical(resolve(root, test, "..", id + ".ts"));
       const expected = target === "yomni" ? replacement : original;
       assert(transformed.has(expected), "Did not load " + expected);
       if (target === "yomni") {
@@ -653,7 +678,15 @@ async function run(target, temp, suites = reference) {
       assert(transformed.has(canonical(fileURLToPath(new URL("../src/" + module + ".ts", import.meta.url)))));
   }
   assert.deepEqual(skipped,platformSkips(suites));
-  assert.equal(result.numTotalTests, names.length + skipped.length);
+  if (comparingShims) {
+    assert.deepEqual(differences, shimDifferences);
+    if (target === "yomni") {
+      for (const name of ["launch", "windows-cli-shim"]) {
+        assert(transformed.has(canonical(fileURLToPath(new URL("../src/transport/" + name + ".ts", import.meta.url)))));
+      }
+    }
+  }
+  assert.equal(result.numTotalTests, names.length + skipped.length + differences.length);
   assert.equal(result.success, true);
   return names.sort();
 }
@@ -694,7 +727,8 @@ async function compare(temp) {
     ...await compareSharedInputs(root, temp, orcaRequire),
     codex: await replayCodex(), ...await replayCatalogs(temp),
     grok: await replayAcpWorker(root, temp, "grok"), opencode: await replayAcpWorker(root, temp, "opencode") };
-  console.log(JSON.stringify({ matched: actual.length, platformSkips:win32FolderSkips, inputs, targets: [...redirect.values()], fixtures }));
+  console.log(JSON.stringify({ matched: actual.length, platformSkips:win32FolderSkips,
+    shimDifferences: process.platform === "win32" ? shimDifferences : [], inputs, targets: [...redirect.values()], fixtures }));
 }
 
 const temp = await mkdtemp(join(tmpdir(), "yomni-acp-compare-"));

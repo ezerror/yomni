@@ -3,7 +3,6 @@ import { spawn as spawnWorkspace } from "@yomni/plugin-sdk/workspace-process";
 import type { ChildProcessWithoutNullStreams } from "node:child_process";
 import { closeSync, openSync, readFileSync, readSync, readdirSync, statSync } from "node:fs";
 import {
-  basename,
   dirname,
   extname,
   isAbsolute,
@@ -15,6 +14,7 @@ import { spawn } from "node:child_process";
 import { currentCliProcessScope } from "./process-scope";
 import { toolchainDirs } from "./toolchain-dirs";
 import { vendorInstallDirs } from "./vendor-install-dirs";
+import { parseWindowsCmdShim } from "./windows-cli-shim";
 
 function file(path: string) {
   try {
@@ -81,34 +81,46 @@ export function resolveLaunchCandidates(
     ),
   ];
 }
-/** Resolve npm's Windows shims to their Node entrypoint; never concatenate shell commands. */
+type Launch = {
+  executable: string;
+  args: string[];
+  env: NodeJS.ProcessEnv;
+  // Keep interpreter and module resolution through discovery and terminal handoff.
+  wrapper?: string;
+  nodePath?: string;
+};
+
 export function resolveLaunch(
   executable: string,
   env: NodeJS.ProcessEnv = process.env,
-) {
-  const path = resolveLaunchCandidates(executable, env)[0];
-  if (!path) throw new Error(`CLI executable not found: ${executable}`);
+): Launch {
+  const candidates = resolveLaunchCandidates(executable, env);
+  if (!candidates.length) throw new Error(`CLI executable not found: ${executable}`);
+  for (const path of candidates) {
+    const launch = resolveCandidate(path, env);
+    if (launch) return launch;
+  }
+  throw new Error("Unsupported CLI wrapper; select the native executable or Node entrypoint");
+}
+
+function resolveCandidate(path: string, env: NodeJS.ProcessEnv): Launch | undefined {
   if (/\.(cmd|bat)$/i.test(path)) {
-    const source = readFileSync(path, "utf8");
-    const entries = [...source.matchAll(/"%(?:dp0|~dp0)%?\\([^"\r\n]+)"/gi)]
-      .map(([, entry]) => entry!);
-    const script = entries.map((entry) => resolve(dirname(path), entry)).find(nodeEntrypoint);
-    if (!script) {
-      const native = entries.find((entry) =>
-        /^node_modules\\(?:[\w@.-]+\\)+[\w.-]+\.exe$/i.test(entry) &&
-        !entry.split("\\").includes("..") && file(resolve(dirname(path), entry)),
-      );
-      if (native) return { executable: resolve(dirname(path), native), args: [] as string[], env };
+    const shim = parseWindowsCmdShim(readFileSync(path, "utf8"));
+    if (!shim) return;
+    const target = resolve(dirname(path), shim.kind === "direct" ? shim.target : shim.script);
+    if (shim.kind === "direct") {
+      return file(target) ? { executable: target, args: [], env } : undefined;
     }
-    if (!script)
-      throw new Error(
-        "Unsupported CLI wrapper; select the native executable or Node entrypoint",
-      );
+    if (!nodeEntrypoint(target)) return;
     const localNode = join(dirname(path), "node.exe");
+    const sibling = file(localNode);
+    const nodePath = shim.nodePathPrefix && [shim.nodePathPrefix, env.NODE_PATH].filter(Boolean).join(";");
     return {
-      executable: file(localNode) ? localNode : process.execPath,
-      args: [script],
-      env: { ...env, ELECTRON_RUN_AS_NODE: "1" },
+      executable: sibling ? localNode : process.execPath,
+      args: [target],
+      env: { ...env, ELECTRON_RUN_AS_NODE: "1", ...(nodePath && { NODE_PATH: nodePath }) },
+      ...(nodePath && { nodePath }),
+      ...(sibling || nodePath ? { wrapper: path } : {}),
     };
   }
   if (nodeEntrypoint(path))

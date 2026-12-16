@@ -113,18 +113,19 @@ export class ConnectionService {
   resolveAgentExecutable(executable: string) {
     const launch = resolveLaunch(executable, this.discoveryEnv);
     if (!launch.args.length) return { executable: launch.executable, args: launch.args };
+    const modules = launch.nodePath ? { NODE_PATH: launch.nodePath } : {};
     if (process.platform === "win32" && process.versions.electron) {
       // Electron's Windows executable has no console stdio in Node mode.
       const node = launch.executable === process.execPath
         ? resolveLaunchCandidates("node.exe", this.discoveryEnv)[0]
         : launch.executable;
       if (!node) throw new Error("Node.js is required to run this command in a Windows terminal");
-      return { executable: node, args: launch.args };
+      return { executable: node, args: launch.args, ...(launch.nodePath && { env: modules }) };
     }
     return {
       executable: launch.executable,
       args: launch.args,
-      env: { ELECTRON_RUN_AS_NODE: "1" },
+      env: { ELECTRON_RUN_AS_NODE: "1", ...modules },
     };
   }
   private adapter(id: string) {
