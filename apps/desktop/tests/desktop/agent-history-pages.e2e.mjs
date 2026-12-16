@@ -1,0 +1,347 @@
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { dirname, join, resolve } from "node:path";
+import { execFileSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { _electron as electron, expect as baseExpect } from "@playwright/test";
+import { parse, stringify } from "yaml";
+import { prepareBundledPlugins } from "../../../../tools/bundled-plugins.mjs";
+import { nativeContributionCall, workbenchPage } from "./native-services.mjs";
+import { localTerminalEnvironment } from "./local-terminal-environment.mjs";
+import { resizeNativeWorkbench } from "./native-window.mjs";
+
+const host = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+const artifacts = resolve(
+  process.env.YOMNI_E2E_ARTIFACTS ?? join(host, "artifacts/desktop"),
+);
+await mkdir(artifacts, { recursive: true });
+const output = await mkdtemp(join(artifacts, "agent-history-"));
+console.log(output);
+const profile = join(output, "profile");
+const workspace = join(output, "Test project");
+execFileSync("git", ["init", "--quiet", workspace], { windowsHide: true });
+const configPath = join(output, "config.yml");
+const expect = baseExpect.configure({ timeout: 18000 });
+const plugins =
+  process.env.YOMNI_E2E_PLUGINS ?? (await prepareBundledPlugins());
+const config = parse(await readFile(join(host, "config/default.yml"), "utf8"));
+config.profiles.default.plugins["yomni.user-accounts"].enabled = false;
+await writeFile(configPath, stringify(config));
+
+const env = await localTerminalEnvironment({
+  output,
+  profile,
+  plugins,
+  configPath,
+});
+const codexHome = env.CODEX_HOME;
+const sessions = join(codexHome, "sessions");
+await mkdir(sessions, { recursive: true });
+const first =
+  "1: 一段较长的原始提问\n" +
+  "简体中文与 emoji 👋 ".repeat(35000) +
+  "\nEND OF PROMPT";
+const item = (i) =>
+  i +
+  ": Check that each change can be reviewed independently.\n" +
+  "x".repeat(250 * 1024);
+const messages = [first, ...Array.from({ length: 19 }, (_, i) => item(i + 2))];
+async function writeTranscript(id, rows, parent) {
+  const meta = {
+    id,
+    cwd: workspace,
+    thread_source: parent ? "subagent" : "user",
+  };
+  if (parent)
+    meta.source = { subagent: { thread_spawn: { parent_thread_id: parent } } };
+  const values = [
+    { type: "session_meta", payload: meta },
+    ...rows.map((message, i) => ({
+      type: "event_msg",
+      payload: { type: i % 2 ? "agent_message" : "user_message", message },
+    })),
+  ];
+  await writeFile(
+    join(sessions, id + ".jsonl"),
+    values.map((row) => JSON.stringify(row)).join("\n") + "\n",
+  );
+}
+await writeTranscript("history-main", messages);
+await writeTranscript(
+  "history-child",
+  Array.from({ length: 10 }, (_, i) => "Subtask " + (i + 1)),
+  "history-main",
+);
+await writeTranscript("history-short", [
+  "Short question",
+  "An answer",
+  "Another question",
+  "Another answer",
+]);
+await writeFile(
+  join(codexHome, "session_index.jsonl"),
+  [
+    { id: "history-main", thread_name: "Release readiness" },
+    { id: "history-child", thread_name: "Test coverage" },
+    { id: "history-short", thread_name: "Small transcript" },
+  ]
+    .map((item) => JSON.stringify(item))
+    .join("\n") + "\n",
+);
+
+let app, page, conversation, panel;
+const notes = [];
+const call = (alias, method, input) =>
+  nativeContributionCall(
+    page,
+    ["yomni.app-shell.workspace"],
+    alias,
+    method,
+    input,
+  );
+const workflow = (method, ...args) => call("workflowWrite", method, { args });
+const editor = () =>
+  page.locator(".composer :is(textarea,.composer-rich-input):visible").last();
+
+const activate = async () => {
+  const selector =
+    '.app-sidebar [data-sidebar-session="' + conversation.id + '"]';
+  await page.locator(selector).filter({ visible: true }).last().click();
+  await expect(editor()).toBeEditable();
+};
+
+async function quit() {
+  if (!app) return;
+  const old = app;
+  const child = old.process();
+  await old.evaluate(({ app }) => {
+    setTimeout(() => app.quit(), 0);
+  });
+  await expect.poll(() => child.exitCode).not.toBeNull();
+  app = undefined;
+}
+
+const shot = async (name) => {
+  await page.waitForTimeout(350);
+  await page.screenshot({
+    path: join(output, name + "-window.png"),
+    scale: "css",
+    animations: "disabled",
+  });
+  if (panel)
+    await panel.screenshot({
+      path: join(output, name + ".png"),
+      scale: "css",
+      animations: "disabled",
+    });
+};
+const panelButton = (name) => panel.getByRole("button", { name, exact: true });
+const pager = () => panel.locator(".history-message-pager").first();
+const windowLabel = async (label) =>
+  expect(pager().locator("span").last()).toHaveText(label);
+const assertFits = async () =>
+  expect
+    .poll(() =>
+      panel
+        .locator(".history-scroll")
+        .evaluate((el) => el.scrollWidth - el.clientWidth),
+    )
+    .toBeLessThanOrEqual(1);
+async function openPanel(zh) {
+  const right = page.locator('.panel-pane[data-region="right"]').first();
+  const toggle = page
+    .locator(".topbar")
+    .getByRole("button", { name: /^(Toggle sidebar panel|切换侧栏)$/ });
+  if ((await toggle.getAttribute("aria-pressed")) !== "true")
+    await toggle.click();
+  const launcher = right
+    .locator(".yomni-panel-dock-launcher-item")
+    .getByText(zh ? "代理会话历史" : "Agent Session History");
+  if (
+    !(await right
+      .locator(".yomni-panel-dock-tab.is-active")
+      .getByText(zh ? "代理会话历史" : "Agent Session History")
+      .count())
+  )
+    await launcher.click();
+  await expect
+    .poll(async () => {
+      for (const candidate of app.context().pages()) {
+        if (
+          await candidate
+            .locator(".history")
+            .isVisible()
+            .catch(() => false)
+        ) {
+          panel = candidate;
+          return true;
+        }
+      }
+      return false;
+    })
+    .toBe(true);
+  panel.setDefaultTimeout(10000);
+  panel.on("pageerror", (err) => notes.push(err.name));
+  await expect(
+    panel
+      .locator(".history-row-toggle")
+      .filter({ hasText: "Release readiness" }),
+  ).toBeVisible();
+}
+async function checkCopy(text) {
+  const expected = createHash("sha256").update(text).digest("hex");
+  await panelButton("Copy original prompt").click();
+  await expect
+    .poll(async () => app.evaluate(() => globalThis.historyCopy?.hash))
+    .toBe(expected);
+}
+try {
+  app = await electron.launch({
+    args: ["--disable-gpu", join(host, "tests/desktop/bootstrap.mjs")],
+    cwd: workspace,
+    env,
+    timeout: 60000,
+  });
+  // Exercise the real plugin action and IPC bridge, leaving the system clipboard untouched.
+  const isolated = await app.evaluate(async ({ clipboard }) => {
+    const { createHash } = process.getBuiltinModule("node:crypto");
+    const capture = async (text) => {
+      globalThis.historyCopy = {
+        hash: createHash("sha256").update(text).digest("hex"),
+        length: text.length,
+      };
+    };
+    clipboard.writeText = capture;
+    return clipboard.writeText === capture && process.env.CODEX_HOME;
+  });
+  assert.equal(isolated, codexHome);
+  page = await workbenchPage(app);
+  page.setDefaultTimeout(12000);
+  page.on("pageerror", (err) => notes.push(err.name));
+  await editor().waitFor({ state: "visible", timeout: 30000 });
+  await page.evaluate(() => localStorage.setItem("yomni.locale", "en"));
+  await call("appearance", "setMode", { mode: "light" });
+  await call("projectOperations", "importDirectory", {
+    path: workspace,
+    displayName: "Test project",
+  });
+  const project = (await call("projects", "list")).items.find(
+    (item) => item.path === workspace,
+  );
+  assert.ok(project);
+  conversation = await workflow("create", project.id);
+  await workflow("update", conversation.id, { title: "History test" });
+  await page.reload();
+  await activate();
+  await resizeNativeWorkbench(app, page, 1360, 850);
+  await openPanel(false);
+  await shot("list");
+  const main = () =>
+    panel
+      .locator(".history-row-toggle")
+      .filter({ hasText: "Release readiness" });
+  await main().click();
+  await windowLabel("19–20 / 20");
+  await expect(panel.locator(".history-prompt .history-shortened")).toHaveText(
+    "Preview shortened",
+  );
+  await expect(panelButton("Newer messages")).toBeDisabled();
+  await assertFits();
+  await shot("tail");
+  await checkCopy(first);
+  console.log("Verified original prompt", first.length);
+  for (let end = 18; end >= 2; end -= 2) {
+    await panelButton("Older messages").click();
+    await windowLabel(end === 2 ? "2 / 20" : end - 1 + "–" + end + " / 20");
+  }
+  await panelButton("Older messages").click();
+  await windowLabel("1 / 20");
+  await expect(panelButton("Older messages")).toBeDisabled();
+  await expect(
+    panel.locator(".history-messages .history-shortened"),
+  ).toHaveText("Preview shortened");
+  await assertFits();
+  await shot("oldest");
+  await panelButton("Newer messages").press("Enter");
+  await windowLabel("2–3 / 20");
+  await panelButton("Test coverage").click();
+  await expect(panel.locator(".history-message-pager").last()).toContainText(
+    "3–10 / 10",
+  );
+  await panelButton("Older messages").last().click();
+  await expect(panel.locator(".history-message-pager").last()).toContainText(
+    "1–2 / 10",
+  );
+  await windowLabel("2–3 / 20");
+  await shot("child");
+  await panel
+    .locator(".history-row-toggle")
+    .filter({ hasText: "Small transcript" })
+    .click();
+  await panelButton("Show earlier").click();
+  await expect(panel.locator(".history-messages li")).toHaveCount(4);
+  await checkCopy("Short question");
+  await panelButton("Show fewer").click();
+  await expect(panel.locator(".history-messages li")).toHaveCount(3);
+  await main().click();
+  await windowLabel("19–20 / 20");
+  await call("appearance", "setMode", { mode: "dark" });
+  await resizeNativeWorkbench(app, page, 920, 660);
+  await assertFits();
+  await shot("narrow");
+  await panelButton("View options").click();
+  await shot("menu");
+  await panel.keyboard.press("Escape");
+  await page.evaluate(() => localStorage.setItem("yomni.locale", "zh-CN"));
+  panel = undefined;
+  await page.reload();
+  await activate();
+  await openPanel(true);
+  if (!(await pager().count())) await main().click();
+  await panelButton("较早消息").click();
+  await windowLabel("17–18 / 20");
+  await expect(panel.locator(".history-prompt .history-shortened")).toHaveText(
+    "预览已截短",
+  );
+  await assertFits();
+  await shot("zh");
+  assert.deepEqual(notes, []);
+  console.log(
+    JSON.stringify({
+      passed: true,
+      count: 20,
+      copy: true,
+      child: true,
+      locale: "zh-CN",
+    }),
+  );
+} catch (err) {
+  await shot("failed").catch(() => {});
+  console.log(
+    "pages",
+    app
+      ?.context()
+      .pages()
+      .map((x) => x.url().split("?")[0]),
+    notes,
+  );
+  if (page)
+    await writeFile(
+      join(output, "controls.txt"),
+      await page
+        .locator("button")
+        .evaluateAll((els) =>
+          els
+            .map(
+              (el) =>
+                el.getAttribute("aria-label") || el.innerText.slice(0, 50),
+            )
+            .join("\n"),
+        )
+        .catch(() => ""),
+    );
+  throw err;
+} finally {
+  await quit().catch(() => app?.close().catch(() => {}));
+}

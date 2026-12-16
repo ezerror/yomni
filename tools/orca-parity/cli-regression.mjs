@@ -8,7 +8,7 @@ export const regressionFiles = [
   "cli-ownership", "codex-inspection", "codex-rewind", "codex-runtime", "model-listings", "unsent-recovery",
   "cli-transport", "codex-children", "codex-thread-ownership", "opencode-history", "transcript-range",
   "codex-catalog", "cli-argument-delivery",
-  "codex-concurrent-recovery", "codex-turn-identity",
+  "codex-concurrent-recovery", "codex-turn-identity", "session-history-page",
   ...(process.platform === "win32" ? ["windows-cli-shims"] : []),
 ].map(name => "tests/" + name + ".test.ts");
 
@@ -63,6 +63,13 @@ export function regressionEvidence(regression, catalog, desktop) {
   const adapter = "adapters/codex-adapter";
   link("2ad085fc6760dcfa", "codex-inspection", [[/^classifies chatgpt .*token_revoked/, 1]],
     adapter, "额度查询明确报告登录撤销时，订阅状态和账号同时要求重新登录，不展示原始错误");
+  const history = "session-history-page";
+  link("00189b0a242fe2f3", history, [[/^paginates back from the tail without losing any of twenty 250 KiB messages$/, 1]],
+    history, "20 条 250 KiB 原生记录从尾页逐页回看，校验 JSON 体积、页边界、消息顺序和完整性。Yomni 使用面板消息数组预算");
+  link("dbda03148d9a1abe", history, [[/^catches up forward by bytes from zero to all twenty 250 KiB messages$/, 1]],
+    history, "从最早位置向后取页，校验每页序列化体积、20 条 250 KiB 消息无重复无遗漏且未截短");
+  link("19fc710743539ee5", history, [[/^marks a single three MiB input as shortened while sending its real prefix$/, 1]],
+    history, "单条 3 MiB 输入在预算内保留原文开头、显式标注截短。首次提问按需读取原文");
   link("b26b308ed8374286", "codex-inspection", [
     [/^classifies chatgpt .*token_revoked/, 1], [/^classifies chatgpt .*wham\/usage failed: 401/, 1],
     [/^classifies chatgpt .*invalidated oauth token/, 1],

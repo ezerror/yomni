@@ -195,8 +195,18 @@
   font-size: 11.5px;
 }
 .history-detail-section { min-width: 0; }
+.history-message-pager {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.history-message-pager, .history-shortened { color: var(--yomni-muted); font-size: 11px; }
+.history-shortened { margin-inline-end: 8px; }
 .history-detail-heading {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
   gap: 4px 8px;

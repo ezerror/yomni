@@ -135,6 +135,7 @@ it("tracks elided OpenCode attachments separately from retained text and unrelat
 it("retains all OpenCode messages when a preview splits a UTF-16 pair", async () => {
   modern();
   const text = "x".repeat(5_999) + "🌳 end";
+  db.prepare("UPDATE session_message SET data=? WHERE id='a'").run(JSON.stringify({ text }));
   db.prepare("INSERT INTO session_message VALUES ('e','ses-1',5,'assistant',?,6,6)").run(JSON.stringify({ text }));
   const history = new SessionHistory((s, _home, _env, agents, cache, notify) =>
     scanSessionHistory(s, home, { XDG_DATA_HOME: data }, agents, cache, notify));
@@ -142,9 +143,11 @@ it("retains all OpenCode messages when a preview splits a UTF-16 pair", async ()
     const record = (await scan()).records[0]!;
     expect(record.messages.at(-1)?.text).toBe(text);
     await history.refresh({ signal }, ["opencode"]);
-    const preview = history.details(record.entry.key).messages.at(-1)!.text;
-    expect(preview.length).toBe(5999);
-    expect(preview).toBe("x".repeat(5999));
+    const details = history.details(record.entry.key);
+    expect(details.firstPromptShortened).toBe(true);
+    expect(details.firstPrompt).toBe("x".repeat(5999));
+    expect(details.messages[0]!.text).toBe(text);
+    expect(details.messages.at(-1)).toEqual({ role: "assistant", text });
   } finally { history.close(); }
 });
 

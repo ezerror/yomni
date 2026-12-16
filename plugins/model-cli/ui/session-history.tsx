@@ -5,10 +5,12 @@ import type { AgentSessionHistoryAction, AgentSessionHistoryEntry, AgentSessionH
 import type { ModelConversationOption } from "@yomni/contracts/model-profiles";
 import { AGENT_SESSION_HISTORY_DRAG_TYPE, AGENT_SESSION_HISTORY_OPEN_TOPIC } from "@yomni/contracts/model-cli";
 import { Button, Dialog, IconButton, Input, Menu, Select, Tooltip, UiProvider, type MenuItem } from "@yomni/ui";
-import { ArrowDownUp, ChevronDown, ChevronRight, Copy, GitBranch, ListFilter, Play, RefreshCw, Search } from "@yomni/ui/icons";
+import { ArrowDownUp, ChevronDown, ChevronLeft, ChevronRight, Copy, GitBranch, ListFilter, Play, RefreshCw, Search } from "@yomni/ui/icons";
 import { ModelBrandIcon } from "@yomni/ui/model-brand-icon";
 import type { HistoryPanelEffect, HistoryPanelView } from "../src/session-history-panel";
-import { historyReadableMessage } from "../src/session-history-text";
+import type { MessageCursor } from "../src/session-history-page";
+import { readOriginalPrompt } from "../src/session-history-prompt";
+import { clipHistoryText, historyReadableMessage } from "../src/session-history-text";
 import "./style.css";
 
 type Translate = (en: string, zh: string) => string;
@@ -58,7 +60,39 @@ const actionGroups: readonly (readonly AgentSessionHistoryAction[])[] = [
   ["delete"],
 ];
 
-function HistoryExcerpt({ text, t }: { text: string; t: Translate }) {
+type PanelDetails = NonNullable<HistoryPanelView["details"]>;
+type PageAction = (value: MessageCursor & { key: string }) => void;
+
+function hasPages({ window }: PanelDetails) {
+  return !!window && (window.start > 0 || window.end < window.total);
+}
+
+function HistoryPager({ details, busy, onPage, t }: {
+  details: PanelDetails; busy: boolean; onPage: PageAction; t: Translate;
+}) {
+  if (!details.window || !hasPages(details)) return null;
+  const { start, end, total, version } = details.window;
+  const key = details.entry.key;
+  const older = t("Older messages", "较早消息");
+  const newer = t("Newer messages", "较新消息");
+  return <div className="history-message-pager">
+    <Tooltip content={older}>
+      <IconButton className="history-icon-button" variant="quiet" size="icon" aria-label={older}
+        disabled={busy || start === 0} onClick={() => onPage({ key, version, before: start })}>
+        <ChevronLeft size={14} aria-hidden="true" />
+      </IconButton>
+    </Tooltip>
+    <span aria-live="polite">{start + 1 === end ? end : (start + 1) + "–" + end} / {total}</span>
+    <Tooltip content={newer}>
+      <IconButton className="history-icon-button" variant="quiet" size="icon" aria-label={newer}
+        disabled={busy || end === total} onClick={() => onPage({ key, version, after: end })}>
+        <ChevronRight size={14} aria-hidden="true" />
+      </IconButton>
+    </Tooltip>
+  </div>;
+}
+
+function HistoryExcerpt({ text, shortened, t }: { text: string; shortened: boolean | undefined; t: Translate }) {
   const [expanded, setExpanded] = useState(false);
   const [canExpand, setCanExpand] = useState(false);
   const paragraph = useRef<HTMLParagraphElement>(null);
@@ -66,14 +100,15 @@ function HistoryExcerpt({ text, t }: { text: string; t: Translate }) {
   useLayoutEffect(() => {
     const element = paragraph.current;
     if (!element || expanded) return;
-    const measure = () => setCanExpand(element.scrollHeight - element.clientHeight > 1);
+    const measure = () => setCanExpand(text.length > 2_000 || element.scrollHeight - element.clientHeight > 1);
     const observer = new ResizeObserver(measure);
     observer.observe(element);
     measure();
     return () => observer.disconnect();
   }, [expanded, text]);
   return <>
-    <p ref={paragraph} id={id} className={expanded ? undefined : "history-excerpt"}>{text}</p>
+    <p ref={paragraph} id={id} className={expanded ? undefined : "history-excerpt"}>{expanded ? text : clipHistoryText(text, 2_000)}</p>
+    {shortened && <span className="history-shortened">{t("Preview shortened", "预览已截短")}</span>}
     {canExpand && <Button size="small" variant="quiet" className="history-text-toggle"
       aria-controls={id} aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
       {expanded ? t("Show less", "收起") : t("Show more", "展开")}
@@ -81,20 +116,22 @@ function HistoryExcerpt({ text, t }: { text: string; t: Translate }) {
   </>;
 }
 
-function HistoryDetails({ details, branch, id, actionName, busy, onAction, onSubagent, subagent, copyPrompt, onError, t }: {
+function HistoryDetails({ details, branch, id, actionName, busy, onAction, onPage, onSubagent, subagent, copyPrompt, onError, t }: {
   details: NonNullable<HistoryPanelView["details"]>;
   branch: string;
   id: string;
   actionName: Record<AgentSessionHistoryAction, string>;
   busy: boolean;
   onAction: (action: AgentSessionHistoryAction) => void;
+  onPage: PageAction;
   onSubagent: (key: string) => void;
   subagent: HistoryPanelView["subagent"];
   onError: () => void;
-  copyPrompt: (text: string) => Promise<void>;
+  copyPrompt: (details: PanelDetails) => Promise<void>;
   t: Translate;
 }) {
   const [showEarlier, setShowEarlier] = useState(false);
+  const paged = hasPages(details);
   const firstPrompt = historyReadableMessage(details.firstPrompt);
   const messages = details.messages.flatMap((message, index) => {
     const text = historyReadableMessage(message.text);
@@ -111,28 +148,30 @@ function HistoryDetails({ details, branch, id, actionName, busy, onAction, onSub
         <Play size={13} aria-hidden="true" />{actionName.continue}
       </Button>
     </div>}
-    {firstPrompt && <section className="history-detail-section">
+    {(firstPrompt || details.firstPromptShortened) && <section className="history-detail-section">
       <header className="history-detail-heading">
         <h3>{t("First prompt", "首次提问")}</h3>
         <Tooltip content={t("Copy original prompt", "复制原始提问")}>
           <IconButton className="history-detail-copy" variant="quiet" size="icon" aria-label={t("Copy original prompt", "复制原始提问")}
-            onClick={() => void copyPrompt(details.firstPrompt!).catch(onError)}><Copy size={13} aria-hidden="true" /></IconButton>
+            disabled={busy} onClick={() => void copyPrompt(details).catch(onError)}><Copy size={13} aria-hidden="true" /></IconButton>
         </Tooltip>
       </header>
-      <div className="history-prompt"><HistoryExcerpt text={firstPrompt} t={t} /></div>
+      <div className="history-prompt"><HistoryExcerpt key={details.window?.version}
+        text={firstPrompt ?? ""} shortened={details.firstPromptShortened} t={t} /></div>
     </section>}
-    {!!messages.length && <section className="history-detail-section">
+    {(messages.length > 0 || paged) && <section className="history-detail-section">
       <header className="history-detail-heading">
-        <h3>{t("Recent messages", "近期消息")}</h3>
-        {messages.length > 3 && <Button size="small" variant="quiet" className="history-text-toggle"
+        <h3>{paged ? t("Messages", "消息") : t("Recent messages", "近期消息")}</h3>
+        {paged ? <HistoryPager details={details} onPage={onPage} busy={busy} t={t} /> : messages.length > 3 && <Button size="small" variant="quiet" className="history-text-toggle"
           aria-controls={listId} aria-expanded={showEarlier} onClick={() => setShowEarlier(!showEarlier)}>
           {showEarlier ? t("Show fewer", "收起较早消息") : t("Show earlier", "显示较早消息")}
         </Button>}
       </header>
       <ul className="history-messages" id={listId}>
-        {(showEarlier ? messages : messages.slice(-3)).map((message) => <li key={message.index}>
+        {(paged || showEarlier ? messages : messages.slice(-3)).map((message) => <li
+          key={details.window?.version + "-" + ((details.window?.start ?? 0) + message.index)}>
           <span>{message.role === "user" ? t("You", "你") : labels[details.entry.agent] ?? details.entry.agent}</span>
-          <HistoryExcerpt text={message.text} t={t} />
+          <HistoryExcerpt text={message.text} shortened={message.shortened} t={t} />
         </li>)}
       </ul>
     </section>}
@@ -142,9 +181,12 @@ function HistoryDetails({ details, branch, id, actionName, busy, onAction, onSub
         {details.subagents.map((child) => <li key={child.key}>
           <Button size="small" variant="quiet" aria-expanded={subagent?.entry.key === child.key}
             onClick={() => onSubagent(child.key)}>{child.title ?? t("Untitled session", "未命名会话")}</Button>
+          {subagent?.entry.key === child.key && <HistoryPager details={subagent} onPage={onPage} busy={busy} t={t} />}
           {subagent?.entry.key === child.key && subagent.messages.map((item, index) => {
             const text = historyReadableMessage(item.text);
-            return text && <div key={index}><HistoryExcerpt text={text} t={t} /></div>;
+            return text && <div key={subagent.window?.version + "-" + ((subagent.window?.start ?? 0) + index)}>
+              <HistoryExcerpt text={text} shortened={item.shortened} t={t} />
+            </div>;
           })}
         </li>)}
       </ul>
@@ -214,13 +256,23 @@ export function SessionHistory({ example }: {
     void yomni.toast.show({ key: "session-history-action", level: "error", text, durationMs: 6000 })
       .catch((cause) => console.warn("Could not show the history operation error", cause));
   };
-  async function copyPrompt(text: string) {
-    if (example) {
-      await navigator.clipboard.writeText(text);
-      return;
-    }
-    await yomni.copyText(text);
-    void yomni.toast.show({ level: "success", text: t("Copied", "已复制") }).catch(() => {});
+  function copyPrompt(details: PanelDetails) {
+    if (example) return navigator.clipboard.writeText(details.firstPrompt ?? "");
+    const next = command.current.then(async () => {
+      setBusy("copy-prompt");
+      try {
+        const text = await readOriginalPrompt(details, async (request) => {
+          const result = await yomni.action("prompt-chunk", JSON.stringify(request));
+          return (result.view.data as HistoryPanelView | undefined)?.promptChunk;
+        });
+        await yomni.copyText(text);
+        void yomni.toast.show({ level: "success", text: t("Copied", "已复制") }).catch(() => {});
+      } finally {
+        setBusy(undefined);
+      }
+    });
+    command.current = next.catch(() => {});
+    return next;
   }
 
   const refreshSnapshot = async () => {
@@ -448,6 +500,7 @@ export function SessionHistory({ example }: {
                 </div>
                 {details && <HistoryDetails details={details} branch={branch} id={"details-" + entry.key}
                   actionName={actionName} busy={!!busy} onAction={(action) => rowAction(entry, action)}
+                  onPage={(value) => void act("message-page", JSON.stringify(value))}
                   onSubagent={(key) => void act("subagent-details", key)} subagent={data?.subagent}
                   copyPrompt={copyPrompt} onError={() => { if (!example) showError(t("Could not copy the original prompt. Try again.", "无法复制原始提问，请重试。")); }} t={t} />}
               </li>;

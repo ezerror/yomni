@@ -3,12 +3,13 @@ import { basename, dirname, isAbsolute, posix, relative, sep, win32 } from "node
 import { DatabaseSync } from "node:sqlite";
 import { abortable } from "@yomni/plugin-sdk";
 import type {
-  AgentSessionHistoryAction, AgentSessionHistoryDetails, AgentSessionHistoryEntry,
+  AgentSessionHistoryAction, AgentSessionHistoryEntry,
   AgentSessionHistoryPage, AgentSessionHistoryQuery,
 } from "@yomni/contracts/model-cli";
 import { historyAgents, historyCompanion, historyFingerprint, scanSessionHistory, type HistoryFileCache, type HistoryFileSnapshot, type HistoryRecord } from "./session-history";
 import { hasNativeTarget, resumeCommand, sessionResume, sessionTerminalFork, type HistoryResume } from "./session-history-resume";
-import { clipHistoryText, historyDisplayText } from "./session-history-text";
+import { historyDisplayText } from "./session-history-text";
+import { historyMessagePage, originalPromptChunk, type HistoryDetails, type MessageCursor } from "./session-history-page";
 import { codexRolloutPath, transcriptStream } from "./codex-rollout";
 import { openTranscript, readTranscriptRange, transcriptIdentity, transcriptVersion } from "./transcript-range";
 import { physicalThread } from "./codex-lineage";
@@ -423,13 +424,15 @@ export class SessionHistory {
     return record;
   }
 
-  details(key: string, context?: HistoryContext): AgentSessionHistoryDetails {
+  promptChunk(key: string, version: string, offset: number) {
+    return originalPromptChunk(this.record(key), version, offset);
+  }
+
+  details(key: string, context?: HistoryContext, cursor?: MessageCursor): HistoryDetails {
     const record = this.record(key);
-    const firstPrompt = record.messages.find((message) => message.role === "user")?.text;
     return {
       entry: record.entry,
-      ...(firstPrompt ? { firstPrompt } : {}),
-      messages: record.messages.slice(-8).map((message) => ({ ...message, text: clipHistoryText(message.text, 6_000)! })),
+      ...historyMessagePage(record, cursor),
       subagents: [...this.records.values()].filter((item) =>
         item.parentId === record.id && item.root === record.root && item.entry.agent === record.entry.agent,
       ).map((item) => item.entry),

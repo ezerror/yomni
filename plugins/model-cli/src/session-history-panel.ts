@@ -2,11 +2,12 @@ import { isAbsolute } from "node:path";
 import { z } from "zod";
 import type { PluginUiRenderer } from "@yomni/contracts";
 import type {
-  AgentSessionHistoryAction, AgentSessionHistoryDetails, AgentSessionHistoryPage, AgentSessionHistoryPresentation,
+  AgentSessionHistoryAction, AgentSessionHistoryPage, AgentSessionHistoryPresentation,
   AgentSessionHistoryQuery,
 } from "@yomni/contracts/model-cli";
 import { AGENT_SESSION_HISTORY_PANEL } from "@yomni/contracts/model-cli";
 import type { HistoryRecord } from "./session-history";
+import type { HistoryDetails, MessageCursor } from "./session-history-page";
 import { SessionHistory, type HistoryActionResult, type HistoryChatSource, type HistoryContext, type HistoryWorkspace } from "./session-history-service";
 
 const queryInput = z.object({
@@ -18,15 +19,24 @@ const queryInput = z.object({
 }).strict();
 const rowActions = ["continue", "jump-workspace", "resume", "fork-terminal", "copy-command", "copy-id", "copy-path", "open-log", "reveal-log", "open-workspace", "resume-chat", "handoff", "delete"] as const;
 const rowActionInput = z.object({ key: z.string().max(100), action: z.enum(rowActions), modelId: z.string().max(600).optional() }).strict();
-const readActions = ["refresh", "query", "more", "details", "subagent-details", "close-details"];
+const readActions = ["refresh", "query", "more", "details", "subagent-details", "close-details", "message-page", "prompt-chunk"];
+const messageInput = z.object({ key: z.string().min(1).max(100), version: z.string().uuid() });
+const position = z.number().int().nonnegative().safe();
+const pageInput = z.union([
+  messageInput.extend({ before: position }).strict(),
+  messageInput.extend({ after: position }).strict(),
+]);
+const promptInput = messageInput.extend({ offset: position }).strict();
+type PanelDetails = Omit<HistoryDetails, "window"> & Partial<Pick<HistoryDetails, "window">>;
 
 export type HistoryPanelEffect = { token: number } & (
   { text: string } | { log: string; truncated: boolean } |
   { conversationId: string; projectId?: string }
 );
 export type HistoryPanelView = AgentSessionHistoryPage & {
-  details?: AgentSessionHistoryDetails;
-  subagent?: AgentSessionHistoryDetails;
+  details?: PanelDetails;
+  subagent?: PanelDetails;
+  promptChunk?: ReturnType<SessionHistory["promptChunk"]>;
   effect?: HistoryPanelEffect;
   failed?: boolean;
   loading?: boolean;
@@ -38,6 +48,9 @@ type State = {
   pages: number;
   selected?: string;
   selectedSubagent?: string;
+  parentPage?: MessageCursor;
+  childPage?: MessageCursor;
+  copy?: z.infer<typeof promptInput>;
   effect?: HistoryPanelEffect;
   refresh?: boolean;
   pending?: Promise<void>;
@@ -91,6 +104,20 @@ export function sessionHistoryPanel(history: SessionHistory, ports: {
     async act(action, context, request) {
       const state = stateFor(stateKey(request, context));
       delete state.effect;
+      delete state.copy;
+      if (action.id === "message-page") {
+        const { key, ...cursor } = pageInput.parse(JSON.parse(action.value ?? "{}"));
+        if (state.selected && key === state.selected) state.parentPage = cursor;
+        else if (state.selected && key === state.selectedSubagent) state.childPage = cursor;
+        else throw new Error("Session is no longer selected");
+        return;
+      }
+      if (action.id === "prompt-chunk") {
+        const copy = promptInput.parse(JSON.parse(action.value ?? "{}"));
+        if (copy.key !== state.selected) throw new Error("Session is no longer selected");
+        state.copy = copy;
+        return;
+      }
       if (action.id === "more") { state.pages++; return; }
       if (action.id === "refresh") {
         state.refresh = true;
@@ -102,6 +129,8 @@ export function sessionHistoryPanel(history: SessionHistory, ports: {
         const key = z.string().max(100).parse(action.value);
         history.details(key, context);
         state.selected = key;
+        delete state.parentPage;
+        delete state.childPage;
         delete state.selectedSubagent;
         return;
       }
@@ -109,6 +138,7 @@ export function sessionHistoryPanel(history: SessionHistory, ports: {
         const key = z.string().max(100).parse(action.value);
         if (!history.details(state.selected).subagents.some((item) => item.key === key))
           throw new Error("Subagent session is unavailable");
+        delete state.childPage;
         if (key === state.selectedSubagent) delete state.selectedSubagent;
         else state.selectedSubagent = key;
         return;
@@ -215,11 +245,16 @@ export function sessionHistoryPanel(history: SessionHistory, ports: {
         };
         if (state.selected) {
           try {
-            data.details = history.details(state.selected, scoped);
+            data.details = history.details(state.selected, scoped, state.parentPage);
             if (state.selectedSubagent && data.details.subagents.some((entry) => entry.key === state.selectedSubagent))
-              data.subagent = history.details(state.selectedSubagent, scoped);
+              data.subagent = history.details(state.selectedSubagent, scoped, state.childPage);
           }
           catch { delete state.selected; }
+          const copy = state.copy;
+          if (copy && copy.key === state.selected && data.details?.window?.version === copy.version) {
+            data.promptChunk = history.promptChunk(copy.key, copy.version, copy.offset);
+            delete state.copy;
+          }
         }
         if (state.effect) data.effect = state.effect;
       } catch {
