@@ -447,11 +447,12 @@ async function setup() {
     await expect(editor()).toBeEditable();
   } else await activate();
   await shot("initial");
+  return model;
 }
 
 try {
   await launch();
-  await setup();
+  const selectedModel = await setup();
   if (delivery) {
     phase = "receipt " + delivery;
     const { verifyStartDelivery } = await import("./local-delivery.mjs");
@@ -623,13 +624,20 @@ try {
     handoffFailures = await verifyHandoffBarriers(
       profile,
       beforeEditId,
+      selectedModel,
       async (code, notice, zhNotice, fixture) => {
         phase = "handoff " + code;
         const action = zhHandoff ? "在终端中继续" : "Continue in Terminal";
         try {
           await launch(zhHandoff);
           await activate();
-          if (fixture) await selectExecutable(fixture);
+          if (fixture) {
+            await selectExecutable(fixture);
+            await expect.poll(async () => {
+              const rows = await call("connections", "list");
+              return rows.find((row) => row.adapterId === "codex" && row.launchManaged)?.models;
+            }).toEqual([selectedModel]);
+          }
           if (zhHandoff) {
             await call("appearance", "setMode", { mode: "dark" });
             await expect(page.locator("html")).toHaveAttribute(
@@ -656,6 +664,9 @@ try {
           await expect(button(action)).toBeEnabled();
           assert.equal(deliveries.length, count);
           console.log("handoff notice verified", code);
+        } catch (error) {
+          await shot("handoff-" + code + "-failed").catch(() => {});
+          throw error;
         } finally {
           try { if (fixture && page && app) await selectExecutable(codex); }
           finally { await quit(); }

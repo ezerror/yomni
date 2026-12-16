@@ -57,6 +57,19 @@ test("a continuation, a dismissed offer and an edit are not interchangeable", ()
   checkRecovery("uncertain", uncertain);
   assert.throws(() => checkRecovery("hide", uncertain));
   assert.throws(() => checkRecovery("uncertain", { ...uncertain, lostResume: false }));
+  const handoff = {
+    ...uncertain, dismissCheck: false, lostResume: false, zhHandoff: true,
+    handoffFailures: [
+      "TERMINAL_HISTORY", "TERMINAL_PENDING", "TERMINAL_UNSYNCED", "TERMINAL_CONNECTION",
+      "TERMINAL_WORKSPACE", "TERMINAL_UNLINKED", "TERMINAL_REASONING", "TERMINAL_LISTEN",
+      "TERMINAL_CONNECT", "TERMINAL_INITIALIZE",
+    ],
+  };
+  checkRecovery("handoff-zh", handoff);
+  for (const code of handoff.handoffFailures) {
+    const incomplete = handoff.handoffFailures.filter(item => item !== code);
+    assert.throws(() => checkRecovery("handoff-zh", { ...handoff, handoffFailures: incomplete }));
+  }
   assert.equal(Object.keys(recoveryCases).length, 11);
 });
 

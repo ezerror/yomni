@@ -109,7 +109,7 @@ export function checkRecovery(name, report) {
     assert.deepEqual(report.handoffFailures, [
       "TERMINAL_HISTORY", "TERMINAL_PENDING", "TERMINAL_UNSYNCED",
       "TERMINAL_CONNECTION", "TERMINAL_WORKSPACE", "TERMINAL_UNLINKED",
-      "TERMINAL_LISTEN", "TERMINAL_CONNECT", "TERMINAL_INITIALIZE",
+      "TERMINAL_REASONING", "TERMINAL_LISTEN", "TERMINAL_CONNECT", "TERMINAL_INITIALIZE",
     ]);
     if (!report.zhHandoff) assert(report.keepDraft && report.reopenBeforeEdit);
   } else assert.deepEqual(report.handoffFailures, []);
