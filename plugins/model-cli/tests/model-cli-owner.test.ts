@@ -463,10 +463,12 @@ describe("native CLI owner", () => {
         return command === "pi" ? undefined : findExecutable.call(this, command);
       });
     let taskSignal: AbortSignal | undefined;
+    const installing = Promise.withResolvers<void>();
     const install = vi.spyOn(AgentInstallation.prototype, "install")
       .mockImplementation(async (_id, _executable, _env, signal, report) => {
         taskSignal = signal;
         report("installing");
+        installing.resolve();
         return new Promise<string>((_resolve, reject) => {
           signal.addEventListener("abort", () => reject(signal.reason), { once: true });
         });
@@ -476,13 +478,19 @@ describe("native CLI owner", () => {
       const view = new AbortController();
       const original = f.client.withScope({ signal: view.signal }).installAgent("pi", "zh-CN");
       const viewResult = original.catch((error) => error);
-      await vi.waitFor(() => expect(f.runtime.tasks.list()).toMatchObject([{
+      // Discovery runs before a task is created. Wait for the simulated
+      // installer itself, so machine load does not consume the assertion timeout.
+      await Promise.race([
+        installing.promise,
+        original.then(() => { throw new Error("Install completed before the fixture started"); }),
+      ]);
+      expect(f.runtime.tasks.list()).toMatchObject([{
         title: "安装 Pi",
         scope: "plugin",
         binding: {},
         status: "running",
         progress: { completed: 0, message: "正在下载和安装" },
-      }]));
+      }]);
       view.abort();
       expect(await viewResult).toBeInstanceOf(Error);
       expect(taskSignal?.aborted).toBe(false);
