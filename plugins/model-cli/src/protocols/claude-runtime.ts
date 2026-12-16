@@ -5,6 +5,7 @@ import { ClaudeChannel } from "./claude-channel";
 import { claudeQuestionReply } from "./native-questions";
 import { ClaudeDispatch } from "./claude-dispatch";
 import { ClaudeChildActivity } from "./claude-child-activity";
+import type { NativeThreadLease } from "../cli-ownership";
 import { claudeContextBudget } from "./claude-reply-model";
 import { claudeEditBase, claudeEntryId, claudeReplacement } from "./claude-edit";
 import { ClaudeStartup, MissingClaudeSession, claudeChildFrame } from "./claude-startup";
@@ -91,8 +92,10 @@ export class ClaudeRuntime implements AgentRuntime {
     checkNativeHome(stored?.nativeRoot, nativeRoot);
     const fork = stored && claudeReplacement(request, stored, this.ports.historyInputBudget);
     const input = fork?.input ?? harnessTurnInput(request, stored, this.ports.historyInputBudget);
+    const lease = nativeRoot ? this.ports.nativeThreads?.open(nativeRoot) : undefined;
     try {
-      yield* this.runTurn(request, input, nativeRoot, stored, fork);
+      if (fork) lease?.claim(fork.threadId);
+      yield* this.runTurn(request, input, nativeRoot, lease, stored, fork);
     } catch (error) {
       if (!input.binding || input.binding.requireSameThread || !(error instanceof MissingClaudeSession))
         throw error;
@@ -101,8 +104,11 @@ export class ClaudeRuntime implements AgentRuntime {
         request,
         harnessTurnInput(request, undefined, this.ports.historyInputBudget),
         nativeRoot,
+        lease,
         stored,
       );
+    } finally {
+      lease?.close();
     }
   }
 
@@ -110,6 +116,7 @@ export class ClaudeRuntime implements AgentRuntime {
     request: ModelRequest,
     input: ReturnType<typeof harnessTurnInput>,
     nativeRoot: string | undefined,
+    lease: NativeThreadLease | undefined,
     stored?: ThreadBinding,
     fork?: ReturnType<typeof claudeReplacement>,
   ): AsyncIterable<AgentEvent> {
@@ -125,6 +132,7 @@ export class ClaudeRuntime implements AgentRuntime {
       ((await this.ports.apiRoute?.history?.text(input, request)) ??
         input.text) + references;
     const threadId = !fork && binding ? binding.threadId : randomUUID();
+    lease?.claim(threadId);
     const claudeEdit = claudeEditBase(request, input);
     const hostTools = this.ports.hostTools;
     const args = [

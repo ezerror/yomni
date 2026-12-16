@@ -14,6 +14,7 @@ import type {
   StartRunInput,
 } from "@yomni/contracts";
 import type { RuntimePorts, ThreadBinding } from "../adapter";
+import type { NativeThreadLease } from "../cli-ownership";
 import type { AgentRpc, RpcMessage } from "../transport/stdio-rpc";
 import { acpFormElicitationPresentation, type NativeAnswers } from "./native-questions";
 import { EventQueue } from "../transport/event-queue";
@@ -157,6 +158,22 @@ export class AcpRuntime implements AgentRuntime {
     request.signal.throwIfAborted();
     checkNativeHome(stored?.nativeRoot, nativeRoot);
     checkNativeHome(nativeRoot, resolveRoot?.());
+    const lease = nativeRoot ? this.ports.nativeThreads?.open(nativeRoot) : undefined;
+    try {
+      if (stored) lease?.claim(stored.threadId);
+      yield* this.runSession(request, stored, nativeRoot, resolveRoot, lease);
+    } finally {
+      lease?.close();
+    }
+  }
+
+  private async *runSession(
+    request: ModelRequest,
+    stored: ThreadBinding | undefined,
+    nativeRoot: string | undefined,
+    resolveRoot: (() => string) | undefined,
+    lease: NativeThreadLease | undefined,
+  ): AsyncIterable<AgentEvent> {
     const opening = this.connect(request.workspacePath, request.signal);
     const rpc = opening instanceof Promise ? await opening : opening;
     if (request.signal.aborted) {
@@ -279,6 +296,7 @@ export class AcpRuntime implements AgentRuntime {
         sessionId = session.sessionId;
       }
       if (!sessionId) throw new Error("ACP did not return a session ID");
+      lease?.claim(sessionId);
       session = configurations.take(session);
       if (this.observeModels && !isRemotePath(request.workspacePath) && extensions?.sessionModels) {
         request.signal.throwIfAborted();

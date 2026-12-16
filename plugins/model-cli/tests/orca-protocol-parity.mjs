@@ -37,6 +37,7 @@ const root = canonical(await realpath(source));
 const args = process.argv.slice(3);
 const dependencies = args[0]?.startsWith("--") ? root : args.shift() ?? root;
 const orcaRequire = createRequire(join(resolve(dependencies), "package.json"));
+const referenceModules = resolve(dependencies, "node_modules");
 const referenceModule = /^(?:(?:@noble\/hashes|stream-json|stream-chain)\/|(?:smol-toml|zod|diff|jsonc-parser)$)/;
 const local = canonical(fileURLToPath(new URL("../src/transport/acp/", import.meta.url)));
 const protocol = name => canonical(fileURLToPath(new URL("../src/protocols/" + name + ".ts", import.meta.url)));
@@ -529,7 +530,17 @@ async function run(target, temp, suites = reference) {
   const plugin = {
     name: "compare-cli-protocols",
     enforce: "pre",
+    load(id) {
+      if (id !== "\0orca-journal-build") return;
+      // The Esbuild JS API needs nodePaths explicitly, independent of Vite's aliases.
+      return `import { build as compile } from "esbuild";
+        export const build = options => compile({ nodePaths:[${JSON.stringify(referenceModules)}], ...options });`;
+    },
     async resolveId(id, importer) {
+      if (id === "esbuild" && importer === "\0orca-journal-build") return fileURLToPath(import.meta.resolve(id));
+      if (args[0] === "--baseline" && id === "esbuild" && importer &&
+          canonical(importer) === root + "/src/main/native-chat/agent-session-journal/journal-sql-worker-bundle.test-fixture.ts")
+        return "\0orca-journal-build";
       if (id === "proper-lockfile" && importer && canonical(importer).startsWith(root + "/"))
         return fileURLToPath(import.meta.resolve(id));
       const workspace = /^@orca\/([a-z0-9-]+)(\/[a-z0-9/-]+)?$/.exec(id);
@@ -542,6 +553,11 @@ async function run(target, temp, suites = reference) {
       if (referenceModule.test(id) &&
           importer && canonical(importer).startsWith(root + "/"))
         return orcaRequire.resolve(id);
+      // Standalone journal suites build their own temporary database workers.
+      // Resolve their tooling from the local workspace only on baseline runs.
+      if (args[0] === "--baseline" && importer && canonical(importer).startsWith(root + "/") &&
+          (["esbuild", "fflate", "yaml"].includes(id) || id.startsWith("@modelcontextprotocol/sdk/")))
+        return fileURLToPath(import.meta.resolve(id));
       // Orca assertion helpers stay on Zod 4 on both runs. Yomni's
       // transport keeps its own version, even inside a reference suite.
       if (id === "zod" && importer) {
@@ -632,6 +648,8 @@ async function run(target, temp, suites = reference) {
 // Reference-only batches document expected behavior before a Yomni adapter
 // exists. Keep the report disjoint from the dual-run "matched" count.
 async function baselineOnly(temp, files) {
+  const runtime = { node: process.version, sqlite: process.versions.sqlite, platform: process.platform };
+  console.log(JSON.stringify({ mode: "orca-only", runtime, suites: files.length }));
   assert(files.length && new Set(files).size === files.length, "Supply distinct Orca test paths");
   const suites = await Promise.all(files.map(async test => {
     assert(/^src\/.+\.test\.[cm]?[tj]sx?$/.test(test) && canonical(await realpath(join(root, test))) === root + "/" + test,
@@ -639,9 +657,17 @@ async function baselineOnly(temp, files) {
     return {test, imports:[]};
   }));
   const inputs = await fingerprints(suites);
-  const cases = await run("orca", temp, suites);
+  // Orca's SQL worker fixtures resolve their entry files relative to cwd.
+  const cwd = process.cwd();
+  let cases;
+  try {
+    process.chdir(root);
+    cases = await run("orca", temp, suites);
+  } finally {
+    process.chdir(cwd);
+  }
   assert.deepEqual(await fingerprints(suites), inputs, "Reference tests changed while running");
-  console.log(JSON.stringify({ mode:"orca-only", inputs, cases, passed:cases.length }));
+  console.log(JSON.stringify({ mode:"orca-only", runtime, inputs, cases, passed:cases.length }));
 }
 
 async function compare(temp) {

@@ -35,3 +35,48 @@ export function acquireCliOwner(root: string, key: readonly unknown[], busy: () 
     handle = undefined;
   };
 }
+
+/** Different Yomni chats and profiles can point at the same native thread.
+ * Match the launch home, not the profile or project that selected it. */
+export class NativeThreadOwners {
+  private readonly writers = new Map<string, symbol>();
+  private readonly storage: string | undefined;
+  private readonly agent: string;
+  private readonly busy: () => Error;
+
+  constructor(storage: string | undefined, agent: string, busy: () => Error) {
+    this.storage = storage;
+    this.agent = agent;
+    this.busy = busy;
+  }
+
+  open(home: string) {
+    const root = nativeHomeKey(home);
+    const owner = Symbol();
+    const keys = new Map<string, (() => void) | undefined>();
+    let closed = false;
+    return {
+      claim: (threadId: string) => {
+        if (closed || !threadId) throw new Error("The CLI thread is unavailable.");
+        const key = JSON.stringify([root, threadId]);
+        const existing = this.writers.get(key);
+        if (existing === owner) return;
+        if (existing) throw this.busy();
+        const release = this.storage
+          ? acquireCliOwner(this.storage, ["native", this.agent, root, threadId], this.busy) : undefined;
+        this.writers.set(key, owner);
+        keys.set(key, release);
+      },
+      close: () => {
+        closed = true;
+        for (const [key, release] of keys) {
+          if (this.writers.get(key) === owner) this.writers.delete(key);
+          release?.();
+        }
+        keys.clear();
+      },
+    };
+  }
+}
+
+export type NativeThreadLease = ReturnType<NativeThreadOwners["open"]>;

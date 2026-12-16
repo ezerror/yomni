@@ -4,7 +4,8 @@ import { once } from "node:events";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ModelRequest } from "@yomni/contracts";
-import type { RuntimePorts, ThreadBinding } from "../src/adapter";
+import type { ConnectionAdapter, RuntimePorts, ThreadBinding } from "../src/adapter";
+import { ConnectionService } from "../src/connection-service";
 import { ConnectionStore } from "../src/connection-store";
 import { AcpRuntime } from "../src/protocols/acp-runtime";
 import { ClaudeRuntime } from "../src/protocols/claude-runtime";
@@ -237,3 +238,120 @@ for (const protocol of protocols) {
     },
   );
 }
+
+async function openNative(agent: "claude" | "kimi" | "droid", chat: string, thread: string | undefined, home = join(root, "home")) {
+  const store = new ConnectionStore(root);
+  const { id } = await store.save({ name:chat,adapterId:agent,enabled:true,
+    authentication:"cli",models:["test"],executable:"fixture" });
+  if (thread) await store.saveConversationBinding(id, chat, "p", {
+    ...previous, threadId:thread, requireSameThread:true, nativeRoot: home,
+  });
+  const spawn = vi.fn();
+  const adapter = {
+    descriptor:{id:agent},
+    runtime(_connection:unknown, _input:unknown, ports:RuntimePorts) {
+      return agent === "claude"
+        ? new ClaudeRuntime(exe, ports, selection, () => {
+          spawn();
+          return spawnCli(process.execPath,[exe,"normal"],{cwd:root});
+        })
+        : new AcpRuntime(() => {
+          spawn();
+          return new AcpStdioRpc(process.execPath,[exe,"normal"],root);
+        }, ports, selection, { extensions:{ nativeRoot: () => home } });
+    },
+  } as unknown as ConnectionAdapter;
+  const service = new ConnectionService(store,async()=>{},[adapter]);
+  const input = { sessionId:chat as ModelRequest["sessionId"],projectId:"p",workspacePath:root,
+    content:"send",selection:{...selection,profileId:id} };
+  const runtime = await service.runtime(id,input);
+  const start = (signal = AbortSignal.timeout(5000)) => runtime.run({
+    sessionId:input.sessionId,runId:chat as ModelRequest["runId"],workspacePath:root,tools:[],
+    signal,
+    messages:(thread?["old","next"]:["next"]).map(id=>({ id,content:id,role:"user",createdAt:"" })),
+  })[Symbol.asyncIterator]();
+  return { start,spawn,read:()=>store.loadConversationBinding(id,chat,"p") };
+}
+
+it.each(["claude","kimi","droid"] as const)("keeps two different chats from resuming the same %s thread", async agent => {
+  vi.stubEnv("CLAUDE_CONFIG_DIR",join(root,"home"));
+  const first = await openNative(agent,"chat-a","original");
+  const second = await openNative(agent,"chat-b","original");
+  const a = first.start(), b = second.start();
+  try {
+    expect((await a.next()).value).toMatchObject({type:"completed"});
+    await expect(b.next()).rejects.toThrow(/active CLI turn/);
+    expect(second.spawn).not.toHaveBeenCalled();
+    expect(await second.read()).toMatchObject({lastMessageId:"old"});
+    expect(await sent()).toHaveLength(1);
+  } finally { await a.return?.(); await b.return?.(); }
+  const retry = second.start();
+  try { expect((await retry.next()).value).toMatchObject({type:"completed"}); }
+  finally { await retry.return?.(); }
+  expect(await sent()).toHaveLength(2);
+});
+
+it.each(["claude","kimi","droid"] as const)("protects a newly allocated %s thread before the next chat resumes it", async agent => {
+  vi.stubEnv("CLAUDE_CONFIG_DIR",join(root,"home"));
+  const first = await openNative(agent,"chat-a",undefined);
+  const a = first.start();
+  try {
+    expect((await a.next()).value).toMatchObject({type:"completed"});
+    const allocated = (await first.read())!.threadId;
+    expect(allocated).toBeTruthy();
+    const second = await openNative(agent,"chat-b",allocated);
+    const b = second.start();
+    try { await expect(b.next()).rejects.toThrow(/active CLI turn/); }
+    finally { await b.return?.(); }
+    expect(await sent()).toHaveLength(1);
+  } finally { await a.return?.(); }
+});
+
+it.each(["home","agent","thread"] as const)("lets an ACP chat work independently with a different %s", async difference => {
+  const first = await openNative("kimi","chat-a","original");
+  const second = await openNative(difference === "agent" ? "droid" : "kimi","chat-b",
+    difference === "thread" ? "different" : "original",difference === "home" ? join(root,"other") : undefined);
+  const a = first.start(), b = second.start();
+  try {
+    expect((await a.next()).value).toMatchObject({type:"completed"});
+    expect((await b.next()).value).toMatchObject({type:"completed"});
+    expect(await sent()).toHaveLength(2);
+  } finally { await a.return?.(); await b.return?.(); }
+});
+
+it.each(["claude","kimi","droid"] as const)("releases the %s thread and chat if startup throws", async agent => {
+  vi.stubEnv("CLAUDE_CONFIG_DIR",join(root,"home"));
+  const first = await openNative(agent,"chat-a","original");
+  first.spawn.mockImplementationOnce(() => { throw new Error("Startup refused"); });
+  await expect(first.start().next()).rejects.toThrow(/Startup refused/);
+  expect(await sent()).toHaveLength(0);
+  expect(await first.read()).toMatchObject({lastMessageId:"old"});
+  const next = first.start();
+  try { expect((await next.next()).value).toMatchObject({type:"completed"}); }
+  finally { await next.return?.(); }
+  expect(await sent()).toHaveLength(1);
+});
+
+it.each(["claude","kimi","droid"] as const)("releases the %s reservation if the request is cancelled before launch", async agent => {
+  vi.stubEnv("CLAUDE_CONFIG_DIR",join(root,"home"));
+  const first = await openNative(agent,"chat-a","original");
+  await expect(first.start(AbortSignal.abort()).next()).rejects.toThrow();
+  expect(first.spawn).not.toHaveBeenCalled();
+  const retry = first.start();
+  try { expect((await retry.next()).value).toMatchObject({type:"completed"}); }
+  finally { await retry.return?.(); }
+  expect(await sent()).toHaveLength(1);
+});
+
+it("rejects a new ACP session that returns another owner's native id before sending", async () => {
+  const first = await openNative("kimi","chat-a","native");
+  const second = await openNative("kimi","chat-b",undefined);
+  const a = first.start(), b = second.start();
+  try {
+    expect((await a.next()).value).toMatchObject({type:"completed"});
+    await expect(b.next()).rejects.toThrow(/active CLI turn/);
+    expect(second.spawn).toHaveBeenCalledOnce();
+    expect(await second.read()).toBeUndefined();
+    expect(await sent()).toHaveLength(1);
+  } finally { await a.return?.(); await b.return?.(); }
+});

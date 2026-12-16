@@ -21,7 +21,7 @@ import type { RuntimePorts, ConnectionAdapter } from "./adapter";
 import { ConnectionStore } from "./connection-store";
 import { ListingChanged } from "./model-listings";
 import { codexBusy, CodexThreadOwners } from "./codex-thread-ownership";
-import { acquireCliOwner } from "./cli-ownership";
+import { acquireCliOwner, NativeThreadOwners } from "./cli-ownership";
 import { discoverClis, discoveryEnvironment, findCli, withCliVersion } from "./discovery";
 import { createAdapters } from "./adapters/registry";
 import type { ApiCliRoute, ApiHarnessId } from "./api-harness";
@@ -36,6 +36,8 @@ import { CodexRpc } from "./adapters/codex-rpc";
 import type { CodexSandboxSetup } from "./adapters/codex-sandbox-setup";
 import { codexApproval } from "./adapters/codex-permissions";
 import type { ServiceCallContext } from "@yomni/contracts/plugin";
+
+const cliBusy = () => new Error("Wait for the active CLI turn to finish, then send again.");
 
 export class ConnectionService {
   onLiveModelsChanged?: () => void;
@@ -485,6 +487,9 @@ export class ConnectionService {
       input,
       {
         ...(connection.adapterId === "codex" && !apiRoute && !remoteWorkspace && { codexThreads: this.codexThreads }),
+        ...(connection.adapterId !== "codex" && !apiRoute && !remoteWorkspace && {
+          nativeThreads: new NativeThreadOwners(this.store.root, connection.adapterId, cliBusy),
+        }),
         ...(historyInputBudget === undefined ? {} : { historyInputBudget }),
         ...(this.diagnostic ? { diagnostic: this.diagnostic } : {}),
         ...(apiRoute ? { apiRoute } : {}),
@@ -538,7 +543,7 @@ export class ConnectionService {
             : acquireCliOwner(service.store.root, sharedSession
               ? ["conversation", project, request.sessionId]
               : ["binding", id, remoteWorkspace, request.sessionId],
-              () => new Error("Wait for the active CLI turn to finish, then send again."));
+              cliBusy);
           yield* runtime.run(request);
         } finally {
           release?.();

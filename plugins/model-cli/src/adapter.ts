@@ -43,6 +43,7 @@ export interface ThreadBinding {
   codexApproval?: import("./adapters/codex-permissions").CodexApproval;
 }
 export interface RuntimePorts {
+  nativeThreads?: import("./cli-ownership").NativeThreadOwners;
   codexThreads?: import("./codex-thread-ownership").CodexThreadOwners;
   ask?: import("./protocols/native-questions").AskNative;
   diagnostic?(event: import("@yomni/contracts").DiagnosticEvent, sessionId: string): void;
