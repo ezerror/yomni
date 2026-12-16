@@ -1,8 +1,8 @@
 import { Terminal } from "@xterm/headless";
-import { SerializeAddon } from "@xterm/addon-serialize";
 import type { TerminalReplayFrame } from "@yomni/contracts";
 
-import { maxFrameChars, snapshotBuffers, snapshotCursor } from "./pty-snapshot";
+import { maxFrameChars } from "./pty-grid";
+import { snapshotBuffers, snapshotCursor } from "./pty-snapshot";
 
 const csi = "\x1b[";
 const highWater = 512 * 1024;
@@ -12,7 +12,6 @@ const lowWater = 128 * 1024;
  * emulator input, geometry changes and snapshots in the same xterm FIFO. */
 export class PtyScreen {
   private readonly terminal: Terminal;
-  private readonly serializer = new SerializeAddon();
   private forwarding = false;
   private queued = 0;
   private held = false;
@@ -43,11 +42,6 @@ export class PtyScreen {
         : {}),
       logLevel: "off",
     }));
-    // The addon's types refer to the browser Terminal. It serializes the same
-    // xterm core exposed by the headless implementation, without a DOM.
-    this.serializer.activate(
-      term as unknown as Parameters<SerializeAddon["activate"]>[0],
-    );
     term.onData((data) => {
       if (this.forwarding && !this.disposed) reply(data);
     });
@@ -143,7 +137,8 @@ export class PtyScreen {
     let tail = this.directory;
     if (this.hidden) tail += csi + "?25l";
     if (this.mouseEncoding) tail += csi + "?" + this.mouseEncoding + "h";
-    return tail + snapshotCursor(term, this.savedCursor, this.region);
+    const position = snapshotCursor(term, this.savedCursor, this.region);
+    return { ...position, data: tail + position.data };
   }
 
   snapshot(cursor: number): Promise<TerminalReplayFrame | undefined> {
@@ -152,19 +147,16 @@ export class PtyScreen {
       this.terminal.write("", () => {
         if (this.disposed) return resolve(undefined);
         try {
-          const tail = this.state();
-          let data =
-            snapshotBuffers(this.terminal, this.serializer.serialize()) + tail;
-          if (data.length > maxFrameChars)
-            data =
-              snapshotBuffers(
-                this.terminal,
-                this.serializer.serialize({ scrollback: 0 }),
-              ) + tail;
+          const state = this.state();
+          const budget = maxFrameChars - state.data.length;
+          const body =
+            snapshotBuffers(this.terminal, true, budget) ??
+            snapshotBuffers(this.terminal, false, budget);
           resolve(
-            data.length <= maxFrameChars
+            body !== undefined
               ? {
-                  data,
+                  ...state,
+                  data: body + state.data,
                   cursor,
                   cols: this.terminal.cols,
                   rows: this.terminal.rows,
@@ -182,7 +174,6 @@ export class PtyScreen {
   dispose() {
     if (this.disposed) return;
     this.disposed = true;
-    this.serializer.dispose();
     this.terminal.dispose();
     if (this.held) this.pressure(false);
   }

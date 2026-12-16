@@ -112,6 +112,53 @@ it.each([
   ],
   ["multiple wrapped lines", "0123456789中文字ab12xyz45678901", "!"],
   ["erase and reset", "\x1b[?25l\x1b[2;5r\x1b[?1006h\x1b7x\x1bchello", "Y"],
+  [
+    "intensity in scrollback",
+    "\x1b[2ma\x1b[22;1mB\x1b[0m\r\n1\r\n2\r\n3\r\n4\r\n5",
+    "!",
+  ],
+  [
+    "repeated intensity across rows",
+    "\x1b[1;2m+1\x1b[22;2m+2\x1b[22;1m+3\x1b[0m\r\n".repeat(7),
+    "!",
+  ],
+  [
+    "shell intensity under an alternate buffer",
+    "\x1b[2ma\x1b[22;1mB\x1b[?1049h\x1b[Hnew",
+    "\x1b[?1049lY",
+  ],
+  ["painted trailing rows", "\x1b[44m\x1b[2J\x1b[Hhead\x1b[0m\r\nrow", "!\r\n"],
+  [
+    "alternate painted rows",
+    "PS\x1b[?1049h\x1b[44m\x1b[2J\x1b[2;3Hview",
+    "\x1b[?1049lY",
+  ],
+  [
+    "wrapped top of scrolled alternate screen",
+    "\x1b[?1049h" + "A".repeat(55),
+    "B",
+  ],
+  [
+    "inverse blank left of overwritten wide glyph",
+    "\u597d\x1b[7;32;44m\x1b[1;2HX",
+    "Y",
+  ],
+  [
+    "overwrite after a wide glyph with wrap disabled",
+    "\x1b[?7l12345678\u597dX\r\nnext",
+    "Y",
+  ],
+  [
+    "link crossing a wide wrap",
+    "123456789\x1b]8;;https://example.test\x07\u597d\u4e16\x1b]8;;\x07",
+    ".",
+  ],
+  ["no-wrap overprint at live cursor", "\x1b[?7l12345678\u597dX", "Y"],
+  [
+    "hidden underline after cursor restore",
+    "\x1b[4m\x1b8",
+    "\x1b]8;;https://example.test\x07L\x1b]8;;\x07!",
+  ],
   ["saved cursor", "\x1b[2;2H\x1b7abc\x1b[5;4H", "\x1b8R"],
   [
     "DEC private saved cursor",
@@ -138,6 +185,107 @@ it.each([
     await pair().restore(source, suffix);
   },
 );
+
+it.each([
+  ["overlong row", "abcdefghijkl", "abcdefgh"],
+  ["clipped wide glyph", "abcdefg\u597d", "abcdefg"],
+])(
+  "clips the alternate screen after shrink without moving the next row: %s",
+  async (_name, text, clipped) => {
+    const { screen, actual } = pair(12, 4);
+    screen.write("PS\x1b[?1049h\x1b[H" + text + "\r\nnext", false);
+    screen.resize(8, 3);
+    const frame = await screen.snapshot(100);
+    actual.resize(8, 3);
+    await new Promise<void>((done) => actual.write(frame!.data, done));
+    const b = actual.buffer.active;
+    expect(b.getLine(0)?.translateToString(true)).toBe(clipped);
+    expect(b.getLine(1)?.translateToString(true)).toBe("next");
+    expect(b.getLine(1)?.isWrapped).toBe(false);
+    expect([b.cursorX, b.cursorY]).toEqual([4, 1]);
+    await new Promise<void>((done) => actual.write("\x1b[?1049l!", done));
+    expect(actual.buffer.active.getLine(0)?.translateToString(true)).toBe(
+      "PS!",
+    );
+  },
+);
+
+it("keeps a no-wrap overwrite in place when widening the next prompt", async () => {
+  const { screen, actual } = pair(10, 5);
+  screen.write("\x1b[?7l12345678\u597dX\r\nnext", false);
+  screen.resize(16, 6);
+  const frame = await screen.snapshot(30);
+  actual.resize(16, 6);
+  await new Promise<void>((done) => actual.write(frame!.data, done));
+  const line = actual.buffer.normal.getLine(0)!;
+  expect(line.getCell(8)?.getChars()).toBe("\u597d");
+  expect(line.getCell(9)?.getChars()).toBe("X");
+  expect(line.getCell(10)?.getChars()).toBe("");
+  expect(actual.buffer.normal.getLine(1)?.translateToString(true)).toBe("next");
+});
+
+it.each([6, 10])(
+  "keeps the last blank row when a trailing wide character is clipped to %i columns",
+  async (cols) => {
+    const { screen, actual } = pair(cols + 4, 4);
+    screen.write("shell\x1b[?1049h\x1b[3;" + cols + "H\u4f60\x1b[3;1H", false);
+    screen.resize(cols, 3);
+    const frame = await screen.snapshot(80);
+    actual.resize(cols, 3);
+    const write = (text: string) =>
+      new Promise<void>((done) => actual.write(text, done));
+    await write(frame!.data);
+    const b = actual.buffer.active;
+    expect([b.length, b.cursorY, b.cursorX]).toEqual([3, 2, 0]);
+    const edge = b.getLine(2)!.getCell(cols - 1)!;
+    expect([edge.getChars(), edge.getWidth()]).toEqual(["", 1]);
+    await write("next");
+    expect(b.getLine(2)?.translateToString(true)).toBe("next");
+    await write("\x1b[?1049l!");
+    expect(actual.buffer.active.getLine(0)?.translateToString(true)).toBe(
+      "shell!",
+    );
+  },
+);
+
+it("drops oversized history before dropping the visible screen, without splitting an escape", async () => {
+  const cell =
+    "\x1b]8;id=test;https://example.test/" +
+    "x".repeat(6400) +
+    "\x07L\x1b]8;;\x07.";
+  const { screen, actual } = pair(24, 4);
+  const large =
+    "early\r\n" +
+    (cell.repeat(10) + "\r\n").repeat(18) +
+    "1\r\n2\r\n3\r\nlatest";
+  screen.write(large, false);
+  const frame = await screen.snapshot(large.length);
+  expect(frame?.cursor).toBe(large.length);
+  expect(frame?.data).not.toContain("early");
+  expect(frame?.data).not.toContain("example.test");
+  await new Promise<void>((done) => actual.write(frame!.data + "!", done));
+  expect(actual.buffer.active.getLine(3)?.translateToString(true)).toBe(
+    "latest!",
+  );
+  const { screen: veryWide } = pair(160, 4);
+  veryWide.write(cell.repeat(180), false);
+  await expect(veryWide.snapshot(420)).resolves.toBeUndefined();
+});
+
+it("restores scrollback links even under an alternate screen", async () => {
+  const { actual, restore } = pair();
+  const link = "\x1b]8;id=history;https://example.test/page\x07";
+  await restore(
+    link + "a\x1b]8;;\x07b\r\n1\r\n2\r\n3\r\n4\r\n5\x1b[?1049h\x1b[Hpage",
+    "\x1b[?1049l",
+  );
+  const first = actual.buffer.normal.getLine(0)!;
+  expect(
+    (first.getCell(0) as unknown as { extended?: { urlId?: number } }).extended
+      ?.urlId,
+  ).toBeGreaterThan(0);
+  expect(first.getCell(1)?.isUnderline()).toBe(0);
+});
 
 it("restores completed and open OSC 8 links without extending them to unrelated cells", async () => {
   const { actual, restore } = pair();
@@ -252,4 +400,16 @@ it.each([
     return answers;
   };
   expect(await modes(actual)).toEqual(await modes(expected));
+});
+
+it("keeps the saved row below a shortened viewport until a new save", async () => {
+  const { screen } = pair(10, 4);
+  screen.write("one\r\ntwo\r\nthree\r\n\x1b7\x1b[1;1H", false);
+  screen.resize(10, 3);
+  expect(await screen.snapshot(26)).toMatchObject({
+    rows: 3,
+    savedCursorRow: 3,
+  });
+  screen.write("\x1b[2;1H\x1b7", false);
+  expect(await screen.snapshot(34)).not.toHaveProperty("savedCursorRow");
 });

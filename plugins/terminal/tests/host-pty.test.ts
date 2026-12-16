@@ -158,3 +158,45 @@ it("an invalid subscriber does not lose the other observer's data or exit", asyn
   expect(data).toHaveBeenCalledExactlyOnceWith("live");
   expect(exit).toHaveBeenCalledExactlyOnceWith({ exitCode: 0 });
 });
+
+it("carries the hidden saved row with a split escape through a racing snapshot", async () => {
+  const f = fixture();
+  const prefix = "prompt\x1b[31";
+  const raw = prefix + "mZ";
+  const frame = {
+    data: "cells",
+    cols: 14,
+    rows: 3,
+    cursor: prefix.length,
+    savedCursorRow: 3,
+  };
+  const read = f.port.snapshot.getMockImplementation()!;
+  f.port.snapshot.mockImplementation(() => {
+    f.send("mZ!", prefix.length);
+    return { ...read(), frame, raw, nextCursor: raw.length };
+  });
+  const pty = await f.start();
+  const chunks: string[] = [];
+  pty.onData((data) => chunks.push(data));
+  await Promise.resolve();
+  expect(chunks.join("")).toBe(raw + "!");
+  expect(pty.frame).toEqual({ ...frame, data: "cells\x1b[31" });
+  pty.kill();
+});
+
+it.each([5, 13])(
+  "discards a snapshot at %i outside the retained raw window",
+  async (cursor) => {
+    const f = fixture();
+    const read = f.port.snapshot.getMockImplementation()!;
+    f.port.snapshot.mockImplementation(() => ({
+      ...read(),
+      frame: { data: "other", cursor, cols: 14, rows: 3, savedCursorRow: 3 },
+      baseOffset: 7,
+      nextCursor: 12,
+    }));
+    const pty = await f.start();
+    expect(pty.frame).toBeUndefined();
+    pty.kill();
+  },
+);

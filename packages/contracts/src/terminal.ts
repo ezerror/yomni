@@ -40,6 +40,9 @@ export interface TerminalReplayFrame {
   cursor: number;
   cols: number;
   rows: number;
+  /** Zero-based saved cursor row relative to the viewport, if a height
+   * reduction left it below the last row addressable by escape sequences. */
+  savedCursorRow?: number;
 }
 export interface TerminalAttachment extends TerminalSessionInfo {
   frame?: TerminalReplayFrame;

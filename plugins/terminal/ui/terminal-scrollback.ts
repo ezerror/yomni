@@ -1,4 +1,5 @@
 import type { Terminal } from "@xterm/xterm";
+import type { TerminalReplayFrame } from "@yomni/contracts";
 
 /** Replay the original VT bytes, applying the user's clear at its stream position. */
 export function createTerminalScrollback(
@@ -32,4 +33,33 @@ export function createTerminalScrollback(
       terminal.write(data.slice(from), parsed);
     },
   };
+}
+
+export function writeReplayFrame(
+  terminal: Pick<Terminal, "resize">,
+  write: ReturnType<typeof createTerminalScrollback>["write"],
+  frame: TerminalReplayFrame,
+  tail: string,
+  parsed: () => void,
+) {
+  terminal.resize(frame.cols, frame.rows);
+  const end = frame.cursor + tail.length;
+  const row = frame.savedCursorRow;
+  if (row === undefined || !Number.isSafeInteger(row) || row < frame.rows) {
+    write(frame.data + tail, end, parsed);
+    return;
+  }
+  // xterm 6 exposes no VT command to save a position below the viewport.
+  // Keep the in-bounds VT fallback for other versions. Queue both writes
+  // now so live events cannot get ahead of the raw tail.
+  write(frame.data, frame.cursor, () => {
+    type Registers = { savedY: number; ybase: number };
+    const core = (terminal as { _core?: { _bufferService?: { buffer?: Registers } } })._core;
+    const buffer = core?._bufferService?.buffer;
+    if (buffer && typeof buffer.savedY === "number" && Number.isSafeInteger(buffer.ybase + row)) {
+      buffer.savedY = buffer.ybase + row;
+    }
+    if (!tail) parsed();
+  });
+  if (tail) write(tail, end, parsed);
 }

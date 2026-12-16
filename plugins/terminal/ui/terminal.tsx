@@ -12,7 +12,7 @@ import { trimTerminalSelection } from "./terminal-selection-text";
 import { TerminalQuickCommandsDialog } from "./terminal-quick-commands";
 import { quickCommandInput, type QuickCommandChange, type QuickCommandList } from "../shared/quick-commands";
 import { terminalReference } from "../shared/terminal-reference";
-import { createTerminalScrollback } from "./terminal-scrollback";
+import { createTerminalScrollback, writeReplayFrame } from "./terminal-scrollback";
 import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
 import { createTerminalOscClipboard } from "./terminal-osc-clipboard";
 import {
@@ -750,23 +750,21 @@ export default function TerminalPanel({
         attachmentDirectory = info.cwd;
         scrollback.remember(state?.clearOffsets ?? []);
         replaying = true;
-        let replay = info.raw;
+        const finishReplay = () => {
+          replaying = false;
+          if (stopped) return;
+          parsed(info.nextCursor);
+          if (info.alive) fitVisible();
+        };
         const frame = info.frame;
         if (frame && frame.cursor >= info.baseOffset && frame.cursor <= info.nextCursor) {
           // Parse the serialized cells at their original width before fitting
           // to the restored panel. The raw tail is newer than the frame.
-          terminal.resize(frame.cols, frame.rows);
-          replay = frame.data + info.raw.slice(info.raw.length - (info.nextCursor - frame.cursor));
-        } else if (info.size && replay) {
-          terminal.resize(info.size.cols, info.size.rows);
-        }
-        if (replay) {
-          scrollback.write(replay, info.nextCursor, () => {
-            replaying = false;
-            if (stopped) return;
-            parsed(info.nextCursor);
-            if (info.alive) fitVisible();
-          });
+          const tail = info.raw.slice(info.raw.length - (info.nextCursor - frame.cursor));
+          writeReplayFrame(terminal, scrollback.write, frame, tail, finishReplay);
+        } else if (info.raw) {
+          if (info.size) terminal.resize(info.size.cols, info.size.rows);
+          scrollback.write(info.raw, info.nextCursor, finishReplay);
         } else {
           replaying = false;
           parsed(info.nextCursor);
