@@ -1,6 +1,32 @@
 import assert from "node:assert/strict";
 import { relative } from "node:path";
-import { bindImports, csvLine } from "./catalog.mjs";
+import { bindImports, csvLine, sha256 } from "./catalog.mjs";
+
+// A partial finding stays partial by default. Supersede only a reviewed
+// declaration with its exact prior evidence, after the named lane has passed.
+const promotions = new Map([
+  // OpenCode SQLite pages, omissions and per-session activity.
+  ["5b5ada9e0e2a7b2e", ["protocol", "5e57eb0a5be937336957da39c3bb4e76e48659614cdf4308729dfa425d421bdd"]],
+  ["fad9b3cc2b98ef55", ["protocol", "905ece9be28492eff1302da03f2879b2706ecb157030e67b50872f3db8eedf00"]],
+  ["c5af54381f00f18c", ["protocol", "995e896abafd135fd892260054e0987401da1cc0b9cd37b9bb84216c94c7da57"]],
+  ["6515b815a373a450", ["protocol", "4cfc6c32c9bf5ce3116a4038f40023738aaff808e39603169220ef4372d16d75"]],
+  ["e2f31a28f6095ce6", ["protocol", "565c0eb80ef6431d5fec38be63712555169a6396de0f58da919cd05d739c4fd2"]],
+]);
+
+function approvedUpgrade(row, evidence) {
+  if (row.status !== "部分验证" || row.unmatched || !row.fields || evidence?.status !== "passed") return false;
+  const approval = promotions.get(row.id);
+  return approval && approval[0] === evidence.source && approval[1] === sha256(JSON.stringify(row.fields));
+}
+
+// These adapters only translate the test's I/O and result shape. Point
+// reviewers to the product implementation as well as the recorded binding.
+const productAdapters = new Map([
+  ["plugins/model-cli/tests/orca-transcript-regions.mjs", ["plugins/model-cli/src/transcript-regions.ts",
+    "同步原测通过文件读取适配器驱动同一分块算法，异步用例直接调用产品读取器"]],
+  ["plugins/model-cli/tests/orca-opencode-pages.mjs", ["plugins/model-cli/src/opencode-transcript.ts",
+    "验证 SQLite 分页、会话信号和独立省略记录，界面仅沿用现有历史不完整状态"]],
+]);
 
 const implementations = new Map([
   ["exec-file-capture-bytes", "packages/plugin-sdk/src/workspace-process.ts"],
@@ -30,8 +56,9 @@ export function protocolEvidence(catalog, report, repoRoot) {
     assert(suite?.hash === input.sha256, "Test changed: " + input.test);
     const target = report.bindings.find(b => b.test === input.test)?.targets[0];
     assert(target, "Missing target: " + input.test);
-    const implementation = relative(repoRoot, target).replaceAll("\\", "/");
-    assert(implementation.startsWith("plugins/model-cli/"), "Unexpected binding: " + target);
+    const binding = relative(repoRoot, target).replaceAll("\\", "/");
+    assert(binding.startsWith("plugins/model-cli/"), "Unexpected binding: " + target);
+    const [implementation, boundary] = productAdapters.get(binding) ?? [binding];
     const key = row => input.test + "::" + [row.group.replaceAll(" > ", " "), row.title].filter(Boolean).join(" ");
     const byName = Map.groupBy(suite.cases, key);
     for (const row of suite.cases) {
@@ -39,7 +66,7 @@ export function protocolEvidence(catalog, report, repoRoot) {
       // expansion evidence. Never credit the containing file indiscriminately.
       if (row.unmatched || row.flags || byName.get(key(row)).length !== 1 || !cases.has(key(row))) continue;
       evidence.set(row.id, { status: "passed", implementation, source: "protocol",
-        note: "同版本原测两端通过，已核对导入路径及完整测试名" });
+        note: "同版本原测两端通过，已核对导入路径及完整测试名" + (boundary ? "。" + boundary : "") });
     }
   }
   return evidence;
@@ -64,18 +91,20 @@ export function buildReport(catalog, candidates, targets, functional, protocol, 
       const reviewed = row.status !== "待核验";
       const implementation = direct?.implementation ?? result?.implementation ??
         implementations.get(row.file.split("/").at(-1).replace(/\.test\.ts$/, ""));
-      // Previously recorded limitations or failures always survive a rerun.
-      if (!reviewed && !failed && !row.unmatched && implementation && evidence.length) {
+      const primary = direct ?? result;
+      const upgrade = approvedUpgrade(row, primary);
+      if ((!reviewed || upgrade) && !failed && !row.unmatched && implementation && evidence.length) {
         const status = direct ? "原断言通过" : result.status === "passed" ? "行为用例通过" : "部分验证";
-        proposals.set(row.id, { status, implementation, note: (direct ?? result).note });
+        const note = (upgrade ? "原记录「" + row.note + "」。补验结果：" : "") + primary.note;
+        proposals.set(row.id, { status, implementation, note, ...(upgrade && { upgrade: primary.source }) });
       }
       const decision = failed ? "本批失败" : row.unmatched ? "源码待复核" :
-        reviewed ? row.status : proposals.get(row.id)?.status ?? (evidence.length ? "执行结果待复核" :
+        proposals.get(row.id)?.status ?? (reviewed ? row.status : evidence.length ? "执行结果待复核" :
           suite.native ? "原生入口待核验" : bindings ? "同名导出待双跑" :
           hits.length ? "候选实现待核验" : "未找到可靠候选");
       return { id: row.id, module: row.module, file: row.file, line: row.line, group: row.group, title: row.title,
         hash: row.hash, flags: row.flags, symbols: row.symbols, previous: row.status, decision, evidence,
-        implementation: row.implementation || proposals.get(row.id)?.implementation, note: row.note, candidates: hits };
+        implementation: proposals.get(row.id)?.implementation ?? row.implementation, note: row.note, candidates: hits };
     });
     const unresolved = entries.filter(e => e.previous === "待核验" && !proposals.has(e.id));
     return { file: suite.file, module: entries[0].module, bindings, exact, native: suite.native,
@@ -85,7 +114,8 @@ export function buildReport(catalog, candidates, targets, functional, protocol, 
   const rows = queues.flatMap(q => q.entries);
   const summarize = list => ({
     total: list.length, prior: list.filter(r => r.previous !== "待核验").length,
-    added: list.filter(r => proposals.has(r.id)).length, decisions: counts(list.map(r => r.decision)),
+    added: list.filter(r => proposals.has(r.id) && r.previous === "待核验").length,
+    upgraded: list.filter(r => proposals.get(r.id)?.upgrade).length, decisions: counts(list.map(r => r.decision)),
   });
   const modules = Object.fromEntries([...Map.groupBy(rows, r => r.module)].map(([k, list]) => [k, summarize(list)]));
   const summary = { ...summarize(rows), modules, newEvidence: counts([...proposals.values()].map(p => p.status)),
@@ -103,9 +133,15 @@ export function updatedCsv(catalog, proposals) {
   for (const [i, row] of catalog.rows.entries()) {
     const change = proposals.get(row.id);
     if (!change) continue;
-    assert.equal(row.status, "待核验");
     const fields = row.fields.slice();
-    assert(!fields[9] && !fields[10] && !row.unmatched);
+    if (change.upgrade) {
+      assert(approvedUpgrade(row, { source: change.upgrade, status: "passed" }));
+      assert.equal(change.status, change.upgrade === "protocol" ? "原断言通过" : "行为用例通过");
+      assert(change.note.includes(row.note));
+    } else {
+      assert.equal(row.status, "待核验");
+      assert(!fields[9] && !fields[10] && !row.unmatched);
+    }
     fields[1] = change.status;
     fields[9] = change.implementation;
     fields[10] = change.note;

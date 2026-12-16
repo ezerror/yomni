@@ -1,0 +1,68 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { csvLine } from "./catalog.mjs";
+import { buildReport, updatedCsv } from "./report.mjs";
+
+const original = [
+  "模型与会话",
+  "部分验证",
+  "5b5ada9e0e2a7b2e",
+  "readOpenCodeTranscriptPage",
+  "preserves ordinary text beside an oversized UTF-8 attachment part",
+  "src/main/native-chat/transcript-history/opencode/transcript-opencode-sqlite-query.test.ts",
+  "86",
+  "",
+  "3",
+  "plugins/model-cli/src/opencode-history.ts",
+  "T76 同库保留大附件旁的原文。未实现独立省略提示。",
+  "038efc4e02afbe1e5857222459b108129d9ea61ff3e80cf59d8b693c9897c9e4"
+];
+const success = { implementation: "plugins/model-cli/src/opencode-transcript.ts",
+  status: "passed", note: "page and omission checked", source: "protocol" };
+
+function fixture(patch = {}, direct = success, plugin) {
+  const fields = original.slice();
+  for (const [i, value] of Object.entries(patch)) fields[i] = value;
+  const [module, status, id, group, title, file, line, flags, , implementation, note, hash] = fields;
+  const row = { fields, module, status, id, group, title, file, line, flags, implementation, note, hash };
+  const catalog = { source: "header\r\n" + csvLine(fields) + "\r\n", rows: [row],
+    suites: [{ file, cases: [row], imports: [] }] };
+  const report = buildReport(catalog, new Map(), [], new Map(), new Map([[id, direct]]),
+    plugin ? new Map([[id, plugin]]) : new Map());
+  return { catalog, ...report };
+}
+
+test("a reviewed exact protocol rerun supersedes one partial result and preserves the earlier evidence", () => {
+  const { catalog, rows, proposals, summary } = fixture();
+  assert.equal(rows[0].decision, "原断言通过");
+  assert.equal(rows[0].implementation, success.implementation);
+  assert.equal(summary.upgraded, 1);
+  assert.equal(summary.added, 0);
+  const csv = updatedCsv(catalog, proposals);
+  assert(csv.includes(original[10]) && csv.includes(success.note) && csv.endsWith("\r\n"));
+  assert.equal(fixture({ 1: "原断言通过" }).proposals.size, 0);
+  catalog.rows[0].fields[10] += " changed";
+  assert.throws(() => updatedCsv(catalog, proposals));
+});
+
+test("a current failure, partial evidence, a changed row or an unreviewed mapping cannot promote a result", () => {
+  for (const next of [
+    fixture({ 1: "存在差异" }), fixture({ 2: "other" }), fixture({ 10: "new warning" }),
+    fixture({ 11: "changed" }), fixture({}, { ...success, source: "plugin" }),
+    fixture({}, { ...success, status: "partial" }), fixture({}, success, { status: "failed" }),
+  ]) {
+    assert.equal(next.proposals.size, 0);
+    assert.equal(updatedCsv(next.catalog, next.proposals), next.catalog.source);
+  }
+  assert.equal(fixture({}, success, { status: "failed" }).rows[0].decision, "本批失败");
+});
+
+test("unreviewed rows still receive original and partial evidence on the ordinary path", () => {
+  const clean = { 1: "待核验", 2: "new", 9: "", 10: "" };
+  const run = fixture(clean);
+  assert.equal(run.summary.added, 1);
+  assert.equal(run.summary.upgraded, 0);
+  assert(updatedCsv(run.catalog, run.proposals).includes(success.note));
+  const partial = fixture(clean, null, { ...success, status: "partial", source: "plugin" });
+  assert.equal(partial.rows[0].decision, "部分验证");
+});

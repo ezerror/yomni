@@ -6,6 +6,7 @@ import { resolve } from "node:path";
 export const regressionFiles = [
   "acp-reopen", "acp-vendor-tools", "antigravity", "claude-dispatch", "claude-edit",
   "cli-ownership", "codex-inspection", "codex-rewind", "codex-runtime", "model-listings", "unsent-recovery",
+  "cli-transport", "codex-children", "codex-thread-ownership", "opencode-history", "transcript-range",
 ].map(name => "tests/" + name + ".test.ts");
 
 export function verifyRegression(report, cwd) {
@@ -35,6 +36,7 @@ export function regressionEvidence(regression, catalog) {
   const ids = new Set(catalog.rows.map(r => r.id));
   function link(id, file, checks, implementation, note, partial = false) {
     assert(ids.has(id), "Missing Orca declaration " + id);
+    assert(!evidence.has(id), "Duplicate plugin mapping " + id);
     const source = "tests/" + file + ".test.ts";
     const names = regression.tests.get(source);
     const matched = checks.map(([pattern, count]) => {
@@ -69,5 +71,35 @@ export function regressionEvidence(regression, catalog) {
   listing("121048ac387d83ad", /^holds a temporary probe failure/, "手动刷新跳过等待");
   listing("249481418f20f161", /^handles manual refresh .*\(fixed\)$/, "在途失败后合并重查并显示新列表");
   listing("e1808f2ce764db26", /^handles manual refresh .*\(still refused\)$/, "重查仍失败保留限时等待");
+const opening = "protocols/codex-runtime";
+  const pipe = "transport/stdio-rpc";
+  link("9b8fe66fbef9a890", "codex-children", [
+    [/^keeps a yielded command's later writeStdin approval/, 1], [/^uses a separate action for a writeStdin callback/, 1],
+  ], "protocols/codex-approvals", "标准输入回调关闭后不再审批。使用明确撤回事件，未按 Hook 的排他工具规则推断", true);
+  link("108a7e27273f6c48", "codex-children", [
+    [/^retires only the matching MCP approval behind a question/, 4],
+    [/^routes a fieldless MCP approval/, 2],
+  ], "protocols/codex-approvals", "主从线程、并行异名参数、结果改写、缺少工具编号及取消。按请求或工具标识撤回审批，未验证 Hook 状态显示", true);
+  link("f3918152146d0d5e", "cli-transport", [[/^keeps a second private CLI alive/, 3]], pipe,
+    "两组独立子进程，关闭只结束本组后台命令。未模拟共享服务器中脱离进程树的命令", true);
+  link("0f377f9b679746ba", "codex-thread-ownership", [[/^keeps the native writer after a bounded cleanup wait/, 3]], opening,
+    "连接未确认退出时保留占用，不依赖终端清单。未比较旧版共享进程的清理请求", true);
+  link("105ac7ddc0d15ece", "codex-thread-ownership", [
+    [/^discards a late thread response after 'close'/, 2], [/^keeps the native writer .*\(closed\)$/, 1],
+  ], opening, "断连后迟到的线程结果不能发布标题、写入或发送，关闭未证实时保留占用。未走共享进程的取消订阅", true);
+  link("58a78d48cceb3c24", "cli-transport", [[/^keeps a second private CLI alive .*thread\/resume/, 1]], pipe,
+    "超时的恢复响应不进入事件或后续请求。独立进程关闭，未复用共享连接", true);
+  link("99b2fa4acc9ed8c4", "codex-thread-ownership", [[/^discards a late thread response after 'stop'/, 2]], opening,
+    "停止时仍在打开的线程不会发布标题、保存或发送，退出后释放。未验证共享进程取消订阅", true);
+  link("b60053e9268a4059", "cli-transport", [[/^keeps a second private CLI alive .*thread\/start/, 1]], pipe,
+    "超时的打开响应不进入事件或后续请求。独立进程关闭，未留在共享连接中", true);
+  link("cc4959b30ff86177", "opencode-history", [
+    [/^recovers a 2500-message OpenCode 2 WAL gap/, 1], [/^follows OpenCode cursors/, 4],
+  ], "opencode-history", "隔离 WAL 补齐 2,500 条后再追加，交接前检查每条内容及顺序。使用主动刷新，未验证实时订阅和替换通知", true);
+  if (process.platform !== "win32") {
+    link("64531628a2c89654", "transcript-range", [[/^rejects a writer-less FIFO and its symlink/, 1]], "transcript-range",
+      "在 POSIX 临时目录验证无写端管道及其链接，读取立即失败");
+  }
+
   return evidence;
 }
