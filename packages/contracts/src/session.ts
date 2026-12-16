@@ -364,6 +364,8 @@ export interface RunLifecycle {
   };
   /** Model selected at native startup; absent on legacy runs. */
   readonly model?: string;
+  /** Set by the runner after admission, separate from the server-generated message and run IDs. */
+  readonly submissionId?: string;
   /** Exact initiating user message, used to scope selected-input audit to this run. */
   readonly startMessageId?: string;
   /** Exact terminal assistant identity for owner-bound scheduled result retrieval. */

@@ -24,6 +24,7 @@ import {
   useComposerDrafts,
 } from "@yomni/plugin-sdk/composer-ui";
 import { runApi } from "../../app/run-api";
+import { observeRunStart, runStartErrorKey } from "./run-start-receipt";
 import { conversationApi } from "../../app/conversation-api";
 import type {
   ConversationExecutorRef,
@@ -100,6 +101,7 @@ export function useConversations(
   const refreshActive = useRef(false);
   const catalogPage = useRef<CatalogPage | undefined>(undefined);
   const pendingChanges = useRef<CatalogChange[] | undefined>(undefined);
+  const receiptChanges = useRef(new Set<(id: SessionId) => void>());
   const failedRead = useRef<SessionId | undefined>(undefined);
   const diagnose = (operation: string, cause: unknown, attempt = 1) => {
     void services.diagnostics?.failure(operation, cause, attempt);
@@ -429,6 +431,8 @@ export function useConversations(
           changedActiveId = undefined;
           const batch = [...changes.values()];
           changes.clear();
+          for (const listener of receiptChanges.current)
+            for (const change of batch) listener(change.sessionId);
           void scheduleRefresh(readActive, batch).catch((cause: unknown) => reportError(cause));
         }, 100);
     });
@@ -827,10 +831,11 @@ export function useConversations(
     const target =
       activeRef.current ?? reservedDraft ?? (await createDraft(hidden));
     stage("renderer.session.create", target.id);
-    const started = await runApi.start(
+    const starting = runApi.start(
       {
         projectId: target.projectId,
         sessionId: target.id,
+        ...(!draftBinding ? { submissionId: traceId } : {}),
         content,
         ...(executor ? { executor } : {}),
         ...(turnExecutor ? { turnExecutor } : {}),
@@ -844,6 +849,32 @@ export function useConversations(
       },
       draftBinding,
     );
+    const started = draftBinding
+      ? await starting
+      : await observeRunStart(starting, {
+          view,
+          runs: services.runs,
+          target,
+          submissionId: traceId,
+          changes: receiptChanges.current,
+          lookupFailed(error) {
+            void services.diagnostics?.failure("conversation.start.lookup", error, 1, target.id);
+          },
+          recovered() {
+            void services.diagnostics?.record({
+              operation: "conversation.start.receipt.recovered",
+              level: "warn",
+            }, target.id);
+          },
+          rejected(cause) {
+            const key = runStartErrorKey(cause);
+            void services.diagnostics?.failure(
+              key === "conversation.startUnconfirmed" ? "conversation.start.unconfirmed" : "conversation.start.refused",
+              cause, 1, target.id,
+            );
+            return new Error(t(key));
+          },
+        });
     stage("renderer.run.start", target.id);
     try {
       saveConversationModel(target, selection);
@@ -857,9 +888,11 @@ export function useConversations(
     ) {
       if (startsFromNewDraft)
         moveNewComposerDraft(draftScope, target.id);
-      if (!activeRef.current) adoptedDraft.current = target.id;
-      activeRef.current = target;
-      setActive(target);
+      if (activeRef.current?.id !== target.id) {
+        if (!activeRef.current) adoptedDraft.current = target.id;
+        activeRef.current = target;
+        setActive(target);
+      }
     }
     // The run was accepted. A refresh failure must not restore an already sent request.
     await refresh().catch((cause: unknown) => reportError(cause));

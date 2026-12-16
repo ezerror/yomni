@@ -450,6 +450,9 @@ export class RunStartService {
       controller.signal.throwIfAborted();
       this.live.begin({
         ...conversation.run!,
+        // Only an activated run can acknowledge the sender. A "starting"
+        // record alone can still be rolled back before dispatch.
+        ...(input.submissionId ? { submissionId: input.submissionId } : {}),
         ...(input.projectId ? { projectId: input.projectId } : {}),
         sessionId: input.sessionId,
       });

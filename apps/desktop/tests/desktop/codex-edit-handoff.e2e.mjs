@@ -16,6 +16,7 @@ import {
   holdSaveFile,
   persistenceEvents,
   verifySaveArchive,
+  readDiagnosticArchive,
   verifySavedReply,
   sameSave,
 } from "./local-conversation-lock.mjs";
@@ -60,7 +61,22 @@ const busyStore =
   heldStore || busyState || process.argv.includes("--busy-store");
 let firstFailure;
 let saveRecovery;
+let receiptOperation;
+let terminalReadyMs;
+let terminalStarted;
+let terminalOutput = 0;
 const first = process.argv.includes("--first");
+const newChat = process.argv.includes("--new-chat");
+const delivery = process.argv
+  .find((arg) => arg.startsWith("--receipt="))
+  ?.slice(10);
+assert.ok(!newChat || delivery, "New-chat probe requires a receipt scenario");
+if (delivery) {
+  assert.ok(
+    !first &&
+      ["delay", "lost", "reopen", "early", "repeat", "late"].includes(delivery),
+  );
+}
 const reopenBeforeEdit = process.argv.includes("--reopen-before-edit");
 const pinnedEdit = process.argv.includes("--pinned-edit");
 const pinnedRestart = process.argv.includes("--pinned-restart");
@@ -298,7 +314,16 @@ const send = async (stage) => {
 };
 async function launch(zh = false) {
   app = await electron.launch({
-    args: ["--disable-gpu", join(host, "tests/desktop/bootstrap.mjs")],
+    args: [
+      "--disable-gpu",
+      join(
+        host,
+        "tests/desktop",
+        delivery && !conversation
+          ? "local-delivery-launcher.mjs"
+          : "bootstrap.mjs",
+      ),
+    ],
     cwd: workspace,
     env,
     timeout: 60000,
@@ -375,20 +400,55 @@ async function setup() {
     (item) => item.path === workspace,
   );
   assert.ok(project);
-  conversation = await workflow("create", project.id);
-  await workflow("update", conversation.id, {
-    title: "Codex recovery fixture",
-  });
+  if (!newChat) {
+    conversation = await workflow("create", project.id);
+    await workflow("update", conversation.id, {
+      title: "Codex recovery fixture",
+    });
+  }
   await page.reload();
-  await activate();
+  if (newChat) {
+    await page
+      .locator(".app-sidebar")
+      .getByText("Test project", { exact: true })
+      .first()
+      .hover();
+    await button("New chat in: Test project").click();
+    await expect(editor()).toBeEditable();
+  } else await activate();
   await shot("initial");
 }
 
 try {
   await launch();
   await setup();
-  if (!first) await send("anchor");
-  await send("interrupt");
+  if (delivery) {
+    phase = "receipt " + delivery;
+    const { verifyStartDelivery } = await import("./local-delivery.mjs");
+    await verifyStartDelivery({
+      app,
+      page,
+      action: delivery,
+      sendNext: () => send("interrupt"),
+      activate,
+      editor,
+      shot,
+      deliveries,
+      acceptSession: (id) => {
+        assert.ok(id);
+        if (newChat) conversation = { id };
+        else assert.equal(id, conversation.id);
+      },
+      prompt: prompt("anchor"),
+      reply: reply("anchor"),
+      setPage: (next) => {
+        page = next;
+        page.setDefaultTimeout(12000);
+        page.on("pageerror", (err) => notes.push(err.name));
+      },
+    });
+  } else if (!first) await send("anchor");
+  if (delivery !== "late") await send("interrupt");
   phase = "stop";
   await button("Stop").click();
   await expect.poll(() => interrupted).toBe(true);
@@ -401,11 +461,15 @@ try {
   }
   if (draftText) await editor().fill(draftText);
   await checkDraft();
-  const last = page.getByText(prompt("interrupt"), { exact: true }).last();
-  await last.hover();
+  const last = page
+    .locator("article.message-row.user")
+    .filter({ hasText: prompt("interrupt") })
+    .last();
+  await expect(last).toBeVisible();
   await shot("stopped");
   phase = "edit";
-  await button("Edit message").click();
+  await last.hover();
+  await last.getByRole("button", { name: "Edit message", exact: true }).click();
   const edit = page.locator(".message-inline-edit");
   await edit.locator("textarea").fill(prompt("edited"));
   await edit.locator(".message-inline-edit-send").click();
@@ -417,6 +481,7 @@ try {
   await shot("edited");
   await checkDraft();
   phase = "continue in terminal";
+  terminalStarted = performance.now();
   await button("Continue in Terminal").click();
   const terminal = page.locator(".xterm:visible");
   await expect(terminal).toHaveCount(1);
@@ -424,6 +489,7 @@ try {
   await expect
     .poll(async () => {
       const text = await rows.innerText();
+      terminalOutput = Math.max(terminalOutput, text.trim().length);
       return (
         text.includes(reply("edited")) ||
         /(?:trust this|yes, i trust)/i.test(text)
@@ -435,6 +501,8 @@ try {
     await page.keyboard.press("Enter");
   }
   await expect(rows).toContainText(reply("edited"));
+  terminalReadyMs = Math.round(performance.now() - terminalStarted);
+  console.log("terminal history visible in", terminalReadyMs, "ms");
   await terminal
     .locator(".xterm-screen")
     .click({ button: "right", position: { x: 180, y: 82 } });
@@ -627,6 +695,32 @@ try {
     await verifySavedReply(profile, conversation.id, reply("reopened"));
     await verifySaveArchive(app, page, output, firstFailure, saveRecovery);
   }
+  if (["early", "lost", "repeat", "late"].includes(delivery) && !busyStore) {
+    phase = "receipt archive";
+    const { zip, report } = await readDiagnosticArchive(app, page, output);
+    const operation =
+      delivery === "repeat"
+        ? "conversation.start.unconfirmed"
+        : "conversation.start.receipt.recovered";
+    const receipts = report.timeline.filter(
+      (event) =>
+        event.source === "yomni.app-conversations" &&
+        event.operation === operation,
+    );
+    assert.equal(receipts.length, 1);
+    assert.ok(receipts[0].trace);
+    const text = (
+      await Promise.all(
+        Object.values(zip.files).map((file) => file.async("string")),
+      )
+    ).join("\n");
+    assert.doesNotMatch(
+      text,
+      /Test delivery closed|YOMNI_ANCHOR_TEST|Local anchor reply|test-only-yomni-local|Yomni Codex edit /i,
+    );
+    receiptOperation = operation;
+    console.log("receipt ZIP verified", receiptOperation);
+  }
   assert.deepEqual(refused, []);
   assert.deepEqual(notes, []);
   assert.equal(terminalAborted, stopTerminal);
@@ -710,7 +804,12 @@ try {
   const report = {
     phase,
     first,
+    newChat,
     reopenBeforeEdit,
+    delivery,
+    receiptOperation,
+    terminalReadyMs,
+    terminalOutput,
     pinnedEdit,
     pinnedRestart,
     keepDraft: Boolean(draftText),

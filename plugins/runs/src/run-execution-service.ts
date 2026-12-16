@@ -198,6 +198,7 @@ export class RunExecutionService {
         const statusAt = performance.now();
         await this.conversations.updateRun(input.sessionId, runId, {
           status: "running",
+          ...(input.submissionId ? { submissionId: input.submissionId } : {}),
           updatedAt: new Date().toISOString(),
         });
         recordRunStartTiming({

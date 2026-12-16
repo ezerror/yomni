@@ -69,7 +69,7 @@ export async function verifySavedReply(profile, id, text) {
 
 // Exercise the desktop's actual export action. Only the native destination
 // picker is replaced inside this isolated Electron process.
-export async function verifySaveArchive(app, page, output, failure, recovery) {
+export async function readDiagnosticArchive(app, page, output) {
   const path = join(output, "diagnostics.zip");
   await app.evaluate(({ dialog }, path) => {
     dialog.showSaveDialog = async () => ({ canceled: false, filePath: path });
@@ -98,6 +98,11 @@ export async function verifySaveArchive(app, page, output, failure, recovery) {
     .toBeGreaterThan(0);
   const zip = await JSZip.loadAsync(await readFile(path));
   const report = JSON.parse(await zip.file("report.json").async("string"));
+  return { zip, report };
+}
+
+export async function verifySaveArchive(app, page, output, failure, recovery) {
+  const { zip, report } = await readDiagnosticArchive(app, page, output);
   const attempts = report.timeline.filter(
     (event) =>
       sameSave(event, failure) && event.operation.startsWith(failure.operation),

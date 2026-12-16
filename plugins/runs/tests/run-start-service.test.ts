@@ -85,6 +85,19 @@ function harness(
 }
 
 describe("RunStartService", () => {
+  it("correlates a live submission only after activation, keeping run and message IDs independent", async () => {
+    const { service, conversations, live } = harness();
+    const submissionId = "f9ea8499-7097-48b3-a589-bbc8a3ce52bb";
+    const started = await service.prepare({ ...input, submissionId });
+    const [, , original, preparing] = conversations.beginRun.mock.calls[0]!;
+    expect(preparing).not.toHaveProperty("submissionId");
+    expect(started.runId).not.toBe(submissionId);
+    expect(original.id).not.toBe(submissionId);
+    expect(live.begin).toHaveBeenCalledWith(expect.objectContaining({
+      submissionId, sessionId, runId: started.runId, startMessageId: original.id,
+    }));
+  });
+
   const turnExecutor = { source: "example.roles", id: "reviewer" };
   const turnAgent = { name: "Reviewer", reference: turnExecutor };
   const turnBinding = {

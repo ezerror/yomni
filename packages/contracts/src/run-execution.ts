@@ -56,6 +56,8 @@ export const RUN_OBSERVATION_GENERATION = {
 
 /** Domain relations are optional. Navigation tokens are not persisted or interpreted by this owner. */
 export type RunExecutionInput = Omit<StartRunInput, "projectId"> & {
+  /** Per-send correlation for checking a lost start reply. Does not authorize replay. */
+  readonly submissionId?: string;
   readonly projectId?: string | undefined;
   readonly workspaceResource?: string;
   readonly toolRestrictions?: {

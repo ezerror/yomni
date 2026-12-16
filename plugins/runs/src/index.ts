@@ -919,6 +919,7 @@ export const activate: PluginModule["activate"] = async (host) => {
         sessionId: z.string().uuid(),
         selection: z.object({ profileId: z.string().min(1) }).passthrough(),
         authorizationProjectId: z.string().optional(),
+        submissionId: z.string().uuid().optional(),
       })
       .passthrough()
       .parse(args[0]);

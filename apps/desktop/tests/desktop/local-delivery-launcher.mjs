@@ -1,0 +1,41 @@
+// Faults are confined to the isolated Electron acceptance process. Only hold
+// the reply to a real launch. The model, event journal and UI remain live.
+import { app, ipcMain } from "electron";
+import { once } from "node:events";
+
+if (!process.env.YOMNI_TEST_DATA) throw new Error("Missing test profile");
+const register = ipcMain.handle.bind(ipcMain);
+const receipt = { count: 0, phase: "ready" };
+app.testRunReceipt = receipt;
+ipcMain.handle = (channel, handler) =>
+  register(channel, async (event, ...args) => {
+    const request = args[0]?.request;
+    const call = request?.operation === "service" ? request.request : undefined;
+    if (
+      channel !== "plugins:slot-call" ||
+      call?.operation !== "call" ||
+      call.alias !== "runsCommands" ||
+      call.method !== "start"
+    )
+      return handler(event, ...args);
+    receipt.count++;
+    if (receipt.count === 2 && app.testRunScenario === "repeat")
+      throw new Error("Test delivery closed before forwarding");
+    if (receipt.count > 1) return handler(event, ...args);
+    app.testSubmissionId = call.input.args[0].submissionId;
+    app.testSessionId = call.input.args[0].sessionId;
+    const result = await handler(event, ...args);
+    if (app.testRunScenario === "early") {
+      receipt.phase = "released";
+      throw new Error("Test delivery closed after acceptance");
+    }
+    receipt.phase = "held";
+    const [action] = await once(app, "test:release-receipt", {
+      signal: AbortSignal.timeout(60000),
+    });
+    receipt.phase = "released";
+    if (action === "lost" || action === "late")
+      throw new Error("Test delivery closed after acceptance");
+    return result;
+  });
+await import("./bootstrap.mjs");
