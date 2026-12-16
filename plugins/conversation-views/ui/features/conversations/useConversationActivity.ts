@@ -34,24 +34,25 @@ function useActivitySource() {
     Record<string, "running" | "waiting" | "failed">
   >({});
   const interactions = useRef(new Set<string>());
-  const waitingCalls = useRef(new Map<string, Set<string>>());
   useEffect(() => {
     let alive = true;
+    // Scope questions to their owning turn. A concurrent tool completion
+    // cannot close another call's question or clear a newer turn's status.
+    const active = new Map<string, { runId: string; calls: Set<string>; sequence: number }>();
     const restore = (
       runs: readonly import("@yomni/contracts/conversation-workflow").ConversationWorkflowRun[],
     ) => {
       if (!alive) return;
       const restored: Record<string, "running" | "waiting" | "failed"> = {};
-      waitingCalls.current.clear();
+      active.clear();
       for (const run of runs) {
         if (run.status === "interrupted" || run.status === "failed")
           restored[run.sessionId] = "failed";
-        else if (["starting", "running"].includes(run.status))
-          restored[run.sessionId] = run.awaitingInput?.length
-            ? "waiting"
-            : "running";
-        if (run.awaitingInput?.length)
-          waitingCalls.current.set(run.sessionId, new Set(run.awaitingInput));
+        else if (["starting", "running"].includes(run.status)) {
+          const calls = new Set(run.awaitingInput);
+          active.set(run.sessionId, { runId: run.runId, calls, sequence: run.eventSequence ?? 0 });
+          restored[run.sessionId] = calls.size ? "waiting" : "running";
+        }
       }
       setStates(restored);
     };
@@ -85,35 +86,39 @@ function useActivitySource() {
         ].includes(event.type)
       )
         return;
-      setStates((previous) => {
-        const next = { ...previous };
-        if (event.type === "run.input.wait") {
-          const calls =
-            waitingCalls.current.get(event.sessionId) ?? new Set<string>();
-          if (event.waiting) calls.add(event.toolCallId);
-          else calls.delete(event.toolCallId);
-          waitingCalls.current.set(event.sessionId, calls);
-          next[event.sessionId] = calls.size ? "waiting" : "running";
+      const { sessionId, runId } = event;
+      let current = active.get(sessionId);
+      if (event.eventSequence !== undefined && current && event.eventSequence <= current.sequence) return;
+      if (event.type === "run.started") {
+        if (current?.runId !== runId) {
+          current = { runId, calls: new Set(), sequence: 0 };
+          active.set(sessionId, current);
+        }
+      } else if (current && current.runId !== runId) return;
+      if (event.type === "run.completed" || event.type === "run.cancelled" || event.type === "run.failed") {
+        active.delete(sessionId);
+        setStates(previous => {
+          if (event.type === "run.failed") return { ...previous, [sessionId]: "failed" };
+          if (!previous[sessionId]) return previous;
+          const next = { ...previous };
+          delete next[sessionId];
           return next;
-        }
-        if (event.type === "run.completed" || event.type === "run.cancelled") {
-          delete next[event.sessionId];
-          waitingCalls.current.delete(event.sessionId);
-        } else if (event.type === "run.failed") {
-          waitingCalls.current.delete(event.sessionId);
-          next[event.sessionId] = "failed";
-        } else {
-          if (event.type === "run.started")
-            waitingCalls.current.delete(event.sessionId);
-          next[event.sessionId] =
-            waitingCalls.current.get(event.sessionId)?.size ||
-            (event.type === "tool.started" &&
-              interactions.current.has(event.call.name))
-              ? "waiting"
-              : "running";
-        }
-        return next;
-      });
+        });
+        return;
+      }
+      if (!current) return;
+      current.sequence = event.eventSequence ?? current.sequence;
+      const { calls } = current;
+      if (event.type === "run.input.wait") {
+        if (event.waiting) calls.add(event.toolCallId);
+        else calls.delete(event.toolCallId);
+      } else if (event.type === "tool.started" && interactions.current.has(event.call.name)) {
+        calls.add(event.call.id);
+      } else if (event.type === "tool.finished" && event.message.toolCallId) {
+        calls.delete(event.message.toolCallId);
+      }
+      const status = calls.size ? "waiting" : "running";
+      setStates(previous => previous[sessionId] === status ? previous : { ...previous, [sessionId]: status });
     });
     return () => {
       alive = false;

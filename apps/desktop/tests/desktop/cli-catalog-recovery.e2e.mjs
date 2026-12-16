@@ -115,6 +115,92 @@ async function openSaved() {
   await expect(catalog).not.toContainText("CLI not found");
   await shot("catalog-repaired");
 }
+// No command executes. Release a local approval callback while a three-part
+// question is open, then let the original question settle its own request.
+async function interactions(connection) {
+  assert.equal(connection.executable, cli);
+  await writeFile(cli, fixture
+    .replace('model: "fixture"', 'model: "' + restored + '"')
+    .replace('displayName: "Fixture"', 'displayName: "' + restored + '"')
+    .replace("  if (input.id === 700)", `
+  if (input.id === 701) {
+    notify("item/agentMessage/delta", { delta:"All answers received" });
+    notify("turn/completed", { turn:{ id:"fixture-turn",status:"completed" } });
+    return;
+  }
+  if (input.method === "turn/start") {
+    const wait = (name, ready) => {
+      const timer = setInterval(() => {
+        if (!fs.existsSync(path.join(__dirname, name))) return;
+        clearInterval(timer);
+        ready();
+      }, 60);
+    };
+    const scope = { threadId:"fixture-thread",turnId:"fixture-turn" };
+    send({id:input.id,result:{turn:{id:scope.turnId}}});
+    send({id:701,method:"item/tool/requestUserInput",params:{...scope,itemId:"form",
+      questions:["First choice?","Second choice?","Third choice?"].map((question,index) => ({
+        id:"original-" + index,question,options:null,
+      }))}});
+    wait("approval-ready", () => {
+      send({id:702,method:"item/commandExecution/requestApproval",
+        params:{...scope,itemId:"console",kind:"writeStdin",approvalId:"callback",
+          command:"example input", availableDecisions:["accept","decline"]}});
+      wait("approval-resolved", () => {
+        notify("serverRequest/resolved", { requestId:702 });
+        const item = { type:"fileChange",id:"edit",changes:[],status:"completed" };
+        notify("item/started", {item});
+        notify("item/completed", {item});
+      });
+    });
+    return;
+  }
+  if (input.id === 700)`));
+  const project = (await call("projects", "list")).items.find(row => row.path === workspace);
+  const { id } = await workflow("create", project.id);
+  await workflow("update", id, { title: "CLI questions" });
+  await page.evaluate(() => localStorage.setItem("yomni.locale", "en"));
+  await page.reload();
+  await editor().waitFor({ state: "visible", timeout: 30000 });
+  const row = page.locator('.app-sidebar [data-sidebar-session="' + id + '"]:visible').last();
+  await row.click();
+  await expect(page.locator(".composer .yomni-model-trigger").last()).toContainText(restored);
+  await editor().fill("Local questions");
+  await editor().press("Enter");
+  const form = page.locator('.yomni-question-interaction[data-status="waiting"]:visible').last();
+  const approval = page.locator(".yomni-agent-tool-approval:visible").last();
+  const state = value => expect(row.locator(".conversation-activity." + value)).toBeVisible();
+  await expect(form).toContainText("First choice?");
+  await state("waiting");
+  await shot("questions-first");
+  await writeFile(join(output, "approval-ready"), "1");
+  await expect(approval).toBeVisible();
+  await state("approval");
+  await shot("questions-approval");
+  await writeFile(join(output, "approval-resolved"), "1");
+  await expect(approval).not.toBeVisible();
+  await state("waiting");
+  await call("appearance", "setMode", { mode:"light" });
+  await resizeNativeWorkbench(app, page, 1330, 850);
+  const titles = ["First choice?", "Second choice?", "Third choice?"];
+  const answers = ["first", "second", "third"];
+  for (let i = 0; i < titles.length; i++) {
+    await expect(form).toContainText(titles[i]);
+    await form.locator("textarea:visible, input[type=text]:visible, [contenteditable=true]:visible").last().fill(answers[i]);
+    await shot("questions-step-" + i);
+    await form.getByRole("button", { name: i === 2 ? /^(Finish|Submit answers)$/ : /^(Continue|Next)$/ }).click();
+  }
+  await expect(page.getByText("All answers received", { exact:true }).last()).toBeVisible();
+  await expect(row.locator(".conversation-activity")).toHaveCount(0);
+  const recorded = (await readFile(join(output,"catalog.jsonl"),"utf8")).trim().split("\n").map(line => JSON.parse(line));
+  const result = recorded.filter(e => e.id === 701);
+  assert.equal(result.length, 1);
+  assert.deepEqual(result[0].result.answers, Object.fromEntries(answers.map((answer,i) => ["original-" + i, {answers:[answer]}])));
+  assert.equal(recorded.filter(e => e.id === 702 && e.result?.decision === "accept").length, 0);
+  await shot("questions-answered");
+  console.log("Questions and approvals verified");
+}
+
 async function openRefusal(id, connection) {
   // This setup can only select the locally generated program in this profile.
   assert.equal(connection.executable, cli);
@@ -161,7 +247,7 @@ try {
   await page.evaluate(() => localStorage.setItem("yomni.locale", "en"));
   const { preferences } = await call("connections", "launchCatalog");
   const set = prefs => call("connectionOperations", "saveLaunchPreferences", {
-    ...prefs, overrides: { ...prefs.overrides, codex: { executable: cli } },
+    ...prefs, overrides: { ...prefs.overrides, codex: { executable: cli, approvalMode: "ask" } },
   });
   const saved = await set(preferences);
   const get = async () => (await call("connections", "list")).find(row => row.adapterId === "codex" && row.launchManaged);
@@ -178,8 +264,9 @@ try {
   assert.equal(repaired.id, connection.id);
   assert.deepEqual(repaired.models, [restored]);
   await openRefusal(id, repaired);
+  await interactions(repaired);
   assert.deepEqual(errors, []);
-  console.log(JSON.stringify({ passed: true, projection: true, saved: true, repaired: true, diagnostic: true, errors }));
+  console.log(JSON.stringify({ passed: true, projection: true, saved: true, repaired: true, diagnostic: true, interactions: true, errors }));
 } catch (e) {
   await shot("failed").catch(() => {});
   if (page) await writeFile(join(output, "controls.txt"), await page.locator("button")

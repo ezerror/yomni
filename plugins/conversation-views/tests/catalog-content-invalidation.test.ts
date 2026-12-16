@@ -1,11 +1,14 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { PluginUiChange } from "@yomni/contracts";
+import type { PluginUiChange, RunEvent, RunId, SessionId } from "@yomni/contracts";
 vi.mock(
   "@yomni/ui-runtime/latest-refresh",
   () => import("../../../packages/ui-runtime/src/latest-refresh"),
 );
 
 const state = vi.hoisted(() => ({
+  slot: 0, remember: false, values: [] as unknown[],
+  listener: undefined as ((event: RunEvent) => void) | undefined,
+  runs: vi.fn(), approvals: vi.fn(),
   effects: [] as (() => (() => void) | void)[],
   stops: [] as (() => void)[],
   changes: new Set<(event: PluginUiChange) => void>(),
@@ -19,7 +22,14 @@ vi.mock("react", async (original) => ({
     state.effects.push(effect);
   },
   useRef: (value: unknown) => ({ current: value }),
-  useState: (value: unknown) => [value, () => {}],
+  useState: (initial: unknown) => {
+    if (!state.remember) return [initial, () => {}];
+    const key = state.slot++;
+    if (!(key in state.values)) state.values[key] = initial;
+    return [state.values[key], (update: unknown) => {
+      state.values[key] = typeof update === "function" ? update(state.values[key]) : update;
+    }];
+  },
 }));
 vi.mock("@yomni/plugin-sdk/application-clients", async () => ({
   ...(await vi.importActual<
@@ -27,7 +37,7 @@ vi.mock("@yomni/plugin-sdk/application-clients", async () => ({
   >("../../../packages/plugin-sdk/src/application-clients")),
   applicationServices: () => ({
     projects: { list: state.projects },
-    tools: { approvals: async () => ({ pending: [] }) },
+    tools: { approvals: state.approvals },
   }),
   scopedPlugins: () => ({ list: state.list, hostInjection: state.assets }),
   observePluginChanges(listener: (event: PluginUiChange) => void) {
@@ -42,7 +52,10 @@ vi.mock("@yomni/ui-runtime/theme", () => ({
   saveThemePreferences: vi.fn(),
 }));
 vi.mock("../ui/app/run-api", () => ({
-  runApi: { list: async () => [], onEvent: () => () => {} },
+  runApi: { list: state.runs, onEvent: (listener: (event: RunEvent) => void) => {
+    state.listener = listener;
+    return () => { state.listener = undefined; };
+  } },
 }));
 import { HostInjections } from "../ui/app/HostInjections";
 import { ConversationActivityProvider } from "../ui/features/conversations/useConversationActivity";
@@ -56,6 +69,10 @@ function change(event: PluginUiChange) {
 beforeEach(() => {
   vi.useFakeTimers();
   vi.stubGlobal("window", new EventTarget());
+  state.remember = false;
+  state.values = [];
+  state.runs.mockReset().mockResolvedValue([]);
+  state.approvals.mockReset().mockResolvedValue({ pending: [] });
   state.effects = [];
   state.stops = [];
   state.list.mockReset().mockResolvedValue({ plugins: [] });
@@ -157,4 +174,77 @@ it("invalidates an injection asset apply in flight and reads the latest director
   await flush();
   expect(state.list).toHaveBeenCalledTimes(2);
   expect(append).not.toHaveBeenCalled();
+});
+
+const sid = "conversation" as SessionId;
+const first = { sessionId: sid, runId: "turn" as RunId };
+const question = (id: string) => ({
+  type: "tool.started", ...first, name: "ask_user_question", call: { id, name: "ask_user_question", input: {} },
+} as const);
+const finished = (id: string) => ({
+  type: "tool.finished", ...first,
+  message: { role: "tool", content: "ok", toolCallId: id, id: "done-" + id, createdAt: "" },
+} as const);
+async function activity(snapshot: unknown[] = []) {
+  state.list.mockResolvedValue({ plugins: [{ toolDefinitions: [{ id: "ask_user_question", executionKind: "interaction" }] }] });
+  state.runs.mockResolvedValue(snapshot);
+  state.remember = true;
+  const current = () => {
+    state.slot = 0;
+    return ConversationActivityProvider({ children: null }).props.value[sid];
+  };
+  current();
+  for (const effect of state.effects) {
+    const stop = effect();
+    if (stop) state.stops.push(stop);
+  }
+  await flush();
+  const approvals = async (sessions: string[]) => {
+    state.approvals.mockResolvedValue({ pending: sessions.map(sessionId => ({ sessionId })) });
+    await vi.advanceTimersByTimeAsync(1000);
+    return current();
+  };
+  return { current, approvals, send: (event: RunEvent) => state.listener!(event) };
+}
+
+it.each(["question", "approval", "both"])(
+  "shows the active conversation waiting state with %s and restores it after approval",
+  async choice => {
+    const { current, approvals, send } = await activity();
+    send({ ...first, type: "run.started" });
+    if (choice !== "approval") send(question("ask"));
+    expect(current()).toBe(choice === "approval" ? "running" : "waiting");
+    expect(await approvals(choice === "question" ? ["other"] : [sid])).toBe(choice === "question" ? "waiting" : "approval");
+    expect(await approvals([])).toBe(choice === "approval" ? "running" : "waiting");
+    send(finished("ask"));
+    expect(current()).toBe("running");
+  },
+);
+
+it("keeps both unanswered CLI questions across a parallel tool completion", async () => {
+  const { send, current } = await activity();
+  send({ ...first, type: "run.started" });
+  send(question("one"));
+  send(question("two"));
+  send(finished("parallel"));
+  expect(current()).toBe("waiting");
+  send(finished("one"));
+  expect(current()).toBe("waiting");
+  send(finished("two"));
+  expect(current()).toBe("running");
+});
+
+it("ignores a late question and old cancellation after a different turn resumes", async () => {
+  const { send, current } = await activity([{ ...first, status: "running", awaitingInput: ["open"] }]);
+  expect(current()).toBe("waiting");
+  const next = { ...first, runId: "new" as RunId };
+  send({ ...next, type: "run.started" });
+  send({ ...first, type: "run.input.wait", toolCallId: "open", waiting: true });
+  expect(current()).toBe("running");
+  send({ ...next, type: "run.input.wait", toolCallId: "open", waiting: true });
+  send({ ...first, type: "run.cancelled" });
+  expect(current()).toBe("waiting");
+  send({ ...next, type: "run.cancelled" });
+  send({ ...next, type: "run.input.wait", toolCallId: "open", waiting: false });
+  expect(current()).toBeUndefined();
 });

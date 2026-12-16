@@ -427,11 +427,14 @@ export function regressionEvidence(regression, catalog, desktop) {
   link("2d1494bfa158ccad", "codex-children", [
     [/^relays a waiting Codex question together with only the live auto approval$/, 1],
   ], "protocols/codex-approvals", "自动审核通知不会请求人工审批，也不撤回当前问题，审核期间后续活动仍可传给宿主。验证 App Server 通知，不变更实际审批模式。");
-  link("995c19c3d1cec489", "codex-children", [
-    [/^relays a waiting Codex question together with only the live command approval$/, 1],
-    [/^relays a waiting Codex question together with only the live network approval$/, 1],
-    [/^relays a waiting Codex question together with only the live child approval$/, 1],
-  ], "protocols/codex-approvals", "验证问题与审批并存时审批对宿主可见，审批解除后问题保留。未对齐 Orca 另外展示的 waiting 与 blocked 标签。", true);
+  const status = "conversation-views/tests/catalog-content-invalidation.test.ts";
+  combined("995c19c3d1cec489", "plugins/conversation-views/ui/features/conversations/useConversationActivity.ts",
+    "会话栏区分待回答和待审批。二者同时存在时审批优先，审批退出后仍等待未回答的问题；并行任务结束及旧轮迟到消息不改变当前等待状态。", [
+      ["tests/codex-children.test.ts", /^relays a waiting Codex question together with only the live (command|network|child) approval$/, 3],
+      [status, /^shows the active conversation waiting state/, 3],
+      [status, /^keeps both unanswered CLI questions/, 1],
+      [status, /^ignores a late question and old cancellation/, 1],
+    ]);
   link("b958f7f9648afc89", "codex-children", [
     [/^stops the active root even with no targetable children/, 2],
   ], "protocols/codex-runtime", "存在尚未列明的子任务或只有历史引用时，仍可停止当前运行，向根轮次发一次中断且不猜测子任务目标。");
