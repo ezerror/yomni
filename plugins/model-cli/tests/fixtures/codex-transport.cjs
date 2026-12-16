@@ -54,6 +54,17 @@ if (mode === "silent") {
           return;
         }
         answer({});
+      } else if (req.method === "interleave") {
+        for (const value of [
+          { id: String(req.id), result: "string" },
+          { id: req.id, method: false, result: "not a response" },
+          { method: ["turn/completed"] },
+          { id: {}, method: "turn/completed" },
+          { id: req.id, method: "approval" },
+          { id: String(req.id), method: "approval" },
+          { method: "turn/completed" },
+        ]) ws.send(JSON.stringify(value));
+        answer(unicode);
       } else if (req.method === "echo") answer(unicode);
     }),
   );

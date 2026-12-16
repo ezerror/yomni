@@ -16,6 +16,7 @@ import { compareGrokTasks } from "./orca-grok-tasks.mjs";
 import { compareAcpInstructions } from "./orca-acp-instructions.mjs";
 import { compareCodexChildren } from "./orca-codex-children.mjs";
 import { compareCodexOpening } from "./orca-codex-open.mjs";
+import { compareCodexReplies } from "./orca-codex-replies.mjs";
 import { comparePiBlocks } from "./orca-pi-blocks.mjs";
 import { comparePiBranches } from "./orca-pi-branches.mjs";
 import { compareCodexJournal } from "./orca-codex-journal.mjs";
@@ -59,8 +60,15 @@ const win32CopySkips = process.platform === "win32" ? [
   "never links in a source while a Codex holds its thread in the source home",
   "swaps when one home links its lock folder to the other home",
 ] : [];
+const historyImportTest = "src/main/codex/history/import/codex-history-import.test.ts";
+const allowedSkips = new Map([
+  [folderTest, win32FolderSkips],
+  [copyTest, win32CopySkips],
+  [historyImportTest, process.platform === "win32" || process.getuid?.() === 0 ?
+    ["imports the other years when one year folder cannot be read"] : []],
+]);
 function platformSkips(suites) {
-  return suites.flatMap(({test}) => test === folderTest ? win32FolderSkips : test === copyTest ? win32CopySkips : []);
+  return suites.flatMap(({test}) => allowedSkips.get(test) ?? []);
 }
 const shimTest = "src/shared/__tests__/process-host/windows-cmd-shim-resolution.test.ts";
 const shimModule = root + "/src/packages/process-host/src/windows-cmd-shim-resolution.ts";
@@ -540,6 +548,7 @@ async function replayCatalogs(temp) {
       vendors:await compareVendorAcp(upstream,local),
       codexChildren:await compareCodexChildren(upstream,local),
       codexOpening:await compareCodexOpening(upstream,local),
+      codexReplies:await compareCodexReplies(upstream,local),
       kimiHistory:await compareKimiHistory(upstream,local,join(temp,"kimi")),
       pairedHistory:await comparePairedHistory(upstream,local,join(temp,"paired")),
       incrementalHistory:await compareIncrementalHistory(upstream,local,join(temp,"incremental")) };
@@ -645,6 +654,7 @@ async function run(target, temp, suites = reference) {
     assert(file?.assertionResults.length, "Missing tests in " + test);
     if (test === folderTest) assert.equal(file.assertionResults.length, 10);
     if (test === copyTest) assert.equal(file.assertionResults.length, 26);
+    if (test === historyImportTest) assert.equal(file.assertionResults.length, 5);
     if (test === shimTest) assert.equal(file.assertionResults.length, 29);
     for (const item of file.assertionResults) {
       if (comparingShims && test === shimTest && shimDifferences.includes(item.title)) {

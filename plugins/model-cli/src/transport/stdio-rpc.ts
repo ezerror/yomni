@@ -19,6 +19,23 @@ export interface RpcMessage {
   result?: any;
   error?: { message: string; code?: number };
 }
+// Outgoing calls use numeric IDs only. The peer can concurrently ask for
+// approval with the same ID (including a string spelling) in its own namespace.
+export function rpcDestination(message: RpcMessage): number | "incoming" | undefined {
+  if (!message || typeof message !== "object" || Array.isArray(message)) return;
+  const { id, method } = message;
+  if (method === undefined) {
+    if (typeof id === "number" && ("result" in message || "error" in message)) return id;
+    return;
+  }
+  if (typeof method !== "string" || !method) return;
+  if (id === undefined || typeof id === "number" || typeof id === "string") return "incoming";
+}
+
+export function rpcErrorDetail(error: NonNullable<RpcMessage["error"]>) {
+  return typeof error.message === "string" ? error.message : "Unknown CLI error";
+}
+
 type RpcListener = (message: RpcMessage, bytes?: number) => void;
 export interface AgentRpc {
   request<T = any>(
@@ -76,14 +93,16 @@ export class StdioRpc implements AgentRpc {
       } catch {
         return this.fail(new Error("Invalid CLI protocol response"));
       }
-      if (message.id !== undefined && !message.method) {
-        const pending = this.pending.get(Number(message.id));
+      const destination = rpcDestination(message);
+      if (destination === undefined) return;
+      if (typeof destination === "number") {
+        const pending = this.pending.get(destination);
         if (!pending) return;
-        this.pending.delete(Number(message.id));
+        this.pending.delete(destination);
         clearTimeout(pending.timer);
         if (message.error) pending.reject(new RpcRequestError(
           pending.method, typeof message.error.code === "number" ? message.error.code : null,
-          message.error.message,
+          rpcErrorDetail(message.error),
         ));
         else pending.resolve(message.result);
       } else {

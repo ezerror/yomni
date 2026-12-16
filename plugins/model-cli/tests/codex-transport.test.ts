@@ -84,6 +84,24 @@ async function fixture(mode: string) {
   }
   return { cwd, env, controller, start, pid };
 }
+it("keeps string and numeric terminal requests separate from a same-ID reply", async () => {
+  const fx = await fixture("interleaved");
+  const server = await fx.start();
+  const events: unknown[] = [];
+  const unsubscribe = server.subscribe(message => events.push(message));
+  try {
+    expect(await server.request("interleave", {})).toBe(unicode);
+    expect(events).toEqual([
+      { id: 2, method: "approval" },
+      { id: "2", method: "approval" },
+      { method: "turn/completed" },
+    ]);
+    expect(await server.request("echo", {})).toBe(unicode);
+  } finally {
+    unsubscribe();
+    await server.close();
+  }
+});
 it.each(["endpoint-stderr", "endpoint-stdout"])(
   "drains diagnostics after discovering the private terminal on %s",
   async (mode) => {

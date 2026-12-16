@@ -2,7 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { createInterface } from "node:readline";
 import { abortable } from "@yomni/plugin-sdk";
 import { spawnCli } from "../transport/launch";
-import type { RpcMessage } from "../transport/stdio-rpc";
+import { rpcDestination, rpcErrorDetail, type RpcMessage } from "../transport/stdio-rpc";
 import { terminateTree } from "../transport/terminate-tree";
 import { codexPermissionConfig, type CodexApproval, type CodexWindowsSandbox } from "./codex-permissions";
 
@@ -90,8 +90,9 @@ export async function startCodexTerminalServer(
       let response: RpcMessage;
       try { response = JSON.parse(data) as RpcMessage; }
       catch { return; }
-      if (typeof response.id === "number" && !response.method) pending.get(response.id)?.(response);
-      else if (response.method) for (const listener of listeners) listener(response);
+      const destination = rpcDestination(response);
+      if (typeof destination === "number") pending.get(destination)?.(response);
+      else if (destination === "incoming") for (const listener of listeners) listener(response);
     });
     client.addEventListener("close", () => {
       for (const complete of pending.values()) complete({ error: { message: "Codex terminal disconnected." } });
@@ -109,7 +110,7 @@ export async function startCodexTerminalServer(
         pending.set(id, (response) => {
           pending.delete(id);
           clearTimeout(timer);
-          if (response.error) reject(new Error(response.error.message));
+          if (response.error) reject(new Error(rpcErrorDetail(response.error)));
           else resolve(response.result as T);
         });
         client.send(JSON.stringify({ id, method, params }));
