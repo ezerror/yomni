@@ -34,6 +34,7 @@ export interface RolloutSource {
   end?: HistoryPosition;
   base?: HistoryPosition;
   paginated?: boolean;
+  identityVerified?: true;
   lastTurnId?: string;
   interrupted?: Set<string>;
 }
@@ -157,6 +158,7 @@ export async function* codexRows(file: FileHandle, source: RolloutSource, size: 
         if (source.end) throw incomplete();
         return;
       }
+      source.identityVerified = true;
       if (meta.history_base != null) source.base = historyBase(meta.history_base);
       if ((source.end || source.base) && !source.paginated) throw incomplete();
       ordinal = source.base?.end_ordinal_exclusive ?? 0;

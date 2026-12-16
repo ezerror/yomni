@@ -1,4 +1,4 @@
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { CodexThreadOwners } from "../src/codex-thread-ownership";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -241,7 +241,9 @@ it.each([
 it.each([[false, false], [true, false], [false, true], [true, true]] as const)(
   "commits the terminal's tools once after handoff or confirmed interruption (active: %s, legacy: %s)", async (active, legacy) => {
   const dir = await mkdtemp(join(tmpdir(), "yomni-codex-handoff-"));
-  const path = join(dir, "rollout.jsonl");
+  const directory = join(dir, "sessions", "2026", "12", "16");
+  await mkdir(directory, { recursive: true });
+  const path = join(directory, "rollout-original.jsonl");
   const signal = new AbortController().signal;
   const previous = { ...user, id: "previous", content: "Previous request" };
   let record = { id: "chat", projectId: "project", messages: recordMessages([previous]), revision: 1 };

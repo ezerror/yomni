@@ -1,8 +1,8 @@
-import { mkdtemp, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { zstdCompressSync } from "node:zlib";
-import { expect, it, vi } from "vitest";
+import { expect, it, onTestFinished, vi } from "vitest";
 import type { ChatMessage } from "@yomni/contracts";
 import type { ConversationRecordCommit } from "@yomni/contracts/conversation-records";
 import type {
@@ -47,7 +47,10 @@ const turns = ["first", "second", "third"].map((name, i) => ({
 }));
 async function rollout(compressed: boolean) {
   const home = await mkdtemp(join(tmpdir(), "codex-reuse-"));
-  const path = join(home, "rollout.jsonl");
+  onTestFinished(() => rm(home, { recursive: true, force: true, maxRetries: 4 }));
+  const dir = join(home, "sessions", "2026", "12", "16");
+  await mkdir(dir, { recursive: true });
+  const path = join(dir, "rollout-thread.jsonl");
   const text =
     [
       { type: "session_meta", payload: { id: "thread" } },
@@ -113,10 +116,15 @@ it.each([false, true])(
 
 it.each(["prior", "retry", "missing-log", "paged", "overlap", "stuck",
   "legacy", "legacy-read", "legacy-wrong", "legacy-duplicate", "legacy-truncated", "legacy-no-items",
-  "wrong-thread", "foreign-page", "conflicting-page", "malformed-cursor"])(
+  "foreign-home", "replaced-log", "missing-file", "wrong-thread", "foreign-page", "conflicting-page", "malformed-cursor"])(
   "does not lose a reply across terminal handoff (%s)",
   async (mode) => {
     const { home, path } = await rollout(false);
+    const replaced = join(home, "sessions", "2026", "12", "16", "rollout-replaced.jsonl");
+    if (mode === "replaced-log")
+      await writeFile(replaced, JSON.stringify({ type: "session_meta", payload: { id: "other" } }) + "\n");
+    const invalid = mode === "foreign-home" ? (await rollout(false)).path
+      : mode === "replaced-log" || mode === "missing-file" ? replaced : undefined;
     const first = codexTurnMessages(turns[0]!);
     let record = {
       projectId: "p",
@@ -163,7 +171,7 @@ it.each(["prior", "retry", "missing-log", "paged", "overlap", "stuck",
       codexWindowsSandbox: async () => undefined,
     } as unknown as ConnectionService;
     let stuck = mode === "stuck";
-    let broken = ["legacy-wrong", "legacy-duplicate", "legacy-truncated", "legacy-no-items",
+    let broken = !!invalid || ["legacy-wrong", "legacy-duplicate", "legacy-truncated", "legacy-no-items",
       "wrong-thread", "foreign-page", "conflicting-page", "malformed-cursor"].includes(mode);
     const legacy = mode.startsWith("legacy");
     let pageReads = 0;
@@ -186,7 +194,7 @@ it.each(["prior", "retry", "missing-log", "paged", "overlap", "stuck",
                     : turns
                   : [] } : {}),
               status: { type: "idle" },
-              ...(mode === "missing-log" ? {} : { path }),
+              ...(mode === "missing-log" ? {} : { path: broken && invalid ? invalid : path }),
             },
           } as T;
         if (method === "thread/turns/list" && legacy) throw new Error("Legacy server cannot page turns");

@@ -5,6 +5,22 @@ import { bindImports, csvLine, sha256 } from "./catalog.mjs";
 // A partial finding stays partial by default. Supersede only a reviewed
 // declaration with its exact prior evidence, after the named lane has passed.
 const promotions = new Map([
+  // Codex rollouts, native questions and approvals, and live child activity at each transition.
+  ["71825274ecde0947", ["plugin", "2ca2ed0cd1865ac11d104cf86d53639f1495ffd675314067962b34db6c9f1e70"]],
+  ["ec741cb5dd59acea", ["plugin", "1c2b3bf6f1f2a2bc86d8352b47d28a143cb0d26e7683c3c2c6213d9e5526c127"]],
+  ["63bd50a4411dae21", ["plugin", "33bdd140db1ee4b4c00ed6135ac70504f69f749ab48f46b24315551da6ad3bc5"]],
+  ["2fb777f9441e0ab5", ["plugin", "239a36cc0628d38fd5159c49ab67fc81d0c87734646e271dc9953b87ea142dfb"]],
+  ["9a76a9e8f6393e78", ["plugin", "a78a2c1858680acbd88f121a5bd0a0a28bc7e32e3b914d53946fb1a99b936952"]],
+  ["eee0eb304ec44946", ["plugin", "ce48bd6490301178615fdeca72f6dd0d2e8fd35876672983ec130d535c9a37e5"]],
+  ["108a7e27273f6c48", ["plugin", "60a0042f9b9ef07dc7e83d888dba922420e2384fb1a9f8ed81301be7b13b8ffb"]],
+  ["f7bd61d846e1b06d", ["plugin", "68010240c4cc17110a18ad7eb4e864dbd9983db2653c17ced974775a23091c32"]],
+  ["2b8dd28e27c5665e", ["plugin", "47c505f2bc11fcf8262da7b667182d3d05160d3dd25bdcc9ce3c3f787e5407a3"]],
+  ["607c9bc97dd85d6f", ["plugin", "bbb740a501c10a2b9a2018240191c6094247593ab612a2dfe049a7cbb1248c89"]],
+  ["585d47dbff8433be", ["plugin", "0fa7ff272d09164d53bccf93b8edbdde2a4b44156cb617cef2d1a3ac60ff8155"]],
+  ["3da5e345901d2392", ["plugin", "4242825de3e12986d97a014a4a110d52e26caddc57ef289524b79185fb7d2d77"]],
+  ["4fd3f66524bca52b", ["plugin", "6880aba54161df21bdbd393cb179acd4b24ab92aba4075454640930808ea843a"]],
+  ["f74791e53987fc28", ["plugin", "38088714144a03f5bbe28cfda112567c89d9b79a94156e8af131621ef6be05ec"]],
+  ["0c8266bf70834e63", ["plugin", "cea9eef36f833c28129ed6fd97352193d382e476d6900f335c22b5c635faf6e3"]],
   // The Windows PTY now exercises PowerShell scripts, functions, and cmd wrappers.
   ["a8d2238f7ff7edc7", ["plugin", "1a406d643a244a6af8c75a0068d4e157057a3671e7ca7e265033ed734113c27c"]],
   // The desktop now exercises the double click and subsequent send on the same session.

@@ -1,4 +1,5 @@
-import { stat } from "node:fs/promises";
+import { realpath } from "node:fs/promises";
+import { codexHandoffRollout } from "./codex-rollout";
 import { setTimeout as delay } from "node:timers/promises";
 import { MANAGED_TERMINAL_BUSY, terminalHandoffError } from "@yomni/contracts";
 import type {
@@ -96,6 +97,7 @@ export async function prepareCodexTerminalHandoff(
     const nativeRoot = systemCodexHome(env);
     if (!matchesNativeHome(binding?.nativeRoot, nativeRoot))
       throw terminalHandoffError("TERMINAL_CONNECTION", "Reconnect the original Codex configuration before switching to Terminal.");
+    const canonicalRoot = await realpath(nativeRoot).catch(() => nativeRoot);
     lease = connections.codexThreads.open(nativeRoot);
     if (binding) lease.claim(binding.threadId);
     const approval = binding?.codexApproval ?? await connections.terminalCodexApproval(context, mode);
@@ -177,7 +179,11 @@ export async function prepareCodexTerminalHandoff(
       }
       if (current.status.type === "active") throw new CodexTerminalBusyError();
       // The CLI reserves IDs in memory before it has anything to persist.
-      if (!binding && !(await stat(current.path ?? "").catch(() => undefined))?.isFile()) {
+      const rollout = current.path
+        ? await codexHandoffRollout(current.path, [nativeRoot, canonicalRoot])
+          .catch(() => { throw terminalHandoffError("TERMINAL_HISTORY", "Check the original Codex history before continuing."); })
+        : undefined;
+      if (!binding && !rollout) {
         synced = true;
         return;
       }
@@ -200,7 +206,14 @@ export async function prepareCodexTerminalHandoff(
         }
       } while (cursor && !(seenCheckpoint && binding?.lastTurnId));
       if (!seenCheckpoint) throw new Error("The Codex conversation history is incomplete.");
-      const history = current.path ? (await readCodexTranscript(current.path, threadId, lifetime)).turns : new Map<string, ChatMessage[]>();
+      // If Codex supplied a path, a missing file is not evidence of an
+      // empty history. In particular do not import a same-ID thread elsewhere.
+      if (current.path && !rollout)
+        throw terminalHandoffError("TERMINAL_HISTORY", "Check the original Codex history before continuing.");
+      const log = rollout ? await readCodexTranscript(rollout, threadId, lifetime) : undefined;
+      if (log && !log.identityVerified)
+        throw terminalHandoffError("TERMINAL_HISTORY", "The original Codex thread changed before handoff.");
+      const history = log?.turns ?? new Map<string, ChatMessage[]>();
       const latest = await records.get({ id: sessionId }, scope);
       if (!latest || latest.projectId !== projectId || !await matchesRecordHistory(base, latest.messages))
         throw new Error("The Codex conversation changed while Terminal was open.");

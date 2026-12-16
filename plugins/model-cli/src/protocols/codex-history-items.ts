@@ -149,7 +149,7 @@ export async function readCodexTranscript(
     if (seen.has(fileId)) throw new Error("The Codex conversation contains a circular history reference.");
     seen.add(fileId);
     const turns = await readSegment(source, signal);
-    if (!source.base && !source.end) return { turns, ancestors: [], lastTurnId: source.lastTurnId };
+    if (!source.base && !source.end) return { turns, ancestors: [], lastTurnId: source.lastTurnId, identityVerified: !!source.identityVerified };
     for (const [key, messages] of turns) {
       if (!latestOwner.has(key) && messages.some(m => m.role === "user")) latestOwner.set(key, fileId);
       for (const message of messages)
@@ -194,7 +194,7 @@ export async function readCodexTranscript(
       })) : messages);
     }
   }
-  return { turns, ancestors, lastTurnId };
+  return { turns, ancestors, lastTurnId, identityVerified: true };
 }
 
 async function readSegment(source: RolloutSource, signal: AbortSignal) {

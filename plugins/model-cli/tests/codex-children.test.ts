@@ -879,3 +879,157 @@ for (const [thread, active] of [["main", "p"], ["child", "h"]] as const) {
     expect(JSON.stringify(f.events)).toContain("valid answer");
   });
 }
+
+it.each(["earlier", "repeated", "identical", "rewritten", "mcp", "child"] as const)(
+  "keeps a live question and only its own outstanding approval through parallel %s completions", async variant => {
+    const child = variant === "child";
+    const thread = child ? "child" : "main";
+    const turnId = child ? "h" : "p";
+    const input = question(thread, turnId);
+    input.params.questions[0]!.question = "SQLite or Postgres?";
+    const command = variant === "rewritten" ? "proxy publish" : "publish";
+    const first = variant === "mcp"
+      ? mcpAction({ itemId: "first", message: "Publish the chosen file?" })
+      : { ...approve(thread, turnId), params: { threadId: thread, turnId, command, itemId: "first" } };
+    const other = {
+      ...approve(thread, turnId, 8),
+      params: { threadId: thread, turnId, command: variant === "earlier" ? "lint" : "publish", itemId: "second" },
+    };
+    const end = (id: string) => variant === "mcp"
+      ? { method: "item/completed", params: { threadId: thread, turnId,
+          item: { id, type: "mcpToolCall", server: "docs", tool: "publish", arguments: { file: { file_id: "replaced" } } } } }
+      : { method: "item/completed", params: { threadId: thread, turnId,
+          item: { id, type: "commandExecution", command, status: "completed", exitCode: 0 } } };
+    const cards: { title: string; signal: AbortSignal }[] = [];
+    const f = run([...(child ? [spawn(), turn()] : []), input, first], {
+      hold: true,
+      async ask(_, questions, signal) {
+        cards.push({ title: questions[0]!.question, signal: signal! });
+        await new Promise<void>(done => signal!.addEventListener("abort", () => done(), { once: true }));
+        return null;
+      },
+    });
+    try {
+      await f.started;
+      await vi.waitFor(() => expect(f.hostApproval).toHaveBeenCalledOnce());
+      const [prompt, { signal }] = f.hostApproval.mock.calls[0]!;
+      expect(prompt).toMatchObject(variant === "mcp"
+        ? { serverName: "docs", message: "Publish the chosen file?" }
+        : { itemId: "first", command });
+      expect(cards.map(c => c.title)).toEqual(["SQLite or Postgres?"]);
+      if (variant === "repeated") f.send(first, first, { ...first, id: 9 });
+      if (variant === "earlier") f.send(other);
+      f.send(end("second"), resolved(thread, turnId, 8), resolved(thread, turnId, "7"));
+      expect(signal.aborted).toBe(false);
+      expect(cards[0]!.signal.aborted).toBe(false);
+      f.send(end("first"));
+      expect(signal.aborted).toBe(true);
+      expect(cards[0]!.signal.aborted).toBe(false);
+      f.send(resolved(thread, turnId, 0), first, input);
+      expect(cards[0]!.signal.aborted).toBe(true);
+      if (child) f.send(turn(thread, turnId, "completed"));
+      f.send(parentEnd);
+      await finishChildren(f);
+      expect(f.hostApproval).toHaveBeenCalledOnce();
+      expect(cards).toHaveLength(1);
+      expect(f.reply).not.toHaveBeenCalled();
+    } finally {
+      f.controller.abort();
+      await f.result;
+    }
+  },
+);
+
+it.each(["interrupted", "completed"] as const)(
+  "never reopens a withdrawn question after the child was %s and started a new turn", async status => {
+    const titles: string[] = [];
+    const controllers: AbortSignal[] = [];
+    const unanswered = question("child", "h", 43);
+    const next = question("child", "new", 44);
+    next.params.questions[0]!.question = "New question";
+    const f = run([spawn(), turn(), unanswered], {
+      async ask(_, questions, signal) {
+        titles.push(questions[0]!.question);
+        controllers.push(signal!);
+        await new Promise<void>(done => signal!.addEventListener("abort", () => done(), { once: true }));
+        return { kind: "answers", answers: [{ questionId: "q1", optionIds: ["o1"] }] };
+      },
+    });
+    try {
+      await f.started;
+      await vi.waitFor(() => expect(titles).toEqual(["Where?"]));
+      f.send(status === "interrupted" ? retired : turn("child", "h", status));
+      expect(controllers[0]?.aborted).toBe(true);
+      f.send(unanswered, turn("child", "new"), unanswered, next);
+      await vi.waitFor(() => expect(titles).toEqual(["Where?", "New question"]));
+      f.send(resolved("child", "h", 44));
+      expect(controllers[1]?.aborted).toBe(false);
+      f.send(turn("child", "new", "completed"), parentEnd);
+      await finishChildren(f);
+      expect(controllers.every(controller => controller.aborted)).toBe(true);
+      expect(f.reply).not.toHaveBeenCalled();
+    } finally {
+      f.controller.abort();
+      await f.result;
+    }
+  },
+);
+
+it.each(["replayed", "queued", "follow-up", "late-interrupt", "copied-history"] as const)(
+  "projects only live child turns through interruption and %s notifications", async mode => {
+    const replay = (message: RpcMessage) => ({
+      ...message, params: { ...message.params, _meta: { isReplay: true } },
+    });
+    const f = run();
+    const live = () => {
+      const latest = new Map(helperRows(f).map(row => [row.id, row]));
+      return [...latest.values()].filter(row => row.status === "running");
+    };
+    const checkpoint = async (marker: string) => {
+      f.send({ method: "thread/name/updated", params: { threadId: "main", threadName: marker } });
+      await vi.waitFor(() => expect(f.events).toContainEqual({ type: "session-title", title: marker }), { interval: 10 });
+    };
+    try {
+      await f.started;
+      if (mode === "replayed") {
+        f.send(...[spawn(), turn(), retired, interacted].map(replay));
+        await checkpoint("after page");
+        expect(helperRows(f)).toHaveLength(0);
+      } else {
+        f.send(spawn(), turn());
+        if (mode === "copied-history") {
+          f.send(replay(turn("child", "p", "interrupted")), replay(retired), turn("child", "p", "interrupted"));
+        }
+        await checkpoint("before interrupt");
+        expect(live()).toHaveLength(1);
+        const first = live()[0]!.id;
+        if (mode === "late-interrupt") {
+          f.send({ ...retired, method: "item/started" }, turn("child", "h", "interrupted"));
+        } else f.send(retired);
+        await checkpoint("after interrupt");
+        expect(live()).toEqual([]);
+        expect(helperRows(f).at(-1)).toMatchObject({ id: first, status: "failed" });
+        f.send(interacted, replay(turn()), replay(answer()));
+        await checkpoint("queued");
+        expect(live()).toEqual([]);
+        if (mode === "follow-up" || mode === "late-interrupt") {
+          f.send(turn("child", "next"), retired, turn("child", "h", "interrupted"));
+          await checkpoint("new turn");
+          expect(live()).toHaveLength(1);
+          expect(live()[0]!.id).not.toBe(first);
+          f.send(answer("child", "next", "second result"), turn("child", "next", "completed"));
+          await checkpoint("new result");
+          expect(live()).toEqual([]);
+          expect(helperRows(f).at(-1)).toMatchObject({ status: "completed", output: "second result" });
+        }
+      }
+      f.send(parentEnd);
+      await finishChildren(f);
+      expect(f.calls).not.toContain("thread/read");
+      expect(f.interrupts).toEqual([]);
+    } finally {
+      f.controller.abort();
+      await f.result;
+    }
+  },
+);

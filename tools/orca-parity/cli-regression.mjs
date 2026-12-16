@@ -6,6 +6,7 @@ import { resolve } from "node:path";
 export const regressionFiles = [
   "acp-reopen", "acp-vendor-tools", "antigravity", "claude-dispatch", "claude-edit",
   "cli-ownership", "codex-inspection", "codex-rewind", "codex-runtime", "model-listings", "unsent-recovery",
+  "codex-handoff-rollout", "codex-question-order",
   "cli-transport", "codex-children", "codex-thread-ownership", "opencode-history", "transcript-range",
   "codex-catalog", "cli-argument-delivery",
   "codex-concurrent-recovery", "codex-turn-identity", "session-history-page",
@@ -121,10 +122,60 @@ export function regressionEvidence(regression, catalog, desktop) {
   link("9b8fe66fbef9a890", "codex-children", [
     [/^keeps a yielded command's later writeStdin approval/, 1], [/^uses a separate action for a writeStdin callback/, 1],
   ], "protocols/codex-approvals", "标准输入回调关闭后不再审批。使用明确撤回事件，未按 Hook 的排他工具规则推断", true);
-  link("108a7e27273f6c48", "codex-children", [
-    [/^retires only the matching MCP approval behind a question/, 4],
-    [/^routes a fieldless MCP approval/, 2],
-  ], "protocols/codex-approvals", "主从线程、并行异名参数、结果改写、缺少工具编号及取消。按请求或工具标识撤回审批，未验证 Hook 状态显示", true);
+  // Exercise the actual history reader and handoff target selection. The
+  // two spelling variants of a single configured home are not two accounts.
+  const rollout = "codex-handoff-rollout";
+  link("c0258fe4ed41240a", rollout, [
+    [/^ignores a foreign or indeterminate Windows rollout/, 6],
+    [/^preserves the active spelling/, 4],
+  ], "codex-rollout", "6 组异目录、设备名或含不确定成分的路径不会查询文件。普通路径、扩展盘符和配置目录别名以原拼写访问");
+  link("5ce4aede45845037", rollout, [
+    [/^rejects a path outside the active rollout layout/, 8],
+    [/^follows the exact compressed twin/, 1],
+  ], "codex-rollout", "既核对拒绝跨目录、非会话文件且无文件查询，也从有效日期目录切换压缩和活动原件");
+  link("ec741cb5dd59acea", rollout, [[/^finds a compressed legacy session/, 1]],
+    "session-history", "无旧路径时在备用目录找到压缩原件。加入同编号的当前账号后保留两个独立的恢复入口，逐个核对实际启动参数和目录");
+  link("63bd50a4411dae21", rollout, [[/^never replaces a missing pinned rollout/, 1]],
+    "codex-rollout", "另一目录实有同编号记录。原件缺失只核对原位两个候选，不遍历、也不接续其他目录");
+  for (const id of ["c0258fe4ed41240a", "5ce4aede45845037", "63bd50a4411dae21"]) {
+    const mode = regression.tests.get("tests/codex-turn-identity.test.ts").filter(
+      name => /^does not lose a reply across terminal handoff \((foreign-home|missing-file|replaced-log)\)$/.test(name));
+    assert.equal(mode.length, 3, "Missing handoff identity checks");
+    evidence.get(id).matched.push(...mode);
+  }
+  // Compare the displayed question, the approval delivered to the host and
+  // its withdrawal. Yomni receives typed App Server requests instead of hooks.
+  const parallel = /^keeps a live question and only its own outstanding approval through parallel /;
+  for (const [id, variant, note] of [
+    ["2fb777f9441e0ab5", "repeated", "同一工具再次请求或重放，其他命令完成后首次审批仍有效。对应命令结束时撤回，保留原问题"],
+    ["9a76a9e8f6393e78", "earlier", "两个审批，第二个先结束时保留第一个请求、命令和问题"],
+    ["71825274ecde0947", "identical", "同名命令并行按工具标识撤回，保留问题和另一审批"],
+    ["eee0eb304ec44946", "rewritten", "改写后的命令不按文字匹配，孪生命令结束不释放当前审批"],
+    ["108a7e27273f6c48", "mcp", "同一 MCP 工具并行，结果参数替换为文件引用后仍按调用标识撤回当前请求。核对动作标题和问题"],
+  ]) {
+    const checks = [[new RegExp(parallel.source + variant + " completions$"), 1]];
+    if (variant === "mcp")
+      checks.push([/^retires only the matching MCP approval behind a question/, 4], [/^routes a fieldless MCP approval/, 2]);
+    link(id, "codex-children", checks, "protocols/codex-approvals",
+      "App Server 至宿主操作请求。"+ note + "。比较可操作的等待状态，不要求 Orca Hook 字段");
+  }
+  link("f7bd61d846e1b06d", "codex-children", [[/^never reopens a withdrawn question after the child was interrupted/, 1],
+    [/^withdraws only the interrupted child's question/, 1]], "protocols/codex-questions",
+    "子轮中断撤回原问题，迟到提交和新轮中的旧问题不再打开，旧轮解决事件也不关闭新问题");
+  const order = "codex-question-order";
+  for (const [id, note] of [
+    ["2b8dd28e27c5665e", "同时两个问题时优先展示最先到的标题，撤销后显示第二个问题，回答只发给对应请求"],
+    ["607c9bc97dd85d6f", "其他命令结束不改首个问题的标题或撤回输入。核对宿主问题内容、信号与持久化事件"],
+  ]) link(id, order, [[/^retires only the resolved Codex question/, 1]], "protocols/host-tool-gateway", note);
+  for (const [id, mode, note] of [
+    ["585d47dbff8433be", "copied-history", "历史及父轮的中断帧不影响正在工作的子轮，父轮实际撤回后不再显示为运行中"],
+    ["3da5e345901d2392", "replayed", "回放启动、中断和后续交互不会重建活动子任务"],
+    ["4fd3f66524bca52b", "follow-up", "中断后收到下一轮真实开始才重新显示，最终输出只取新轮"],
+    ["f74791e53987fc28", "queued", "仅有排队交互不重启子任务或探测历史，父轮可结束"],
+    ["0c8266bf70834e63", "late-interrupt", "子任务已开始下一轮再收到旧轮中断，保留新的活动行、结果和独立编号"],
+  ]) link(id, "codex-children",
+    [[new RegExp("^projects only live child turns through interruption and " + mode + " notifications$"), 1]],
+    "protocols/codex-children", "逐步核对 App Server 活动行，不轮询 Hook 日志。" + note);
   link("f3918152146d0d5e", "cli-transport", [[/^keeps a second private CLI alive/, 3]], pipe,
     "两组独立子进程，关闭只结束本组后台命令。未模拟共享服务器中脱离进程树的命令", true);
   link("0f377f9b679746ba", "codex-thread-ownership", [[/^keeps the native writer after a bounded cleanup wait/, 3]], opening,
