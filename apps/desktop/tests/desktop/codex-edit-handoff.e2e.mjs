@@ -381,7 +381,9 @@ const activate = async () => {
   await expect(editor()).toBeEditable();
 };
 async function selectExecutable(executable) {
+  const { preferences } = await call("connections", "launchCatalog");
   await call("connectionOperations", "saveLaunchPreferences", {
+    ...preferences,
     defaultSurface: "chat",
     defaultAgentId: "codex",
     approvalMode: "own",
@@ -655,8 +657,8 @@ try {
           assert.equal(deliveries.length, count);
           console.log("handoff notice verified", code);
         } finally {
-          if (fixture && page && app) await selectExecutable(codex);
-          await quit();
+          try { if (fixture && page && app) await selectExecutable(codex); }
+          finally { await quit(); }
         }
       },
     );

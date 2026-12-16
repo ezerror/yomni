@@ -79,7 +79,7 @@ export function checkTerminal(name, report) {
 export function checkRecovery(name, report) {
   if (name === "history") {
     assert.deepEqual(report, {
-      passed: true, count: 20, openCodeLive: 2503, copy: true, child: true, locale: "zh-CN",
+      passed: true, count: 20, openCodeLive: 2503, worktree: true, copy: true, child: true, locale: "zh-CN",
     });
     return;
   }

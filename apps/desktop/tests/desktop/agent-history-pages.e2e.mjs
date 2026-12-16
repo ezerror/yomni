@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -20,7 +20,7 @@ const output = await mkdtemp(join(artifacts, "agent-history-"));
 console.log(output);
 const profile = join(output, "profile");
 const workspace = join(output, "Test project");
-execFileSync("git", ["init", "--quiet", workspace], { windowsHide: true });
+const sibling = join(output, "Other branch");
 const configPath = join(output, "config.yml");
 const expect = baseExpect.configure({ timeout: 18000 });
 const plugins =
@@ -35,6 +35,16 @@ const env = await localTerminalEnvironment({
   plugins,
   configPath,
 });
+// A disposable repository with one empty commit, independent of the developer checkout.
+const git = (...args) => execFileSync("git", ["-C", workspace, ...args], {
+  windowsHide: true,
+  env: { ...env, GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: join(output, "empty.gitconfig"), GIT_TERMINAL_PROMPT: "0" },
+});
+await mkdir(workspace);
+git("init", "--quiet", "-b", "main");
+git("-c", "user.name=History Fixture", "-c", "user.email=history@example.invalid",
+  "commit", "--quiet", "--allow-empty", "-m", "Empty fixture");
+git("worktree", "add", "--quiet", "-b", "review-history", sibling);
 const codexHome = env.CODEX_HOME;
 const sessions = join(codexHome, "sessions");
 await mkdir(sessions, { recursive: true });
@@ -47,10 +57,10 @@ const item = (i) =>
   ": Check that each change can be reviewed independently.\n" +
   "x".repeat(250 * 1024);
 const messages = [first, ...Array.from({ length: 19 }, (_, i) => item(i + 2))];
-async function writeTranscript(id, rows, parent) {
+async function writeTranscript(id, rows, parent, cwd = workspace) {
   const meta = {
     id,
-    cwd: workspace,
+    cwd,
     thread_source: parent ? "subagent" : "user",
   };
   if (parent)
@@ -68,6 +78,7 @@ async function writeTranscript(id, rows, parent) {
   );
 }
 await writeTranscript("history-main", messages);
+await writeTranscript("history-sibling", ["Other worktree prompt"], undefined, sibling);
 await writeTranscript(
   "history-child",
   Array.from({ length: 10 }, (_, i) => "Subtask " + (i + 1)),
@@ -83,6 +94,7 @@ await writeFile(
   join(codexHome, "session_index.jsonl"),
   [
     { id: "history-main", thread_name: "Release readiness" },
+    { id: "history-sibling", thread_name: "Sibling worktree" },
     { id: "history-child", thread_name: "Test coverage" },
     { id: "history-short", thread_name: "Small transcript" },
   ]
@@ -253,6 +265,13 @@ try {
   await resizeNativeWorkbench(app, page, 1360, 850);
   await openPanel(false);
   await shot("list");
+  const siblingRow = panel.locator(".history-row").filter({ hasText: "Sibling worktree" });
+  await expect(siblingRow).toHaveCount(0);
+  await panelButton("Project").click();
+  await expect(siblingRow.locator(".history-branch")).toHaveText("review-history");
+  await shot("worktree");
+  await panelButton("Workspace").click();
+  await expect(siblingRow).toHaveCount(0);
   const live = panel.locator(".history-row-toggle").filter({ hasText: "Live OpenCode selection" });
   await live.click();
   await expect(panel.locator(".history-prompt p")).toHaveText("message 1");
@@ -342,16 +361,26 @@ try {
   if (!(await pager().count())) await main().click();
   await panelButton("较早消息").click();
   await windowLabel("17–18 / 20");
+  // The initial debounced query must not collapse the just-opened detail.
+  await shot("zh");
+  await windowLabel("17–18 / 20");
   await expect(panel.locator(".history-prompt .history-shortened")).toHaveText(
     "预览已截短",
   );
   await assertFits();
-  await shot("zh");
   assert.deepEqual(notes, []);
+  const logs = join(profile, "logs");
+  for (const file of await readdir(logs)) {
+    if (!file.endsWith(".jsonl")) continue;
+    const events = (await readFile(join(logs, file), "utf8")).trim().split("\n").filter(Boolean).map((line) => JSON.parse(line));
+    assert.deepEqual(events.filter((event) => event.source === "yomni.model-cli" && event.level === "error" &&
+      event.contract === "yomni.commands.invocations"), []);
+  }
   const report = {
     passed: true,
     count: 20,
     openCodeLive: 2503,
+    worktree: true,
     copy: true,
     child: true,
     locale: "zh-CN",
