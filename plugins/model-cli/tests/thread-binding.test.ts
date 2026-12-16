@@ -117,3 +117,66 @@ it("accepts matching roots with different path spellings", async () => {
   await store.saveBinding("local", "two", { ...old, nativeRoot: root + "/." });
   expect(await store.findLegacyConversationBinding("local", new Set(["old"]))).toMatchObject(old);
 });
+
+it.each(["request", "history", "acknowledged", "completed", "new owner", "account"] as const)(
+  "does not roll back a stale recovery witness after a change to %s", async kind => {
+    const target = { shared: true, project: "p" } as const;
+    const record = { ...next, historyHash: "history-1", nativeRoot: root };
+    await store.saveConversationBinding("local", "chat", "p", record);
+    const observer = new ConnectionStore(root);
+    const held = (await observer.loadConversationBinding("local", "chat", "p"))!;
+    const winner = {
+      ...record,
+      ...({
+        request: { lastMessageId: "other" }, history: { historyHash: "history-2" },
+        acknowledged: { pendingTurnId: "accepted" }, completed: { pending: false },
+        "new owner": { runId: "run-2" }, account: { nativeRoot: join(root, "other") },
+      }[kind]),
+    };
+    const writer = new ConnectionStore(root);
+    await writer.saveConversationBinding("local", "chat", "p", winner);
+    await Promise.all([observer.restoreUnsent("local", "chat", target, held, old),
+      store.restoreUnsent("local", "chat", target, held)]);
+    expect(await new ConnectionStore(root).loadConversationBinding("local", "chat", "p")).toEqual(winner);
+    if (kind === "new owner") {
+      await writer.restoreUnsent("local", "chat", target, winner, old);
+      expect(await observer.loadConversationBinding("local", "chat", "p")).toEqual(old);
+    }
+  },
+);
+
+it.each(["admit", "acknowledge", "complete", "restore"] as const)(
+  "keeps the previous native receipt for every observer on a failed %s and permits one retry", async phase => {
+    const current = phase === "admit" ? old : phase === "complete" ? { ...next, pendingTurnId: "sent" } : next;
+    const desired = phase === "admit" ? next : phase === "restore" ? old
+      : phase === "acknowledge" ? { ...next, pendingTurnId: "sent" } : { ...next, pending: false, lastTurnId: "sent" };
+    const observer = new ConnectionStore(root);
+    const read = (client: ConnectionStore) => client.loadConversationBinding("local", "chat", "p");
+    const apply = () => phase === "restore"
+      ? store.restoreUnsent("local", "chat", { shared: true, project: "p" }, next, old)
+      : store.saveConversationBinding("local", "chat", "p", desired);
+    await store.saveConversationBinding("local", "chat", "p", current);
+    rename.mockRejectedValueOnce(Object.assign(new Error("full"), { code: "ENOSPC" }));
+    await expect(apply()).rejects.toMatchObject({ code: "ENOSPC" });
+    for (const client of [observer, store, new ConnectionStore(root)]) expect(await read(client)).toEqual(current);
+    expect(await readdir(join(root, "conversation-threads", "local"))).toHaveLength(1);
+    await apply();
+    for (const client of [observer, store, new ConnectionStore(root)]) expect(await read(client)).toEqual(desired);
+  },
+);
+
+it("preserves an unreadable legacy receipt during lookup, restore, and an unrelated write", async () => {
+  await store.saveBinding("local", "chat", next);
+  const directory = join(root, "threads", "local");
+  const path = join(directory, (await readdir(directory))[0]!);
+  const invalid = Buffer.from([0xff, 0, 0x7b, 0xc0, 0xae]);
+  await writeFile(path, invalid);
+  const fresh = new ConnectionStore(root);
+  await expect(fresh.findLegacyConversationBinding("local", new Set(["new"]))).rejects.toThrow(/checkpoint/);
+  await expect(fresh.restoreUnsent("local", "chat", { shared: false, workspace: undefined }, next, old))
+    .rejects.toThrow(/checkpoint/);
+  await expect(fresh.saveBinding("local", "chat", old)).rejects.toThrow(/checkpoint/);
+  await store.saveBinding("local", "second", old);
+  expect(await readFile(path)).toEqual(invalid);
+  expect(await fresh.loadBinding("local", "second")).toEqual(old);
+});

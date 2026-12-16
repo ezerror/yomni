@@ -5,6 +5,15 @@ import { bindImports, csvLine, sha256 } from "./catalog.mjs";
 // A partial finding stays partial by default. Supersede only a reviewed
 // declaration with its exact prior evidence, after the named lane has passed.
 const promotions = new Map([
+  // Check native adoption, process ownership and recovery across independent readers.
+  ["123f902765bccc3a", ["plugin", "41f03ca3170039befd2e53a3a175993d489d39e8cc54ec6ad2f69ec8f809b989"]],
+  ["d322b1e98236d5e4", ["plugin", "f402ec5108aad613cd04ebe08bfb0fe3a9dfbd67c0e63d08e5e9c30e5001bd0b"]],
+  ["132fd8937ce9739d", ["plugin", "7a6e47e2d38b4eaa2631c46eb32a900601621750f897d4660cc7435b421f9f68"]],
+  ["32e00effa39aa8fd", ["plugin", "e4e73d040c244704b51e2c78dc4b701af9ec97f6b9c1418965fdc3ff171eceb9"]],
+  ["8351ef4aef9bb5bf", ["plugin", "595c17463b93e5139079415971cba45102d391ab8419c2aa7fa7eef3ea4f264c"]],
+  ["4c10919fb38edbbb", ["plugin", "8368f0dd26892194178e49a8a2902a29fd74c1846cecf6f9506f3e18e95a9de5"]],
+  ["3af700da5c368ef4", ["plugin", "9dc95c89246f3e68847723d934fe01933209102ed7878561e4293a830bc28206"]],
+  ["0237047d7bd2fc48", ["plugin", "31d6acde55dae72182cb55fc0a85b839ba0e65338fb3aac55e272856c8762c7e"]],
   // Verify settled history snapshots and native fork dependencies across actual deletes.
   ["ad7746c3d71bbdac", ["plugin", "b5261ca6983f163d9095b7b99934c9672a7313148b39004b222c8ac745d09696"]],
   ["9bdbc7ee27200237", ["plugin", "a1da3e4e30f709f2da84e8e990477c9a9a48d85e4dad2cb702abed3f2acb9eca"]],

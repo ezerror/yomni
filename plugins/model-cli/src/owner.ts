@@ -624,13 +624,19 @@ export class ModelCliOwner {
       }
       return;
     }
+    let match: string | undefined;
     for (const candidate of candidates) {
+      if (candidate.deletedAt || candidate.projectId !== projectId) continue;
       const profileId = candidate.preferences.modelSelection?.profileId;
       if (typeof profileId !== "string" || !profileIds.has(profileId)) continue;
       signal.throwIfAborted();
       const binding = await this.store.loadConversationBinding(profileId, candidate.id, projectId);
-      if (binding?.threadId === record.id && matchesNativeHome(binding.nativeRoot, historyNativeHome(record))) return candidate.id;
+      if (binding?.threadId !== record.id || !matchesNativeHome(binding.nativeRoot, historyNativeHome(record))) continue;
+      if (match && match !== candidate.id)
+        throw new Error("Several chats are linked to this session. Open the original chat instead.");
+      match = candidate.id;
     }
+    return match;
   }
   private async restoreHistoryChat(record: HistoryRecord, id: string, projectId: string, signal: AbortSignal) {
     if (record.entry.agent === "pi" && this.pi) {
@@ -730,52 +736,77 @@ export class ModelCliOwner {
     const hash = createHash("sha256").update(JSON.stringify([projectId, record.entry.key])).digest("hex");
     const id = [hash.slice(0, 8), hash.slice(8, 12), "5" + hash.slice(13, 16),
       "8" + hash.slice(17, 20), hash.slice(20, 32)].join("-");
-    const existing = await records.get({ id }, scope);
     const nativeRoot = historyNativeHome(record);
-    if (existing) {
-      const existingProfile = existing.preferences.modelSelection?.profileId;
-      if (nativeRoot && typeof existingProfile === "string") {
-        const binding = await this.store.loadConversationBinding(existingProfile, existing.id, projectId);
-        checkNativeHome(binding?.nativeRoot, nativeRoot);
+    const changed = () => new Error("This chat is no longer linked. Refresh session history.");
+    const existing = async () => {
+      // Include tombstones: the conversation store never reuses a deleted ID.
+      const chat = await records.get({ id, includeDeleted: true }, scope);
+      if (!chat) return false;
+      if (chat.deletedAt || chat.projectId !== projectId || chat.id !== id) throw changed();
+      const selection = chat.preferences.modelSelection;
+      if (pi) {
+        if (selection?.harness !== piHarnessId) throw changed();
+      } else {
+        const linked = selection?.profileId;
+        if (typeof linked !== "string" || (linked !== profileId && !profiles.some(item => item.id === linked)))
+          throw changed();
+        const binding = await this.store.loadConversationBinding(linked, id, projectId);
+        if (!binding || binding.threadId !== record.id) throw changed();
+        checkNativeHome(binding.nativeRoot, nativeRoot);
       }
-      return bind(await this.restoreHistoryChat(record, existing.id, projectId, signal));
-    }
-    const history = codex ? await readCodexHistory(record.path, record.id, signal) : undefined;
-    const snapshot: ChatMessage[] = [];
-    for (const [turnId, turn] of history ?? []) {
-      snapshot.push(...turn);
-      if (turnId === record.lastTurnId) break;
-    }
-    if (!snapshot.some(({ role }) => role === "user")) snapshot.length = 0;
-    const imported = pi
-      ? await preparePiHistoryAdoption(await piStoragePath(this.host.storagePath), id, record.path, workspace.path)
-      : snapshot.length ? recordMessages(snapshot) : messages;
-    if (!pi) {
-      // A concurrent retry must save the same boundary, even before the chat receipt exists.
-      for (const [index, message] of messages.entries()) message.id = `${id}-${index}`;
-      await this.store.saveConversationBinding(profileId, id, projectId, {
-        ...(nativeRoot && { nativeRoot }),
-        threadId: record.id,
-        lastMessageId: snapshot.filter((message) => !message.runInterruption).at(-1)?.id ?? messages.at(-1)!.id,
-        requireSameThread: true,
-        ...(record.lastTurnId ? { lastTurnId: record.lastTurnId } : {}),
-      });
-    }
+      return true;
+    };
+    const adopt = async () => {
+      const history = codex ? await readCodexHistory(record.path, record.id, signal) : undefined;
+      const snapshot: ChatMessage[] = [];
+      for (const [turnId, turn] of history ?? []) {
+        snapshot.push(...turn);
+        if (turnId === record.lastTurnId) break;
+      }
+      if (!snapshot.some(({ role }) => role === "user")) snapshot.length = 0;
+      const imported = pi
+        ? await preparePiHistoryAdoption(await piStoragePath(this.host.storagePath), id, record.path, workspace.path)
+        : snapshot.length ? recordMessages(snapshot) : messages;
+      if (!pi) {
+        // A missing conversation is not proof that a newer native receipt
+        // can be replaced. Only a previous, unstarted import can be retried.
+        const before = await this.store.loadConversationBinding(profileId, id, projectId);
+        if (before && (before.pending || before.runId || before.historyHash || !before.requireSameThread ||
+            before.threadId !== record.id || !matchesNativeHome(before.nativeRoot, nativeRoot))) throw changed();
+        signal.throwIfAborted();
+        for (const [index, message] of messages.entries()) message.id = `${id}-${index}`;
+        await this.store.saveConversationBinding(profileId, id, projectId, {
+          ...(nativeRoot && { nativeRoot }),
+          threadId: record.id,
+          lastMessageId: snapshot.filter((message) => !message.runInterruption).at(-1)?.id ?? messages.at(-1)!.id,
+          requireSameThread: true,
+          ...(record.lastTurnId ? { lastTurnId: record.lastTurnId } : {}),
+        });
+      }
+      try {
+        const name = pi ? "Pi" : this.connections.adapters().find(adapter => adapter.id === record.entry.agent)?.name
+          ?? record.entry.agent;
+        await records.create({
+          id, projectId, title,
+          initial: { messages: imported, preferences: {
+            modelSelection: { profileId, model, reasoningEffort: "default", ...(pi ? { harness: piHarnessId } : {}) },
+            presentation: { lastAgent: { name, startedAt: record.entry.updatedAt } },
+          } },
+        }, scope);
+      } catch (error) {
+        if (!await existing()) throw error;
+      }
+    };
+    // The first native checkpoint and the conversation receipt are separate
+    // stores. Competing importers and new turns must not interleave them.
+    const release = pi ? undefined : this.connections.acquireLocalConversation(id, projectId);
+    let reopen: boolean;
     try {
-      const name = pi ? "Pi" : this.connections.adapters().find(adapter => adapter.id === record.entry.agent)?.name
-        ?? record.entry.agent;
-      await records.create({
-        id, projectId, title,
-        initial: { messages: imported, preferences: {
-          modelSelection: { profileId, model, reasoningEffort: "default", ...(pi ? { harness: piHarnessId } : {}) },
-          presentation: { lastAgent: { name, startedAt: record.entry.updatedAt } },
-        } },
-      }, scope);
-    } catch (error) {
-      const created = await records.get({ id }, scope);
-      if (!created) throw error;
-    }
-    return bind(id);
+      reopen = await existing();
+      signal.throwIfAborted();
+      if (!reopen) await adopt();
+    } finally { release?.(); }
+    return bind(reopen ? await this.restoreHistoryChat(record, id, projectId, signal) : id);
   }
   private async historyHandoffSelection(id: string, signal: AbortSignal) {
     const options = await this.host.services?.modelProfiles?.call("conversationOptions", {}, { signal }) as
@@ -789,6 +820,12 @@ export class ModelCliOwner {
   terminalLaunch(raw: unknown, context: ServiceCallContext) {
     this.requireProcess(context);
     const input = managedTerminalLaunchInput.parse(raw);
+    const lifetime = context.ownerSignal && AbortSignal.any([
+      input.lifetime,
+      this.host.signal,
+      context.ownerSignal,
+      ...(context.authorizationSignal ? [context.authorizationSignal] : []),
+    ]);
     return this.launcher.redeem(
       input.ticket,
       context.projectId,
@@ -797,14 +834,8 @@ export class ModelCliOwner {
           "yomni.models.use",
           "yomni.models.generate",
         ]);
-        if (!context.ownerSignal)
+        if (!lifetime)
           throw new Error("Managed model launches require a terminal plugin");
-        const lifetime = AbortSignal.any([
-          input.lifetime,
-          this.host.signal,
-          context.ownerSignal,
-          ...(context.authorizationSignal ? [context.authorizationSignal] : []),
-        ]);
         lifetime.throwIfAborted();
         return prepareManagedTerminal(
           this.host, this.connections, target, selection, context, lifetime,
@@ -814,6 +845,7 @@ export class ModelCliOwner {
       context.sessionId,
       context,
       (sessionId, name) => this.recordTerminalAgent(sessionId, name, context.projectId, context.authorizationSignal),
+      lifetime,
     );
   }
   private async recordTerminalAgent(sessionId: string, name: string, projectId?: string, authorization?: AbortSignal) {

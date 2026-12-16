@@ -7,6 +7,7 @@ export const regressionFiles = [
   "acp-reopen", "acp-vendor-tools", "antigravity", "claude-dispatch", "claude-edit",
   "cli-ownership", "codex-inspection", "codex-rewind", "codex-runtime", "model-listings", "unsent-recovery",
   "codex-handoff-rollout", "codex-question-order",
+  "history-adoption", "history-writers", "thread-binding",
   "codex-lineage", "history-refresh", "codex-compressed-history",
   "cli-transport", "codex-children", "codex-thread-ownership", "opencode-history", "transcript-range",
   "codex-catalog", "cli-argument-delivery",
@@ -65,6 +66,82 @@ export function regressionEvidence(regression, catalog, desktop) {
   const adapter = "adapters/codex-adapter";
   link("2ad085fc6760dcfa", "codex-inspection", [[/^classifies chatgpt .*token_revoked/, 1]],
     adapter, "额度查询明确报告登录撤销时，订阅状态和账号同时要求重新登录，不展示原始错误");
+  // Check native adoption, process ownership and recovery across independent readers.
+  link("0f06d0571ed6a7ee", "history-adoption", [
+    [/^never returns a deterministic chat/, 5],
+    [/^checks a competing creator/, 1],
+  ], "owner", "即使列表没有返回既有对话，也会复核原厂商、配置、会话及项目，创建结果不明时再次核对，拒绝以另一连接继续");
+  link("0c7d8a524e42c880", "history-adoption", [
+    [/^reuses the committed/, 2],
+    [/^ignores a lost/, 2],
+  ], "owner", "Claude 与 Kimi 重开时复用已提交的聊天。更换历史索引编号、首次创建回执丢失或列表未更新，均只创建一次且保留原绑定");
+  link("6aefae85bb4671da", "history-adoption", [
+    [/^keeps a deleted chat/, 3],
+    [/^does not overwrite a .* receipt while/, 3],
+  ], "owner", "新实例重开已删除对话，核对未确认、已接收、已完成三种状态，拒绝重复创建且保留原始回执。另测会话暂不可见");
+  link("123f902765bccc3a", "history-adoption", [
+    [/^refuses duplicate/, 2],
+  ], "owner", "同一原生线程对应两条本地绑定，其中一条尚未确认。颠倒列表顺序均不任意接续或改变记录，移除冲突后可重开");
+  link("d322b1e98236d5e4", "history-adoption", [
+    [/^admits just one native adoption/, 1],
+  ], "owner", "两个独立插件实例同时接续相同历史，首个创建尚未返回时阻止重复认领，完成后只能打开同一聊天");
+  link("132fd8937ce9739d", "thread-binding", [
+    [/^keeps the previous native receipt/, 4],
+    [/preserves the last committed state across failed replacement/, 2],
+  ], "thread-binding", "在创建待发记录、确认、完成和回退四个提交点注入 ENOSPC。写方、独立观察者、重启读者都只看到旧值，重试后只看到新值");
+  link("32e00effa39aa8fd", "thread-binding", [
+    [/^preserves an unreadable legacy/, 1],
+    [/preserves invalid data on read and ordinary save/, 34],
+  ], "thread-binding", "损坏的历史记录在查找、普通保存、回退和写入邻近会话时保留原始字节。分别检查项目和旧版存储");
+  link("2a864daf4e530a46", "thread-binding", [
+    [/^does not roll back a stale recovery witness after a change to (request|history|account)/, 3],
+  ], "connection-store", "旧读者持有恢复凭据期间，另一实例修改消息、历史摘要或账户。恢复和清理同时提交也不回退新记录。使用持久化记录比较");
+  link("afeafc270f7ee477", "thread-binding", [
+    [/^does not roll back a stale recovery witness after a change to (acknowledged|completed|new owner)/, 3],
+  ], "connection-store", "另一个实例完成确认、结算或取得新一轮后，两个持有旧值的恢复者都不能清除或回退新状态，下一次有效回退仍可用");
+  link("8351ef4aef9bb5bf", "history-writers", [
+    [/^elects one live writer/, 1],
+  ], "cli-ownership", "四个真实进程。同一线程的写入者异常退出后两个新进程并发竞争，只有一个成功，迟到的旧释放不影响胜者。使用操作系统锁");
+  link("4c10919fb38edbbb", "history-writers", [
+    [/^elects one live writer/, 1],
+    [/^keeps the first .* reservation across creation/, 3],
+  ], "cli-ownership", "模拟时间前后跳一天，活跃进程不让出线程，实际退出才可由唯一继任者取得。路径别名在首次创建目录前后都保持互斥");
+  link("3af700da5c368ef4", "history-writers", [
+    [/^elects one live writer/, 1],
+    [/^blocks a second .* native writer/, 4],
+  ], "cli-ownership", "四个本地进程争用，时间变化及中止请求均不构成释放依据。另验对话和终端双向占用直到实际退出回调");
+  link("0237047d7bd2fc48", "history-writers", [
+    [/^keeps an unresolved/, 2],
+  ], "protocols/session-input", "进程离开后锁已释放，旧请求处于待确认或已接收状态时仍阻止直接重投，连续重启两次后才写入确定的回执并检查迟到回退");
+  link("d15708f89d8515bc", "history-writers", [
+    [/^keeps an unresolved/, 2],
+  ], "connection-store", "两次真实本地锁进程退出和存储重开，独立读者先后看到待确认与结算结果，陈旧写入和重复恢复都不改变结算。未使用 PID 租期表");
+  link("0703ab88dbd102ce", "history-writers", [
+    [/^checks the native owner before a resume behind/, 2],
+    [/^allows a real .* fork/, 2],
+  ], "agent-launch", "先按历史启动票据内的原生身份检查占用。两种带前缀的解析结果都不能接续活跃线程，释放后核对原有参数。只模拟启动前缀，不执行包装器");
+  link("ca32bfda3cb75c37", "history-writers", [
+    [/^reuses a live claim/, 1],
+    [/^elects one live writer/, 1],
+  ], "cli-ownership", "无持有者的本地锁可再次使用，同一持有者重复认领和旧释放均无副作用。不同线程保留各自占用，不维护超时序号");
+  link("747c142fd138f68c", "history-writers", [
+    [/^reuses a live claim/, 1],
+  ], "cli-ownership", "同一个存活的持有者尝试多次认领只持有一份，其他操作被拒。没有跨重启的认领操作编号重放", true);
+  link("7228691fa9c87eae", "history-writers", [
+    [/^elects one live writer/, 1],
+  ], "cli-ownership", "已验证进程异常退出只放行一个后继者。Yomni 不持久化 PID 死亡证据和递增序号", true);
+  link("8348a52395c3fd40", "unsent-recovery", [
+    [/preserves uncertainty if the process exits/, 3],
+    [/clears a first unacknowledged local write/, 3],
+  ], "protocols/session-input", "三种真实本地协议子进程在发出前断开可回退，收到输入后退出保留不确定结果。重开只交付一次，不猜测进程是否收到输入");
+  link("fc825332e62a43c9", "codex-thread-ownership", [
+    [/^releases the thread after an unexpected process exit/, 1],
+    [/^discards a late thread response/, 4],
+  ], "protocols/codex-runtime", "断开后不保留活跃写入者或确认未完成的输入。延迟到达的启动和恢复回复都不能重新激活原进程");
+  link("ef598dd983517788", "unsent-recovery", [
+    [/^releases the .* reservation if the request is cancelled/, 3],
+    [/^releases the .* thread and chat if startup throws/, 3],
+  ], "protocols/session-input", "启动前取消和启动抛错均释放会话与原生线程。未实现跨重启的保留阶段和未启动证据", true);
   const historyService = "session-history-service";
   link("ad7746c3d71bbdac", "history-refresh", [
     [/^exposes all three old messages or all seven replacements/, 1],

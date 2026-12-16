@@ -8,6 +8,7 @@ export interface HistoryResume {
   args: readonly string[];
   cwd: string;
   env?: Record<string, string>;
+  nativeThread?: { home: string; id: string };
 }
 
 /** Grok accepts non-UUID targets as titles, which can silently select another session. */
@@ -20,7 +21,9 @@ export function sessionResume(record: HistoryRecord): HistoryResume | undefined 
   const { entry, id, path, root } = record;
   if (record.ownedChat || !hasNativeTarget(record)) return;
   if (!entry.cwd || !isAbsolute(entry.cwd) || !entry.messageCount || !/^[\w.][\w.:@-]*$/.test(id)) return;
-  const base = { agentId: entry.agent, executable: entry.agent, cwd: entry.cwd };
+  const home = historyNativeHome(record);
+  const base = { agentId: entry.agent, executable: entry.agent, cwd: entry.cwd,
+    ...(home && { nativeThread: { home, id } }) };
   switch (entry.agent) {
     case "codex": return { ...base, args: ["resume", id], env: { CODEX_HOME: root } };
     case "claude": return { ...base, args: ["--resume", id], env: { CLAUDE_CONFIG_DIR: root } };
@@ -67,8 +70,10 @@ export function resumeCommand(launch: HistoryResume, platform = process.platform
 }
 
 export function sessionTerminalFork(record: HistoryRecord): HistoryResume | undefined {
-  const launch = sessionResume(record);
-  if (!launch || record.parentId) return;
+  const resume = sessionResume(record);
+  if (!resume || record.parentId) return;
+  // A fork reads the source but writes a new native thread.
+  const { nativeThread: _source, ...launch } = resume;
   switch (record.entry.agent) {
     case "codex": return { ...launch, args: ["fork", record.id] };
     case "claude":

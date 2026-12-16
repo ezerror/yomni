@@ -1,17 +1,24 @@
 import { createHash } from "node:crypto";
 import { mkdirSync, realpathSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
 export function nativeHomeKey(home: string) {
   let path = resolve(home);
-  try {
-    path = realpathSync.native(path);
-  } catch (error) {
-    // A first launch can create the home after reserving it.
-    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+  const suffix: string[] = [];
+  // A new account may be created below a junction after we take the
+  // reservation. Canonicalize its existing ancestor before appending the tail.
+  for (;;) {
+    try {
+      const key = join(realpathSync.native(path), ...suffix.reverse());
+      return process.platform === "win32" ? key.toLowerCase() : key;
+    } catch (error) {
+      const parent = dirname(path);
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT" || parent === path) throw error;
+      suffix.push(basename(path));
+      path = parent;
+    }
   }
-  return process.platform === "win32" ? path.toLowerCase() : path;
 }
 
 // Each resource has its own empty file. SQLite takes an OS-backed writer
@@ -43,11 +50,16 @@ export class NativeThreadOwners {
   private readonly storage: string | undefined;
   private readonly agent: string;
   private readonly busy: () => Error;
+  private readonly threadKey: (id: string) => string;
 
-  constructor(storage: string | undefined, agent: string, busy: () => Error) {
+  constructor(
+    storage: string | undefined, agent: string, busy: () => Error,
+    threadKey: (id: string) => string = id => id,
+  ) {
     this.storage = storage;
     this.agent = agent;
     this.busy = busy;
+    this.threadKey = threadKey;
   }
 
   open(home: string) {
@@ -56,8 +68,9 @@ export class NativeThreadOwners {
     const keys = new Map<string, (() => void) | undefined>();
     let closed = false;
     return {
-      claim: (threadId: string) => {
-        if (closed || !threadId) throw new Error("The CLI thread is unavailable.");
+      claim: (id: string) => {
+        if (closed || !id) throw new Error("The CLI thread is unavailable.");
+        const threadId = this.threadKey(id);
         const key = JSON.stringify([root, threadId]);
         const existing = this.writers.get(key);
         if (existing === owner) return;

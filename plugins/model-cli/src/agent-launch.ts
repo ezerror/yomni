@@ -23,6 +23,7 @@ import {
   terminalApprovalFlags,
 } from "./agent-launch-presets";
 import type { ConnectionService } from "./connection-service";
+import { NativeThreadOwners } from "./cli-ownership";
 import {
   codexAccountHome,
   inheritedCodexAccountKeys,
@@ -320,6 +321,7 @@ export class CliAgentLaunchService {
     sessionId?: string,
     context?: ServiceCallContext,
     onStarted?: (sessionId: string, name: string) => Promise<void>,
+    lifetime?: AbortSignal,
   ): Promise<TerminalAgentLaunch | ManagedTerminalAgentLaunch> {
     const launch = this.tickets.get(ticket);
     if (
@@ -337,27 +339,25 @@ export class CliAgentLaunchService {
         : program;
     if (launch.resume) {
       const resume = launch.resume;
-      const configured = await this.item(resume.agentId).catch(() => undefined);
-      const executable = configured?.terminalExecutable ?? this.connections.findAgentExecutable(resume.executable);
-      if (!executable) throw new Error("Install the agent CLI or configure its executable path");
-      const native = this.connections.resolveAgentExecutable(executable);
-      const env: Record<string, string | null> = { ...native.env };
-      let args = resume.args;
-      if (resume.agentId === "codex") {
-        for (const key of [...inheritedCodexSessionKeys(), ...inheritedCodexAccountKeys()]) env[key] = null;
-        const approval = configured?.catalog.approvalMode ?? "own";
-        args = codexTerminalArgs(args,
-          context ? await this.connections.terminalCodexApproval(context, approval) : codexApproval(approval),
-          context ? await this.connections.prepareStandaloneCodexSandbox(executable, resume.env?.CODEX_HOME, context) : await this.codexWindowsSandbox(),
-        );
+      if (!resume.nativeThread) return this.historyProgram(resume, context);
+      if (!lifetime)
+        throw terminalHandoffError("TERMINAL_UNAVAILABLE", "Open the session in a terminal that supports native resume.");
+      lifetime.throwIfAborted();
+      const owners = resume.agentId === "codex" ? this.connections.codexThreads
+        : new NativeThreadOwners(this.connections.store.root, resume.agentId, () =>
+          terminalHandoffError("TERMINAL_BUSY", "Finish the active CLI turn or close the other terminal first."));
+      const lease = owners.open(resume.nativeThread.home);
+      try {
+        lease.claim(resume.nativeThread.id);
+        const program = await this.historyProgram(resume, context);
+        lifetime.throwIfAborted();
+        // The abort starts shutdown. Retain ownership until the PTY has
+        // actually exited, including when closing interrupts a running turn.
+        return { ...program, signal: lifetime, async release() { lease.close(); } };
+      } catch (error) {
+        lease.close();
+        throw error;
       }
-      return {
-        name: configured?.catalog.name ?? resume.agentId,
-        executable: native.executable,
-        cwd: resume.cwd,
-        args: [...native.args, ...args],
-        env: { ...env, ...resume.env },
-      };
     }
     const item = await this.item(launch.agentId);
     const { catalog } = item;
@@ -446,6 +446,32 @@ export class CliAgentLaunchService {
       executable,
       home: codexAccountHome(this.connections.store.root, connection),
       options: codexTerminalModelOptions(connection, selection),
+    };
+  }
+
+  private async historyProgram(
+    resume: import("./session-history-resume").HistoryResume, context?: ServiceCallContext,
+  ): Promise<TerminalAgentLaunch> {
+    const configured = await this.item(resume.agentId).catch(() => undefined);
+    const executable = configured?.terminalExecutable ?? this.connections.findAgentExecutable(resume.executable);
+    if (!executable) throw new Error("Install the agent CLI or configure its executable path");
+    const native = this.connections.resolveAgentExecutable(executable);
+    const env: Record<string, string | null> = { ...native.env };
+    let args = resume.args;
+    if (resume.agentId === "codex") {
+      for (const key of [...inheritedCodexSessionKeys(), ...inheritedCodexAccountKeys()]) env[key] = null;
+      const approval = configured?.catalog.approvalMode ?? "own";
+      args = codexTerminalArgs(args,
+        context ? await this.connections.terminalCodexApproval(context, approval) : codexApproval(approval),
+        context ? await this.connections.prepareStandaloneCodexSandbox(executable, resume.env?.CODEX_HOME, context) : await this.codexWindowsSandbox(),
+      );
+    }
+    return {
+      name: configured?.catalog.name ?? resume.agentId,
+      executable: native.executable,
+      cwd: resume.cwd,
+      args: [...native.args, ...args],
+      env: { ...env, ...resume.env },
     };
   }
 

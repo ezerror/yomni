@@ -566,10 +566,9 @@ export class ConnectionService {
         try {
           release = connection.adapterId === "codex"
             ? service.acquireCodexConversation(request.sessionId, sharedSession ? project : undefined)
-            : acquireCliOwner(service.store.root, sharedSession
-              ? ["conversation", project, request.sessionId]
-              : ["binding", id, remoteWorkspace, request.sessionId],
-              cliBusy);
+            : sharedSession
+              ? service.acquireLocalConversation(request.sessionId, project)
+              : acquireCliOwner(service.store.root, ["binding", id, remoteWorkspace, request.sessionId], cliBusy);
           yield* runtime.run(request);
         } finally {
           release?.();
@@ -593,13 +592,16 @@ export class ConnectionService {
     return mode;
   }
   readonly codexThreads: CodexThreadOwners;
+  acquireLocalConversation(sessionId: string, project: string | undefined, busy = cliBusy) {
+    return acquireCliOwner(this.store.root, ["conversation", project, sessionId], busy);
+  }
   acquireCodexConversation(sessionId: string, project?: string) {
     // Terminal and API callers also know the global Codex chat ID. For local
     // projects reserve the same slot the other adapters use during a switch.
     const release = acquireCliOwner(this.store.root, ["codex-chat", sessionId], codexBusy);
     if (!project) return release;
     try {
-      const shared = acquireCliOwner(this.store.root, ["conversation", project, sessionId], codexBusy);
+      const shared = this.acquireLocalConversation(sessionId, project, codexBusy);
       return () => { try { shared(); } finally { release(); } };
     } catch (error) {
       release();
