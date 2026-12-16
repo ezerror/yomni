@@ -162,6 +162,14 @@ export class RunPersistence {
     }
   }
 
+  recovered(operation: ReplayableWrite | "run.save.draft", attempt: number) {
+    this.emit({
+      operation: operation + ".recovered",
+      level: "info",
+      attempt,
+    });
+  }
+
   // Only operations deduplicated by the workflow using the original message
   // and run IDs may be replayed. Never rerun an agent, tool or hook here.
   async save(
@@ -171,12 +179,7 @@ export class RunPersistence {
     for (let attempt = 1; ; attempt++) {
       try {
         await write(attempt);
-        if (attempt > 1)
-          this.emit({
-            operation: operation + ".recovered",
-            level: "info",
-            attempt,
-          });
+        if (attempt > 1) this.recovered(operation, attempt);
         return;
       } catch (error) {
         if (!this.failure(operation, error, attempt, attempt < 3)) {

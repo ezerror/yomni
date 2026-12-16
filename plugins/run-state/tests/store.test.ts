@@ -1,6 +1,13 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { randomUUID } from "node:crypto";
-import { appendFile, mkdtemp, open, readFile, rm } from "node:fs/promises";
+import {
+  appendFile,
+  mkdtemp,
+  open,
+  readFile,
+  rename,
+  rm,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type {
@@ -15,7 +22,7 @@ import { RunStateStore } from "../src/store";
 
 vi.mock("node:fs/promises", async (importOriginal) => {
   const fs = await importOriginal<typeof import("node:fs/promises")>();
-  return { ...fs, open: vi.fn(fs.open) };
+  return { ...fs, open: vi.fn(fs.open), rename: vi.fn(fs.rename) };
 });
 
 const roots: string[] = [];
@@ -129,6 +136,100 @@ it("owns execution facts without a conversation or project provider and serializ
   const reopened = await openStore(root);
   expect((await reopened.get(id))?.data.run?.runId).toBe(initial.run?.runId);
   expect((await reopened.list())[0]).not.toHaveProperty("projectId");
+});
+
+it("keeps an unchanged revision readable after a blocked replacement, including the first write", async () => {
+  const store = await openStore();
+  const id = sessionId();
+  const initial = data();
+  const changes: number[] = [];
+  const busy = Object.assign(new Error("Windows file lock"), {
+    code: "EPERM",
+    syscall: "rename",
+  });
+  store.subscribe((change) => changes.push(change.revision));
+  const start = { sessionId: id, expectedRevision: 0, data: initial };
+  vi.mocked(rename).mockRejectedValueOnce(busy);
+  await expect(store.commit(start)).rejects.toBe(busy);
+  expect(await store.get(id)).toBeNull();
+  const first = await store.commit(start);
+  vi.mocked(rename).mockRejectedValueOnce(busy);
+  await expect(
+    store.updateDraft(id, initial.run!.runId, { content: "partial" }),
+  ).rejects.toBe(busy);
+  expect(await store.get(id)).toEqual(first);
+  expect(await store.list()).toEqual([first]);
+  const next = await store.updateDraft(id, initial.run!.runId, {
+    content: "final",
+  });
+  expect(next.data.run?.content).toBe("final");
+  expect(changes).toEqual([1, 2]);
+  await store.close();
+});
+
+it("blocks retries when another writer changed the content at the same revision", async () => {
+  const root = await directory();
+  const store = await openStore(root);
+  const id = sessionId();
+  const initial = data();
+  const before = await store.commit({
+    sessionId: id,
+    expectedRevision: 0,
+    data: initial,
+  });
+  const fs =
+    await vi.importActual<typeof import("node:fs/promises")>(
+      "node:fs/promises",
+    );
+  const path = join(root, id + ".state.json");
+  const external = {
+    ...before,
+    data: { ...before.data, run: { ...before.data.run, content: "external" } },
+  };
+  await fs.writeFile(path, JSON.stringify(external));
+  const busy = Object.assign(new Error("Locked"), {
+    code: "EPERM",
+    syscall: "rename",
+  });
+  vi.mocked(rename).mockRejectedValueOnce(busy);
+  await expect(
+    store.updateDraft(id, initial.run!.runId, { content: "late" }),
+  ).rejects.toBe(busy);
+  await expect(store.get(id)).rejects.toMatchObject({ code: "UNAVAILABLE" });
+  await expect(store.close()).rejects.toBeInstanceOf(AggregateError);
+  expect(JSON.parse(await readFile(path, "utf8"))).toEqual(external);
+});
+
+it("does not overwrite a replacement that reached disk before its acknowledgement was lost", async () => {
+  const root = await directory();
+  const store = await openStore(root);
+  const id = sessionId();
+  const initial = data();
+  await store.commit({ sessionId: id, expectedRevision: 0, data: initial });
+  const fs =
+    await vi.importActual<typeof import("node:fs/promises")>(
+      "node:fs/promises",
+    );
+  const failed = Object.assign(new Error("Lost acknowledgement"), {
+    code: "EBUSY",
+    syscall: "rename",
+  });
+  vi.mocked(rename).mockImplementationOnce(async (...args) => {
+    await fs.rename(...args);
+    throw failed;
+  });
+  await expect(
+    store.updateDraft(id, initial.run!.runId, { content: "on disk" }),
+  ).rejects.toBe(failed);
+  await expect(
+    store.updateDraft(id, initial.run!.runId, { content: "late" }),
+  ).rejects.toMatchObject({ code: "UNAVAILABLE" });
+  await expect(store.close()).rejects.toBeInstanceOf(AggregateError);
+  const restored = await openStore(root);
+  expect(await restored.get(id)).toMatchObject({
+    revision: 2,
+    data: { run: { content: "on disk" } },
+  });
 });
 
 it("rejects old-run and terminal drafts and leaves native checkpoint fields intact", async () => {

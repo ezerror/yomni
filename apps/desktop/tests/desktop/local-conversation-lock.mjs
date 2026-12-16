@@ -7,7 +7,7 @@ import JSZip from "jszip";
 import { expect } from "@playwright/test";
 import { setTimeout as delay } from "node:timers/promises";
 
-export async function persistenceEvents(profile) {
+export async function persistenceEvents(profile, includeOutcome = false) {
   const root = join(profile, "logs");
   const events = [];
   for (const name of (await readdir(root)).sort()) {
@@ -16,11 +16,55 @@ export async function persistenceEvents(profile) {
     // A write may be in flight. Only consider complete diagnostic frames.
     for (const line of text.split("\n").slice(0, -1)) {
       const row = JSON.parse(line);
-      if (row.source === "yomni.runs" && row.operation.startsWith("run.save."))
+      if (
+        row.source === "yomni.runs" &&
+        (row.operation.startsWith("run.save.") ||
+          (includeOutcome && row.operation === "run.completed"))
+      )
         events.push(row);
     }
   }
   return events;
+}
+
+export function sameSave(event, failure) {
+  return (
+    event.trace === failure.trace &&
+    event.boot === failure.boot &&
+    event.time >= failure.time
+  );
+}
+
+export async function verifySavedReply(profile, id, text) {
+  const root = join(profile, "data", "plugins", "storage");
+  const state = JSON.parse(
+    await readFile(
+      join(root, "yomni.run-state", "state", id + ".state.json"),
+      "utf8",
+    ),
+  );
+  const rows = (
+    await readFile(
+      join(root, "yomni.conversations", "records", id + ".jsonl"),
+      "utf8",
+    )
+  )
+    .trim()
+    .split("\n")
+    .map((line) => JSON.parse(line));
+  assert.equal(state.data.run.status, "completed");
+  assert.equal(state.pendingCommit, undefined);
+  assert.ok(state.lastCommit?.operationId);
+  const commits = rows.filter(
+    (row) => row.action.value?.operationId === state.lastCommit.operationId,
+  );
+  assert.equal(commits.length, 1);
+  assert.equal(commits[0].cursor, state.lastCommit.cursor);
+  const messages = commits[0].action.value.appendMessages.filter(
+    (message) => message.role === "assistant" && message.content === text,
+  );
+  assert.equal(messages.length, 1);
+  assert.equal(messages[0].id, state.data.run.endMessageId);
 }
 
 // Exercise the desktop's actual export action. Only the native destination
@@ -56,13 +100,20 @@ export async function verifySaveArchive(app, page, output, failure, recovery) {
   const report = JSON.parse(await zip.file("report.json").async("string"));
   const attempts = report.timeline.filter(
     (event) =>
-      event.trace === failure.trace &&
-      event.operation.startsWith(failure.operation),
+      sameSave(event, failure) && event.operation.startsWith(failure.operation),
   );
-  assert.equal(attempts[0].code, "EBUSY");
-  assert.equal(attempts[0].syscall, "open");
+  assert.equal(attempts[0].code, failure.code);
+  assert.equal(attempts[0].syscall, failure.syscall);
   assert.equal(attempts[0].attempt, 1);
-  if (recovery) {
+  if (recovery?.operation === "run.completed") {
+    assert.equal(failure.operation, "run.save.draft");
+    assert.ok(
+      report.timeline.some(
+        (event) =>
+          sameSave(event, failure) && event.operation === "run.completed",
+      ),
+    );
+  } else if (recovery) {
     assert.equal(attempts.at(-1).operation, recovery.operation);
     assert.equal(attempts.at(-1).attempt, recovery.attempt);
   } else {
@@ -79,7 +130,7 @@ export async function verifySaveArchive(app, page, output, failure, recovery) {
     report.groups.some(
       (group) =>
         group.example.operation === failure.operation &&
-        group.example.code === "EBUSY",
+        group.example.code === failure.code,
     ),
   );
   const text = (
@@ -97,14 +148,14 @@ export async function verifySaveArchive(app, page, output, failure, recovery) {
   );
 }
 
-// Hold only the synthetic log until a real save attempt reaches the log.
+// Hold only the synthetic file until a real save attempt is diagnosed.
 // Release either during the retry window or after the last allowed attempt.
-export async function blockConversationAppend(
+export async function holdSaveFile(
   profile,
   id,
   env,
   respond,
-  attempts,
+  { attempts, state },
 ) {
   assert.equal(process.platform, "win32");
   assert.equal(env.YOMNI_TEST_DATA, profile);
@@ -114,9 +165,9 @@ export async function blockConversationAppend(
     "data",
     "plugins",
     "storage",
-    "yomni.conversations",
-    "records",
-    id + ".jsonl",
+    state ? "yomni.run-state" : "yomni.conversations",
+    state ? "state" : "records",
+    id + (state ? ".state.json" : ".jsonl"),
   );
   const count = (await persistenceEvents(profile)).length;
   const child = spawn(

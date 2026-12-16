@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ChatMessage, RunId, SessionId } from "@yomni/contracts";
 import { RunStreamProjector } from "../src/run-stream-projector";
+import { RunPersistence } from "../src/run-persistence";
 
 const sessionId = "session" as SessionId;
 const runId = "run" as RunId;
@@ -36,6 +37,7 @@ function harness(external = false, persistCheckpoint = true) {
   const acceptExternalTool = vi.fn(async () => {
     order.push("external-tool");
   });
+  const record = vi.fn();
   const projector = new RunStreamProjector(
     sessionId,
     runId,
@@ -46,10 +48,12 @@ function harness(external = false, persistCheckpoint = true) {
     { publish, notify, flush },
     acceptExternalTool,
     persistCheckpoint,
+    new RunPersistence(record),
   );
   return {
     projector,
     order,
+    record,
     store,
     publish,
     notify,
@@ -191,7 +195,7 @@ describe("RunStreamProjector", () => {
   it.runIf(process.platform === "win32")(
     "keeps streaming when a disposable draft remains locked and retries the next snapshot",
     async () => {
-      const { projector, store, publish } = harness();
+      const { projector, store, publish, record } = harness();
       const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
       const conflict = Object.assign(new Error("locked draft"), {
         code: "EPERM",
@@ -213,6 +217,19 @@ describe("RunStreamProjector", () => {
           publish.mock.calls.filter(([event]) => event.type === "run.metrics"),
         ).toHaveLength(3);
         expect(warn).toHaveBeenCalledTimes(1);
+        expect(record.mock.calls.map(([event]) => event)).toMatchObject([
+          {
+            operation: "run.save.draft",
+            level: "warn",
+            code: "EPERM",
+            syscall: "rename",
+            attempt: 1,
+          },
+          { operation: "run.save.draft.recovered", level: "info", attempt: 3 },
+        ]);
+        expect(
+          JSON.stringify([record.mock.calls, warn.mock.calls]),
+        ).not.toContain("locked draft");
       } finally {
         warn.mockRestore();
       }

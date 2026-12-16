@@ -59,7 +59,7 @@ export class RunStreamProjector {
   private readonly activity = new Map<string, ChatMessage>();
   private readonly reasoningStarts = new Map<string, number>();
   private lastMetricsAt = 0;
-  private warnedDraftConflict = false;
+  private draftConflicts = 0;
   private visibleStep = false;
 
   constructor(
@@ -124,6 +124,10 @@ export class RunStreamProjector {
         thinking: this.thinkingValue,
         metrics: event.metrics,
       });
+      if (this.draftConflicts) {
+        this.persistence.recovered("run.save.draft", this.draftConflicts + 1);
+        this.draftConflicts = 0;
+      }
     } catch (error) {
       // The draft is a recoverable streaming cache. Authoritative tool turns and
       // terminal commits still fail normally if they cannot be persisted.
@@ -131,11 +135,10 @@ export class RunStreamProjector {
         this.persistence.failure("run.save.draft", error);
         throw error;
       }
-      if (!this.warnedDraftConflict) {
-        this.warnedDraftConflict = true;
+      if (++this.draftConflicts === 1) {
+        this.persistence.failure("run.save.draft", error, 1, true);
         console.warn(
           "[Run draft] Windows replacement busy; retaining the previous snapshot and retrying on the next metrics update",
-          error,
         );
       }
     }

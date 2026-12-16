@@ -13,9 +13,11 @@ import { nativeContributionCall, workbenchPage } from "./native-services.mjs";
 import { resizeNativeWorkbench } from "./native-window.mjs";
 import { sendResponses } from "./local-responses-fixture.mjs";
 import {
-  blockConversationAppend,
+  holdSaveFile,
   persistenceEvents,
   verifySaveArchive,
+  verifySavedReply,
+  sameSave,
 } from "./local-conversation-lock.mjs";
 
 const codex = process.env.YOMNI_E2E_CODEX;
@@ -52,7 +54,10 @@ await writeFile(configPath, stringify(config));
 const fixtureKey = "test-only-yomni-local";
 const zhStore = process.argv.includes("--zh-store");
 const heldStore = zhStore || process.argv.includes("--held-store");
-const busyStore = heldStore || process.argv.includes("--busy-store");
+const busyState = process.argv.includes("--busy-state");
+assert.ok(!busyState || !heldStore, "Lock one persistence stage at a time");
+const busyStore =
+  heldStore || busyState || process.argv.includes("--busy-store");
 let firstFailure;
 let saveRecovery;
 const first = process.argv.includes("--first");
@@ -145,12 +150,12 @@ const server = createServer(async (request, response) => {
     const respond = () =>
       sendResponses(response, body.model, reply(stage), stage);
     if (busyStore && stage === "reopened") {
-      firstFailure = await blockConversationAppend(
+      firstFailure = await holdSaveFile(
         profile,
         conversation.id,
         env,
         respond,
-        heldStore ? 3 : 1,
+        { attempts: heldStore ? 3 : 1, state: busyState },
       );
       console.log(
         "save interrupted",
@@ -489,7 +494,14 @@ try {
   await shot("reopened");
   if (busyStore) {
     phase = "verify save retry";
-    await expect.poll(() => firstFailure?.code).toBe("EBUSY");
+    await expect.poll(() => firstFailure?.code).toBeTruthy();
+    if (busyState) {
+      assert.ok(["EPERM", "EBUSY", "EACCES"].includes(firstFailure.code));
+      assert.equal(firstFailure.syscall, "rename");
+    } else {
+      assert.equal(firstFailure.code, "EBUSY");
+      assert.equal(firstFailure.syscall, "open");
+    }
     assert.equal(firstFailure.level, "warn");
     assert.equal(firstFailure.attempt, 1);
     assert.ok(firstFailure.trace);
@@ -515,16 +527,29 @@ try {
     } else {
       await expect
         .poll(async () => {
-          const events = await persistenceEvents(profile);
+          const events = (await persistenceEvents(profile, true)).filter(
+            (event) => sameSave(event, firstFailure),
+          );
+          const completed = events.find(
+            (event) => event.operation === "run.completed",
+          );
+          if (!completed) return false;
           saveRecovery = events.find(
             (event) =>
-              event.operation === firstFailure.operation + ".recovered" &&
-              event.trace === firstFailure.trace,
+              event.operation === firstFailure.operation + ".recovered",
           );
-          return saveRecovery?.level;
+          // A final commit may supersede the last streaming draft. It never
+          // substitutes for a missing retry receipt on an authoritative write.
+          if (!saveRecovery && firstFailure.operation === "run.save.draft")
+            saveRecovery = completed;
+          return saveRecovery?.level === "info";
         })
-        .toBe("info");
-      assert.ok([2, 3].includes(saveRecovery.attempt));
+        .toBe(true);
+      if (saveRecovery.operation !== "run.completed") {
+        assert.ok(saveRecovery.attempt >= 2);
+        if (firstFailure.operation !== "run.save.draft")
+          assert.ok(saveRecovery.attempt <= 3);
+      }
     }
     assert.doesNotMatch(
       JSON.stringify(await persistenceEvents(profile)),
@@ -538,6 +563,7 @@ try {
       await expect(page.getByText(text, { exact: true })).toHaveCount(1);
     await shot("after-retry");
     phase = "export save diagnostics";
+    await verifySavedReply(profile, conversation.id, reply("reopened"));
     await verifySaveArchive(app, page, output, firstFailure, saveRecovery);
   }
   assert.deepEqual(refused, []);
@@ -627,6 +653,7 @@ try {
     busy,
     stopTerminal,
     busyStore,
+    busyState,
     heldStore,
     zhStore,
     firstFailure,

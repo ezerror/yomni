@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { mkdir, open, readFile, readdir, rm, truncate } from "node:fs/promises";
 import { join } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
 import type { RunId } from "@yomni/contracts";
 import { matchesToolWait } from "@yomni/contracts/run-state";
@@ -1206,17 +1207,30 @@ export class RunStateStore {
       );
     return state;
   }
+  // An atomic replacement can fail while the old snapshot is still intact.
+  // Under the session queue, only a full match makes another write safe.
+  private async unchanged(path: string, previous: RunSessionSnapshot | undefined) {
+    try {
+      const stored = JSON.parse(await readFile(path, "utf8"));
+      return !!previous && isDeepStrictEqual(stored, jsonCopy(previous));
+    } catch (error) {
+      return !previous && (error as NodeJS.ErrnoException).code === "ENOENT";
+    }
+  }
+
   private async save(
     value: RunSessionSnapshot,
     kind: RunStateChange["kind"],
   ): Promise<RunSessionSnapshot> {
+    const path = join(this.root, `${value.sessionId}.state.json`);
+    const previous = this.states.get(value.sessionId);
     try {
-      await writeJson(join(this.root, `${value.sessionId}.state.json`), value);
+      await writeJson(path, value);
     } catch (error) {
-      this.failures.set(value.sessionId, error);
+      if (!(await this.unchanged(path, previous)))
+        this.failures.set(value.sessionId, error);
       throw error;
     }
-    const previous = this.states.get(value.sessionId);
     this.states.set(value.sessionId, value);
     if (
       previous?.data.run?.runId !== value.data.run?.runId ||
