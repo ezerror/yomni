@@ -689,17 +689,17 @@
       "id": "yomni.model-cli",
       "version": "1.0.0",
       "directory": "model-cli",
-      "package": "yomni.model-cli-1.0.0-win32-x64-149-f27116776724.yomni.tgz",
+      "package": "yomni.model-cli-1.0.0-win32-x64-149-619b3538aedb.yomni.tgz",
       "packageName": "@yomni/plugin-model-cli",
-      "sha256": "fe88953ab04cbf3b861a682c204e62c860c080ca5b142ff57b0c1b11df9ae273",
-      "generation": "f271167767240b759606d0f81d283bf13d690d63383edf6abb24e008dc2677e8",
+      "sha256": "d4fbb9173190b3476cf3b8058081ab72c16143ce569e888889fe7be51ca12c3d",
+      "generation": "619b3538aedbbfe9701199bbae97735aa79c5df5d91aa8a29c9bb54bf099aa76",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/model-cli",
-        "commit": "ce85336fa3353062deb1ee5177885e817424e0e5",
+        "commit": "90e19384d835f06f7e16d35f53cf2ef1e954e756",
         "dirty": false
       }
     },
