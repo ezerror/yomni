@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, expect, it } from "vitest";
-import { appendFile, mkdir, mkdtemp, readFile, rm, unlink, writeFile } from "node:fs/promises";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { appendFile, mkdir, mkdtemp, readFile, rename, rm, unlink, utimes, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 import { zstdCompressSync } from "node:zlib";
@@ -235,3 +235,156 @@ it("scopes hidden fork dependencies to their Codex home and parent", async () =>
     history.close();
   }
 });
+
+it.each(["active", "archived", "compressed", "restored"] as const)(
+  "rechecks the archived parent when a new fork appears during a pending refresh (%s)", async mode => {
+    await unlink(branch);
+    const ready = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    let scans = 0;
+    const history = new SessionHistory(async (s, _h, _e, agents, cache, notify) => {
+      const result = await scanSessionHistory(s, home, {}, agents, cache, notify);
+      if (++scans === 2) {
+        ready.resolve();
+        await release.promise;
+      }
+      return result;
+    });
+    try {
+      const ctx = { signal };
+      await history.refresh(ctx, ["codex"]);
+      const key = history.page({ agents: ["codex"] }, ctx).entries[0]!.key;
+      expect(history.details(key).actions).toContain("delete");
+      const old = history.refresh(ctx, ["codex"], true);
+      await ready.promise;
+      const target = mode === "active" ? branch
+        : join(dirname(source), name(child) + (mode === "compressed" ? ".zst" : ""));
+      const fork = lines([metadata(child, base()), text("second", "仍在使用的分支")], 2);
+      if (mode === "restored") {
+        await writeFile(branch, fork);
+        await unlink(branch);
+      }
+      await writeFile(target, mode === "compressed" ? zstdCompressSync(Buffer.from(fork)) : fork);
+      const recheck = vi.spyOn(history, "refresh");
+      const deletion = history.perform(key, "delete", ctx);
+      await vi.waitFor(() => expect(recheck).toHaveBeenCalledWith(ctx, ["codex"], true), { interval: 5 });
+      release.resolve();
+      await old;
+      await expect(deletion).rejects.toThrow();
+      expect(await readFile(source, "utf8")).toBe(prefix);
+      expect((await readCodexHistory(target, child, signal)).get("first")?.[0]?.content).toBe("原文 🎨");
+      expect(history.details(key).actions).not.toContain("delete");
+      await unlink(target);
+      await history.refresh(ctx, ["codex"], true);
+      await history.perform(key, "delete", ctx);
+      await expect(readFile(source)).rejects.toMatchObject({ code: "ENOENT" });
+      expect(history.page({ agents: ["codex"], text: "原文" }, ctx).total).toBe(0);
+    } finally {
+      release.resolve();
+      history.close();
+    }
+  },
+);
+
+it("deletes an independent archived pair in order while preserving a live fork with an incomplete first header", async () => {
+  const otherParent = "01a17c7f-6f58-7a73-b87a-a8702ff2da19";
+  const otherFork = "01a17c81-30d1-72f0-b84e-002ddfe6fd49";
+  const retired = join(dirname(source), name(otherParent));
+  const retiredChild = join(dirname(source), name(otherFork));
+  const earlier = lines([metadata(otherParent), text("earlier", "retired source")]);
+  await writeFile(retired, earlier);
+  await writeFile(retiredChild, lines([
+    metadata(otherFork, base({ thread_id: otherParent, end_byte_offset: Buffer.byteLength(earlier) })),
+    text("last", "retired branch"),
+  ], 2));
+  await writeFile(branch, '{"type":"session_meta","payload":null}\n' + JSON.stringify(metadata(child, base())));
+  const history = new SessionHistory((s, _h, _e, selected, cache, notify) =>
+    scanSessionHistory(s, home, {}, selected, cache, notify));
+  const ctx = { signal };
+  try {
+    const lookup = async () => {
+      const { records } = await scanSessionHistory(signal, home, {}, new Set(["codex"]));
+      return (id: string) => records.find(row => row.id === id)!.entry.key;
+    };
+    await history.refresh(ctx, ["codex"]);
+    const key = await lookup();
+    for (const id of [parent, otherParent]) {
+      await expect(history.perform(key(id), "delete", ctx)).rejects.toThrow();
+    }
+    await history.perform(key(otherFork), "delete", ctx);
+    await history.perform(key(otherParent), "delete", ctx);
+    await expect(history.perform(key(parent), "delete", ctx)).rejects.toThrow();
+    for (const target of [retiredChild, retired]) await expect(readFile(target)).rejects.toMatchObject({ code: "ENOENT" });
+    expect(await readFile(source, "utf8")).toBe(prefix);
+    expect(await readFile(branch, "utf8")).toContain(parent);
+    expect(history.page({ agents: ["codex"], text: "retired" }, ctx).total).toBe(0);
+    expect(history.page({ agents: ["codex"], text: "原文" }, ctx).total).toBeGreaterThan(0);
+  } finally {
+    history.close();
+  }
+});
+
+it.each(["empty", "partial"] as const)("waits for a new %s rollout to declare its parent before deleting", async kind => {
+  await unlink(branch);
+  const history = new SessionHistory((s, _h, _e, selected, cache, notify) =>
+    scanSessionHistory(s, home, {}, selected, cache, notify));
+  const ctx = { signal };
+  try {
+    await history.refresh(ctx, ["codex"]);
+    const key = history.page({ agents: ["codex"] }, ctx).entries[0]!.key;
+    const start = kind === "empty" ? "" : '{"type":"session_meta","payload":';
+    await writeFile(branch, start);
+    await expect(history.perform(key, "delete", ctx)).rejects.toThrow();
+    expect(await readFile(source, "utf8")).toBe(prefix);
+    await writeChild();
+    await history.refresh(ctx, ["codex"], true);
+    await expect(history.perform(key, "delete", ctx)).rejects.toThrow();
+    expect((await read()).get("first")?.[0]?.content).toBe("原文 🎨");
+    await writeFile(branch, start);
+    const stale = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    await utimes(branch, stale, stale);
+    await history.refresh(ctx, ["codex"], true);
+    await history.perform(key, "delete", ctx);
+    await expect(readFile(source)).rejects.toMatchObject({ code: "ENOENT" });
+  } finally {
+    history.close();
+  }
+});
+
+it.each(["archived", "restored", "recompressed", "unreadable"] as const)(
+  "protects the parent between two actual history deletions (%s)", async kind => {
+    await unlink(branch);
+    const target = join(dirname(source), name(child));
+    const fresh = kind === "archived";
+    const body = lines([metadata(child, base()), text("second", "kept child")], 2);
+    await writeFile(target, fresh ? lines([metadata(child), text("single", "first removed")]) : body);
+    const history = new SessionHistory((s, _h, _e, selected, cache, notify) =>
+      scanSessionHistory(s, home, {}, selected, cache, notify));
+    const ctx = { signal };
+    try {
+      const { records } = await scanSessionHistory(signal, home, {}, new Set(["codex"]));
+      const parentKey = records.find(row => row.id === parent)!.entry.key;
+      const otherKey = records.find(row => row.id === child)!.entry.key;
+      await history.refresh(ctx, ["codex"]);
+      await history.perform(otherKey, "delete", ctx);
+      await expect(readFile(target)).rejects.toMatchObject({ code: "ENOENT" });
+      expect(history.details(parentKey).actions).toContain("delete");
+      if (fresh) {
+        await writeChild();
+        await rename(branch, target);
+      } else if (kind === "restored") {
+        await writeFile(target, body);
+      } else {
+        await writeFile(target + ".zst", kind === "unreadable" ? Buffer.from([0, 1]) : zstdCompressSync(Buffer.from(body)));
+      }
+      await expect(history.perform(parentKey, "delete", ctx)).rejects.toThrow();
+      expect(await readFile(source, "utf8")).toBe(prefix);
+      const path = kind === "recompressed" || kind === "unreadable" ? target + ".zst" : target;
+      expect((await readFile(path)).length).toBeGreaterThan(0);
+      if (kind !== "unreadable")
+        expect((await readCodexHistory(path, child, signal)).get("first")?.[0]?.content).toBe("原文 🎨");
+    } finally {
+      history.close();
+    }
+  },
+);

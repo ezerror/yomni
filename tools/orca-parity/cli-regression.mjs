@@ -7,6 +7,7 @@ export const regressionFiles = [
   "acp-reopen", "acp-vendor-tools", "antigravity", "claude-dispatch", "claude-edit",
   "cli-ownership", "codex-inspection", "codex-rewind", "codex-runtime", "model-listings", "unsent-recovery",
   "codex-handoff-rollout", "codex-question-order",
+  "codex-lineage", "history-refresh", "codex-compressed-history",
   "cli-transport", "codex-children", "codex-thread-ownership", "opencode-history", "transcript-range",
   "codex-catalog", "cli-argument-delivery",
   "codex-concurrent-recovery", "codex-turn-identity", "session-history-page",
@@ -64,6 +65,41 @@ export function regressionEvidence(regression, catalog, desktop) {
   const adapter = "adapters/codex-adapter";
   link("2ad085fc6760dcfa", "codex-inspection", [[/^classifies chatgpt .*token_revoked/, 1]],
     adapter, "额度查询明确报告登录撤销时，订阅状态和账号同时要求重新登录，不展示原始错误");
+  const historyService = "session-history-service";
+  link("ad7746c3d71bbdac", "history-refresh", [
+    [/^exposes all three old messages or all seven replacements/, 1],
+    [/^keeps searches and details on the committed generation/, 1],
+  ], historyService, "两个读取者共用历史服务。跨事件循环逐条搜索，旧版本三条或新版本七条同时可见，详情及全文检索保持同一版本");
+  link("9bdbc7ee27200237", "history-refresh", [
+    [/^keeps a purged generation out of search/, 1],
+    [/^does not hand a purged thread's search rows/, 1],
+  ], historyService, "删除后复用文件名并继续追加，核对完整历史、关键词、会话身份及已删除条目的详情");
+  link("054ea12b3799722b", "codex-lineage", [
+    [/^deletes an independent archived pair in order/, 1],
+    [/^waits for a new .* rollout to declare its parent/, 2],
+    [/^rechecks references created after the last scan/, 1],
+  ], historyService, "分别执行历史删除，保留存活分支所需的父记录，另一对子父按顺序删除。覆盖坏首行、末行无换行、新空文件及未写完的头");
+  link("bd7383190cd9db21", "codex-lineage", [
+    [/^protects the parent between two actual history deletions \(archived\)/, 1],
+    [/^rechecks the archived parent when a new fork appears/, 4],
+  ], historyService, "两次删除之间，新分支从日期目录移进归档。另在已有扫描停顿时写入，删除前重新枚举并验证继承的原文");
+  link("76382048eb65fd85", "codex-lineage", [
+    [/^protects the parent between two actual history deletions \((restored|recompressed|unreadable)\)/, 3],
+    [/^retains a parent for a .* fork even before/, 4],
+  ], historyService, "删除分支后恢复原件、压缩件及不可解析文件，逐项检查父文件未被删除。覆盖只有引用但尚未显示的分支");
+  link("c4d4fe17ad421898", "codex-compressed-history", [
+    [/^continues across an unreadable Codex year/, 1],
+  ], "session-history", "扫描原生目录时模拟中间年度 EACCES，前后两年均可读取并标记部分结果。Yomni 原位索引，没有额外的导入副本");
+  link("7671df0174ba4827", "history-refresh", [
+    [/^publishes the surviving session when another file vanishes/, 1],
+    [/^does not hand off a provisional transcript/, 1],
+    [/^does not commit a stale first read/, 2],
+  ], historyService, "原位索引提交前删除或替换文件，不发布失效会话且不允许从临时结果接续。重新出现后可用，其他记录不丢失");
+  link("8a618e862a3e41fc", "history-refresh", [
+    [/^runs one fresh scan for parallel forced readers/, 3],
+    [/^ignores late preview callbacks/, 1],
+    [/^cancels a queued subscriber/, 1],
+  ], historyService, "追加、替换、取消时并发八个读者，消息无重复且旧回调不再发布。使用完整快照，未验证两个增量字节游标重叠", true);
   const history = "session-history-page";
   link("00189b0a242fe2f3", history, [[/^paginates back from the tail without losing any of twenty 250 KiB messages$/, 1]],
     history, "20 条 250 KiB 原生记录从尾页逐页回看，校验 JSON 体积、页边界、消息顺序和完整性。Yomni 使用面板消息数组预算");

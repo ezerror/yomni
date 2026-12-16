@@ -5,6 +5,14 @@ import { bindImports, csvLine, sha256 } from "./catalog.mjs";
 // A partial finding stays partial by default. Supersede only a reviewed
 // declaration with its exact prior evidence, after the named lane has passed.
 const promotions = new Map([
+  // Verify settled history snapshots and native fork dependencies across actual deletes.
+  ["ad7746c3d71bbdac", ["plugin", "b5261ca6983f163d9095b7b99934c9672a7313148b39004b222c8ac745d09696"]],
+  ["9bdbc7ee27200237", ["plugin", "a1da3e4e30f709f2da84e8e990477c9a9a48d85e4dad2cb702abed3f2acb9eca"]],
+  ["054ea12b3799722b", ["plugin", "849aee3c4d8e10e88895c68c5121728dc60dae293fdd23fb9bfde3dd85a04f77"]],
+  ["bd7383190cd9db21", ["plugin", "5178ac7540ad425989aa226974b8cdd5f556c4abc0755dc3e7386cc003802064"]],
+  ["76382048eb65fd85", ["plugin", "81a4f39267d0cdd7cf24e4df523a74988b83c2dcd0feadcb02d9d9bf04912c38"]],
+  ["c4d4fe17ad421898", ["plugin", "a1f4b8ce9e5b80a0a52b4a442befc044d1798f4d220dc19079431e8899d6ef15"]],
+  ["7671df0174ba4827", ["plugin", "c45d0406f976151840a2506327c236f4cda3338d88dbf85c28319c50e90e9aa4"]],
   // Codex rollouts, native questions and approvals, and live child activity at each transition.
   ["71825274ecde0947", ["plugin", "2ca2ed0cd1865ac11d104cf86d53639f1495ffd675314067962b34db6c9f1e70"]],
   ["ec741cb5dd59acea", ["plugin", "1c2b3bf6f1f2a2bc86d8352b47d28a143cb0d26e7683c3c2c6213d9e5526c127"]],

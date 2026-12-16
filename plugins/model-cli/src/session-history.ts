@@ -293,8 +293,15 @@ async function readEntry(
   parentId?: string,
 ): Promise<HistoryRecord | undefined> {
   const { file, info: stat } = await openTranscript(path);
+  // Codex creates an empty file before it knows the fork header. Scope the
+  // grace period to recent native rollouts in this home, including cache hits.
+  function pendingHeader() {
+    if (agent === "codex" && !cursor.codexBase && physicalThread(path))
+      cursor.codexBase = { root, pendingUntil: stat.mtimeMs + 10 * 60 * 1000 };
+    return undefined;
+  }
   try {
-    if (!stat.size) return;
+    if (!stat.size) return pendingHeader();
     const stream = transcriptStream(file, path, stat.size, signal);
     const lines = agent === "codex" ? codexIndexLines(stream, signal) : snapshotLines(stream, cursor, signal);
     let id: string | undefined;
@@ -468,7 +475,7 @@ async function readEntry(
         ...(at !== undefined && { antigravityOpeningAt:at }),
       };
     }
-    if (!id) return;
+    if (!id) return pendingHeader();
     if (hasBase) {
       const history = await readCodexTranscript(path, id, signal, sources);
       if (!history.ancestors.length) throw new Error("Codex history changed. Refresh history.");
@@ -563,7 +570,7 @@ export const historyAgents = [
   "pi", "prime-agent", "qoder", "rovo", "zcode",
 ] as const satisfies readonly HistoryAgent[];
 
-type CodexBase = { root: string; id: string };
+type CodexBase = { root: string; id: string } | { root: string; pendingUntil: number };
 export interface HistoryFileSnapshot {
   fingerprint: string;
   records: HistoryRecord[];

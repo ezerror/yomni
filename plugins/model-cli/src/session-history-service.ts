@@ -176,10 +176,12 @@ function stageHistoryScan(cache: HistoryFileCache) {
     const pending = [...writes];
     for (let i = 0; i < pending.length; i += 8) {
       signal.throwIfAborted();
-      await Promise.all(pending.slice(i, i + 8).map(async ([path, { fingerprint, records }]) => {
+      await Promise.all(pending.slice(i, i + 8).map(async ([path, { fingerprint, records, codexBase }]) => {
         const record = records[0];
-        if (!record) return;
-        const current = await recordFingerprint(path, record).catch(() => undefined);
+        if (!record && !codexBase) return;
+        const current = record
+          ? await recordFingerprint(path, record).catch(() => undefined)
+          : (await historyFingerprint(path).catch(() => undefined))?.fingerprint;
         if (current !== fingerprint) stale.add(path);
       }));
     }
@@ -196,7 +198,10 @@ export class SessionHistory {
   private readonly files = new Map<string, HistoryFileSnapshot>();
   private readonly records = new Map<string, HistoryRecord>();
   private readonly loaded = new Set<string>();
-  private readonly scans = new Map<string, Promise<void>>();
+  private readonly scans = new Map<string, {
+    state: { started: boolean; force: boolean; signal: AbortSignal };
+    pending: Promise<void>;
+  }>();
   private refreshedAt: string | undefined;
   private partial = false;
   private tail = Promise.resolve();
@@ -272,15 +277,30 @@ export class SessionHistory {
     }
   }
 
+  private updateIndex(changed: ReadonlySet<string>) {
+    try {
+      this.writeIndex(changed);
+    } catch {
+      // Metadata and details still work when the bundled SQLite lacks trigram FTS.
+      this.close();
+    }
+  }
+
   refresh(context: HistoryContext, agents: readonly string[] = historyAgents, force = false) {
     context.signal.throwIfAborted();
     const selected = new Set(agents.filter((agent) => (historyAgents as readonly string[]).includes(agent)));
     const selection = [...selected].sort().join(",");
     const inProgress = this.scans.get(selection);
-    if (inProgress) return inProgress;
+    // A running scan may already have enumerated the directory before a
+    // new fork appeared. Only share forced refreshes that are still queued.
+    if (inProgress && !inProgress.state.signal.aborted &&
+        (!force || (inProgress.state.force && !inProgress.state.started)))
+      return abortable(inProgress.pending, context.signal);
     const loaded = () => [...selected].every((agent) => this.loaded.has(agent));
     if (!force && loaded()) return;
+    const state = { started: false, force, signal: context.signal };
     const pending = this.enqueue(async () => {
+      state.started = true;
       context.signal.throwIfAborted();
       if (!force && loaded()) return;
       const changed = new Set<string>();
@@ -344,20 +364,15 @@ export class SessionHistory {
         }
       }
       for (const record of replacement.values()) update(record);
-      try {
-        this.writeIndex(changed);
-      } catch {
-        // Metadata and details still work when the bundled SQLite lacks trigram FTS.
-        this.close();
-      }
+      this.updateIndex(changed);
       for (const agent of selected) this.loaded.add(agent);
       this.refreshedAt = new Date().toISOString();
       this.partial = result.partial;
     }).finally(() => {
-      this.scans.delete(selection);
+      if (this.scans.get(selection)?.state === state) this.scans.delete(selection);
       this.onChanged?.();
     });
-    this.scans.set(selection, pending);
+    this.scans.set(selection, { state, pending });
     return pending;
   }
 
@@ -479,7 +494,9 @@ export class SessionHistory {
     if (!this.files.has(record.path)) return false;
     for (const [path, file] of this.files) {
       if (path === record.path) continue;
-      if (file.codexBase?.root === record.root && file.codexBase.id === physical.toLowerCase()) return false;
+      const base = file.codexBase;
+      if (base?.root === record.root && ("id" in base ? base.id === physical.toLowerCase() : base.pendingUntil > Date.now()))
+        return false;
       if (file.records.some(item => item.entry.key === record.entry.key ||
           (item.root === record.root && (item.parentId === record.id || item.codexAncestors?.includes(physical)))))
         return false;
@@ -512,7 +529,7 @@ export class SessionHistory {
     if (!this.loaded.has(record.entry.agent)) {
       const scan = [...this.scans].find(([agents]) => agents.split(",").includes(record.entry.agent));
       if (!scan) throw new Error("Transcript changed. Refresh history.");
-      await abortable(scan[1], context.signal);
+      await abortable(scan[1].pending, context.signal);
       record = this.record(key);
     }
     if (action !== "copy-id") await this.checkDirectory(record);
@@ -627,6 +644,7 @@ export class SessionHistory {
     await unlink(resolvedPath);
     this.records.delete(key);
     this.files.delete(record.path);
+    this.updateIndex(new Set([key]));
     return {};
   }
 }

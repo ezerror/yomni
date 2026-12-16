@@ -1,4 +1,4 @@
-import { mkdtemp, mkdir, rename, rm, unlink, writeFile } from "node:fs/promises";
+import { appendFile, mkdtemp, mkdir, rename, rm, unlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, expect, it } from "vitest";
@@ -142,4 +142,152 @@ it("does not hand off a provisional transcript removed before the first scan com
   }
   await pending;
   expect(await attempt).toBe("retired");
+});
+
+it.each(["append", "replace", "aborted"] as const)(
+  "runs one fresh scan for parallel forced readers after a pending %s", async change => {
+    const first = new AbortController();
+    const scanned = Promise.withResolvers<void>();
+    const resume = Promise.withResolvers<void>();
+    let scans = 0;
+    beforeCommit = async () => {
+      if (++scans === 1) {
+        scanned.resolve();
+        await resume.promise;
+      }
+    };
+    const pending = Promise.resolve(refresh(first.signal)).catch((cause: unknown) => cause);
+    await scanned.promise;
+    const lateWord = "第二轮内容 🐾";
+    if (change === "replace") {
+      await writeFile(file + ".replacement", json("replacement", lateWord));
+      await rename(file + ".replacement", file);
+    } else {
+      await appendFile(file, JSON.stringify({ type: "event_msg", payload: {
+        type: "user_message", message: lateWord, turn_id: "next",
+      } }) + "\n");
+    }
+    if (change === "aborted") first.abort(new Error("original reader closed"));
+    const others = Promise.all(Array.from({ length: 8 }, () => history.query({ agents }, context, true)));
+    resume.resolve();
+    const early = await pending;
+    if (change === "aborted") expect(early).toBe(first.signal.reason);
+    const pages = await others;
+    expect(scans).toBe(2);
+    const messages = change === "replace" ? [lateWord] : ["firstgeneration", lateWord];
+    for (const result of pages) {
+      expect(result.entries).toHaveLength(1);
+      expect(history.details(result.entries[0]!.key).entry.messageCount).toBe(messages.length);
+    }
+    expect(page(lateWord).total).toBe(1);
+    expect(page("firstgeneration").total).toBe(change === "replace" ? 0 : 1);
+    await refresh();
+    expect(page().entries[0]?.messageCount).toBe(messages.length);
+    expect(page(lateWord).total).toBe(1);
+  },
+);
+
+it("exposes all three old messages or all seven replacements to another history reader", async () => {
+  const body = (marker: string, count: number) => [
+    { type: "session_meta", payload: { id: "main", cwd: home } },
+    ...Array.from({ length: count }, (_, i) => ({ type: "event_msg", payload: {
+      type: "user_message", turn_id: String(i), message: marker + i,
+    } })),
+  ].map(row => JSON.stringify(row)).join("\n") + "\n";
+  const read = (word: string) => history.page({ agents, text: word }, context).entries;
+  const assertVersion = (word: string, count: number, missing: string) => {
+    const found = read(word);
+    expect(found).toHaveLength(1);
+    expect(found[0]?.messageCount).toBe(count);
+    expect(read(missing)).toHaveLength(0);
+    for (let i = 0; i < count; i++) expect(read(word + i).map(entry => entry.key)).toEqual([found[0]?.key]);
+  };
+  await writeFile(file, body("oldversion", 3));
+  await refresh();
+  const ready = Promise.withResolvers<void>();
+  const apply = Promise.withResolvers<void>();
+  beforeCommit = async () => {
+    ready.resolve();
+    await apply.promise;
+  };
+  await writeFile(file, body("newversion", 7));
+  const pending = refresh();
+  await ready.promise;
+  try {
+    assertVersion("oldversion", 3, "newversion");
+    await new Promise(resolve => setImmediate(resolve));
+    assertVersion("oldversion", 3, "newversion");
+  } finally { apply.resolve(); }
+  await pending;
+  assertVersion("newversion", 7, "oldversion");
+});
+
+it("keeps a purged generation out of search after a filename is reused and appended", async () => {
+  const write = (value: string) => writeFile(file, value);
+  await write(json("retired", "purgedneedle"));
+  await refresh();
+  const gone = page().entries[0]!.key;
+  await unlink(file);
+  await refresh();
+  await write(json("other", "liveneedle first"));
+  await refresh();
+  const live = page().entries[0]!.key;
+  await appendFile(file, JSON.stringify({
+    type: "event_msg", payload: { type: "user_message", message: "liveneedle second", turn_id: "next" },
+  }) + "\n");
+  await refresh();
+  expect(live).not.toBe(gone);
+  expect(page("purgedneedle").total).toBe(0);
+  expect(page("liveneedle").entries).toMatchObject([{ key: live, messageCount: 2 }]);
+  for (const word of ["first", "second"]) expect(page(word).entries[0]?.key).toBe(live);
+  expect(() => history.details(gone)).toThrow();
+});
+
+it("publishes the surviving session when another file vanishes, returns, then loses a different neighbor", async () => {
+  const second = join(dirname(file), "rollout-survivor.jsonl");
+  await writeFile(second, json("second", "survivingword"));
+  beforeCommit = () => unlink(file);
+  await refresh();
+  expect(page().total).toBe(1);
+  expect(page("firstgeneration").total).toBe(0);
+  const kept = page("survivingword").entries[0]!.key;
+  await writeFile(file, json("main", "returnedword"));
+  beforeCommit = async () => {};
+  await refresh();
+  expect(page().total).toBe(2);
+  expect(page("survivingword").entries[0]?.key).toBe(kept);
+  const later = join(dirname(file), "rollout-later.jsonl");
+  await writeFile(later, json("later", "neverpublished"));
+  beforeCommit = () => unlink(later);
+  await refresh();
+  expect(page().total).toBe(2);
+  expect(page("neverpublished").total).toBe(0);
+  expect(page("returnedword").total).toBe(1);
+  expect(page("survivingword").entries[0]?.key).toBe(kept);
+});
+
+it("cancels a queued subscriber without stopping the other history readers", async () => {
+  const paused = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  let scans = 0;
+  beforeCommit = async () => {
+    if (++scans === 1) {
+      paused.resolve();
+      await release.promise;
+    }
+  };
+  const original = refresh();
+  await paused.promise;
+  const next = refresh();
+  const leaving = new AbortController();
+  const cancelled = refresh(leaving.signal);
+  leaving.abort(new Error("reader left"));
+  try {
+    await expect(cancelled).rejects.toThrow();
+  } finally {
+    release.resolve();
+  }
+  await Promise.all([original, next]);
+  expect(scans).toBe(2);
+  expect(page("firstgeneration").total).toBe(1);
 });
