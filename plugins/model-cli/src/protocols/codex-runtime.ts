@@ -30,6 +30,7 @@ import { harnessAttachments } from "./file-input";
 import {
   codexWriterRequest,
   resumeCodexThread,
+  verifyCodexResume,
   writerConflict,
   writerBusy,
 } from "./codex-writer";
@@ -105,14 +106,14 @@ export class CodexRuntime implements AgentRuntime {
     let resuming: string | undefined;
     let watchdog: ReturnType<typeof setTimeout> | undefined;
     let interruption: Promise<unknown> | undefined;
-    let editThread: string | undefined;
-    let editConflict = false;
+    let guardedThread: string | undefined;
+    let activityConflict = false;
     let disconnected = false;
-    const checkEdit = () => {
+    const checkBeforeSend = () => {
       request.signal.throwIfAborted();
       if (disconnected) throw new Error("Codex disconnected before sending. Retry this message.");
       if (nativeRoot) checkNativeHome(nativeRoot, this.ports.isolatedHome ?? systemCodexHome());
-      if (editConflict) throw new Error("Codex activity changed. Reopen the conversation before editing.");
+      if (activityConflict) throw new Error("Codex activity changed. Reopen the conversation before sending.");
     };
     const route = (message: RpcMessage, bytes?: number, recovering = false): void => {
       if (turnId && !recovering && children.defer(message,threadId,bytes,
@@ -138,9 +139,9 @@ export class CodexRuntime implements AgentRuntime {
       }
       if ((target && !message.params?.threadId) || (turn && !message.params?.turnId))
         message = { ...message, params: { ...message.params, threadId: target, turnId: turn } };
-      if (editThread && message.method === "turn/started" &&
-          (!message.params?.threadId || message.params.threadId === editThread))
-        editConflict = true;
+      if (guardedThread && message.method === "turn/started" &&
+          (!message.params?.threadId || message.params.threadId === guardedThread))
+        activityConflict = true;
       if (starting || (!turnId && resuming && target && target !== resuming)) early.push({message}, bytes);
       else route(message, bytes);
     });
@@ -178,7 +179,7 @@ export class CodexRuntime implements AgentRuntime {
       const historyInputBudget = this.ports.historyInputBudget;
       const edit = stored && !this.ports.imageTask
         ? codexReplacement(request, stored, historyInputBudget) : undefined;
-      editThread = edit?.stored.threadId;
+      guardedThread = edit?.stored.threadId;
       const recovered = !edit && stored?.pending
         ? await recoverCodexInterruption(rpc, request, stored, historyInputBudget)
         : undefined;
@@ -270,8 +271,14 @@ export class CodexRuntime implements AgentRuntime {
         ),
         ...taskImages.map(localImage),
       ]);
+      if (resuming && binding?.lastTurnId && thread.thread.historyMode === "paginated") {
+        if (thread.thread.status?.type === "active")
+          throw new Error("Codex is busy. Finish the active turn before sending.");
+        guardedThread = threadId;
+        await verifyCodexResume(rpc, threadId, binding.lastTurnId, checkBeforeSend);
+      }
       const previous = edit
-        ? await rewindCodexEdit(rpc, this.ports, request, edit, checkEdit)
+        ? await rewindCodexEdit(rpc, this.ports, request, edit, checkBeforeSend)
         : recovered?.binding ?? stored;
       const codexEdit = !this.ports.imageTask && thread.thread.historyMode === "paginated" &&
         request.messages.at(-1)?.role === "user" ? codexEditBase(input, threadId) : undefined;
@@ -286,16 +293,16 @@ export class CodexRuntime implements AgentRuntime {
         ...(binding?.lastTurnId ? { lastTurnId: binding.lastTurnId } : {}),
         ...(binding?.requireSameThread ? { requireSameThread: true as const } : {}),
       };
-      checkEdit();
+      checkBeforeSend();
       try {
         await this.ports.save(request.sessionId, pending);
-        if (edit) await verifyCodexRetained(rpc, edit, checkEdit);
-        checkEdit();
+        if (edit) await verifyCodexRetained(rpc, edit, checkBeforeSend);
+        checkBeforeSend();
       } catch (error) {
         await this.ports.restoreUnsent?.(request.sessionId, pending, previous);
         throw error;
       }
-      editThread = undefined;
+      guardedThread = undefined;
       starting = true;
       const started = await codexWriterRequest<any>(
         rpc,

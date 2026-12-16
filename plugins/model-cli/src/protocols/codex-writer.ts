@@ -1,6 +1,31 @@
 import { setTimeout as delay } from "node:timers/promises";
 import type { AgentRpc } from "../transport/stdio-rpc";
 import type { ThreadBinding } from "../adapter";
+import { codexThreadId } from "./codex-frame-identity";
+
+// A thread ID survives a native revert. Check the newest turn, without
+// downloading its items, before appending to a paginated conversation.
+export async function verifyCodexResume(
+  rpc: AgentRpc, threadId: string, lastTurnId: string, check: () => void,
+) {
+  check();
+  const unconfirmed = "Codex could not confirm the latest history. Reopen the original conversation before sending.";
+  const page = await rpc.request<{
+    threadId?: string; data?: { id?: string; status?: string }[];
+  }>("thread/turns/list", {
+    threadId, sortDirection: "desc", limit: 1, itemsView: "notLoaded",
+  }, 5000).catch(cause => {
+    check();
+    throw new Error(unconfirmed, { cause });
+  });
+  check();
+  const thread = codexThreadId(page ?? {});
+  const latest = page?.data?.[0];
+  if ((thread !== undefined && thread !== threadId) ||
+      !Array.isArray(page?.data) || page.data.length !== 1 || latest?.id !== lastTurnId ||
+      (latest.status !== "completed" && latest.status !== "interrupted" && latest.status !== "failed"))
+    throw new Error(unconfirmed);
+}
 
 export const writerConflict = (error: unknown): error is Error =>
   error instanceof Error && /already has an active writer/i.test(error.message);

@@ -18,7 +18,7 @@ for (const adapter of ["claude", "codex"] as const) {
   const scenarios = [
     "send", "stop-edit", "stop-continue", "complete-edit", "prior-stop-edit", "prior-complete-edit",
     ...(adapter === "codex" ? [
-      "lost-stop-edit", "prior-lost-complete-edit", "prior-compressed-complete-edit", "prior-compressed-stop-edit",
+      "prior-rolled-back", "prior-newer", "lost-stop-edit", "prior-lost-complete-edit", "prior-compressed-complete-edit", "prior-compressed-stop-edit",
       "prior-fork-complete-edit", "prior-fork-stop-edit", "native-question", "native-question-cancel", "native-question-stop-edit",
     ] as const
       : ["prior-missing-edit", "auth-error", "rate-limit", "prior-rate-limit"] as const),
@@ -247,7 +247,8 @@ for (const adapter of ["claude", "codex"] as const) {
             runId: "seed" as RunId, messages: before,
           })) { /* Drain the first turn before the editable one. */ }
         }
-        if (interruptedFirst || edit) {
+        const seed = saved.mock.calls.at(-1);
+        if (interruptedFirst || edit || scenario === "prior-rolled-back" || scenario === "prior-newer") {
           const submitOriginal = async () => {
             for await (const _event of runtime.run({
               sessionId,
@@ -300,7 +301,7 @@ for (const adapter of ["claude", "codex"] as const) {
           signal,
           messages: [
             ...before,
-            ...(scenario === "stop-continue" ? [original] : []),
+            ...(scenario === "stop-continue" || scenario === "prior-rolled-back" ? [original] : []),
             {
               id: "one",
               ...(edit ? { previousLinkIds: ["original"] } : {}),
@@ -347,6 +348,44 @@ for (const adapter of ["claude", "codex"] as const) {
           return;
         }
         let events;
+        if (scenario === "prior-newer") {
+          // The native second turn exists, but this client still has the first checkpoint.
+          const [profile, session, checkpoint, workspace] = seed!;
+          const current = saved.mock.calls.at(-1)![2];
+          expect(current.threadId).toBe(checkpoint.threadId);
+          expect(current.lastTurnId).not.toBe(checkpoint.lastTurnId);
+          await store.saveBinding(profile, session, checkpoint, workspace);
+          await expect(submit()).rejects.toThrow(/history/i);
+          expect(inputs).toHaveLength(2);
+          expect(await store.loadBinding(profile, session, workspace)).toEqual(checkpoint);
+          return;
+        }
+        if (scenario === "prior-rolled-back") {
+          const { home } = service.apiHome(adapter, executable!, "api", "test-endpoint", model, storage);
+          const [profile, session, checkpoint, workspace] = saved.mock.calls.at(-1)!;
+          const rpc = new CodexRpc(executable!, home, storage, {
+            home, model, apiKey: "local-test-lease", baseUrl: `http://127.0.0.1:${address.port}/v1`,
+          }, undefined, undefined, true);
+          try {
+            await rpc.initialize();
+            const threadId = checkpoint.threadId;
+            await rpc.request("thread/resume", { threadId, cwd: storage, model, excludeTurns: true });
+            await rpc.request("thread/revert", { threadId, beforeTurnId: checkpoint.lastTurnId });
+            const tail = await rpc.request("thread/turns/list", {
+              threadId, sortDirection: "desc", limit: 1, itemsView: "notLoaded",
+            });
+            expect(tail.data[0].id).toBe(checkpoint.codexEdit!.retained!.lastTurnId);
+          } finally {
+            rpc.close();
+            await rpc.waitForExit();
+          }
+          const outcome = await submit().then(() => undefined, error => error);
+          expect.soft(inputs).toHaveLength(2);
+          expect.soft(outcome).toBeInstanceOf(Error);
+          expect.soft(outcome?.message).toMatch(/history/i);
+          expect(await store.loadBinding(profile, session, workspace)).toEqual(checkpoint);
+          return;
+        }
         if (scenario.includes("lost-")) {
           const release = service.acquireCodexConversation(sessionId);
           try {

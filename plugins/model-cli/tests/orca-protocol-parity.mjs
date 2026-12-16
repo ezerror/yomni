@@ -51,6 +51,16 @@ const win32FolderSkips = process.platform === "win32" ? [
   "writes nothing through a linked folder",
   "leaves a dangling symlink alone",
 ] : [];
+const copyTest = "src/main/codex/history/bridges/codex-legacy-session-copy.test.ts";
+const win32CopySkips = process.platform === "win32" ? [
+  "lets later copies through when an earlier copy can never be linked",
+  "leaves a copy alone while a Codex holds its thread lock, and hides it from older builds",
+  "never links in a source while a Codex holds its thread in the source home",
+  "swaps when one home links its lock folder to the other home",
+] : [];
+function platformSkips(suites) {
+  return suites.flatMap(({test}) => test === folderTest ? win32FolderSkips : test === copyTest ? win32CopySkips : []);
+}
 const reference = [
   {
     test: "src/shared/agent-hook-listener/providers/claude/transcripts/claude-transcript-reply-model.test.ts",
@@ -613,8 +623,9 @@ async function run(target, temp, suites = reference) {
     const file = result.testResults.find(entry => canonical(entry.name) === root + "/" + test);
     assert(file?.assertionResults.length, "Missing tests in " + test);
     if (test === folderTest) assert.equal(file.assertionResults.length, 10);
+    if (test === copyTest) assert.equal(file.assertionResults.length, 26);
     for (const item of file.assertionResults) {
-      if (test === folderTest && item.status === "skipped") {
+      if (item.status === "skipped" && platformSkips([{test}]).includes(item.title)) {
         skipped.push(item.title);
         continue;
       }
@@ -639,7 +650,7 @@ async function run(target, temp, suites = reference) {
       "protocols/claude-reply-model","protocols/droid-activity","protocols/opencode-children","protocols/acp-runtime","protocols/cursor-opening-rule","protocols/acp-folder-context"])
       assert(transformed.has(canonical(fileURLToPath(new URL("../src/" + module + ".ts", import.meta.url)))));
   }
-  assert.deepEqual(skipped,suites.some(s=>s.test===folderTest)?win32FolderSkips:[]);
+  assert.deepEqual(skipped,platformSkips(suites));
   assert.equal(result.numTotalTests, names.length + skipped.length);
   assert.equal(result.success, true);
   return names.sort();
@@ -667,7 +678,8 @@ async function baselineOnly(temp, files) {
     process.chdir(cwd);
   }
   assert.deepEqual(await fingerprints(suites), inputs, "Reference tests changed while running");
-  console.log(JSON.stringify({ mode:"orca-only", runtime, inputs, cases, passed:cases.length }));
+  console.log(JSON.stringify({ mode:"orca-only", runtime, inputs, cases, passed:cases.length,
+    platformSkips:platformSkips(suites) }));
 }
 
 async function compare(temp) {
