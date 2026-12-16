@@ -16,7 +16,7 @@ import { checkNativeHome, systemCodexHome } from "../native-session-home";
 import type { CodexThreadLease } from "../codex-thread-ownership";
 import { CodexTurnActivity } from "./codex-turn-activity";
 import { CodexQuestions } from "./codex-questions";
-import { CodexApprovals } from "./codex-approvals";
+import { CodexApprovals, independentCallback } from "./codex-approvals";
 import { CodexChildren } from "./codex-children";
 import { codexThreadId, codexTurnId } from "./codex-frame-identity";
 import { CodexBacklog } from "./codex-backlog";
@@ -67,18 +67,28 @@ export class CodexRuntime implements AgentRuntime {
     checkNativeHome(stored?.nativeRoot, nativeRoot);
     request.signal.throwIfAborted();
     const lease = nativeRoot ? this.ports.codexThreads?.open(nativeRoot) : undefined;
+    let rpc: AgentRpc | undefined;
     try {
       if (stored) lease?.claim(stored.threadId);
-      yield* this.runTurn(request, stored, nativeRoot, lease);
+      await this.ports.imageTask?.progress?.("connecting", "", "");
+      request.signal.throwIfAborted();
+      rpc = await this.ports.connect(request.workspacePath, request);
+      yield* this.runTurn(request, stored, nativeRoot, lease, rpc);
     } finally {
-      lease?.close();
+      // A bounded UI wait expiring does not prove the old writer is gone.
+      // Keep the process-local and on-disk leases until the private pipe closes.
+      try {
+        rpc?.close();
+        await rpc?.waitForExit?.();
+      } finally {
+        if (lease && rpc?.processClosed) void rpc.processClosed.then(lease.close);
+        else lease?.close();
+      }
     }
   }
 
   private async *runTurn(request: ModelRequest, stored: ThreadBinding | undefined, nativeRoot: string | undefined,
-    lease: CodexThreadLease | undefined): AsyncIterable<AgentEvent> {
-    await this.ports.imageTask?.progress?.("connecting", "", "");
-    const rpc = await this.ports.connect(request.workspacePath, request);
+    lease: CodexThreadLease | undefined, rpc: AgentRpc): AsyncIterable<AgentEvent> {
     const questions = new CodexQuestions(rpc, request.signal, this.ports.imageTask ? undefined : this.ports.ask);
     const approvals = new CodexApprovals(rpc);
     let wake: (() => void) | undefined;
@@ -225,12 +235,16 @@ export class CodexRuntime implements AgentRuntime {
       }
       newThread = !thread;
       thread ??= await rpc.request<any>("thread/start", threadParams);
+      checkBeforeSend();
+      if (!thread?.thread?.id || thread.thread.id !== codexThreadId(thread))
+        throw new Error("Codex returned an invalid thread. Reopen the conversation before sending.");
       threadId = thread.thread.id;
       lease?.claim(threadId);
       if (resuming && threadId === resuming && binding) children.restore(threadId,thread);
       else resuming = undefined;
       if (!this.ports.imageTask && typeof thread.thread.name === "string" && thread.thread.name.trim())
         yield { type: "session-title", title: thread.thread.name };
+      checkBeforeSend();
       await this.ports.imageTask?.progress?.("thread-created", threadId, "");
       const text =
         (await this.ports.apiRoute?.history?.text(input, request)) ??
@@ -380,7 +394,8 @@ export class CodexRuntime implements AgentRuntime {
           continue;
         }
         if (child?.ended) continue;
-        if ((child?.questions ?? questions).handle(message, child?.thread ?? threadId, child?.turn ?? turnId)) continue;
+        if (!decisions.isApproval(message) &&
+            (child?.questions ?? questions).handle(message, child?.thread ?? threadId, child?.turn ?? turnId)) continue;
         if (message.method === "error") {
           if (!params.willRetry) checkFailure(params, params.turnId);
           else {
@@ -401,14 +416,14 @@ export class CodexRuntime implements AgentRuntime {
         }
         if (message.id !== undefined && message.method) {
           if (decisions.isApproval(message)) {
-            const raw = codexApprovalTool(message.method, params);
+            const raw = independentCallback(message) ? undefined : codexApprovalTool(message.method, params);
             const tool = raw && child ? {...raw,id:child.id + "/" + raw.id} : raw;
             if (tool && !activity.hasItem(tool.id)) {
               yield { ...tool, order: activity.order(tool.id) };
             }
             const call = tool ? externalToolCallIdentity(request.runId, tool) : undefined;
             queue.throttle(false);
-            await decisions.answer(message, signal => this.ports.approve(params, { ...request, signal }, call));
+            await decisions.answer(message, signal => this.ports.approve(decisions.prompt(message), { ...request, signal }, call));
             queue.throttle(!request.signal.aborted);
           } else
             rpc.reject(message.id, "Unsupported interactive request in Yomni");
@@ -519,8 +534,6 @@ export class CodexRuntime implements AgentRuntime {
       children.close();
       if (watchdog) clearTimeout(watchdog);
       unsubscribe();
-      rpc.close();
-      await rpc.waitForExit?.();
     }
   }
 }

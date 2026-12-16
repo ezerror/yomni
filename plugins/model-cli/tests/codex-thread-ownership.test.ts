@@ -8,6 +8,7 @@ import { ConnectionStore } from "../src/connection-store";
 import { CodexAdapter } from "../src/adapters/codex-adapter";
 import type { AgentRpc, RpcMessage } from "../src/transport/stdio-rpc";
 import { CodexRuntime } from "../src/protocols/codex-runtime";
+import { CodexThreadOwners } from "../src/codex-thread-ownership";
 
 let root: string;
 beforeEach(async () => {
@@ -59,6 +60,103 @@ class Server implements AgentRpc {
   close() { this.closing.release(); }
   waitForExit() { return this.exited.promise; }
 }
+
+function heldOpen(resume: boolean, autoFinish = true) {
+  const rpc = new Server();
+  const gateOpen = gate(), entered = gate(), controller = new AbortController();
+  const events: unknown[] = [], save = vi.fn(async () => {});
+  const owners = new CodexThreadOwners(root);
+  const original = rpc.request.bind(rpc);
+  const response: Record<string, unknown> = { thread: { id: "native", name: "stale title" } };
+  rpc.request = async <T>(method: string, params?: unknown): Promise<T> => {
+    if (method === "thread/start" || method === "thread/resume") {
+      rpc.calls.push(method);
+      entered.release();
+      await gateOpen.promise;
+      return response as T;
+    }
+    if (autoFinish && method === "turn/start") setImmediate(() => rpc.emit({
+      method: "turn/completed", params: { turn: { id: "turn", status: "completed" } },
+    }));
+    return original<T>(method, params);
+  };
+  const runtime = new CodexRuntime({
+    connect: async () => rpc, codexThreads: owners, save, approve: async () => false,
+    load: async () => resume ? { threadId: "native", lastMessageId: "one", requireSameThread: true } : undefined,
+  }, { profileId: "local", model: "m", reasoningEffort: "none" });
+  const outcome = (async () => {
+    for await (const event of runtime.run({
+      sessionId: "chat" as ModelRequest["sessionId"], runId: "run" as ModelRequest["runId"],
+      signal: controller.signal, tools: [],
+      messages: (resume ? ["one", "two"] : ["one"]).map(id => ({ id, role: "user", content: id, createdAt: "" })),
+    })) events.push(event);
+  })().then(() => "ok", error => String(error));
+  return { rpc, response, events, save, owners, controller, entered: entered.promise, release: gateOpen.release, outcome };
+}
+
+it.each([true, false].flatMap(resume => ["stop", "close"].map(end => ({ resume, end }))))(
+  "discards a late thread response after $end (resumed $resume) before publishing a title or submitting input",
+  async ({ resume, end }) => {
+    const f = heldOpen(resume);
+    try {
+      await f.entered;
+      if (end === "stop") f.controller.abort();
+      else f.rpc.emit({ method: "connection/closed", params: { message: "lost" } });
+      f.release();
+      await f.rpc.closing.promise;
+      f.rpc.exited.release();
+      expect(await f.outcome).not.toBe("ok");
+      expect(f.events).toEqual([]);
+      expect(f.save).not.toHaveBeenCalled();
+      expect(f.rpc.calls).toEqual([resume ? "thread/resume" : "thread/start"]);
+      const next = f.owners.open(process.env.CODEX_HOME!);
+      try { next.claim("native"); } finally { next.close(); }
+    } finally { f.release(); f.controller.abort(); f.rpc.exited.release(); await f.outcome; }
+  },
+);
+
+it.each([
+  { thread: { id: " ", name: "wrong" } },
+  { thread: { id: 12, name: "wrong" } },
+  { threadId: "other" }, { thread_id: "other" },
+])("rejects an ambiguous new Codex thread before creating a pending turn (%j)", async frame => {
+  const f = heldOpen(false);
+  try {
+    await f.entered;
+    Object.assign(f.response, frame);
+    f.release();
+    f.rpc.exited.release();
+    expect(await f.outcome).toMatch(/thread/i);
+    expect(f.events).toEqual([]);
+    expect(f.save).not.toHaveBeenCalled();
+    expect(f.rpc.calls).toEqual(["thread/start"]);
+  } finally { f.release(); f.controller.abort(); f.rpc.exited.release(); await f.outcome; }
+});
+
+it.each(["closed", "stopped", "completed"])(
+  "keeps the native writer after a bounded cleanup wait until the private Codex pipe actually closes (%s)", async reason => {
+    const f = heldOpen(true, false);
+    const pipe = gate();
+    Object.assign(f.rpc, { processClosed: pipe.promise });
+    const other = new CodexThreadOwners(root).open(process.env.CODEX_HOME!);
+    try {
+      await f.entered;
+      f.release();
+      await vi.waitFor(() => expect(f.rpc.calls).toContain("turn/start"));
+      if (reason === "closed") f.rpc.emit({ method: "connection/closed", params: { message: "lost" } });
+      else if (reason === "stopped") f.controller.abort();
+      else f.rpc.finish();
+      f.rpc.exited.release();
+      expect((await f.outcome) === "ok").toBe(reason === "completed");
+      expect(f.rpc.calls.filter(method => method === "turn/interrupt")).toHaveLength(reason === "stopped" ? 1 : 0);
+      expect(() => other.claim("native")).toThrow(/active Codex turn|TERMINAL_BUSY/);
+      pipe.release();
+      await vi.waitFor(() => expect(() => other.claim("native")).not.toThrow());
+    } finally {
+      pipe.release(); f.release(); f.controller.abort(); f.rpc.exited.release(); await f.outcome; other.close();
+    }
+  },
+);
 
 function approvalRun() {
   const rpc = new Server();

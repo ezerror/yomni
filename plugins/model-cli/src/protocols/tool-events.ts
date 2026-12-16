@@ -147,6 +147,7 @@ export function codexTool(
 
 /** An approval can be received before the native item/started notification. */
 export function codexApprovalTool(method: string, params: Record<string, any>): ToolEvent | undefined {
+  if (method !== "item/commandExecution/requestApproval" && method !== "item/fileChange/requestApproval") return;
   if (typeof params.itemId !== "string" || !params.itemId) return;
   const type = method === "item/commandExecution/requestApproval" ? "commandExecution" : "fileChange";
   return codexTool("item/started", { item: { ...params, id: params.itemId, type } });

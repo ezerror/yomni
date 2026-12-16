@@ -352,6 +352,54 @@ it("rejects a hung request at its deadline and closes its child on disposal", as
   }
   expect(() => process.kill(pid, 0)).toThrow();
 });
+it.each(["thread/start", "thread/resume", "turn/start"])(
+  "keeps a second private CLI alive while closing a timed-out %s and its background command", async method => {
+    const code = `
+      const child = require("node:child_process").spawn(process.execPath, ["-e", "setTimeout(() => {}, 12000)"],
+        { windowsHide: true, stdio: "ignore" });
+      const send = value => process.stdout.write(JSON.stringify(value) + "\\n");
+      let delayed;
+      require("node:readline").createInterface({ input: process.stdin }).on("line", line => {
+        const { id, method } = JSON.parse(line);
+        if (method === "check") return send({ id, result: [process.pid, child.pid] });
+        if (method === "release") {
+          send({ id: delayed, result: { thread: { id: "discard" }, turn: { id: "past" } } });
+          return send({ id, result: { thread: { id: "keep" } } });
+        }
+        delayed = id;
+      });
+    `;
+    const a = new StdioRpc(process.execPath, ["-e", code], false);
+    const b = new StdioRpc(process.execPath, ["-e", code], false);
+    const observed = vi.fn();
+    a.subscribe(observed);
+    const alive = (pid: number) => {
+      try { process.kill(pid, 0); return true; } catch { return false; }
+    };
+    try {
+      const first = await a.request<number[]>("check");
+      const second = await b.request<number[]>("check");
+      expect(first.every(alive)).toBe(true);
+      expect(second.every(alive)).toBe(true);
+      await expect(a.request(method, {}, 60)).rejects.toThrow("CLI request timed out: " + method);
+      expect(await a.request("release")).toEqual({ thread: { id: "keep" } });
+      expect(observed).not.toHaveBeenCalled();
+      a.close();
+      await a.processClosed;
+      await vi.waitFor(() => expect(first.some(alive)).toBe(false), { timeout: 2500 });
+      expect(second.every(alive)).toBe(true);
+      expect(await b.request("check")).toEqual(second);
+      expect(observed).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ method: "connection/closed" }));
+      b.close();
+      await b.processClosed;
+      await vi.waitFor(() => expect(second.some(alive)).toBe(false), { timeout: 2500 });
+    } finally {
+      a.close(); b.close();
+      await Promise.all([a.waitForExit(), b.waitForExit()]);
+    }
+  }, 10_000,
+);
+
 it("keeps the Windows desktop launch marker out of the independent Codex server", async () => {
   const root = await mkdtemp(join(tmpdir(), "yomni-codex-env-"));
   const marker = "Codex_Windows_Registered_Core";

@@ -51,10 +51,13 @@ export interface AgentRpc {
   resumeReading?(): void;
   close(): void;
   waitForExit?(): Promise<void>;
+  /** Resolves on actual process and pipe closure, never on a cleanup timeout. */
+  readonly processClosed?: Promise<void>;
 }
 /** A private stdio process, never the desktop daemon or a shell command. */
 export class StdioRpc implements AgentRpc {
   private readonly process: ChildProcessWithoutNullStreams;
+  readonly processClosed: Promise<void>;
   private sequence = 0;
   private closed = false;
   private readonly listeners = new Set<RpcListener>();
@@ -79,6 +82,7 @@ export class StdioRpc implements AgentRpc {
     } = {},
   ) {
     this.process = spawnCli(executable, args, options);
+    this.processClosed = new Promise(resolve => this.process.once("close", () => resolve()));
     // Diagnostics may contain private content: drain without exposing them to the UI.
     this.process.stderr.resume();
     const lines = createInterface({ input: this.process.stdout });
@@ -159,15 +163,15 @@ export class StdioRpc implements AgentRpc {
     this.fail(new Error("CLI connection closed"));
   }
   async waitForExit(): Promise<void> {
-    if (this.process.exitCode !== null || this.process.signalCode !== null)
-      return;
-    await new Promise<void>((resolve) => {
-      const timer = setTimeout(resolve, 3000);
-      this.process.once("close", () => {
-        clearTimeout(timer);
-        resolve();
-      });
-    });
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await Promise.race([
+        this.processClosed,
+        new Promise<void>(resolve => { timer = setTimeout(resolve, 3000); }),
+      ]);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
   }
   private send(value: unknown) {
     if (!this.closed)

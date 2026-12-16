@@ -1,6 +1,30 @@
 import type { AgentRpc, RpcId, RpcMessage } from "../transport/stdio-rpc";
 
-const approvalMethods = new Set(["item/commandExecution/requestApproval", "item/fileChange/requestApproval"]);
+const command = "item/commandExecution/requestApproval";
+const file = "item/fileChange/requestApproval";
+const elicitation = "mcpServer/elicitation/request";
+
+// Codex also uses elicitation for ordinary forms and URL challenges. Only
+// an explicitly identified, turn-bound action with no inputs is an approval.
+function mcpApproval(params: NonNullable<RpcMessage["params"]>) {
+  if (params._meta?.codex_approval_kind !== "mcp_tool_call" ||
+      (params.mode !== undefined && params.mode !== "form") ||
+      ![params.turnId, params.serverName, params.message].every(v => typeof v === "string" && v.trim()))
+    return false;
+  const schema = params.requestedSchema;
+  if (schema == null) return true;
+  return schema.type === "object" && schema.properties != null &&
+    typeof schema.properties === "object" && !Array.isArray(schema.properties) &&
+    !Object.keys(schema.properties).length &&
+    (schema.required === undefined || (Array.isArray(schema.required) && !schema.required.length));
+}
+
+// A yielded terminal can ask for input or network access long after the
+// command item ended. Only its callback, the turn, or a close settles it.
+export function independentCallback(message: RpcMessage) {
+  return message.method === command && (message.params?.kind === "writeStdin" ||
+    message.params?.networkApprovalContext != null);
+}
 
 type Pending = { message: RpcMessage; controller: AbortController };
 
@@ -32,13 +56,15 @@ export class CodexApprovals {
       // Match the item and kind, never the command text or the current tool row.
       if (method === "item/completed" && turn && thread && params.threadId === thread && params.turnId === turn) {
         const item = params.item;
-        if (typeof item?.id === "string" && item.id && (item.type === "commandExecution" || item.type === "fileChange")) {
-          const approval = "item/" + item.type + "/requestApproval";
+        if (typeof item?.id === "string" && item.id &&
+            (item.type === "commandExecution" || item.type === "fileChange" || item.type === "mcpToolCall")) {
+          const approval = item.type === "mcpToolCall" ? elicitation : "item/" + item.type + "/requestApproval";
           const finished = this.finished.get(approval) ?? new Set<string>();
           finished.add(item.id);
           this.finished.set(approval, finished);
           for (const [requestId, entry] of this.pending) {
-            if (entry.message.method === approval && entry.message.params?.itemId === item.id)
+            if (entry.message.method === approval && entry.message.params?.itemId === item.id &&
+                !independentCallback(entry.message))
               this.withdraw(requestId, entry);
           }
         }
@@ -50,19 +76,21 @@ export class CodexApprovals {
       }
       return true;
     }
-    if (!method || !approvalMethods.has(method)) return true;
+    if (!method || !this.isApproval(message)) return true;
     if (this.closed || id === null || !thread || params.threadId !== thread ||
         (turn && params.turnId != null && params.turnId !== turn)) {
       this.rpc.reject(id, "This approval does not belong to the active Codex turn.");
       return false;
     }
-    if (this.pending.has(id) || this.settled.has(id) || this.finished.get(method)?.has(params.itemId)) return false;
+    if (this.pending.has(id) || this.settled.has(id) ||
+        (!independentCallback(message) && this.finished.get(method)?.has(params.itemId))) return false;
     this.pending.set(id, {message, controller:new AbortController()});
     return true;
   }
 
   private withdraw(id: RpcId, entry: Pending) {
     this.pending.delete(id);
+    this.settled.add(id);
     entry.controller.abort();
   }
 
@@ -79,7 +107,14 @@ export class CodexApprovals {
   }
 
   isApproval(message: RpcMessage) {
-    return message.id !== undefined && !!message.method && approvalMethods.has(message.method);
+    const { id, method, params = {} } = message;
+    return id !== undefined && (method === command || method === file ||
+      (method === elicitation && mcpApproval(params)));
+  }
+
+  prompt(message: RpcMessage) {
+    const params = message.params ?? {};
+    return message.method === elicitation ? { serverName: params.serverName, message: params.message } : params;
   }
 
   withdrawn(message: RpcMessage) {
@@ -91,20 +126,32 @@ export class CodexApprovals {
     if (id === undefined) return;
     const entry = this.pending.get(id);
     if (!entry || entry.message !== message) return;
+    // Older servers omit this field. A one-shot decision must never grant
+    // access to the whole session or apply an exec/network policy change.
+    const offered: unknown = message.method === command ? message.params?.availableDecisions : null;
+    const available = (value: string) => offered == null || (Array.isArray(offered) && offered.includes(value));
     const { signal } = entry.controller;
     let cancel!: () => void;
     const withdrawn = new Promise<undefined>(resolve => { cancel = () => resolve(undefined); });
     signal.addEventListener("abort", cancel, { once:true });
     let allow;
     try {
-      allow = await Promise.race([withdrawn, decide(signal)]);
+      allow = available("accept") && await Promise.race([withdrawn, decide(signal)]);
     } finally {
       signal.removeEventListener("abort", cancel);
     }
     if (signal.aborted) return;
     this.pending.delete(id);
     this.settled.add(id);
-    this.rpc.reply(id, { decision: allow ? "accept" : "decline" });
+    if (message.method === elicitation) {
+      this.rpc.reply(id, allow
+        ? { action: "accept", content: null, _meta: null }
+        : { action: "cancel", content: null, _meta: { codex_approval_cancellation_reason: "user" } });
+      return;
+    }
+    const decision = allow ? "accept" : ["decline", "cancel"].find(available);
+    if (decision) this.rpc.reply(id, { decision });
+    else this.rpc.reject(id, "The offered decisions cannot represent this one-time approval.");
   }
 
   close(refuse = true) {

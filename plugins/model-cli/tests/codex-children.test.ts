@@ -585,6 +585,156 @@ it.each(["parent","child","rewrite","file"])("withdraws only the approval of a f
     expect(f.reject).not.toHaveBeenCalled();
   }finally{f.controller.abort();await f.result;}
 });
+it.each([
+  { decisions: ["accept", "cancel"], decline: true, expected: "cancel", prompts: 1 },
+  { decisions: ["accept", "decline", "cancel"], decline: true, expected: "decline", prompts: 1 },
+  { decisions: ["acceptForSession", "decline"], decline: false, expected: "decline", prompts: 0 },
+  { decisions: [{ applyNetworkPolicyAmendment: {} }, "cancel"], decline: false, expected: "cancel", prompts: 0 },
+  { decisions: ["acceptForSession"], decline: false, expected: null, prompts: 0 },
+  { decisions: ["accept"], decline: true, expected: null, prompts: 1 },
+  { decisions: ["accept", "acceptForSession"], decline: false, expected: "accept", prompts: 1 },
+  { decisions: [], decline: false, expected: null, prompts: 0 },
+  { decisions: null, decline: false, expected: "accept", prompts: 1 },
+])("honors the offered command decisions with one-shot approval only (%j)", async spec => {
+  const request = approve("main", "p");
+  Object.assign(request.params, { availableDecisions: spec.decisions });
+  const f = run([request, request], spec);
+  try {
+    await f.started;
+    await vi.waitFor(() => expect(f.reply.mock.calls.length + f.reject.mock.calls.length).toBe(1));
+    expect(f.hostApproval).toHaveBeenCalledTimes(spec.prompts);
+    if (spec.expected) expect(f.reply).toHaveBeenCalledWith(7, { decision: spec.expected });
+    else expect(f.reject).toHaveBeenCalledWith(7, expect.any(String));
+    f.send(parentEnd);
+    await finishChildren(f);
+  } finally { f.controller.abort(); await f.result; }
+});
+
+it.each(["network", "writeStdin"])("uses a separate action for a %s callback without fabricating a running tool", async kind => {
+  const request = approve("main", "p");
+  Object.assign(request.params, kind === "network"
+    ? { networkApprovalContext: { host: "example.invalid", protocol: "https" } }
+    : { kind, approvalId: "callback" });
+  const f = run([request]);
+  try {
+    await f.started;
+    await vi.waitFor(() => expect(f.reply).toHaveBeenCalledOnce());
+    expect(f.hostApproval.mock.calls[0]).toEqual([request.params, expect.anything(), undefined]);
+    f.send(parentEnd);
+    await finishChildren(f);
+    expect(f.events.map(e => e.type)).toEqual(["completed"]);
+  } finally { f.controller.abort(); await f.result; }
+});
+
+const mcpAction = (extra: Record<string, unknown> = {}, id: number | string = 7): RpcMessage => ({
+  method: "mcpServer/elicitation/request", id,
+  params: { threadId: "main", turnId: "p", serverName: "docs", message: "Publish report?",
+    mode: "form", requestedSchema: { type: "object", properties: {} },
+    _meta: { codex_approval_kind: "mcp_tool_call", persist: ["session"] }, ...extra },
+});
+
+it.each([false, true])("routes a fieldless MCP approval to the action provider exactly once (cancel %s)", async decline => {
+  const req = mcpAction();
+  const f = run([req, req], { decline });
+  try {
+    await f.started;
+    await vi.waitFor(() => expect(f.reply).toHaveBeenCalledOnce());
+    expect(f.ask).not.toHaveBeenCalled();
+    expect(f.hostApproval).toHaveBeenCalledOnce();
+    expect(f.hostApproval.mock.calls[0]![0]).toEqual({ serverName: "docs", message: "Publish report?" });
+    expect(f.reply).toHaveBeenCalledWith(7, decline
+      ? { action: "cancel", content: null, _meta: { codex_approval_cancellation_reason: "user" } }
+      : { action: "accept", content: null, _meta: null });
+    f.send(req, parentEnd);
+    await finishChildren(f);
+    expect(f.events.map(e => e.type)).toEqual(["completed"]);
+    expect(f.reply).toHaveBeenCalledOnce();
+  } finally { f.controller.abort(); await f.result; }
+});
+
+it.each([
+  { turnId: null }, { mode: "url" }, { serverName: "" }, { message: " " },
+  { requestedSchema: { type: "object", properties: [], required: [] } },
+  { requestedSchema: { type: "object", properties: {}, required: ["select"] } },
+  { requestedSchema: { type: "object", properties: { select: { type: "string" } } } },
+])("never turns an incomplete MCP approval into an action (%j)", async params => {
+  const f = run([mcpAction(params)]);
+  try {
+    await f.started;
+    await vi.waitFor(() => expect(f.reply).toHaveBeenCalledOnce());
+    expect(f.reply).toHaveBeenCalledWith(7, { action: "decline", content: null, _meta: null });
+    expect(f.ask).not.toHaveBeenCalled();
+    expect(f.hostApproval).not.toHaveBeenCalled();
+    f.send(parentEnd);
+    await finishChildren(f);
+  } finally { f.controller.abort(); await f.result; }
+});
+
+it.each(["parent", "child", "no item id", "cancelled"])(
+  "retires only the matching MCP approval behind a question (%s)", async mode => {
+    const child = mode === "child";
+    const threadId = child ? "child" : "main", turnId = child ? "h" : "p";
+    const call = (id: string, args: object) => ({ method: "item/completed",
+      params: { threadId, turnId, item: { id, type: "mcpToolCall", server: "docs", tool: "publish", arguments: args } } });
+    const req = mcpAction({ threadId, turnId, ...(mode === "no item id" ? {} : { itemId: "one" }) });
+    let open: AbortSignal | undefined;
+    const f = run([...(child ? [spawn(), turn()] : []), question(threadId, turnId), req], {
+      hold: true, ask: async (_, __, signal) => {
+        open = signal;
+        await new Promise<void>(resolve => signal!.addEventListener("abort", () => resolve(), { once: true }));
+        return null;
+      },
+    });
+    try {
+      await f.started;
+      await vi.waitFor(() => expect(f.hostApproval.mock.calls.length + f.reply.mock.calls.length).toBe(1));
+      expect(f.hostApproval).toHaveBeenCalledOnce();
+      const action = f.hostApproval.mock.calls[0]![1].signal;
+      f.send(call("two", { file: "other" }), resolved(threadId, turnId, "7"), resolved(threadId, "older", 7));
+      expect(action.aborted).toBe(false);
+      if (mode === "cancelled") {
+        f.controller.abort();
+        expect(await f.result).not.toBe("ok");
+      } else {
+        f.send(call("one", { file: { file_id: "revised" } }));
+        if (mode === "no item id") {
+          expect(action.aborted).toBe(false);
+          f.send(resolved(threadId, turnId, 7));
+        }
+        expect(action.aborted).toBe(true);
+        expect(open?.aborted).toBe(false);
+        f.send(resolved(threadId, turnId), req);
+        if (child) f.send(turn(threadId, turnId, "completed"));
+        f.send(parentEnd);
+        await finishChildren(f);
+      }
+      expect(action.aborted).toBe(true);
+      expect(open?.aborted).toBe(true);
+      expect(f.reply).not.toHaveBeenCalled();
+    } finally { f.controller.abort(); await f.result; }
+  },
+);
+
+it.each(["network", "writeStdin"])("keeps a yielded command's later %s approval until its own resolution", async kind => {
+  const request = approve("main", "p");
+  Object.assign(request.params, kind === "network"
+    ? { networkApprovalContext: { host: "example.invalid", protocol: "https" } }
+    : { kind, approvalId: "callback" });
+  const f = run([closedCommand(), request], { hold: true });
+  try {
+    await f.started;
+    await vi.waitFor(() => expect(f.hostApproval).toHaveBeenCalledOnce());
+    const waiting = f.hostApproval.mock.calls[0]![1].signal;
+    f.send(closedCommand("different"), closedCommand(), resolved("main", "p", "7"));
+    expect(waiting.aborted).toBe(false);
+    f.send(resolved("main", "p", 7), request, parentEnd);
+    await finishChildren(f);
+    expect(waiting.aborted).toBe(true);
+    expect(f.reply).not.toHaveBeenCalled();
+    expect(f.hostApproval).toHaveBeenCalledOnce();
+  } finally { f.controller.abort(); await f.result; }
+});
+
 it.each(["resolved","completed","typed","foreign","prior","resolution-first"])("does not reopen a retired approval on %s delivery",async mode=>{
   const request=approve("main","p");
   const end=mode==="completed"?closedCommand():resolved(mode==="foreign"?"other":"main",mode==="prior"?"old":"p",mode==="typed"?"7":7);
