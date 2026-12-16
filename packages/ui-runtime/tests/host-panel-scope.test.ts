@@ -9,6 +9,8 @@ const hooks = vi.hoisted(() => ({
     { deps: unknown[]; stop?: (() => void) | undefined }
   >(),
   pending: [] as (() => void)[],
+  listeners: new Set<(event: { owner?: string }) => void>(),
+  catalog: vi.fn(),
   resolver: vi.fn<(scope?: string | null) => string | undefined>(),
   open: vi.fn(),
   call: vi.fn(),
@@ -77,9 +79,12 @@ vi.mock("@yomni/plugin-sdk/application-react-context", () => ({
   ApplicationPlatformProvider: () => null,
 }));
 vi.mock("@yomni/plugin-sdk/application-clients", () => ({
-  observePluginChanges: () => () => {},
+  observePluginChanges: (listener: (event: { owner?: string }) => void) => {
+    hooks.listeners.add(listener);
+    return () => hooks.listeners.delete(listener);
+  },
   observePublicInteractions: () => () => {},
-  scopedPlugins: () => ({ ui: async () => [] }),
+  scopedPlugins: () => ({ ui: hooks.catalog }),
 }));
 vi.mock("../src/features/plugin-ui/PluginUiProvider", () => ({
   usePluginUi: () => ({
@@ -159,6 +164,10 @@ const flush = async () => {
   for (let i = 0; i < 8; i++) await Promise.resolve();
 };
 beforeEach(() => {
+  hooks.listeners.clear();
+  hooks.catalog
+    .mockReset()
+    .mockResolvedValue([{ owner: "fixture", id: "fixture.clock" }]);
   hooks.values = [];
   hooks.effects.clear();
   hooks.preparation = [];
@@ -253,6 +262,85 @@ it.each(["independent", "recent", "project-a"])(
     expect(nodes(tree).some((node) => node.props.role === "alert")).toBe(false);
   },
 );
+
+async function catalogChanged() {
+  for (const listener of hooks.listeners) listener({ owner: "fixture" });
+  await flush();
+}
+
+it("does not reopen a bound port while the first panel renderer is loading", async () => {
+  const input = request("project");
+  let finish!: () => void;
+  hooks.load.mockReturnValueOnce(
+    new Promise((resolve) => {
+      finish = () => resolve(ReadyPanel);
+    }),
+  );
+  render(input);
+  await flush();
+  expect(hooks.load).toHaveBeenCalledOnce();
+  await catalogChanged();
+  render(input);
+  await flush();
+  await catalogChanged();
+  render(input);
+  await flush();
+  finish();
+  await flush();
+  const tree = render(input);
+  expect(hooks.open).toHaveBeenCalledOnce();
+  expect(hooks.call).not.toHaveBeenCalledWith("token-1", "close", undefined);
+  expect(nodes(tree).find((node) => node.props.active)?.props.entry.token).toBe(
+    "token-1",
+  );
+});
+
+it("keeps a pending open when an equivalent project resolver replaces the previous one", async () => {
+  const input = request("project");
+  let complete!: () => void;
+  hooks.open.mockReturnValueOnce(
+    new Promise((resolve) => {
+      complete = () =>
+        resolve({
+          token: "pending",
+          projectId: "project",
+          slot: "panel",
+          view,
+        });
+    }),
+  );
+  render(input);
+  await flush();
+  hooks.resolver = vi.fn(() => "project");
+  render(input);
+  await flush();
+  complete();
+  await flush();
+  const tree = render(input);
+  expect(hooks.open).toHaveBeenCalledOnce();
+  expect(nodes(tree).find((node) => node.props.active)?.props.entry.token).toBe(
+    "pending",
+  );
+});
+
+it("reopens once when a removed contribution becomes available again", async () => {
+  const input = request("project");
+  render(input);
+  await flush();
+  render(input);
+  hooks.catalog.mockResolvedValueOnce([]);
+  await catalogChanged();
+  expect(hooks.call).toHaveBeenCalledWith("token-1", "close", undefined);
+  expect(nodes(render(input)).some((node) => node.props.entry)).toBe(false);
+  await catalogChanged();
+  render(input);
+  await flush();
+  const tree = render(input);
+  expect(hooks.open).toHaveBeenCalledTimes(2);
+  expect(nodes(tree).find((node) => node.props.active)?.props.entry.token).toBe(
+    "token-2",
+  );
+});
 
 it("opens a new lease when the owner remaps the same local scope to another project", async () => {
   const input = request("local-scope");

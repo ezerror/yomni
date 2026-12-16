@@ -179,7 +179,12 @@ export function HostPanelRenderer({
   React.useLayoutEffect(() => {
     openFailure.current = onOpenFailure;
   }, [onOpenFailure]);
-  const lastProject = React.useRef<string | undefined>(undefined);
+  // Opening a port and loading its UI are asynchronous. Only a contribution
+  // that was actually removed may be reopened by a catalog notification.
+  const removedScope = React.useRef<Pick<
+    Entry,
+    "projectId" | "sessionId"
+  > | null>(null);
   const [error, setError] = React.useState("");
   const { t } = useTranslation();
   // Managed launches route their own hints through the requester's failure callback.
@@ -210,17 +215,22 @@ export function HostPanelRenderer({
       observePluginChanges((event) => {
         if (event.owner && event.owner !== owner) return;
         void (async () => {
-          if (!records.current.length && lastProject.current) {
+          const missing = removedScope.current;
+          if (missing && !records.current.length) {
             const items = await scopedPlugins(
-              lastProject.current,
-              request.sessionId || undefined,
+              missing.projectId,
+              missing.sessionId || undefined,
             ).ui();
             if (
+              removedScope.current === missing &&
+              !records.current.length &&
               items.some(
                 (item) => item.id === request.id && item.owner === owner,
               )
-            )
+            ) {
+              removedScope.current = null;
               setReload((value) => value + 1);
+            }
             return;
           }
           const removed: Entry[] = [];
@@ -236,11 +246,17 @@ export function HostPanelRenderer({
             )
               removed.push(entry);
           }
-          if (removed.length) {
+          const withdrawn = removed.find((entry) => records.current.includes(entry));
+          if (withdrawn) {
             for (const entry of removed) closePanelEntry(entry);
             records.current = records.current.filter(
               (entry) => !removed.includes(entry),
             );
+            if (!records.current.length)
+              removedScope.current = {
+                projectId: withdrawn.projectId,
+                sessionId: withdrawn.sessionId,
+              };
             setEntries(records.current);
           }
         })().catch(() => {});
@@ -256,6 +272,7 @@ export function HostPanelRenderer({
   );
   React.useEffect(() => {
     let alive = true;
+    removedScope.current = null;
     const key = `${revision}:${requestKey}`;
     for (const entry of records.current)
       void setPanelEntryActive(entry, false).catch(() => {});
@@ -280,7 +297,7 @@ export function HostPanelRenderer({
         const viewOnly = workspace?.restored?.reconnect === true;
         return platform.ui.hostPanelCall(opened.token, "close", viewOnly ? { viewOnly } : undefined);
       };
-      lastProject.current = opened.projectId;
+
       try {
         const panelServices = createFrontendServiceTransport(
           (operation, input) => {
@@ -638,7 +655,7 @@ export function HostPanelRenderer({
     return () => {
       alive = false;
     };
-  }, [requestKey, revision, reload, resolveProjectId]);
+  }, [requestKey, revision, reload]);
   React.useLayoutEffect(() => {
     for (const entry of records.current)
       void setPanelEntryActive(entry, active && entry.key === selected).catch(
