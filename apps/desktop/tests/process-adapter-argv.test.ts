@@ -37,12 +37,21 @@ const literals = [
 ];
 
 it.runIf(process.platform === "win32").each([
-  { mode: "pty", args: literals },
-  { mode: "pipe", args: literals },
-  { mode: "pty", args: ["resume", "thread-1", "--", "normal prompt"] },
-  { mode: "pty", args: ["--disallowedTools", "Agent", "--", '"one prompt"'] },
+  { mode: "pty", variant: "literals", args: literals },
+  { mode: "pipe", variant: "literals", args: literals },
   {
     mode: "pty",
+    variant: "resume",
+    args: ["resume", "thread-1", "--", "normal prompt"],
+  },
+  {
+    mode: "pty",
+    variant: "variadic",
+    args: ["--disallowedTools", "Agent", "--", '"one prompt"'],
+  },
+  {
+    mode: "pty",
+    variant: "value",
     args: [
       "--append-system-prompt",
       "--",
@@ -52,9 +61,13 @@ it.runIf(process.platform === "win32").each([
       '"one prompt"',
     ],
   },
-  { mode: "pty", args: ["exec", "--", "claude", "--", '"one prompt"'] },
+  {
+    mode: "pty",
+    variant: "nested",
+    args: ["exec", "--", "claude", "--", '"one prompt"'],
+  },
 ] as const)(
-  "delivers literal arguments to a real Windows $mode child ($#)",
+  "delivers literal arguments to a real Windows $mode child ($variant)",
   async ({ mode, args }) => {
     const root = await mkdtemp(join(tmpdir(), "terminal 参数 "));
     try {

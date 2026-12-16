@@ -61,6 +61,15 @@ const jobs = [];
 const files = [...values.evidence];
 let cli;
 let regression;
+let desktop;
+// Run native child assertions before the high fan-out plugin and protocol jobs.
+if (process.platform === "win32" && (mode === "regression" || mode === "all")) {
+  const cwd = join(repo, "apps/desktop");
+  const suite = "tests/process-adapter-argv.test.ts";
+  const output = join(out, "pty.json");
+  await run("pty", ["tools/test-host.mjs", suite, "--reporter=json", "--outputFile=" + output], cwd);
+  desktop = verifyRegression(JSON.parse(await readFile(output, "utf8")), cwd, [suite]);
+}
 if (mode === "regression" || mode === "all") jobs.push(async () => {
   const cwd = join(repo, "plugins/model-cli");
   const output = join(out, "regression.json");
@@ -91,7 +100,7 @@ const [functional, candidates, targets] = await Promise.all([
   findCandidates(catalog.rows, repo), productExports(repo),
 ]);
 const protocol = protocolEvidence(catalog, cli, repo);
-const plugin = regression ? regressionEvidence(regression, catalog) : new Map();
+const plugin = regression ? regressionEvidence(regression, catalog, desktop) : new Map();
 const { rows, summary, proposals, backlog } = buildReport(catalog, candidates, targets, functional, protocol, plugin);
 for (const row of rows) row.scope = classify(row);
 const scope = scopeReport(rows);
@@ -103,7 +112,7 @@ const meta = {
   orca: catalog.revision, yomni: git(repo, "rev-parse", "HEAD"),
   changedFiles: git(repo, "diff", "--name-only", "HEAD", "--").split("\n").filter(Boolean),
   catalogSha256: sha256(catalog.source), mode,
-  pluginCases: regression?.count ?? 0, pluginMappings: plugin.size,
+  pluginCases: regression?.count ?? 0, hostCases: desktop?.count ?? 0, pluginMappings: plugin.size,
   functional: functional.size, dualCases: cli?.matched ?? 0, dualFiles: cli?.inputs.length ?? 0,
   durationSeconds: Math.round((performance.now() - started) / 100) / 10,
   ...summary, scope: scope.summary,

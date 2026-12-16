@@ -58,6 +58,25 @@ describe.runIf(process.platform === "win32")("Windows CLI entrypoints", () => {
     expect(env.NODE_PATH).toBe("C:\\existing");
   });
 
+  it("delivers npm Codex arguments, stdin and the exit code to the Node entrypoint", async () => {
+    const bin = join(root, "node_modules", "@openai", "codex", "bin");
+    await mkdir(bin, { recursive: true });
+    await writeFile(join(bin, "codex.js"), [
+      "process.stdout.write(JSON.stringify(process.argv.slice(2)) + '\\n');",
+      "process.stdin.pipe(process.stdout);",
+      "process.exitCode = 17;",
+    ].join("\n"));
+    await writeFile(join(root, "codex.cmd"), '@"node" "%dp0%\\node_modules\\@openai\\codex\\bin\\codex.js" %*');
+    const args = ["--no-daemon", "-c", "example.name='pane'", "arg & value", '"fix the login bug"', "a\\\"b", "C:\\a b\\"];
+    const child = spawnCli(join(root, "codex.cmd"), args, { cwd: root, env, replaceEnv: true });
+    const closed = once(child, "close");
+    let body = "";
+    child.stdout.setEncoding("utf8").on("data", chunk => { body += chunk; });
+    child.stdin.end("from stdin 🐾\n");
+    expect((await closed)[0]).toBe(17);
+    expect(body).toBe(JSON.stringify(args) + "\nfrom stdin 🐾\n");
+  });
+
   it("preserves pnpm module lookup for a terminal without forwarding the discovery environment", async () => {
     await writeFile(shim, pnpm);
     const service = new ConnectionService(new ConnectionStore(root), async () => {}, []);

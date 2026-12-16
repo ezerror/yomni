@@ -7,15 +7,16 @@ export const regressionFiles = [
   "acp-reopen", "acp-vendor-tools", "antigravity", "claude-dispatch", "claude-edit",
   "cli-ownership", "codex-inspection", "codex-rewind", "codex-runtime", "model-listings", "unsent-recovery",
   "cli-transport", "codex-children", "codex-thread-ownership", "opencode-history", "transcript-range",
-  "codex-catalog",
+  "codex-catalog", "cli-argument-delivery",
+  ...(process.platform === "win32" ? ["windows-cli-shims"] : []),
 ].map(name => "tests/" + name + ".test.ts");
 
-export function verifyRegression(report, cwd) {
+export function verifyRegression(report, cwd, expected = regressionFiles) {
   assert(report.success && !report.numPendingTests && !report.numFailedTests, "Regression incomplete");
   const files = new Map(report.testResults.map(s => [resolve(s.name), s]));
-  assert.equal(files.size, regressionFiles.length);
+  assert.equal(files.size, expected.length);
   const tests = new Map();
-  for (const file of regressionFiles) {
+  for (const file of expected) {
     const suite = files.get(resolve(cwd, file));
     assert(suite?.status === "passed" && suite.assertionResults.length, "Missing suite " + file);
     const names = suite.assertionResults.map(test => {
@@ -30,9 +31,19 @@ export function verifyRegression(report, cwd) {
   return { count, tests };
 }
 
+export function windowsArgvEvidence(desktop) {
+  const names = desktop?.tests.get("tests/process-adapter-argv.test.ts");
+  const expected = ["literals", "resume", "variadic", "value", "nested"].map(
+    variant => "delivers literal arguments to a real Windows 'pty' child ('" + variant + "')",
+  );
+  expected.push("delivers literal arguments to a real Windows 'pipe' child ('literals')");
+  assert(names?.length === expected.length && expected.every(name => names.includes(name)), "Missing Windows argv probes");
+  return names;
+}
+
 // Only credit reviewed behaviors. Equivalent user outcomes can use a
 // different protocol. Preserve the boundary whenever part of a case differs.
-export function regressionEvidence(regression, catalog) {
+export function regressionEvidence(regression, catalog, desktop) {
   const evidence = new Map();
   const ids = new Set(catalog.rows.map(r => r.id));
   function link(id, file, checks, implementation, note, partial = false) {
@@ -118,5 +129,28 @@ export function regressionEvidence(regression, catalog) {
     pipe, "从子进程分块读到多字节钩子路径，跨字节边界还原完整 JSONL。仅对照传输语义，Orca 的钩子授权功能不在范围内");
   link("a3bf317d8f00d37b", "codex-catalog", [[/^reaps the dedicated Codex model probe at its session deadline/, 2]],
     adapter, "专用 app-server 初始化或列表卡住，整个探测会话到期即终止，返回前核对真实 PID。普通请求超时不结束同进程的其他请求");
+  for (const [id, variant] of [
+    ["a31b19d651c43132", "variadic"], ["731604c845b456c5", "terminated"],
+    ["9ce9e85ff2251cf1", "value"], ["309f404bf50cea0b", "nested"], ["d0b1c381edfa28e1", "external"],
+  ]) {
+    link(id, "cli-argument-delivery", [
+      [new RegExp("keeps the Claude message on stdin with '" + variant + "' options$"), 1],
+      [new RegExp("preserves explicit '" + variant + "' arguments across a Claude terminal ticket$"), 1],
+    ], "agent-launch", "验证 Claude 消息经标准输入与终端原样转发显式参数。未覆盖 Orca 自动拼接提示词和分隔符的规则", true);
+  }
+  if (process.platform === "win32") {
+    link("0bca561c95f2d180", "windows-cli-shims", [[/delivers npm Codex arguments, stdin and the exit code/, 1]],
+      "transport/launch", "npm 入口直接启动 Node，核对参数、标准输入、退出码 17。没有执行 PowerShell 或改变策略", true);
+    const suite = "tests/process-adapter-argv.test.ts";
+    const names = windowsArgvEvidence(desktop);
+    for (const [id, note, status] of [
+      ["5cce31ea8498d8a3", "实际 ConPTY 和普通管道分别核对引号、反斜杠及空白。Yomni 走原生参数传递，未调用 Orca 的 PowerShell 函数", "passed"],
+      ["a8d2238f7ff7edc7", "显式分隔符经 Windows PTY 原样送达，未测试 PowerShell 函数或 ps1 转发", "partial"],
+    ]) {
+      assert(ids.has(id) && !evidence.has(id));
+      evidence.set(id, { source: "plugin", status, implementation: "apps/desktop/src/main/processes/process-adapter.ts",
+        note: "apps/desktop/" + suite + " · " + note, matched: names });
+    }
+  }
   return evidence;
 }

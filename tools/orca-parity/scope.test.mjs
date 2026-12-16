@@ -2,7 +2,19 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { resolve } from "node:path";
 import { classify, scopeReport, summarizeScope } from "./scope.mjs";
-import { regressionFiles, verifyRegression, regressionEvidence } from "./cli-regression.mjs";
+import { regressionFiles, verifyRegression, regressionEvidence, windowsArgvEvidence } from "./cli-regression.mjs";
+
+test("Windows terminal evidence needs the actual pipe control and each distinct PTY probe", () => {
+  const names = ["literals", "resume", "variadic", "value", "nested"].map(
+    variant => "delivers literal arguments to a real Windows 'pty' child ('" + variant + "')",
+  );
+  const desktop = { tests: new Map([["tests/process-adapter-argv.test.ts", names]]) };
+  assert.throws(() => windowsArgvEvidence(desktop));
+  names.push("delivers literal arguments to a real Windows 'pipe' child ('literals')");
+  assert.equal(windowsArgvEvidence(desktop).length, 6);
+  names[1] = names[0];
+  assert.throws(() => windowsArgvEvidence(desktop));
+});
 
 const pool = "src/main/codex/app-server/shared-servers/codex-shared-server-pool.test.ts";
 const row = (file, decision, id = "sample", title = "") => {
