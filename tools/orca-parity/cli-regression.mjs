@@ -34,7 +34,7 @@ export function verifyRegression(report, cwd, expected = regressionFiles) {
 
 export function windowsArgvEvidence(desktop) {
   const names = desktop?.tests.get("tests/process-adapter-argv.test.ts");
-  const expected = ["literals", "resume", "variadic", "value", "nested"].map(
+  const expected = ["literals", "resume", "variadic", "value", "nested", "ps1", "function", "cmd"].map(
     variant => "delivers literal arguments to a real Windows 'pty' child ('" + variant + "')",
   );
   expected.push("delivers literal arguments to a real Windows 'pipe' child ('literals')");
@@ -150,7 +150,7 @@ export function regressionEvidence(regression, catalog, desktop) {
     const names = windowsArgvEvidence(desktop);
     for (const [id, note, status] of [
       ["5cce31ea8498d8a3", "实际 ConPTY 和普通管道分别核对引号、反斜杠及空白。Yomni 走原生参数传递，未调用 Orca 的 PowerShell 函数", "passed"],
-      ["a8d2238f7ff7edc7", "显式分隔符经 Windows PTY 原样送达，未测试 PowerShell 函数或 ps1 转发", "partial"],
+      ["a8d2238f7ff7edc7", "实际 ConPTY 中经 Windows PowerShell 脚本、函数及 CMD 转发，子进程逐项收到 --disallowedTools、Agent、-- 和整条带空格的提示词。传入显式参数数组", "passed"],
     ]) {
       assert(ids.has(id) && !evidence.has(id));
       evidence.set(id, { source: "plugin", status, implementation: "apps/desktop/src/main/processes/process-adapter.ts",

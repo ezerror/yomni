@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { open, mkdir, mkdtemp, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
-import { join, relative, resolve } from "node:path";
+import { join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { sourceCommit } from "../../apps/desktop/tests/desktop/orca-functional-cases.mjs";
@@ -12,6 +12,7 @@ import { readFunctionalEvidence } from "./evidence.mjs";
 import { buildReport, protocolEvidence, updatedCsv } from "./report.mjs";
 import { classify, scopeReport } from "./scope.mjs";
 import { regressionFiles, verifyRegression, regressionEvidence } from "./cli-regression.mjs";
+import { deliveryCases, deliveryEvidence } from "./delivery.mjs";
 
 const { values } = parseArgs({ options: {
   orca: { type: "string" }, catalog: { type: "string" }, output: { type: "string" },
@@ -24,7 +25,7 @@ const repo = fileURLToPath(new URL("../../", import.meta.url));
 const root = values.orca ? resolve(values.orca) : resolve(repo, "../reference-repos/orca");
 const catalogPath = values.catalog ? resolve(values.catalog) : resolve(repo, "../yomni-docs/development/orca-test-catalog.csv");
 const mode = values.run;
-assert(["scan", "generated", "suite", "cli", "functional", "regression", "all"].includes(mode), "Unknown --run mode");
+assert(["scan", "generated", "suite", "cli", "functional", "regression", "delivery", "all"].includes(mode), "Unknown --run mode");
 assert.equal(mode === "suite", Boolean(values.suite.length), "Use --run suite with one or more --suite <source path>");
 assert(!values.apply || mode !== "scan" && !values.evidence.length, "--apply requires fresh runs only");
 const started = performance.now();
@@ -37,12 +38,12 @@ const out = values.output ? resolve(values.output) : await mkdtemp(join(artifact
 if (values.output) await mkdir(out);
 console.log("Batch output", out);
 
-async function run(name, args, cwd = repo) {
+async function run(name, args, cwd = repo, env = process.env) {
   const path = join(out, name + ".log");
   const log = await open(path, "wx");
   try {
     const child = spawn(process.execPath, args, {
-      cwd, shell: false, windowsHide: true, stdio: ["ignore", log.fd, log.fd],
+      cwd, env, shell: false, windowsHide: true, stdio: ["ignore", log.fd, log.fd],
     });
     await new Promise((done, reject) => {
       child.on("error", reject);
@@ -101,6 +102,23 @@ const [functional, candidates, targets] = await Promise.all([
 ]);
 const protocol = protocolEvidence(catalog, cli, repo);
 const plugin = regression ? regressionEvidence(regression, catalog, desktop) : new Map();
+// Real CLI acceptance needs an explicitly selected local binary. Keep it
+// opt-in so a normal catalog refresh never relies on a machine installation.
+if (mode === "delivery") {
+  assert(process.env.YOMNI_E2E_CODEX && (await stat(process.env.YOMNI_E2E_CODEX)).isFile(),
+    "Set YOMNI_E2E_CODEX to the local Codex executable");
+  assert(!process.env.YOMNI_E2E_PLUGINS, "Delivery evidence requires locked plugins");
+  const checks = await deliveryEvidence(catalog, async (name, args) => {
+    await run(name, args, repo, { ...process.env, YOMNI_E2E_ARTIFACTS: out });
+    const log = await readFile(join(out, name + ".log"), "utf8");
+    const result = JSON.parse(log.trim().split(/\r?\n/).at(-1));
+    const folder = log.split(/\r?\n/).find(line => line.startsWith(out + sep));
+    assert(folder && /^codex-edit-[a-zA-Z0-9]+$/.test(relative(out, folder)), "Missing isolated output");
+    assert.deepEqual(result, JSON.parse(await readFile(join(folder, "report.json"), "utf8")));
+    return result;
+  });
+  for (const [id, check] of checks) plugin.set(id, check);
+}
 const { rows, summary, proposals, backlog } = buildReport(catalog, candidates, targets, functional, protocol, plugin);
 for (const row of rows) row.scope = classify(row);
 const scope = scopeReport(rows);
@@ -113,6 +131,7 @@ const meta = {
   changedFiles: git(repo, "diff", "--name-only", "HEAD", "--").split("\n").filter(Boolean),
   catalogSha256: sha256(catalog.source), mode,
   pluginCases: regression?.count ?? 0, hostCases: desktop?.count ?? 0, pluginMappings: plugin.size,
+  deliveryCases: mode === "delivery" ? deliveryCases.length : 0,
   functional: functional.size, dualCases: cli?.matched ?? 0, dualFiles: cli?.inputs.length ?? 0,
   durationSeconds: Math.round((performance.now() - started) / 100) / 10,
   ...summary, scope: scope.summary,

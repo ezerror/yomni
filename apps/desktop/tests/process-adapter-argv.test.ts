@@ -39,9 +39,14 @@ const literals = [
   ]),
 ];
 
+const forwarded = ["--disallowedTools", "Agent", "--", "Reply OK"];
+
 it.runIf(process.platform === "win32").each([
   { mode: "pty", variant: "literals", args: literals },
   { mode: "pipe", variant: "literals", args: literals },
+  { mode: "pty", variant: "ps1", args: forwarded },
+  { mode: "pty", variant: "function", args: forwarded },
+  { mode: "pty", variant: "cmd", args: forwarded },
   {
     mode: "pty",
     variant: "resume",
@@ -71,7 +76,7 @@ it.runIf(process.platform === "win32").each([
   },
 ] as const)(
   "delivers literal arguments to a real Windows $mode child ($variant)",
-  async ({ mode, args }) => {
+  async ({ mode, args, variant }) => {
     const root = await mkdtemp(join(tmpdir(), "terminal 参数 "));
     try {
       const path = join(root, "argv probe.cjs");
@@ -79,6 +84,33 @@ it.runIf(process.platform === "win32").each([
         path,
         "require('node:fs').writeFileSync('args.json', JSON.stringify(process.argv.slice(2)));",
       );
+      const system = join(process.env.SystemRoot!, "System32");
+      let executable = process.execPath;
+      let prefix = [path];
+      if (variant === "ps1" || variant === "function") {
+        const script = join(root, "forward args.ps1");
+        const forward = "& $env:YOMNI_TEST_NODE 'argv probe.cjs' @args";
+        await writeFile(
+          script,
+          variant === "ps1"
+            ? forward
+            : `function Invoke-TestForwarder { ${forward} }\r\nInvoke-TestForwarder @args`,
+        );
+        executable = join(
+          system,
+          "WindowsPowerShell",
+          "v1.0",
+          "powershell.exe",
+        );
+        prefix = ["-NoProfile", "-NonInteractive", "-File", script];
+      } else if (variant === "cmd") {
+        await writeFile(
+          join(root, "forward.cmd"),
+          '@"%YOMNI_TEST_NODE%" "argv probe.cjs" %*\r\n',
+        );
+        executable = join(system, "cmd.exe");
+        prefix = ["/d", "/c", "forward.cmd"];
+      }
       let finish!: (code: number | null) => void;
       const exited = new Promise<number | null>((resolve) => {
         finish = resolve;
@@ -86,10 +118,10 @@ it.runIf(process.platform === "win32").each([
       const handle = await startProcess(
         {
           mode,
-          executable: process.execPath,
-          args: [path, ...args],
+          executable,
+          args: [...prefix, ...args],
           cwd: root,
-          env: { ELECTRON_RUN_AS_NODE: "1" },
+          env: { ELECTRON_RUN_AS_NODE: "1", YOMNI_TEST_NODE: process.execPath },
         },
         { output() {}, exit: finish },
         worker(),

@@ -1,0 +1,62 @@
+import assert from "node:assert/strict";
+
+const source = "src/renderer/src/components/native-chat/session/structured/delivery/structured-agent-session-message-sender.test.ts";
+const script = "apps/desktop/tests/desktop/codex-edit-handoff.e2e.mjs";
+const recovered = "conversation.start.receipt.recovered";
+
+export const deliveryCases = [
+  { id: "delay" },
+  { id: "late", operation: recovered },
+  { id: "late-new", newChat: true, operation: recovered },
+  { id: "early", operation: recovered },
+  { id: "lost", operation: recovered },
+  { id: "repeat", operation: "conversation.start.unconfirmed" },
+  { id: "reopen" },
+];
+
+export function verifyDelivery(test, report) {
+  assert.equal(report.phase, "passed", "Incomplete delivery check " + test.id);
+  assert.equal(report.delivery, test.id.split("-")[0]);
+  assert.equal(report.newChat, !!test.newChat);
+  assert.equal(report.receiptOperation, test.operation, "Missing or incorrect ZIP evidence " + test.id);
+  assert.equal(report.interrupted, true);
+  assert.deepEqual(report.notes, []);
+  assert.deepEqual(report.refused, []);
+  assert(Number.isFinite(report.terminalReadyMs) && report.terminalReadyMs > 0,
+    "Did not observe resumed terminal history");
+  const order = ["anchor", "interrupt", "edited", "terminal", "reopened"];
+  assert.deepEqual(report.deliveries.map(d => d.stage), order, "Missing or repeated request");
+  for (const [index, entry] of report.deliveries.entries()) {
+    const sent = order.slice(0, index + 1);
+    assert.deepEqual(entry.history, sent.filter(stage => stage !== "interrupt" || entry.stage === stage));
+  }
+}
+
+// The same request can be acknowledged by the live run or by the stored
+// projection. Re-run the UI in a fresh profile for every fault, sequentially.
+export async function deliveryEvidence(catalog, launch) {
+  const evidence = new Map();
+  for (const test of deliveryCases) {
+    const flags = ["--receipt=" + test.id.split("-")[0]];
+    if (test.newChat) flags.push("--new-chat");
+    const result = await launch("delivery-" + test.id, [script, ...flags]);
+    verifyDelivery(test, result);
+  }
+  function link(id, line, status, cases, note) {
+    const row = catalog.rows.find(r => r.id === id);
+    assert(row?.file === source && row.line === line, "Unexpected sender declaration " + id);
+    assert(cases.every(id => deliveryCases.some(test => test.id === id)));
+    evidence.set(id, { status, source: "delivery",
+      implementation: "plugins/conversation-views/ui/features/chat/run-start-receipt.ts",
+      matched: cases, note: "codex-edit-handoff.e2e.mjs · " + cases.join(" / ") + " · " + note });
+  }
+  link("501ceaf9ffe74c03", 53, "passed", ["delay", "reopen"],
+    "真实 Electron 双击发送只启动一次，回执返回后可继续发送。另测窗口关闭重建后不重放。");
+  link("60bf686e16c10e52", 92, "passed", ["late", "late-new"],
+    "已有和全新对话均从精确运行记录确认首条，第二条执行中收到首条迟到的失败不恢复旧草稿。");
+  link("537c10105b53734e", 106, "partial", ["lost", "early", "repeat"],
+    "已受理后丢失回执保留单条消息，不自动重发。无受理证明时保留草稿，未实现 Orca 的未确认气泡。");
+  link("3b2eb956f4c48468", 118, "partial", ["repeat"],
+    "同文第二次提交在转发前断开，保留草稿和之前的历史。未覆盖配对变更和截止后才收到明确拒绝。");
+  return evidence;
+}

@@ -1,0 +1,46 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { deliveryCases, deliveryEvidence, verifyDelivery } from "./delivery.mjs";
+
+function sample(test) {
+  return {
+    phase: "passed", delivery: test.id.split("-")[0], newChat: !!test.newChat,
+    receiptOperation: test.operation, terminalReadyMs: 500, interrupted: true, notes: [], refused: [],
+    deliveries: [
+      { stage: "anchor", history: ["anchor"] },
+      { stage: "interrupt", history: ["anchor", "interrupt"] },
+      { stage: "edited", history: ["anchor", "edited"] },
+      { stage: "terminal", history: ["anchor", "edited", "terminal"] },
+      { stage: "reopened", history: ["anchor", "edited", "terminal", "reopened"] },
+    ],
+  };
+}
+test("delivery evidence requires the matching fault, a real terminal and exact histories", () => {
+  const fresh = deliveryCases.find(c => c.id === "late-new");
+  const report = sample(fresh);
+  verifyDelivery(fresh, report);
+  for (const changes of [
+    { phase: "stopped" }, { newChat: false }, { delivery: "early" }, { receiptOperation: undefined },
+    { receiptOperation: "conversation.start.unconfirmed" }, { interrupted: false },
+    { terminalReadyMs: undefined }, { refused: ["unexpected provider"] },
+    { deliveries: [report.deliveries[0], ...report.deliveries] },
+  ]) assert.throws(() => verifyDelivery(fresh, { ...report, ...changes }));
+  report.deliveries.at(-1).history.splice(1, 0, "interrupt");
+  assert.throws(() => verifyDelivery(fresh, report));
+});
+
+test("a missing or failed delivery variant never produces a promotion", async () => {
+  const runs = [];
+  const runner = async (name, args) => {
+    const test = deliveryCases.find(c => name === "delivery-" + c.id);
+    runs.push(test.id);
+    assert.equal(args.includes("--new-chat"), !!test.newChat);
+    const data = sample(test);
+    if (test.id === "repeat") data.receiptOperation = "conversation.start.receipt.recovered";
+    return data;
+  };
+  await assert.rejects(deliveryEvidence({ rows: [] }, runner), /ZIP evidence/);
+  assert(runs.includes("late-new") && runs.includes("repeat"));
+  await assert.rejects(deliveryEvidence({ rows: [] },
+    async name => sample(deliveryCases.find(c => name === "delivery-" + c.id))), /Unexpected sender/);
+});

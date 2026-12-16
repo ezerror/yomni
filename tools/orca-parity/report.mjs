@@ -5,6 +5,10 @@ import { bindImports, csvLine, sha256 } from "./catalog.mjs";
 // A partial finding stays partial by default. Supersede only a reviewed
 // declaration with its exact prior evidence, after the named lane has passed.
 const promotions = new Map([
+  // The Windows PTY now exercises PowerShell scripts, functions, and cmd wrappers.
+  ["a8d2238f7ff7edc7", ["plugin", "1a406d643a244a6af8c75a0068d4e157057a3671e7ca7e265033ed734113c27c"]],
+  // The desktop now exercises the double click and subsequent send on the same session.
+  ["501ceaf9ffe74c03", ["delivery", "18f4645a1c9dd7f68816d0330ecd86609dcef2b602492f6333658dd97b885660"]],
   // Missing Codex rollout releases its native thread for another conversation.
   ["0c60e9d440aa7b7e", ["plugin", "cf67666bfd961be7a052897954dd9a60dc25c0ad0b34aa743de69273fcff9082"]],
 // Explicit Codex refresh joins or replaces a pending program lookup.

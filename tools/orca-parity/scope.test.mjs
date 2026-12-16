@@ -11,7 +11,10 @@ test("Windows terminal evidence needs the actual pipe control and each distinct 
   const desktop = { tests: new Map([["tests/process-adapter-argv.test.ts", names]]) };
   assert.throws(() => windowsArgvEvidence(desktop));
   names.push("delivers literal arguments to a real Windows 'pipe' child ('literals')");
-  assert.equal(windowsArgvEvidence(desktop).length, 6);
+  assert.throws(() => windowsArgvEvidence(desktop));
+  for (const variant of ["ps1", "function", "cmd"])
+    names.push("delivers literal arguments to a real Windows 'pty' child ('" + variant + "')");
+  assert.equal(windowsArgvEvidence(desktop).length, 9);
   names[1] = names[0];
   assert.throws(() => windowsArgvEvidence(desktop));
 });
