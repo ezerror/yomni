@@ -111,7 +111,9 @@ it.each([false, true])(
   },
 );
 
-it.each(["prior", "retry", "missing-log", "paged", "overlap", "stuck"])(
+it.each(["prior", "retry", "missing-log", "paged", "overlap", "stuck",
+  "legacy", "legacy-read", "legacy-wrong", "legacy-duplicate", "legacy-truncated", "legacy-no-items",
+  "wrong-thread", "foreign-page", "conflicting-page", "malformed-cursor"])(
   "does not lose a reply across terminal handoff (%s)",
   async (mode) => {
     const { home, path } = await rollout(false);
@@ -161,6 +163,9 @@ it.each(["prior", "retry", "missing-log", "paged", "overlap", "stuck"])(
       codexWindowsSandbox: async () => undefined,
     } as unknown as ConnectionService;
     let stuck = mode === "stuck";
+    let broken = ["legacy-wrong", "legacy-duplicate", "legacy-truncated", "legacy-no-items",
+      "wrong-thread", "foreign-page", "conflicting-page", "malformed-cursor"].includes(mode);
+    const legacy = mode.startsWith("legacy");
     let pageReads = 0;
     vi.mocked(startCodexTerminalServer).mockResolvedValueOnce({
       endpoint: "ws://127.0.0.1:1",
@@ -172,11 +177,25 @@ it.each(["prior", "retry", "missing-log", "paged", "overlap", "stuck"])(
         if (method === "thread/read")
           return {
             thread: {
-              id: "thread",
+              id: broken && (mode === "wrong-thread" || (mode === "legacy-wrong" && params.includeTurns)) ? "wrong" : "thread",
+              ...(legacy ? { historyMode: "legacy",
+                turns: mode === "legacy" || params.includeTurns
+                  ? broken && mode === "legacy-duplicate" ? [...turns,turns[2]]
+                    : broken && mode === "legacy-truncated" ? turns.slice(1)
+                    : broken && mode === "legacy-no-items" ? [...turns.slice(0,2),{...turns[2],items:undefined}]
+                    : turns
+                  : [] } : {}),
               status: { type: "idle" },
               ...(mode === "missing-log" ? {} : { path }),
             },
           } as T;
+        if (method === "thread/turns/list" && legacy) throw new Error("Legacy server cannot page turns");
+        if (method === "thread/turns/list" && broken) {
+          if (mode === "foreign-page") return {threadId:"wrong",data:[...turns].reverse()} as T;
+          if (mode === "malformed-cursor") return {nextCursor:5,data:[...turns].reverse()} as T;
+          if (mode === "conflicting-page")
+            return {data:[turns[2],{...turns[2],items:[]},turns[1],turns[0]]} as T;
+        }
         if (method === "thread/turns/list" && stuck) {
           if (++pageReads > 2)
             throw new Error("unexpected repeated cursor request");
@@ -216,6 +235,12 @@ it.each(["prior", "retry", "missing-log", "paged", "overlap", "stuck"])(
       "own",
     );
     try {
+      if (broken) {
+        await expect(launch.requestFinish?.()).rejects.toThrow(/history|thread/i);
+        expect(write).not.toHaveBeenCalled();
+        expect(save).not.toHaveBeenCalled();
+        broken = false;
+      }
       if (stuck) {
         await expect(launch.requestFinish?.()).rejects.toThrow(
           /history is incomplete/,

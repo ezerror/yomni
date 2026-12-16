@@ -17,9 +17,12 @@ import type { CodexThreadLease } from "./codex-thread-ownership";
 import { applyCodexTerminalModel, codexTerminalModelOptions } from "./codex-terminal-model";
 import { codexTurnMessages, readCodexTranscript, repairCodexHistory, type CodexHistoryTurn } from "./protocols/codex-history-items";
 import { CodexTurnIdentity, uniqueCodexTurns } from "./protocols/codex-turn-identity";
+import {
+  checkHistoryThread, retainTerminalTurn, terminalTurnPage, type CodexHistoryThread,
+} from "./protocols/codex-thread-history";
 import { withoutCodexPermissionOverrides } from "./adapters/codex-permissions";
 
-type Thread = { id: string; path?: string; status: { type: string } };
+type Thread = CodexHistoryThread & { path?: string; status: { type: string } };
 
 class CodexTerminalBusyError extends Error {
   readonly code = MANAGED_TERMINAL_BUSY;
@@ -145,12 +148,14 @@ export async function prepareCodexTerminalHandoff(
         });
         if (thread.id !== threadId) throw new Error("The original Codex thread is unavailable.");
       }
-      const readThread = () => rpc.request<{ thread: Thread }>("thread/read", { threadId, includeTurns: false });
+      const readThread = async () => {
+        const result = await rpc.request<{ thread: Thread }>("thread/read", { threadId, includeTurns: false });
+        checkHistoryThread(result, threadId);
+        return result;
+      };
       let { thread: current } = await readThread();
       if (interrupt && current.status.type === "active") {
-        const { data } = await rpc.request<{ data: CodexHistoryTurn[] }>("thread/turns/list", {
-          threadId, sortDirection: "desc", itemsView: "full", limit: 1,
-        });
+        const { data } = await terminalTurnPage(rpc, current, 1, undefined, true);
         const turn = data[0];
         if (turn?.status === "inProgress")
           await rpc.request("turn/interrupt", { threadId, turnId: turn.id });
@@ -168,22 +173,18 @@ export async function prepareCodexTerminalHandoff(
         return;
       }
       const turns: CodexHistoryTurn[] = [];
-      const seenTurns = new Set<string>();
+      const seenTurns = new Map<string, CodexHistoryTurn>();
       const cursors = new Set<string>();
       let cursor: string | undefined;
       let seenCheckpoint = !binding?.lastTurnId;
       do {
-        const page = await rpc.request<{ data: CodexHistoryTurn[]; nextCursor?: string }>("thread/turns/list", {
-          threadId, sortDirection: "desc", itemsView: "full", limit: 25, ...(cursor ? { cursor } : {}),
-        });
+        const page = await terminalTurnPage(rpc, current, 25, cursor);
         for (const turn of page.data) {
-          if (turn.id === binding?.lastTurnId) { seenCheckpoint = true; break; }
           if (turn.status === "inProgress") throw new CodexTerminalBusyError();
-          if (seenTurns.has(turn.id)) continue;
-          seenTurns.add(turn.id);
-          turns.push(turn);
+          if (turn.id === binding?.lastTurnId) { seenCheckpoint = true; break; }
+          if (retainTerminalTurn(seenTurns, turn)) turns.push(turn);
         }
-        cursor = page.nextCursor;
+        cursor = page.nextCursor ?? undefined;
         if (cursor && !(seenCheckpoint && binding?.lastTurnId)) {
           if (cursors.has(cursor)) throw new Error("The Codex conversation history is incomplete.");
           cursors.add(cursor);

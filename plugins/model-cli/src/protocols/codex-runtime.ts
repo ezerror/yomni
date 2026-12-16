@@ -257,11 +257,11 @@ export class CodexRuntime implements AgentRuntime {
         ),
         ...taskImages.map(localImage),
       ]);
-      if (resuming && binding?.lastTurnId && thread.thread.historyMode === "paginated") {
+      if (resuming && binding?.lastTurnId) {
         if (thread.thread.status?.type === "active")
           throw new Error("Codex is busy. Finish the active turn before sending.");
         guardedThread = threadId;
-        await verifyCodexResume(rpc, threadId, binding.lastTurnId, checkBeforeSend);
+        await verifyCodexResume(rpc, thread.thread, binding.lastTurnId, checkBeforeSend);
       }
       const previous = edit
         ? await rewindCodexEdit(rpc, this.ports, request, edit, checkBeforeSend)

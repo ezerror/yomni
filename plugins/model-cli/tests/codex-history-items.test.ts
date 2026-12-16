@@ -238,7 +238,8 @@ it.each([
   expect(release).toHaveBeenCalledOnce();
 });
 
-it.each([false, true])("commits the terminal's tools once after handoff or confirmed interruption (active: %s)", async (active) => {
+it.each([[false, false], [true, false], [false, true], [true, true]] as const)(
+  "commits the terminal's tools once after handoff or confirmed interruption (active: %s, legacy: %s)", async (active, legacy) => {
   const dir = await mkdtemp(join(tmpdir(), "yomni-codex-handoff-"));
   const path = join(dir, "rollout.jsonl");
   const signal = new AbortController().signal;
@@ -252,7 +253,8 @@ it.each([false, true])("commits the terminal's tools once after handoff or confi
   const close = vi.fn(async () => {});
   const relinquish = vi.fn();
   const save = vi.fn(async () => {});
-  let running = active;
+  let running: boolean = active;
+  let ambiguous = false;
   const interrupt = vi.fn(() => { running = false; });
   vi.mocked(startCodexTerminalServer).mockResolvedValueOnce({
     endpoint: "ws://127.0.0.1:1", token: "fixture-token", close, subscribe: () => () => {},
@@ -262,13 +264,17 @@ it.each([false, true])("commits the terminal's tools once after handoff or confi
         interrupt();
         return {} as T;
       }
+      const turns = [
+        { id: turnId, status: running ? "inProgress" : "interrupted", items: [userItem, assistantItem, { ...command, type: "commandExecution" }] },
+        { id: "previous-turn", status: ambiguous ? "inProgress" : "completed", items: [] },
+      ];
+      if (legacy && method === "thread/turns/list") throw new Error("Legacy server cannot page turns");
       return ({
       "thread/loaded/list": { data: ["original"] },
-      "thread/read": { thread: { id: "original", path, status: { type: running ? "active" : "idle" } } },
-      "thread/turns/list": { data: [
-        { id: turnId, status: running ? "inProgress" : "interrupted", items: [userItem, assistantItem, { ...command, type: "commandExecution" }] },
-        { id: "previous-turn", status: "completed", items: [] },
-      ] },
+      "thread/read": { thread: { id: "original", path, status: { type: running ? "active" : "idle" },
+        ...(legacy && { historyMode: "legacy", turns: (input as { includeTurns: boolean }).includeTurns ? turns.reverse() : [] }),
+      } },
+      "thread/turns/list": { data: turns },
       }[method]) as T;
     },
   });
@@ -305,6 +311,11 @@ it.each([false, true])("commits the terminal's tools once after handoff or confi
       await expect(launch.requestFinish?.()).rejects.toMatchObject({ code: "managed-terminal-busy" });
       expect(interrupt).not.toHaveBeenCalled();
       expect(close).not.toHaveBeenCalled();
+      ambiguous = true;
+      await expect(launch.requestFinish?.({ interrupt: true })).rejects.toThrow(/history/);
+      expect(interrupt).not.toHaveBeenCalled();
+      expect(commit).not.toHaveBeenCalled();
+      ambiguous = false;
       await expect(launch.requestFinish?.({ interrupt: true })).resolves.toBe(true);
     }
     await Promise.all([launch.requestFinish?.(), launch.requestFinish?.(), launch.release?.()]);

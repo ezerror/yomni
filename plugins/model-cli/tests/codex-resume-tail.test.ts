@@ -8,6 +8,7 @@ const confirmed = { id: "confirmed", status: "completed" };
 const ok = { data: [confirmed], nextCursor: "older" };
 function fixture(page: unknown, options: {
   imported?: boolean; legacy?: boolean; unanchored?: boolean; duringSave?: string; active?: boolean;
+  inline?: unknown; read?: unknown; noMode?: boolean;
 } = {}) {
   const previous: ThreadBinding = {
     threadId: "thread", lastMessageId: "one",
@@ -22,9 +23,14 @@ function fixture(page: unknown, options: {
     async request<T>(method: string, params: any): Promise<T> {
       calls.push(method);
       if (method === "thread/resume") return { thread: {
-        id: "thread", historyMode: options.legacy ? "legacy" : "paginated",
+        id: "thread", historyMode: options.noMode ? undefined : options.legacy ? "legacy" : "paginated",
+        ...(options.inline === undefined ? {} : { turns: options.inline }),
         status: { type: options.active ? "active" : "idle" },
       } } as T;
+      if (method === "thread/read") {
+        expect(params).toMatchObject({ threadId: "thread", includeTurns: true });
+        return options.read as T;
+      }
       if (method === "thread/turns/list") {
         expect(params).toMatchObject({ threadId: "thread", limit: 1, sortDirection: "desc", itemsView: "notLoaded" });
         if (page instanceof Error) throw page;
@@ -98,7 +104,7 @@ it("does not send while the resumed thread reports an active writer", async () =
   expect(test.current()).toEqual(test.previous);
 });
 
-it.each([{ legacy: true }, { unanchored: true }])("keeps older Codex checkpoints usable %j", async options => {
+it.each([{ noMode: true }, { noMode: true, inline: [] }, { unanchored: true }])("keeps older Codex checkpoints usable %j", async options => {
   const test = fixture(undefined, options);
   await test.run();
   expect(test.calls).toEqual(["thread/resume", "turn/start"]);
@@ -108,4 +114,49 @@ it("resumes from a verified interrupted turn", async () => {
   const test = fixture({ data: [{ ...confirmed, status: "interrupted" }], nextCursor: null });
   await test.run();
   expect(test.current()).toMatchObject({ lastTurnId: "new" });
+});
+
+for (const mode of ["inline", "read", "unversioned", "omitted"]) {
+  const open = (turns: unknown, active = false) => fixture(undefined, {
+    legacy: true, noMode: mode === "unversioned", active,
+    inline: mode === "omitted" ? undefined : mode === "read" ? [] : turns,
+    read: { thread: { id: "thread", turns } },
+  });
+  it.each([
+    ["older", [{...confirmed, id: "old"}]],
+    ["advanced", [confirmed, {...confirmed, id: "newer"}]],
+    ["duplicate", [confirmed, confirmed]],
+    ["unfinished predecessor", [{id: "previous", status: "inProgress"}, confirmed]],
+    ["active", [{...confirmed, status: "inProgress"}]],
+    ["missing id", [{status: "failed"}, confirmed]],
+    ["invalid", { turns: [] }],
+  ] as const)(mode + " rejects %s history before sending", async (_, turns) => {
+    const test = open(turns);
+    await expect(test.run()).rejects.toThrow(/history|busy/i);
+    expect(test.calls).not.toContain("turn/start");
+    expect(test.current()).toEqual(test.previous);
+  });
+  it(mode + " checks the last legacy turn in oldest-first order", async () => {
+    const test = open([{ ...confirmed, id: "old" }, confirmed]);
+    await test.run();
+    expect(test.current()).toMatchObject({ lastTurnId: "new" });
+    expect(test.calls).toEqual(["thread/resume", ...(mode === "read" || mode === "omitted" ? ["thread/read"] : []), "turn/start"]);
+  });
+  it(mode + " checks thread activity before sending", async () => {
+    const test = open([confirmed], true);
+    await expect(test.run()).rejects.toThrow(/busy/);
+    expect(test.calls).not.toContain("turn/start");
+  });
+}
+
+it.each([
+  { thread: { id: "wrong", turns: [confirmed] } },
+  { thread: { id: "thread", turns: [] } },
+  { thread: { id: "thread", status: {type: "active"}, turns: [confirmed] } },
+  {},
+])("refuses inconsistent legacy readback %j", async read => {
+  const test = fixture(undefined, {legacy: true, inline: [], read});
+  await expect(test.run()).rejects.toThrow(/history|busy/i);
+  expect(test.calls).not.toContain("turn/start");
+  expect(test.current()).toEqual(test.previous);
 });

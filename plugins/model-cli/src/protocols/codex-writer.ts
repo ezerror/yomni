@@ -2,14 +2,24 @@ import { setTimeout as delay } from "node:timers/promises";
 import { RpcRequestError, type AgentRpc } from "../transport/stdio-rpc";
 import type { ThreadBinding } from "../adapter";
 import { codexThreadId } from "./codex-frame-identity";
+import { legacyCodexTurns, settledTurn, usesLegacyTurns, type CodexHistoryThread } from "./codex-thread-history";
 
-// A thread ID survives a native revert. Check the newest turn, without
-// downloading its items, before appending to a paginated conversation.
+// A thread ID survives a native revert. Avoid downloading items when the
+// server offers paginated metadata, and use the last row on legacy servers.
 export async function verifyCodexResume(
-  rpc: AgentRpc, threadId: string, lastTurnId: string, check: () => void,
+  rpc: AgentRpc, opened: CodexHistoryThread, lastTurnId: string, check: () => void,
 ) {
   check();
+  const threadId = opened.id;
   const unconfirmed = "Codex could not confirm the latest history. Reopen the original conversation before sending.";
+  if (usesLegacyTurns(opened)) {
+    const turns = await legacyCodexTurns(rpc, opened);
+    check();
+    const latest = turns.at(-1);
+    if (latest?.id !== lastTurnId || !settledTurn(latest)) throw new Error(unconfirmed);
+    return;
+  }
+  if (opened.historyMode !== "paginated") return;
   const page = await rpc.request<{
     threadId?: string; data?: { id?: string; status?: string }[];
   }>("thread/turns/list", {
@@ -23,7 +33,7 @@ export async function verifyCodexResume(
   const latest = page?.data?.[0];
   if ((thread !== undefined && thread !== threadId) ||
       !Array.isArray(page?.data) || page.data.length !== 1 || latest?.id !== lastTurnId ||
-      (latest.status !== "completed" && latest.status !== "interrupted" && latest.status !== "failed"))
+      !settledTurn(latest))
     throw new Error(unconfirmed);
 }
 
