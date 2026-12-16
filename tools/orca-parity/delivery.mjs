@@ -12,6 +12,8 @@ export const deliveryCases = [
   { id: "lost", operation: recovered },
   { id: "repeat", operation: "conversation.start.unconfirmed" },
   { id: "reopen" },
+  { id: "deadline", newChat: true, operation: "conversation.start.receipt.timeout" },
+  { id: "refusal", operation: "conversation.start.refused" },
   { id: "prepare", newChat: true, operation: "conversation.start.prepare.timeout" },
   { id: "escape", newChat: true },
   { id: "restore", newChat: true, operation: "conversation.start.restore" },
@@ -44,16 +46,29 @@ export function verifyDelivery(test, report) {
 }
 
 // The same request can be acknowledged by the live run or by the stored
-// projection. Re-run the UI in a fresh profile for every fault, sequentially.
+// projection. Each runner owns its own profile, loopback model and PTY.
 export async function deliveryEvidence(catalog, launch) {
   const evidence = new Map();
-  for (const test of deliveryCases) {
+  const queue = deliveryCases.slice();
+  let failure;
+  const verify = async (test) => {
     const flags = ["--receipt=" + test.id.split("-")[0]];
     if (test.newChat) flags.push("--new-chat");
     flags.push(test.holdTerminal ? "--hold-terminal" : "--check-terminal-startup");
     const result = await launch("delivery-" + test.id, [script, ...flags]);
     verifyDelivery(test, result);
+  };
+  async function worker() {
+    while (queue.length && !failure) {
+      const test = queue.shift();
+      try { await verify(test); }
+      catch (cause) { failure ??= cause; }
+    }
   }
+  // Keep two isolated desktops busy. Drain both on failure so a completed
+  // or rejected batch cannot leave a window running against its fixtures.
+  await Promise.all([worker(), worker()]);
+  if (failure) throw failure;
   function link(id, line, status, cases, note, file = "run-start-receipt.ts") {
     const row = catalog.rows.find(r => r.id === id);
     assert(row?.file === source && row.line === line, "Unexpected sender declaration " + id);
@@ -66,10 +81,14 @@ export async function deliveryEvidence(catalog, launch) {
     "真实 Electron 双击发送只启动一次，回执返回后可继续发送。另测窗口关闭重建后不重放。");
   link("60bf686e16c10e52", 92, "passed", ["late", "late-new"],
     "已有和全新对话均从精确运行记录确认首条，第二条执行中收到首条迟到的失败不恢复旧草稿。");
-  link("537c10105b53734e", 106, "partial", ["lost", "early", "repeat"],
-    "已受理后丢失回执保留单条消息，不自动重发。无受理证明时保留草稿，未实现 Orca 的未确认气泡。");
-  link("3b2eb956f4c48468", 118, "partial", ["repeat"],
-    "同文第二次提交在转发前断开，保留草稿和之前的历史。未覆盖配对变更和截止后才收到明确拒绝。");
+  link("537c10105b53734e", 106, "passed", ["lost", "early", "repeat"],
+    "首条已受理后丢失回执不重发，重复正文的另一提交缺少受理证明时保留未确认气泡，不自动回填或重试。", "ChatWorkspace.tsx");
+  link("7bb1b296ff2590ae", 197, "passed", ["repeat"],
+    "已交给宿主但未获得回执时按 Esc，保留等待状态，断开后只标记原提交未确认，核对已完成的上一轮未受影响。", "ChatWorkspace.tsx");
+  link("3b2eb956f4c48468", 118, "passed", ["refusal"],
+    "真实运行服务在模型调用前明确拒绝，立即或在 30 秒后拒绝均只归还原草稿，取消未确认提示，模型收到零次。模拟模型下线触发同类拒绝。");
+  link("7881edfe4528a412", 226, "partial", ["deadline"],
+    "30 秒后释放输入，待回执时保留原消息，精确运行记录迟到恢复且不覆盖后续草稿。补测回执与新发送竞争见 run-start-receipt.test.ts，未实测带图片与技能的交付。");
   link("f718a35f7b996534", 150, "passed", ["restore", "clear"],
     "准备中取消后注入草稿写入异常，界面保留原文并提示，ZIP 记录一次失败，下一条可正常发送。", "ChatWorkspace.tsx");
   link("58c8b12d066258fc", 168, "passed", ["prepare"],

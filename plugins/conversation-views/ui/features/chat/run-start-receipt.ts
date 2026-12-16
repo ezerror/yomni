@@ -10,6 +10,37 @@ type Receipt = Pick<NativeConversationReceipt, "runId">;
 type Target = { id: SessionId; projectId?: string };
 type RunQuery = Pick<RunExecutionClient, "withScope">;
 
+type Started = { sessionId: string; runId: string };
+
+export class RefusedStart extends Error {}
+
+export class UnconfirmedStart extends Error {
+  constructor(message: string, readonly late?: Promise<Started>) {
+    super(message);
+  }
+}
+
+// The operation has already crossed the submission boundary. Return control
+// without retrying it or treating a lack of evidence as a definitive refusal.
+export async function confirmSubmittedStart(
+  submitted: Promise<Started>,
+  warning: string,
+  expired: () => void,
+): Promise<Started> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      reject(new UnconfirmedStart(warning, submitted));
+      expired();
+    }, 30_000);
+  });
+  try {
+    return await Promise.race([submitted, deadline]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** A response can be lost after the run and the user message have committed.
  * Recover only an exact receipt. Never call start again or compare message text. */
 export async function findStartReceipt(
@@ -29,7 +60,7 @@ export async function findStartReceipt(
       run.submissionId === submissionId,
   );
   const match = matches[0];
-  if (matches.length === 1 && match?.runId && match.startMessageId)
+  if (matches.length === 1 && match?.runId && match.startMessageId && match.status !== "starting")
     return { runId: match.runId };
 }
 
@@ -43,17 +74,15 @@ export async function observeRunStart(
     target: Target;
     submissionId: string;
     changes: Set<(sessionId: SessionId) => void>;
+    signal?: AbortSignal;
     lookupFailed(error: unknown): void;
     recovered(): void;
     rejected(error: unknown): Error;
   },
 ): Promise<Receipt> {
-  const { view, runs, target, submissionId, changes } = options;
+  const { view, runs, target, submissionId, changes, signal } = options;
   let confirmed: Receipt | undefined;
-  let confirm!: (run: Receipt) => void;
-  const recorded = new Promise<Receipt>((resolve) => {
-    confirm = resolve;
-  });
+  const { promise: recorded, resolve: confirm, reject } = Promise.withResolvers<Receipt>();
   const accept = (receipt: Receipt) => {
     if (confirmed) return;
     confirmed = receipt;
@@ -97,11 +126,23 @@ export async function observeRunStart(
     }
   };
   const stop = view.subscribe(observe);
+  const detach = () => {
+    if (changes.delete(changed)) stop();
+    signal?.removeEventListener("abort", abort);
+  };
+  const abort = () => {
+    detach();
+    reject(signal?.reason);
+  };
   changes.add(changed);
+  signal?.addEventListener("abort", abort, { once: true });
   try {
-    observe();
+    if (signal?.aborted) abort();
+    else observe();
     const response = request.catch(async (cause: unknown) => {
+      if (signal?.aborted) throw signal.reason;
       const receipt = confirmed ?? (await lookup());
+      if (signal?.aborted) throw signal.reason;
       // A journal update can also arrive while the scoped lookup is running.
       const accepted = confirmed ?? receipt;
       if (!accepted) throw options.rejected(cause);
@@ -110,8 +151,7 @@ export async function observeRunStart(
     });
     return await Promise.race([recorded, response]);
   } finally {
-    stop();
-    changes.delete(changed);
+    detach();
   }
 }
 

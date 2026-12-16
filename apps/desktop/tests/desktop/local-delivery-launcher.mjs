@@ -44,12 +44,33 @@ ipcMain.handle = (channel, handler) =>
       call.method !== "start"
     )
       return handler(event, ...args);
+    if (app.testRunScenario === "refusal" && (app.testRefusals ?? 0) < 2) {
+      app.testRefusals = (app.testRefusals ?? 0) + 1;
+      if (app.testRefusals === 2) {
+        receipt.phase = "refusal-held";
+        await once(app, "test:release-refusal", { signal: AbortSignal.timeout(60000) });
+      }
+      // Simulate a model disappearing after selection. The real run service
+      // must reject it before any request reaches the provider.
+      call.input.args[0].selection.model = "fixture-withdrawn-model";
+      const result = await handler(event, ...args);
+      receipt.phase = "refused-" + app.testRefusals;
+      return result;
+    }
     receipt.count++;
-    if (receipt.count === 2 && app.testRunScenario === "repeat")
+    if (receipt.count === 2 && app.testRunScenario === "repeat") {
+      receipt.phase = "stopping";
+      await once(app, "test:release-stop", { signal: AbortSignal.timeout(20000) });
+      receipt.phase = "released";
       throw new Error("Test delivery closed before forwarding");
+    }
     if (receipt.count > 1) return handler(event, ...args);
     app.testSubmissionId = call.input.args[0].submissionId;
     app.testSessionId = call.input.args[0].sessionId;
+    if (app.testRunScenario === "deadline") {
+      receipt.phase = "in-flight";
+      await once(app, "test:forward-start", { signal: AbortSignal.timeout(60000) });
+    }
     const result = await handler(event, ...args);
     if (app.testRunScenario === "early") {
       receipt.phase = "released";

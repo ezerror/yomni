@@ -50,6 +50,7 @@ import {
 } from "react";
 import { AppMark } from "../../app/AppMark";
 import { runApi } from "../../app/run-api";
+import { RefusedStart, UnconfirmedStart } from "./run-start-receipt";
 import { SendPreparation, UnsentMessage } from "./send-preparation";
 import { WorkModePicker } from "@yomni/ui/agent-tool-results";
 import { conversationApi } from "../../app/conversation-api";
@@ -161,6 +162,12 @@ import {
   useComposerDrafts,
   useComposerDraft,
 } from "@yomni/plugin-sdk/composer-ui";
+
+interface PendingMessage {
+  sessionId: string | undefined;
+  previousUserId: string | undefined;
+  message: ChatMessage;
+}
 
 interface SentDraft {
   project: string;
@@ -904,11 +911,8 @@ export function ChatWorkspace({
     setError,
   );
   const [pending, setPending] = useState(false);
-  const [submission, setSubmission] = useState<{
-    sessionId: string | undefined;
-    previousUserId: string | undefined;
-    message: ChatMessage;
-  }>();
+  const [submission, setSubmission] = useState<PendingMessage>();
+  const [unconfirmed, setUnconfirmed] = useState<readonly PendingMessage[]>([]);
   const pendingRef = useRef(false);
   const environmentActions = useMemo(
     () => new Set<Promise<boolean>>(),
@@ -1473,19 +1477,20 @@ export function ChatWorkspace({
         .reverse(),
     [activeComposerDraft, conversation?.messages, conversation?.sideConversation?.inheritedMessageCount],
   );
-  const optimisticMessages = useMemo(() => {
-    if (
-      !submission ||
-      (submission.sessionId && submission.sessionId !== conversation?.id)
-    )
-      return visibleMessages;
+  const pendingMessages = useMemo(() => {
     const lastUser = visibleMessages.findLast(
       (message) => message.role === "user" && !message.delegationReport,
     );
-    return lastUser?.id === submission.previousUserId
-      ? [...visibleMessages, submission.message]
-      : visibleMessages;
-  }, [visibleMessages, submission, conversation?.id]);
+    const visible = (item: PendingMessage) =>
+      item.sessionId === conversation?.id && item.previousUserId === lastUser?.id;
+    const uncertain = unconfirmed.filter(visible);
+    const pending = submission && visible(submission) ? submission : undefined;
+    if (!uncertain.length && !pending) return { messages: visibleMessages, unknown: false };
+    const messages = [...visibleMessages, ...uncertain.map((item) => item.message)];
+    if (pending) messages.push(pending.message);
+    return { messages, unknown: !!uncertain.length };
+  }, [visibleMessages, submission, unconfirmed, conversation?.id]);
+  const optimisticMessages = pendingMessages.messages;
   const [findSession, setFindSession] = useState<string>();
   const [findMatch, setFindMatch] = useState<ConversationFindTarget>();
   const findInput = useRef<HTMLInputElement>(null);
@@ -1544,7 +1549,8 @@ export function ChatWorkspace({
   }, [activeFindMatch]);
   useEffect(() => {
     setSubmission(undefined);
-  }, [projectId, draftGeneration]);
+    setUnconfirmed([]);
+  }, [projectId, draftGeneration, conversation?.id]);
   const scopedDetail = useMemo(
     () =>
       workbenchView && focusedNativeMessage && !detailFullConversation
@@ -1982,8 +1988,8 @@ export function ChatWorkspace({
       else if (code) content = zh ? "请处理代码批注。" : "Please address the code review comments.";
       else if (browser) content = zh ? "请查看网页批注。" : "Please review the browser annotations.";
     }
-    if (!draft && !workbenchView && !running)
-      setSubmission({
+    const pendingMessage: PendingMessage | undefined = !draft && !workbenchView && !running
+      ? {
         sessionId: conversation?.id,
         previousUserId: lastUserMessage?.id,
         message: {
@@ -1996,7 +2002,9 @@ export function ChatWorkspace({
             ? { attachments: sendingAttachments }
             : {}),
         },
-      });
+      }
+      : undefined;
+    if (pendingMessage) setSubmission(pendingMessage);
     const sourceMessageId = focusedNativeMessage || lastUserMessage?.id;
     const graphReference =
       draft?.reference ??
@@ -2179,6 +2187,44 @@ export function ChatWorkspace({
         }
       }
     } catch (cause) {
+      if (cause instanceof UnconfirmedStart && retractable && pendingMessage) {
+        // The start may already have reached the CLI. Keep its own bubble
+        // available to copy, without putting a second copy into the editor.
+        const ownsDraft = () => {
+          const current = retractionContext.current;
+          return sentDraft.current === retractable && !drafts.signal.aborted &&
+            current.projectId === retractable.project && current.draftScope === retractable.scope &&
+            current.draftGeneration === retractable.generation &&
+            current.sessionId === retractable.originSessionId;
+        };
+        if (ownsDraft()) {
+          setSubmission(undefined);
+          setUnconfirmed((list) => [...list, pendingMessage]);
+        }
+        const forget = () => setUnconfirmed((list) => list.filter((entry) => entry !== pendingMessage));
+        void cause.late?.then((receipt) => {
+          forget();
+          if (!ownsDraft()) return;
+          retractable.receipt = receipt;
+          if (retractable.requested)
+            stopFromComposer(receipt.runId as import("@yomni/contracts").RunId);
+        }, (failure: unknown) => {
+          if (!(failure instanceof RefusedStart) || !ownsDraft()) return;
+          sentDraft.current = undefined;
+          const key = composerDraftKey(retractable.scope, retractable.originSessionId);
+          if (drafts.stageEmptyComposerDraft?.(key, retractable.original)) {
+            forget();
+            showSendError(failure.message);
+          } else {
+            setError(t("conversation.startRestoreFailed"));
+          }
+        }).catch((error) => {
+          void services.diagnostics?.failure("conversation.start.restore", error, 1, conversation?.id);
+          setError(t("conversation.startRestoreFailed"));
+        });
+        if (throwOnFailure) throw cause;
+        return;
+      }
       if (sentDraft.current === retractable) sentDraft.current = undefined;
       if (clearingDraft) {
         void services.diagnostics?.failure("conversation.start.clear", cause, 1, conversation?.id);
@@ -3485,6 +3531,9 @@ export function ChatWorkspace({
                   <p className="waiting" role="status">
                     {[...stream.toolProgress.values()].at(-1)}
                   </p>
+                )}
+                {pendingMessages.unknown && (
+                  <p role="status" className="run-error">{t("conversation.startUnconfirmed")}</p>
                 )}
                 {displayedRunError && (
                   <p role="alert" className="run-error">

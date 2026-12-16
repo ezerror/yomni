@@ -115,8 +115,45 @@ export async function verifyStartDelivery({
     await expect.poll(getText).toBe(expected);
     assert.equal(deliveries.length, 0);
   }
+  if (action === "refusal") {
+    for (const attempt of [1, 2]) {
+      const text = "A preflight refusal " + attempt;
+      await editor().fill(text);
+      await editor().press("Enter");
+      if (attempt === 2) {
+        await expect.poll(() => receipt(app)).toEqual({ count: 0, phase: "refusal-held" });
+        await expect(page.getByText(/Couldn’t confirm delivery/).first()).toBeVisible({ timeout: 39000 });
+        await checkOne(text);
+        await app.evaluate(({ app }) => app.emit("test:release-refusal"));
+      }
+      await expect.poll(() => receipt(app)).toEqual({ count: 0, phase: "refused-" + attempt });
+      await expect.poll(() => editor().evaluate((element) => element instanceof HTMLTextAreaElement
+        ? element.value : element.innerText.trim())).toBe(text);
+      await expect(page.locator("article.message-row").filter({ hasText: text })).toHaveCount(0);
+      await expect(page.getByText(/Couldn’t confirm delivery/)).toHaveCount(0);
+      await expect(page.getByText(/Select an available model to continue/).first()).toBeVisible();
+      assert.equal(deliveries.length, 0);
+      await shot("receipt-refused-" + attempt);
+    }
+    assert.equal(await app.evaluate(({ app }) => app.testRefusals), 2);
+  }
   await editor().fill(prompt);
   await page.locator(".composer .send-button:visible").last().dblclick();
+  const readInput = () => editor().evaluate((element) =>
+    element instanceof HTMLTextAreaElement ? element.value : element.innerText.trim());
+  const draft = "A different draft typed after the deadline";
+  if (action === "deadline") {
+    await expect.poll(() => receipt(app)).toEqual({ count: 1, phase: "in-flight" });
+    await expect(page.getByText(/Couldn’t confirm delivery/).first()).toBeVisible({ timeout: 39000 });
+    await checkOne(prompt);
+    await expect.poll(readInput).toBe("");
+    await editor().fill(draft);
+    await expect(page.locator(".composer .send-button:visible").last()).toBeEnabled();
+    await expect(page.locator(".composer .send-button:visible").last()).not.toHaveAttribute("aria-label", "Sending");
+    assert.equal(deliveries.length, 0);
+    await shot("receipt-pending");
+    await app.evaluate(({ app }) => app.emit("test:forward-start"));
+  }
   await expect.poll(() => deliveries.length).toBe(1);
   await expect
     .poll(() => receipt(app))
@@ -146,6 +183,10 @@ export async function verifyStartDelivery({
       return state.data.run;
     })
     .toMatchObject({ submissionId: id, status: "completed" });
+  if (action === "deadline") {
+    await expect.poll(readInput).toBe(draft);
+    await expect(page.getByText(/Couldn’t confirm delivery/)).toHaveCount(0);
+  }
   if (action !== "early") await shot("receipt-held");
   if (action === "reopen") {
     page = await replaceWindow(app, page);
@@ -169,6 +210,10 @@ export async function verifyStartDelivery({
   await expect(
     page.locator(".composer .send-button:visible").last(),
   ).not.toHaveAttribute("aria-label", "Sending");
+  if (action === "deadline") {
+    await expect.poll(readInput).toBe(draft);
+    await editor().fill("");
+  }
   await shot("receipt-released");
   await checkOne(prompt);
   await checkOne(reply);
@@ -193,9 +238,14 @@ export async function verifyStartDelivery({
   );
   if (action === "repeat") {
     // Same content and originating session, but a fresh submission ID. An
-    // older receipt must never hide a new message the transport refused.
+    // older receipt must never confirm the new message. Esc after dispatch
+    // must not assume that the caller prevented the start.
     await editor().fill(prompt);
     await editor().press("Enter");
+    await expect.poll(() => receipt(app)).toEqual({ count: 2, phase: "stopping" });
+    await editor().press("Escape");
+    await expect(page.locator(".composer .send-button:visible").last()).toHaveAttribute("aria-label", "Sending");
+    await app.evaluate(({ app }) => app.emit("test:release-stop"));
     await expect
       .poll(() => receipt(app))
       .toEqual({ count: 2, phase: "released" });
@@ -211,7 +261,8 @@ export async function verifyStartDelivery({
             : element.innerText.trim(),
         ),
       )
-      .toBe(prompt);
+      .toBe("");
+    await expect(page.locator("article.message-row").filter({ hasText: prompt })).toHaveCount(2);
     await checkOne(reply);
     await shot("receipt-not-forwarded");
     assert.equal(deliveries.length, 1);

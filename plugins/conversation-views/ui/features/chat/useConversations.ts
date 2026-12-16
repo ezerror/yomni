@@ -25,7 +25,7 @@ import {
 } from "@yomni/plugin-sdk/composer-ui";
 import { runApi } from "../../app/run-api";
 import type { SendPreparation } from "./send-preparation";
-import { observeRunStart, runStartErrorKey } from "./run-start-receipt";
+import { confirmSubmittedStart, observeRunStart, RefusedStart, runStartErrorKey, UnconfirmedStart } from "./run-start-receipt";
 import { conversationApi } from "../../app/conversation-api";
 import type {
   ConversationExecutorRef,
@@ -123,6 +123,15 @@ export function useConversations(
     ? `yomni:last-mode-conversation:${JSON.stringify([account, modeKey, projectId])}`
     : `yomni:last-conversation:${JSON.stringify([account, projectId])}`;
   const draftScope = modeKey ? `mode:${modeKey}` : projectId;
+  const receiptWatches = useRef(new Set<AbortController>());
+  const latestSubmission = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    const watches = receiptWatches.current;
+    return () => {
+      for (const watch of watches) watch.abort(new UnconfirmedStart(t("conversation.startUnconfirmed")));
+      watches.clear();
+    };
+  }, [selectionKey]);
   const [items, setItems] = useState<readonly ConversationSummary[]>([]);
   const [view] = useState(createConversationView);
   const [, updateWorkspace] = useState(0);
@@ -745,6 +754,7 @@ export function useConversations(
     if (!activeRef.current && !mode && !domainProjectId(projectId))
       throw new Error(t("project.choose"));
     const traceId = crypto.randomUUID();
+    if (preparation) latestSubmission.current = traceId;
     let stageAt = performance.now();
     const stage = (phase: string, sessionId?: string) => {
       void recordWorkbenchTiming({
@@ -857,14 +867,18 @@ export function useConversations(
       },
       draftBinding,
     );
-    const started = draftBinding
-      ? await starting
-      : await observeRunStart(starting, {
+    const watch = preparation && !draftBinding ? new AbortController() : undefined;
+    const warning = t("conversation.startUnconfirmed");
+    if (watch) receiptWatches.current.add(watch);
+    const confirmed = draftBinding
+      ? starting
+      : observeRunStart(starting, {
           view,
           runs: services.runs,
           target,
           submissionId: traceId,
           changes: receiptChanges.current,
+          ...(watch ? { signal: watch.signal } : {}),
           lookupFailed(error) {
             void services.diagnostics?.failure("conversation.start.lookup", error, 1, target.id);
           },
@@ -876,35 +890,57 @@ export function useConversations(
           },
           rejected(cause) {
             const key = runStartErrorKey(cause);
+            const unknown = key === "conversation.startUnconfirmed";
             void services.diagnostics?.failure(
-              key === "conversation.startUnconfirmed" ? "conversation.start.unconfirmed" : "conversation.start.refused",
+              unknown ? "conversation.start.unconfirmed" : "conversation.start.refused",
               cause, 1, target.id,
             );
-            return new Error(t(key));
+            if (!watch) return new Error(t(key));
+            return unknown ? new UnconfirmedStart(warning) : new RefusedStart(t(key));
           },
         });
-    stage("renderer.run.start", target.id);
-    try {
-      saveConversationModel(target, selection);
-    } catch (cause) {
-      diagnose("conversation.model-preference", cause);
-    }
-    if (
-      version === selectionVersion.current &&
-      scopeRef.current === selectionKey &&
-      projectRef.current === projectId
-    ) {
-      if (startsFromNewDraft)
-        moveNewComposerDraft(draftScope, target.id);
-      if (activeRef.current?.id !== target.id) {
-        if (!activeRef.current) adoptedDraft.current = target.id;
-        activeRef.current = target;
-        setActive(target);
+    let overdue = false;
+    const accepted = confirmed.then(async (started) => {
+      stage("renderer.run.start", target.id);
+      if (overdue) void services.diagnostics?.record({
+        operation: "conversation.start.receipt.late", level: "info",
+      }, target.id);
+      const current = version === selectionVersion.current &&
+        scopeRef.current === selectionKey && projectRef.current === projectId &&
+        (!watch || latestSubmission.current === traceId);
+      if (current || !overdue) {
+        try {
+          saveConversationModel(target, selection);
+        } catch (cause) {
+          diagnose("conversation.model-preference", cause);
+        }
       }
-    }
-    // The run was accepted. A refresh failure must not restore an already sent request.
-    await refresh().catch((cause: unknown) => reportError(cause));
-    return { sessionId: target.id, runId: started.runId };
+      if (current) {
+        if (startsFromNewDraft)
+          moveNewComposerDraft(draftScope, target.id);
+        if (activeRef.current?.id !== target.id) {
+          if (!activeRef.current) adoptedDraft.current = target.id;
+          activeRef.current = target;
+          setActive(target);
+        }
+      }
+      // An exact receipt releases the composer even if refreshing the
+      // catalog is slow. A late first turn must not select over a newer one.
+      const updated = refresh().catch((cause: unknown) => reportError(cause));
+      if (!watch) await updated;
+      return { sessionId: target.id, runId: started.runId };
+    });
+    if (!watch) return accepted;
+    return confirmSubmittedStart(
+      accepted.finally(() => receiptWatches.current.delete(watch)),
+      warning,
+      () => {
+        overdue = true;
+        void services.diagnostics?.record({
+          operation: "conversation.start.receipt.timeout", level: "warn",
+        }, target.id);
+      },
+    );
   }
   async function ensureSession(): Promise<void> {
     const restoringVersion = selectionVersion.current;

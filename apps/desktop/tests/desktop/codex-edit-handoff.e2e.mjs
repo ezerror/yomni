@@ -84,7 +84,7 @@ assert.ok(!newChat || delivery, "New-chat probe requires a receipt scenario");
 if (delivery) {
   assert.ok(
     !first &&
-      ["delay", "lost", "reopen", "early", "repeat", "late", "prepare", "escape", "restore", "clear"].includes(delivery),
+      ["delay", "lost", "reopen", "early", "deadline", "refusal", "repeat", "late", "prepare", "escape", "restore", "clear"].includes(delivery),
   );
 }
 const reopenBeforeEdit = process.argv.includes("--reopen-before-edit");
@@ -817,7 +817,7 @@ try {
     await verifySavedReply(profile, conversation.id, reply("reopened"));
     await verifySaveArchive(app, page, output, firstFailure, saveRecovery);
   }
-  const checkReceipt = ["early", "lost", "repeat", "late", "prepare", "restore", "clear"].includes(delivery);
+  const checkReceipt = ["early", "deadline", "refusal", "lost", "repeat", "late", "prepare", "restore", "clear"].includes(delivery);
   if ((checkTerminalStartup || checkReceipt || busy || handoffChecks) && !busyStore) {
     phase = "delivery and terminal archive";
     const { zip, report } = await readDiagnosticArchive(app, page, output);
@@ -881,14 +881,26 @@ try {
         prepare: "conversation.start.prepare.timeout",
         restore: "conversation.start.restore",
         repeat: "conversation.start.unconfirmed",
+        deadline: "conversation.start.receipt.timeout",
+        refusal: "conversation.start.refused",
       }[delivery] ?? "conversation.start.receipt.recovered";
       const receipts = report.timeline.filter(
         (event) =>
           event.source === "yomni.app-conversations" &&
           event.operation === operation,
       );
-      assert.equal(receipts.length, 1);
-      if (delivery === "prepare") assert.equal(receipts[0].level, "warn");
+      assert.equal(receipts.length, delivery === "refusal" ? 2 : 1);
+      if (delivery === "refusal") {
+        const waits = report.timeline.filter(e => e.operation === "conversation.start.receipt.timeout");
+        assert.equal(waits.length, 1);
+        assert.ok(waits[0].trace && receipts.every(e => e.trace === waits[0].trace));
+      } else if (delivery === "deadline") {
+        assert.equal(receipts[0].level, "warn");
+        assert.ok(receipts[0].trace);
+        const recovered = report.timeline.filter(e => e.operation === "conversation.start.receipt.late");
+        assert.equal(recovered.length, 1);
+        assert.equal(recovered[0].trace, receipts[0].trace);
+      } else if (delivery === "prepare") assert.equal(receipts[0].level, "warn");
       else if (delivery === "restore" || delivery === "clear") assert.equal(receipts[0].level, "error");
       else assert.ok(receipts[0].trace);
       assert.doesNotMatch(JSON.stringify(report.timeline), /Unsent draft|Synthetic draft failure/);
@@ -902,7 +914,7 @@ try {
     ).join("\n");
     assert.doesNotMatch(
       text,
-      /Test delivery closed|another-codex-root|fixture-missing-message|YOMNI_\w+_TEST|Local \w+ reply|test-only-yomni-local|Yomni Codex edit /i,
+      /Test delivery closed|A preflight refusal|fixture-withdrawn-model|another-codex-root|fixture-missing-message|YOMNI_\w+_TEST|Local \w+ reply|test-only-yomni-local|Yomni Codex edit /i,
     );
   }
   assert.deepEqual(refused, []);

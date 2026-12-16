@@ -4,6 +4,8 @@ import type { ConversationWorkflowSnapshot } from "@yomni/contracts/conversation
 import type { RunExecutionClient } from "@yomni/plugin-sdk/run-execution";
 import { createConversationView } from "../ui/features/chat/conversation-view";
 import {
+  confirmSubmittedStart,
+  UnconfirmedStart,
   findStartReceipt,
   observeRunStart,
   runStartErrorKey,
@@ -30,7 +32,7 @@ function snapshot(changes = {}, scope = {}) {
     run: { ...original, status: "running", ...changes },
   } as unknown as ConversationWorkflowSnapshot;
 }
-function delivery(initial?: ConversationWorkflowSnapshot) {
+function delivery(initial?: ConversationWorkflowSnapshot, signal?: AbortSignal) {
   const view = createConversationView();
   if (initial) view.publish(initial, true, true);
   const subscribe = view.subscribe;
@@ -56,6 +58,7 @@ function delivery(initial?: ConversationWorkflowSnapshot) {
     target,
     submissionId: attempt,
     changes,
+    ...(signal ? { signal } : {}),
     ...report,
   });
   return { view, request, done, report, stop, service, changes };
@@ -163,6 +166,7 @@ it.each([
   ["foreign project", [{ ...original, projectId: "other" }]],
   ["another send", [{ ...original, submissionId: "other" }]],
   ["no start input", [{ ...original, startMessageId: undefined }]],
+  ["still starting", [{ ...original, status: "starting" }]],
   ["legacy run", [{ ...original, submissionId: undefined }]],
   ["conflicting receipts", [original, { ...original, runId: "another" }]],
   ["no admission", []],
@@ -185,4 +189,88 @@ it("maps start errors without displaying a transport failure or request content"
       new RemoteHostError("MODEL_UNAVAILABLE", "run", "private model", false),
     ),
   ).toBe("queue.chooseModel");
+});
+
+it.each(["journal", "reply", "refusal"] as const)(
+  "releases the caller once, then reconciles a late %s for that exact dispatch",
+  async (kind) => {
+    vi.useFakeTimers();
+    try {
+      const { view, done, request, stop, report, changes } = delivery(snapshot({ submissionId: "old" }));
+      const expired = vi.fn();
+      const completed = vi.fn();
+      const receipt = done.then(({ runId }) => ({ sessionId: target.id, runId }));
+      const response = confirmSubmittedStart(receipt, "Check before retrying", expired)
+        .then(completed, (cause: unknown) => { completed("unconfirmed"); return cause; });
+      await vi.advanceTimersByTimeAsync(29_999);
+      expect(completed).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(completed).toHaveBeenCalledWith("unconfirmed");
+      const pending = await response;
+      expect(pending).toBeInstanceOf(UnconfirmedStart);
+      if (!(pending instanceof UnconfirmedStart)) throw new Error("Lost the pending message");
+      expect(expired).toHaveBeenCalledOnce();
+      expect(vi.getTimerCount()).toBe(0);
+      const next = delivery();
+      const originalReceipt = { sessionId: target.id, runId: original.runId };
+      view.publish(snapshot({ submissionId: "other" }), false, true);
+      view.publish(snapshot({ status: "starting" }), false, true);
+      expect(stop).not.toHaveBeenCalled();
+      if (kind === "journal") {
+        view.publish(snapshot({ status: "completed" }), false, true);
+        request.reject(new Error("late failure"));
+        expect(await pending.late).toEqual(originalReceipt);
+        await vi.advanceTimersByTimeAsync(0);
+        expect(report.rejected).not.toHaveBeenCalled();
+      } else if (kind === "reply") {
+        request.resolve(originalReceipt);
+        expect(await pending.late).toEqual(originalReceipt);
+      } else {
+        request.reject(new Error("not submitted"));
+        await expect(pending.late).rejects.toThrow("Unconfirmed");
+      }
+      expect(stop).toHaveBeenCalledOnce();
+      expect(changes.size).toBe(0);
+      expect(completed).toHaveBeenCalledOnce();
+      expect(next.stop).not.toHaveBeenCalled();
+      next.request.resolve({ runId: "second" });
+      expect(await next.done).toEqual({ runId: "second" });
+    } finally {
+      vi.useRealTimers();
+    }
+  },
+);
+
+it("drops subscriptions on disposal even when both the reply and scoped lookup hang", async () => {
+  const control = new AbortController();
+  const { done, request, service, changes, report, stop } = delivery(undefined, control.signal);
+  const lookup = Promise.withResolvers<unknown[]>();
+  service.list.mockReturnValueOnce(lookup.promise);
+  changes.forEach((listener) => listener(target.id));
+  const reason = new UnconfirmedStart("Closed");
+  control.abort(reason);
+  expect(changes.size).toBe(0);
+  await expect(done).rejects.toBe(reason);
+  lookup.resolve([original]);
+  request.reject(new Error("late transport failure"));
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(service.list).toHaveBeenCalledOnce();
+  expect(report.rejected).not.toHaveBeenCalled();
+  expect(stop).toHaveBeenCalledOnce();
+});
+
+it("clears the receipt timer on early confirmation or refusal", async () => {
+  vi.useFakeTimers();
+  try {
+    const warn = vi.fn();
+    const received = { sessionId: "session", runId: "run" };
+    expect(await confirmSubmittedStart(Promise.resolve(received), "Unknown", warn)).toBe(received);
+    await expect(confirmSubmittedStart(Promise.reject(new Error("refused")), "Unknown", warn))
+      .rejects.toThrow("refused");
+    expect(vi.getTimerCount()).toBe(0);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(warn).not.toHaveBeenCalled();
+  } finally {
+    vi.useRealTimers();
+  }
 });

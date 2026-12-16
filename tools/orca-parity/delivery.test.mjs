@@ -52,3 +52,26 @@ test("a missing or failed delivery variant never produces a promotion", async ()
   await assert.rejects(deliveryEvidence({ rows: [] },
     async name => sample(deliveryCases.find(c => name === "delivery-" + c.id))), /Unexpected sender/);
 });
+
+test("executes two isolated profiles at a time and drains the other profile on failure", async () => {
+  const finished = [];
+  let active = 0;
+  let peak = 0;
+  await assert.rejects(deliveryEvidence({ rows: [] }, async (name, args) => {
+    const scenario = deliveryCases.find(c => name === "delivery-" + c.id);
+    active++;
+    peak = Math.max(peak, active);
+    try {
+      await Promise.resolve();
+      if (scenario.id === "delay") throw new Error("isolated failure");
+      await new Promise(resolve => setImmediate(resolve));
+      return sample(scenario);
+    } finally {
+      finished.push(scenario.id);
+      active--;
+    }
+  }), /isolated failure/);
+  assert.equal(peak, 2);
+  assert.equal(active, 0);
+  assert.deepEqual(finished, ["delay", "late"]);
+});

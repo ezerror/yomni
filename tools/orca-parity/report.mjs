@@ -5,6 +5,10 @@ import { bindImports, csvLine, sha256 } from "./catalog.mjs";
 // A partial finding stays partial by default. Supersede only a reviewed
 // declaration with its exact prior evidence, after the named lane has passed.
 const promotions = new Map([
+  // The desktop checks unknown bubbles, Esc after dispatch, and immediate or late refusals.
+  ["537c10105b53734e", ["delivery", "fea124392e3b4a9fbf97ab102c45a42f1d5f609c63be790332413e17769884a5"]],
+  ["7bb1b296ff2590ae", ["delivery", "d0d1d6d1ebf1566bc7fd19bdd821eeb34dd4010bb07a2f6be023f03e37cafb72"]],
+  ["3b2eb956f4c48468", ["delivery", "38a5966bec512644504cf7434e5f52494764f16c13508f23938c6347f6458605"]],
   // Exercise private Codex pipes through stop, delayed replies, backpressure and reconnection.
   ["b0870d6b8e8004fd", ["plugin", "6e7c0461caba5e81121175fe9e877e1a839b4f7af644bf4cc6fa08af72e6c3a8"]],
   ["402c8bfac9d35ca1", ["plugin", "180d4bc473e17ef9b72e249ea09b059f11f5e40c18288b6dfad3f3808392f500"]],
