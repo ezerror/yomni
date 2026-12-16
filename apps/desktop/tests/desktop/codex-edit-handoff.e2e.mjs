@@ -66,6 +66,13 @@ let terminalReadyMs;
 let terminalStarted;
 let terminalOutput = 0;
 const first = process.argv.includes("--first");
+const zhHandoff = process.argv.includes("--zh-handoff");
+const handoffChecks = zhHandoff || process.argv.includes("--handoff-checks");
+let handoffFailures = [];
+assert.ok(
+  !handoffChecks || (!first && !busyStore),
+  "Handoff faults need a completed initial turn",
+);
 const newChat = process.argv.includes("--new-chat");
 const delivery = process.argv
   .find((arg) => arg.startsWith("--receipt="))
@@ -480,6 +487,61 @@ try {
   await expect(button("Stop")).not.toBeVisible();
   await shot("edited");
   await checkDraft();
+  if (handoffChecks) {
+    const { verifyHandoffBarriers } = await import(
+      "./local-handoff-faults.mjs"
+    );
+    const beforeEditId = await page
+      .locator("article.message-row.user")
+      .filter({ hasText: prompt("anchor") })
+      .first()
+      .getAttribute("data-message-id");
+    const count = deliveries.length;
+    await quit();
+    handoffFailures = await verifyHandoffBarriers(
+      profile,
+      beforeEditId,
+      async (code, notice, zhNotice) => {
+        phase = "handoff " + code;
+        const action = zhHandoff ? "在终端中继续" : "Continue in Terminal";
+        try {
+          await launch(zhHandoff);
+          await activate();
+          if (zhHandoff) {
+            await call("appearance", "setMode", { mode: "dark" });
+            await expect(page.locator("html")).toHaveAttribute(
+              "data-theme",
+              "dark",
+            );
+            await resizeNativeWorkbench(app, page, 920, 660);
+          }
+          await expect(
+            page.getByText(reply("edited"), { exact: true }).last(),
+          ).toBeVisible();
+          await button(action).click();
+          await expect(
+            page
+              .getByText(zhHandoff ? zhNotice : notice, { exact: false })
+              .first(),
+          ).toBeVisible();
+          await shot("handoff-" + code);
+          await expect(page.locator("body")).not.toContainText(
+            /RemoteHostError|TERMINAL_|plugins:host-panel-open|fixture-missing-message|another-codex-root/,
+          );
+          await expect(page.locator(".xterm:visible")).toHaveCount(0);
+          await expect(editor()).toBeEditable();
+          await expect(button(action)).toBeEnabled();
+          assert.equal(deliveries.length, count);
+          console.log("handoff notice verified", code);
+        } finally {
+          await quit();
+        }
+      },
+    );
+    await launch();
+    await activate();
+    await checkDraft();
+  }
   phase = "continue in terminal";
   terminalStarted = performance.now();
   await button("Continue in Terminal").click();
@@ -695,20 +757,51 @@ try {
     await verifySavedReply(profile, conversation.id, reply("reopened"));
     await verifySaveArchive(app, page, output, firstFailure, saveRecovery);
   }
-  if (["early", "lost", "repeat", "late"].includes(delivery) && !busyStore) {
-    phase = "receipt archive";
+  const checkReceipt = ["early", "lost", "repeat", "late"].includes(delivery);
+  if ((checkReceipt || busy || handoffChecks) && !busyStore) {
+    phase = "delivery and terminal archive";
     const { zip, report } = await readDiagnosticArchive(app, page, output);
-    const operation =
-      delivery === "repeat"
-        ? "conversation.start.unconfirmed"
-        : "conversation.start.receipt.recovered";
-    const receipts = report.timeline.filter(
-      (event) =>
-        event.source === "yomni.app-conversations" &&
-        event.operation === operation,
-    );
-    assert.equal(receipts.length, 1);
-    assert.ok(receipts[0].trace);
+    if (handoffChecks) {
+      const { assertBarrierEvents } = await import(
+        "./local-handoff-faults.mjs"
+      );
+      assertBarrierEvents(report, handoffFailures);
+    }
+    if (busy) {
+      const blocked = report.timeline.filter(
+        (event) =>
+          event.source === "yomni.app-conversations" &&
+          event.code === "TERMINAL_BUSY",
+      );
+      assert.deepEqual(
+        blocked.map((e) => e.operation),
+        ["terminal.handoff.return", "terminal.handoff.close"],
+      );
+      assert.ok(
+        blocked.every(
+          (e) => e.level === "warn" && e.trace && e.trace === blocked[0].trace,
+        ),
+      );
+      console.log(
+        "terminal ZIP verified",
+        blocked.map((e) => e.operation).join(" "),
+      );
+    }
+    if (checkReceipt) {
+      const operation =
+        delivery === "repeat"
+          ? "conversation.start.unconfirmed"
+          : "conversation.start.receipt.recovered";
+      const receipts = report.timeline.filter(
+        (event) =>
+          event.source === "yomni.app-conversations" &&
+          event.operation === operation,
+      );
+      assert.equal(receipts.length, 1);
+      assert.ok(receipts[0].trace);
+      receiptOperation = operation;
+      console.log("receipt ZIP verified", receiptOperation);
+    }
     const text = (
       await Promise.all(
         Object.values(zip.files).map((file) => file.async("string")),
@@ -716,10 +809,8 @@ try {
     ).join("\n");
     assert.doesNotMatch(
       text,
-      /Test delivery closed|YOMNI_ANCHOR_TEST|Local anchor reply|test-only-yomni-local|Yomni Codex edit /i,
+      /Test delivery closed|another-codex-root|fixture-missing-message|YOMNI_\w+_TEST|Local \w+ reply|test-only-yomni-local|Yomni Codex edit /i,
     );
-    receiptOperation = operation;
-    console.log("receipt ZIP verified", receiptOperation);
   }
   assert.deepEqual(refused, []);
   assert.deepEqual(notes, []);
@@ -808,6 +899,8 @@ try {
     reopenBeforeEdit,
     delivery,
     receiptOperation,
+    handoffFailures,
+    zhHandoff,
     terminalReadyMs,
     terminalOutput,
     pinnedEdit,

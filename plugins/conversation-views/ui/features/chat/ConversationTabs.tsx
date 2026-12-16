@@ -183,6 +183,14 @@ export function ConversationTabs({
     )) as ManagedTerminalFinishResult;
     try {
       let result = await finish(false);
+      // Busy is a normal control response, so the exception path never sees it.
+      if (!result.ok && result.reason === "busy") {
+        void diagnostics?.record({
+          operation: closing ? "terminal.handoff.close" : "terminal.handoff.return",
+          level: "warn",
+          code: "TERMINAL_BUSY",
+        }, sessionId);
+      }
       if (!result.ok && closing) {
         const confirmed = await surfaceCommands.execute("yomni.dialog.confirm", {
           title: t("conversation.tabs.stopTerminalAgentTitle"),
