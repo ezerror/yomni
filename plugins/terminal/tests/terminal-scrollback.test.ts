@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import { prepareTerminalReflow } from "@yomni/plugin-sdk/terminal-reflow";
 import { Terminal } from "@xterm/xterm";
 import { createTerminalScrollback, writeReplayFrame } from "../ui/terminal-scrollback";
 
@@ -77,4 +78,72 @@ test("a renderer without saved registers still queues frame, raw tail and live o
   expect(calls.splice(0)).toEqual([[14, 3], "vt", [408], "😀", [410], "!", [411]]);
   for (const parsed of callbacks) parsed();
   expect(calls).toEqual(["ack", "live"]);
+});
+
+test.each([true, false])("reopening a narrow TUI preserves hidden columns across live input, with attach tail %s", async (hasTail) => {
+  const terminal = new Terminal({ cols: 8, rows: 3, allowProposedApi: true });
+  try {
+    const sizes: number[] = [];
+    terminal.onResize(({ cols }) => sizes.push(cols));
+    const scrollback = createTerminalScrollback(terminal, () => terminal.clear());
+    const frame = {
+      data: "shell\x1b[?1049h\x1b[Habcdefg\r\nnext",
+      rows: 3, cols: 8, cursor: 124,
+      alternateTails: [
+        { row: 0, length: 12, cells: [[7, 2, "好", 0, 0], [8, 0, "", 0, 0], [9, 1, "Z", 0x1000001, 0], [10, 1, "e\u0301", 0, 0]] },
+        { row: 1, length: 12, cells: [] },
+        { row: 2, length: 600, cells: [] },
+      ],
+    } as const;
+    const suffix = "\r\x1b[4h01234\x1b[4l";
+    let ack = 0;
+    writeReplayFrame(terminal, scrollback.write, frame, hasTail ? suffix : "", () => { ack++; });
+    await new Promise<void>((done) => scrollback.write((hasTail ? "" : suffix) + "!", frame.cursor + suffix.length + 1, done));
+    const buffer = terminal.buffer.active;
+    expect(ack).toBe(1);
+    expect(sizes).toEqual([]);
+    expect(buffer.getLine(2)?.length).toBe(8);
+    terminal.resize(12, 3);
+    expect(sizes).toEqual([12]);
+    expect(buffer.getLine(0)?.translateToString(true)).toBe("abcdefg好Ze\u0301");
+    expect(buffer.getLine(0)?.getCell(9)?.getFgColor()).toBe(1);
+    expect(buffer.getLine(1)?.translateToString(true)).toBe("01234!ext");
+    await new Promise<void>((done) => terminal.write("\x1b[?1049l!", done));
+    expect(terminal.buffer.active.getLine(0)?.translateToString(true)).toBe("shell!");
+  } finally {
+    terminal.dispose();
+  }
+});
+
+test.each([false, true])("only removes the soft-wrap placeholder when widening the shell, behind a TUI %s", async (alternate) => {
+  const terminal = new Terminal({ cols: 5, rows: 4, allowProposedApi: true, reflowCursorLine: true });
+  try {
+    const scrollback = createTerminalScrollback(terminal, () => terminal.clear());
+    const data = "abc  好" + (alternate ? "\x1b[?1049h\x1b[Habc !" : "");
+    await new Promise<void>((done) => writeReplayFrame(terminal, scrollback.write, {
+      data, cols: 5, rows: 4, cursor: 55, normalBlanks: [4, -1, 10001],
+    }, "", done));
+    const line = terminal.buffer.normal.getLine(0)!;
+    expect(line.getCell(3)?.getChars()).toBe(" ");
+    expect(line.getCell(4)?.getChars()).toBe("");
+    if (alternate) expect(terminal.buffer.active.getLine(0)?.translateToString(true)).toBe("abc !");
+    terminal.resize(10, 4);
+    expect(terminal.buffer.normal.getLine(0)?.translateToString(true)).toBe("abc 好");
+  } finally {
+    terminal.dispose();
+  }
+});
+
+test("an overwritten accent cannot replace a live accent on the far side of a wide wrap", async () => {
+  const terminal = new Terminal({ cols: 6, rows: 4, allowProposedApi: true, reflowCursorLine: true });
+  try {
+    await new Promise<void>((done) => terminal.write("123456a中e\u0301a\u0301.\x1b[2;5Hb\r\n", done));
+    const text = () => [0, 1].map(y => terminal.buffer.active.getLine(y)!.translateToString(true)).join("");
+    expect(text()).toBe("123456a中e\u0301b.");
+    prepareTerminalReflow(terminal, 8);
+    terminal.resize(8, 4);
+    expect(text()).toBe("123456a中e\u0301b.");
+  } finally {
+    terminal.dispose();
+  }
 });

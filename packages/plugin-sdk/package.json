@@ -73,6 +73,11 @@
       "import": "./dist/public-capabilities.js",
       "require": "./dist/public-capabilities.cjs"
     },
+    "./terminal-reflow": {
+      "types": "./dist/types/terminal-reflow.d.ts",
+      "import": "./dist/terminal-reflow.js",
+      "require": "./dist/terminal-reflow.cjs"
+    },
     "./public-interaction-view": {
       "types": "./dist/types/public-interaction-view.d.ts",
       "import": "./dist/public-interaction-view.js",

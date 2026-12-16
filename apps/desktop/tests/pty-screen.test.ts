@@ -413,3 +413,75 @@ it("keeps the saved row below a shortened viewport until a new save", async () =
   screen.write("\x1b[2;1H\x1b7", false);
   expect(await screen.snapshot(34)).not.toHaveProperty("savedCursorRow");
 });
+
+it("retains clipped wide glyphs and off-screen styles only on a narrowed alternate buffer", async () => {
+  const { screen } = pair(12, 4);
+  const data =
+    "shell\x1b[?1049h\x1b[Habcdefg\x1b[31m好Z\x1b]8;id=doc;https://example.test/page\x07e\u0301\x1b]8;;\x07";
+  screen.write(data, false);
+  await expect(screen.snapshot(data.length)).resolves.not.toHaveProperty(
+    "alternateTails",
+  );
+  screen.resize(8, 4);
+  const frame = await screen.snapshot(data.length);
+  expect(frame!.data).not.toContain("https://example.test/page");
+  const rows = JSON.parse(JSON.stringify(frame)).alternateTails;
+  expect(rows[0]).toMatchObject({ row: 0, length: 12 });
+  expect(rows[0].cells.map((c: unknown[]) => c.slice(0, 3))).toEqual([
+    [7, 2, "好"],
+    [8, 0, ""],
+    [9, 1, "Z"],
+    [10, 1, "e\u0301"],
+  ]);
+  expect(rows[0].cells[0][3]).not.toBe(0);
+  expect(rows[0].cells[3][6]).toEqual({
+    uri: "https://example.test/page",
+    id: "doc",
+  });
+  expect(rows[1]).toEqual({ row: 1, length: 12, cells: [] });
+  screen.write("\x1b[?1049l", false);
+  await expect(screen.snapshot(300)).resolves.not.toHaveProperty(
+    "alternateTails",
+  );
+});
+
+it("keeps the visible frame if links in hidden columns exceed the frame budget", async () => {
+  const { screen } = pair(220, 4);
+  const data =
+    "\x1b[?1049h\x1b[Hvisible!\x1b]8;;https://example.test/" +
+    "x".repeat(6400) +
+    "\x07" +
+    "L".repeat(200) +
+    "\x1b]8;;\x07";
+  screen.write(data, false);
+  screen.resize(8, 4);
+  const frame = await screen.snapshot(data.length);
+  expect(frame!.data).toContain("visible!");
+  expect(frame!.alternateTails).toBeUndefined();
+});
+
+it("preserves live combining characters on a wide wrap without copying overwritten text", async () => {
+  const { screen, actual } = pair(6, 4);
+  const input = "123456a中e\u0301a\u0301.\x1b[2;5Hb\r\n";
+  screen.write(input, false);
+  screen.resize(8, 4);
+  const frame = await screen.snapshot(input.length);
+  expect(JSON.stringify(frame)).not.toContain("a\u0301");
+  actual.resize(8, 4);
+  await new Promise<void>((done) => actual.write(frame!.data, done));
+  expect(actual.buffer.active.getLine(0)?.translateToString(true)).toBe(
+    "123456a",
+  );
+  expect(actual.buffer.active.getLine(1)?.translateToString(true)).toBe(
+    "中e\u0301b.",
+  );
+});
+
+it("marks an empty soft-wrap boundary but not an actual space from the shell", async () => {
+  const { screen } = pair(5, 4);
+  screen.write("abc 好", false);
+  const snapshot = await screen.snapshot(6);
+  expect(snapshot?.normalBlanks).toEqual([4]);
+  screen.write("\x1b[1;5H ", false);
+  expect(await screen.snapshot(15)).not.toHaveProperty("normalBlanks");
+});

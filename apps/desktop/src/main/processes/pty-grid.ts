@@ -4,7 +4,7 @@ export const maxFrameChars = 1_000_000;
 export type Pen = IBufferCell & {
   fg?: number;
   bg?: number;
-  extended?: { urlId?: number; underlineStyle?: number };
+  extended?: { urlId?: number; underlineStyle?: number; ext?: number };
   hasExtendedAttrs?(): number;
 };
 export interface LinkSource {
@@ -55,7 +55,7 @@ export function style(
   return codes.length ? csi + codes.join(";") + "m" : "";
 }
 
-export function hyperlink(core: LinkSource | undefined, pen?: Pen) {
+export function linkData(core: LinkSource | undefined, pen?: Pen) {
   const id = linkId(pen);
   const link = id && core?._oscLinkService?.getLinkData(id);
   if (
@@ -64,9 +64,16 @@ export function hyperlink(core: LinkSource | undefined, pen?: Pen) {
     link.uri.length > 8192 ||
     /[\x00-\x1f\x7f-\x9f]/.test(link.uri)
   )
-    return "";
-  const tag =
-    link.id && /^[a-zA-Z0-9._-]{1,256}$/.test(link.id) ? "id=" + link.id : "";
+    return;
+  return link.id && /^[a-zA-Z0-9._-]{1,256}$/.test(link.id)
+    ? { uri: link.uri, id: link.id }
+    : { uri: link.uri };
+}
+
+export function hyperlink(core: LinkSource | undefined, pen?: Pen) {
+  const link = linkData(core, pen);
+  if (!link) return "";
+  const tag = link.id ? "id=" + link.id : "";
   return "\x1b]8;" + tag + ";" + link.uri + "\x07";
 }
 
@@ -148,6 +155,7 @@ export function paintGrid(
   start: number,
   core: LinkSource | undefined,
   budget: number,
+  normalBlanks?: number[],
 ) {
   const cell = buffer.getNullCell();
   const cellStyle = runStyle();
@@ -188,13 +196,17 @@ export function paintGrid(
         // with its own attributes, including any live OSC 8 underline.
         if (end) {
           const first = following?.getCell(0);
-          if (
-            first?.getWidth() !== 2 ||
+          if (first?.getWidth() !== 2) body += " ";
+          else if (
             first.getBgColorMode() !== cell.getBgColorMode() ||
             first.getBgColor() !== cell.getBgColor() ||
             first.isInverse() !== cell.isInverse()
-          )
-            body += " ";
+          ) {
+            // A typed space would shift the wide glyph on reflow.
+            // Wrap with the gap's pen, then replace both temporary
+            // columns with the real glyph using its own pen.
+            body += "\u3000\r";
+          }
         }
       }
       blanks = 0;
@@ -216,6 +228,16 @@ export function paintGrid(
         continue;
       }
       const text = x + cell.getWidth() > cols ? "" : cell.getChars();
+      if (
+        normalBlanks &&
+        !text &&
+        cell.getWidth() === 1 &&
+        ((continued && x === 0) ||
+          cell.isInverse() ||
+          (wraps && x === cols - 1))
+      ) {
+        normalBlanks.push((row - start) * cols + x);
+      }
       const id = text ? linkId(cell) : undefined;
       const href = id === lastLinkId ? url : id ? hyperlink(core, cell) : "";
       const next = cellStyle(cell, !!href, !text);

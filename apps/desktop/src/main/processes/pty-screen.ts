@@ -1,5 +1,6 @@
 import { Terminal } from "@xterm/headless";
 import type { TerminalReplayFrame } from "@yomni/contracts";
+import { prepareTerminalReflow } from "@yomni/plugin-sdk/terminal-reflow";
 
 import { maxFrameChars } from "./pty-grid";
 import { snapshotBuffers, snapshotCursor } from "./pty-snapshot";
@@ -122,6 +123,7 @@ export class PtyScreen {
     this.terminal.write("", () => {
       if (this.disposed) return;
       this.region = undefined;
+      prepareTerminalReflow(this.terminal, cols);
       this.terminal.resize(cols, rows);
     });
   }
@@ -156,7 +158,8 @@ export class PtyScreen {
             body !== undefined
               ? {
                   ...state,
-                  data: body + state.data,
+                  ...body,
+                  data: body.data + state.data,
                   cursor,
                   cols: this.terminal.cols,
                   rows: this.terminal.rows,

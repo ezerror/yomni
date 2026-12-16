@@ -43,6 +43,19 @@ export interface TerminalReplayFrame {
   /** Zero-based saved cursor row relative to the viewport, if a height
    * reduction left it below the last row addressable by escape sequences. */
   savedCursorRow?: number;
+  /** Row-major normal-buffer positions padded with spaces only to replay
+   * a soft wrap or style. Reflow must distinguish these from typed spaces. */
+  normalBlanks?: readonly number[];
+  /** xterm 6 retains the right side of alternate-screen lines on shrink.
+   * VT-only consumers can ignore these cells and show the clipped frame. */
+  alternateTails?: readonly {
+    row: number;
+    length: number;
+    cells: readonly (readonly [
+      column: number, width: number, text: string, fg: number, bg: number,
+      extended?: number, link?: { uri: string; id?: string },
+    ])[];
+  }[];
 }
 export interface TerminalAttachment extends TerminalSessionInfo {
   frame?: TerminalReplayFrame;

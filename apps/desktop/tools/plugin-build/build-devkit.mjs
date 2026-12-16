@@ -199,6 +199,7 @@ for (const name of names) {
           "slot-react": "src/slot-react.tsx",
           "composer-ui": "src/composer-ui.ts",
           "public-capabilities": "src/public-capabilities.ts",
+          "terminal-reflow": "src/terminal-reflow.ts",
           "public-interaction-view": "src/public-interaction-view.ts",
           browser: "src/browser/index.ts",
           paths: "src/paths.ts",

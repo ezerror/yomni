@@ -1,7 +1,9 @@
+import type { TerminalReplayFrame } from "@yomni/contracts";
 import type { Terminal } from "@xterm/headless";
 import {
   closeLink,
   hyperlink,
+  linkData,
   paintGrid,
   wideOverwrite,
   style,
@@ -67,6 +69,49 @@ function characterSets(service: XtermState["_charsetService"]) {
   return result + (["", "\x0e", "\x1bn", "\x1bo"][service.glevel] ?? "");
 }
 
+// Full-width characters clipped at the right edge cannot be typed back
+// with VT without wrapping. Retain only the missing cells and never resize
+// the live PTY or reflow the shell to reconstruct them.
+function alternateTails(term: Terminal, budget: number) {
+  const buffer = term.buffer.active;
+  if (buffer.type !== "alternate" || budget <= 0) return;
+  const core = (term as unknown as { _core?: XtermState })._core;
+  type Row = NonNullable<TerminalReplayFrame["alternateTails"]>[number];
+  const tails: Row[] = [];
+  const pen = buffer.getNullCell() as Pen;
+  let remaining = budget - 24;
+  for (let row = 0; row < buffer.length; row++) {
+    const line = buffer.getLine(row);
+    if (!line || line.length <= term.cols) continue;
+    const cells: Row["cells"][number][] = [];
+    const clipped = line.getCell(term.cols - 1)?.getWidth() === 2;
+    for (let x = term.cols - Number(clipped); x < line.length; x++) {
+      if (!line.getCell(x, pen)) continue;
+      if (pen.fg === undefined || pen.bg === undefined) return;
+      const text = pen.getChars(),
+        width = pen.getWidth();
+      if (!text && width === 1 && pen.isAttributeDefault()) continue;
+      const basic = [x, width, text, pen.fg, pen.bg] as const;
+      const link = linkData(core, pen);
+      const ext = pen.hasExtendedAttrs?.() ? pen.extended?.ext : undefined;
+      const cell = link
+        ? ([...basic, ext ?? 0, link] as const)
+        : ext !== undefined
+          ? ([...basic, ext] as const)
+          : basic;
+      remaining -= JSON.stringify(cell).length + 1;
+      if (remaining < 0) return;
+      cells.push(cell);
+    }
+    // Even an empty suffix matters. In insert mode xterm shifts the
+    // visible text into these cells before the next resize.
+    remaining -= 48;
+    if (remaining < 0) return;
+    tails.push({ row, length: line.length, cells });
+  }
+  return tails.length ? tails : undefined;
+}
+
 export function snapshotBuffers(
   term: Terminal,
   scrollback: boolean,
@@ -74,15 +119,30 @@ export function snapshotBuffers(
 ) {
   const core = (term as unknown as { _core?: XtermState })._core;
   const shell = term.buffer.normal;
+  const normalBlanks: number[] = [];
+  const frame = (data: string) => {
+    let remaining = budget - data.length;
+    // Bound optional metadata together with the original VT frame.
+    const keepBlanks =
+      normalBlanks.length > 0 && normalBlanks.length * 9 + 24 <= remaining;
+    if (keepBlanks) remaining -= normalBlanks.length * 9 + 24;
+    const tails = alternateTails(term, remaining);
+    return {
+      data,
+      ...(keepBlanks && { normalBlanks }),
+      ...(tails && { alternateTails: tails }),
+    };
+  };
   const body = paintGrid(
     shell,
     term.cols,
     scrollback ? 0 : shell.baseY,
     core,
     budget,
+    normalBlanks,
   );
-  if (body === undefined || term.buffer.active.type !== "alternate")
-    return body;
+  if (body === undefined) return;
+  if (term.buffer.active.type !== "alternate") return frame(body);
 
   // The original shell cursor and pen must be saved before drawing the TUI.
   const normal = core?._bufferService?.buffers?.normal;
@@ -113,7 +173,7 @@ export function snapshotBuffers(
     core,
     budget - body.length - enter.length,
   );
-  return alt === undefined ? undefined : body + enter + alt;
+  return alt === undefined ? undefined : frame(body + enter + alt);
 }
 
 function inputModes(term: Terminal) {

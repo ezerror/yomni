@@ -1,3 +1,4 @@
+import { prepareTerminalReflow } from "@yomni/plugin-sdk/terminal-reflow";
 import { bindTerminalInput } from "./terminal-replay-input";
 import { monitorTerminalStartup, terminalStartupNotice } from "./terminal-startup";
 import { usableTerminalLayout } from "./terminal-layout";
@@ -651,10 +652,12 @@ export default function TerminalPanel({
       if (
         terminal.cols !== dimensions.cols ||
         terminal.rows !== dimensions.rows
-      )
+      ) {
+        prepareTerminalReflow(terminal, dimensions.cols);
         // Keep FitAddon's renderer invalidation, as Snow does. A bare resize
         // is not a replacement for its complete fit path.
         fit.fit();
+      }
       // Also synchronize when xterm's default size already equals the measured size.
       resizePty();
     };

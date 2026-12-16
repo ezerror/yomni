@@ -14,7 +14,8 @@ const { values } = parseArgs({
     output: { type: "string" },
     samples: { type: "string", default: "0" },
     seed: { type: "string", default: "1" },
-    strict: { type: "boolean", default: false },
+    strict: { type: "boolean", default: true },
+    "raw-xterm": { type: "boolean", default: false },
   },
 });
 const samples = Number(values.samples);
@@ -43,6 +44,7 @@ await build({
     contents:
       source +
       '\nexport {PtyScreen} from "./src/main/processes/pty-screen";' +
+      '\nexport {prepareTerminalReflow} from "@yomni/plugin-sdk/terminal-reflow";' +
       '\nexport {writeReplayFrame} from "../../plugins/terminal/ui/terminal-scrollback";',
     loader: "ts",
     resolveDir: host,
@@ -53,7 +55,7 @@ await build({
   format: "cjs",
   outfile: file,
 });
-const { PtyScreen, writeReplayFrame, compareBufferRows, cellDescriptor, CLIPPED } = require(file);
+const { PtyScreen, writeReplayFrame, prepareTerminalReflow, compareBufferRows, cellDescriptor, CLIPPED } = require(file);
 const write = (term, data) => new Promise((resolve) => term.write(data, resolve));
 function terminal(cols, rows) {
   return new Terminal({
@@ -67,7 +69,7 @@ function terminal(cols, rows) {
 }
 
 // The reference trims trailing default-blank rows before its clipped-wide
-// cell comparison. Report those raw differences separately. Accept only a
+// cell comparison. Report those raw differences separately. Identify a
 // clipped last cell facing a one-column blank, and check every other cell.
 function trailingClips(diff, expected, actual, cols, rows) {
   // The first discarded row may be blank, with the actual clipped glyph
@@ -147,13 +149,14 @@ async function roundTrip(input) {
     screen.write(before, false);
     await write(expected, before);
     if (resize) {
+      if (!values["raw-xterm"]) prepareTerminalReflow(expected, resize[0]);
       expected.resize(...resize);
       screen.resize(...resize);
     }
     screen.write(after, false);
     await write(expected, after);
     const cursor = before.length + after.length;
-    const frame = await screen.snapshot(cursor);
+    const frame = JSON.parse(JSON.stringify(await screen.snapshot(cursor)));
     assert(
       frame && frame.cols === expected.cols && frame.rows === expected.rows && frame.cursor === cursor,
       "Missing or stale frame",
@@ -163,7 +166,27 @@ async function roundTrip(input) {
     const initial = compare(expected, actual);
     await Promise.all([write(expected, suffix), write(actual, suffix)]);
     const next = compare(expected, actual);
-    if (!initial.diffs.length && !next.diffs.length) return { id: input.id, status: "exact" };
+    if (!initial.diffs.length && !next.diffs.length) {
+      const widened = cols > frame.cols;
+      if (widened) {
+        // A clipped wide character may look identical to a blank in a
+        // narrow pane. Compare it again after exposing the entire row.
+        if (!values["raw-xterm"]) prepareTerminalReflow(expected, cols);
+        prepareTerminalReflow(actual, cols);
+        expected.resize(cols, frame.rows);
+        actual.resize(cols, frame.rows);
+        for (const [phase, data] of [
+          ["widen", ""],
+          ["edit", "\x1b[?6l\x1b[r\x1b[1;1H..!"],
+          ["shell", expected.buffer.active.type === "alternate" ? "\x1b[?1049l$ " : "\r\n$ "],
+        ]) {
+          if (data) await Promise.all([write(expected, data), write(actual, data)]);
+          const { diffs } = compare(expected, actual);
+          if (diffs.length) return { id: input.id, status: "failed", widened, phase, diffs, input };
+        }
+      }
+      return { id: input.id, status: "exact", widened };
+    }
     const detail = { id: input.id, initial: initial.diffs, continued: next.diffs, input };
     if (
       !initial.clips.length ||
@@ -213,7 +236,7 @@ async function run() {
     }
   }
 }
-await Promise.all(Array.from({ length: 16 }, run));
+await Promise.all(Array.from({ length: 48 }, run));
 assert.equal(new Set(results.map((r) => r.id)).size, count);
 const summary = {
   sourceCommit,
@@ -221,16 +244,18 @@ const summary = {
   sourceSha: sha256(source),
   yomni: git(root, "rev-parse", "HEAD"),
   platform: process.platform,
+  liveResize: values["raw-xterm"] ? "unmodified-xterm" : "yomni",
   fixed: fixed.length,
   samples,
   seed,
   total: count,
+  widened: results.filter((r) => r.widened).length,
   exact: results.filter((r) => r.status === "exact").length,
   clippedBlank: results.filter((r) => r.status === "clipped-blank").length,
   continuedClips: results.filter((r) => r.continuedClips?.length).length,
   strict: values.strict,
-  passed: results.every((r) => r.status === "exact" || (!values.strict && r.status === "clipped-blank")),
-  failed: results.filter((r) => r.status === "failed").length,
+  passed: results.every((r) => r.status === "exact"),
+  failed: results.filter((r) => r.status !== "exact").length,
 };
 await writeFile(join(dir, "report.json"), JSON.stringify({ summary, results }, null, 2) + "\n", { flag: "wx" });
 console.log(JSON.stringify(summary));
