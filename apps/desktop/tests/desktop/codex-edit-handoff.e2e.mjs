@@ -499,6 +499,7 @@ try {
     const choice = page.getByRole("menuitem", { name: "Hide this resume prompt", exact: true });
     await expect(choice).toBeVisible();
     await shot("resume-menu");
+    await expect(page.getByRole("tooltip").filter({ hasText: "Resume" })).not.toBeVisible();
     await page.keyboard.press("Escape");
     await expect(choice).not.toBeVisible();
     await expect(button("Resume")).toBeEnabled();

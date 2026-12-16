@@ -1,5 +1,5 @@
+import { isConversationHostError } from "./conversation-host-error";
 import {
-  RemoteHostError,
   type SessionId,
   type NativeConversationReceipt,
 } from "@yomni/contracts";
@@ -156,7 +156,7 @@ export async function observeRunStart(
 }
 
 export function runStartErrorKey(error: unknown) {
-  if (error instanceof RemoteHostError) {
+  if (isConversationHostError(error)) {
     switch (error.code) {
       case "INVALID_STATE":
         if (error.source === "run-submission-storage") return "conversation.startStorageUnavailable";

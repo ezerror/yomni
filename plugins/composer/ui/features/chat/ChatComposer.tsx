@@ -1849,26 +1849,25 @@ export function ChatComposer({
                     ? t("conversation.scheduleMessage.missingInput") : ""}
               />
             )}
-            <ResumeAction offer={offer} enabled={!!resume && !pending}>
-              <Tooltip content={submitLabel}>
-                <PromptInputSubmit
-                  className="send-button"
-                  aria-label={submitLabel}
-                  disabled={
-                    !!voice || (!!resume && offer.busy) ||
-                    (!running &&
-                      (pending ||
-                        commandBusy ||
-                        pluginModes.busy ||
-                        uploading ||
-                        (!hasDraft && !resume) ||
-                        !modelAvailable(profiles, selection)))
-                  }
-                  onClick={running ? onCancel : (resume ?? onSend)}
-                >
-                  {running ? <Square size={14} /> : resume ? <Play size={15} /> : <ArrowUp size={17} />}
-                </PromptInputSubmit>
-              </Tooltip>
+            <ResumeAction offer={offer} enabled={!!resume && !pending} label={submitLabel}>
+              <PromptInputSubmit
+                className="send-button"
+                aria-label={submitLabel}
+                onContextMenu={resume && offer.dismiss ? event => event.currentTarget.focus({ preventScroll: true }) : undefined}
+                disabled={
+                  !!voice || (!!resume && offer.busy) ||
+                  (!running &&
+                    (pending ||
+                      commandBusy ||
+                      pluginModes.busy ||
+                      uploading ||
+                      (!hasDraft && !resume) ||
+                      !modelAvailable(profiles, selection)))
+                }
+                onClick={running ? onCancel : (resume ?? onSend)}
+              >
+                {running ? <Square size={14} /> : resume ? <Play size={15} /> : <ArrowUp size={17} />}
+              </PromptInputSubmit>
             </ResumeAction>
           </PromptInputActions>
         </PromptInputToolbar>

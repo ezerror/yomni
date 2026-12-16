@@ -1,4 +1,4 @@
-import { RemoteHostError } from "@yomni/contracts";
+import { isConversationHostError } from "./conversation-host-error";
 
 export class MessageChangeError extends Error {
   constructor(readonly key: string) {
@@ -18,7 +18,7 @@ export function messageChangeErrorKey(cause: unknown): string {
 
 /** Expected deletion failures cross IPC by code/source, independent of message text. */
 export function messageDeletionErrorKey(cause: unknown): string {
-  if (cause instanceof RemoteHostError) {
+  if (isConversationHostError(cause)) {
     if (
       cause.code === "CONFLICT" &&
       ["run", "message-deletion-run"].includes(cause.source)

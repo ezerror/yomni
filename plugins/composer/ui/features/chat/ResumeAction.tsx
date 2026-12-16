@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
 import { createFrontendServiceHandle } from "@yomni/plugin-sdk/frontend-services";
 import { yomni } from "@yomni/plugin-sdk";
 import { Menu } from "@yomni/ui/menu";
+import { Tooltip } from "@yomni/ui/tooltip";
 import { domainProjectId } from "../../app/project-scope";
 
 interface Offer {
@@ -79,17 +80,25 @@ export function useResumeOffer(
   return { visible: !target || (current && offer?.state !== "hidden"), busy, dismiss };
 }
 
-export function ResumeAction({ offer, enabled, children }: {
-  offer: ReturnType<typeof useResumeOffer>; enabled: boolean; children: ReactNode;
+export function ResumeAction({ offer, enabled, label, children }: {
+  offer: ReturnType<typeof useResumeOffer>; enabled: boolean; label: string; children: ReactElement;
 }) {
   const { t } = useTranslation("core");
-  if (!enabled || !offer.dismiss) return children;
+  const [open, setOpen] = useState(false);
+  const available = enabled && !!offer.dismiss;
+  useEffect(() => {
+    if (!available) setOpen(false);
+  }, [available]);
+  // An open tooltip can take Escape before the context menu. Keep the same
+  // trigger mounted but give the menu sole keyboard ownership until it closes.
+  const trigger = <Tooltip content={label} disabled={available && open}>{children}</Tooltip>;
+  if (!available) return trigger;
   return (
-    <Menu contextOnly size="compact" className="composer-resume-menu"
+    <Menu contextOnly size="compact" className="composer-resume-menu" onOpenChange={setOpen}
       label={t("conversation.resume")}
       items={[{ label: t("conversation.dismissResume"), disabled: offer.busy,
         onSelect: () => void offer.dismiss?.() }]}>
-      {children}
+      {trigger}
     </Menu>
   );
 }
