@@ -5,6 +5,8 @@ import { bindImports, csvLine, sha256 } from "./catalog.mjs";
 // A partial finding stays partial by default. Supersede only a reviewed
 // declaration with its exact prior evidence, after the named lane has passed.
 const promotions = new Map([
+  // Missing Codex rollout releases its native thread for another conversation.
+  ["0c60e9d440aa7b7e", ["plugin", "cf67666bfd961be7a052897954dd9a60dc25c0ad0b34aa743de69273fcff9082"]],
 // Explicit Codex refresh joins or replaces a pending program lookup.
   ["60ed780a8c2f1ce9", ["plugin", "0ef3526bc92441d3eb23c34bb4e512577c329a2dceb8ed74881f76d212fd5a6c"]],
   ["121048ac387d83ad", ["plugin", "e4a15f45bdb0103af7c854c309628357425b13e431cd00155abc1ed7ee01aaad"]],

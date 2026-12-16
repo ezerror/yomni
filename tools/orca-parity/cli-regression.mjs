@@ -8,6 +8,7 @@ export const regressionFiles = [
   "cli-ownership", "codex-inspection", "codex-rewind", "codex-runtime", "model-listings", "unsent-recovery",
   "cli-transport", "codex-children", "codex-thread-ownership", "opencode-history", "transcript-range",
   "codex-catalog", "cli-argument-delivery",
+  "codex-concurrent-recovery", "codex-turn-identity",
   ...(process.platform === "win32" ? ["windows-cli-shims"] : []),
 ].map(name => "tests/" + name + ".test.ts");
 
@@ -96,6 +97,10 @@ export function regressionEvidence(regression, catalog, desktop) {
   catalogCheck("959178f73f460fea", /^keeps saved Codex choices .*\(directory\)$/, 1,
     "仅检查程序，不运行版本探测。目录变为缺失再修复，拒绝原因即时更新，按启动次数确认读取没有执行 CLI", false, "discovery");
   const opening = "protocols/codex-runtime";
+  link("0c60e9d440aa7b7e", "codex-concurrent-recovery", [[/^keeps the successor turn alive after old resume refuse and late close$/, 1]], opening,
+    "恢复时找不到原始记录。释放前拒绝其他占用，释放后不同对话可恢复同一线程并完成。两个独立 CLI 进程");
+  link("183504b25e23fda4", "codex-concurrent-recovery", [[/^keeps the successor turn alive after old resume timeout and late close$/, 1]], opening,
+    "恢复超时后旧进程迟到的回执和启动事件均未发布。新对话接手同一线程，关闭旧请求不发中断，第三方不得抢占。独立管道");
   const pipe = "transport/stdio-rpc";
   link("9b8fe66fbef9a890", "codex-children", [
     [/^keeps a yielded command's later writeStdin approval/, 1], [/^uses a separate action for a writeStdin callback/, 1],
