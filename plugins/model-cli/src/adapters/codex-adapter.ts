@@ -12,6 +12,7 @@ import { REASONING_EFFORTS, codexAccountStatus } from "@yomni/model-catalog";
 import type { ReasoningEffort } from "@yomni/contracts/model-profiles";
 import { CodexRpc, type AgentRpc } from "./codex-rpc";
 import { CodexRuntime } from "../protocols/codex-runtime";
+import { agentModelCatalogInputStamp } from "../transport/launch";
 import type { ConnectionAdapter, RuntimePorts } from "../adapter";
 import type { ApiCliRoute } from "../api-harness";
 import { CodexResetCredits } from "./codex-reset-credits";
@@ -38,6 +39,8 @@ interface CodexModelListItem {
 
 async function readModels(rpc: AgentRpc, configured?: string) {
   const models: ConnectionInspection["models"][number][] = [];
+  const seen = new Set<string>();
+  const pages = new Set<string>();
   let cursor: string | null = null;
   do {
     const page: { data?: CodexModelListItem[]; nextCursor?: string | null } =
@@ -47,13 +50,15 @@ async function readModels(rpc: AgentRpc, configured?: string) {
         includeHidden: false,
       });
     for (const item of page.data ?? []) {
+      if (typeof item?.model !== "string" || !item.model.trim() || seen.has(item.model)) continue;
+      seen.add(item.model);
       const reasoning = item.supportedReasoningEfforts ?? [];
       const initial = reasoning.some((entry) => entry.reasoningEffort === configured)
         ? configured
         : item.defaultReasoningEffort;
       models.push({
         id: item.model,
-        name: item.displayName,
+        name: item.displayName || item.model,
         images: item.inputModalities?.includes("image") === true,
         supportsFastMode:
           item.serviceTiers?.some((tier) => tier.id === "priority") === true ||
@@ -70,7 +75,9 @@ async function readModels(rpc: AgentRpc, configured?: string) {
           ),
       });
     }
-    cursor = page.nextCursor ?? null;
+    cursor = typeof page.nextCursor === "string" && page.nextCursor.trim() ? page.nextCursor : null;
+    if (!cursor || pages.has(cursor) || pages.size >= 100) break;
+    pages.add(cursor);
   } while (cursor && models.length < 1000);
   return models;
 }
@@ -103,7 +110,7 @@ export class CodexAdapter implements ConnectionAdapter {
     { rpc: AgentRpc; loginId: string; timer: ReturnType<typeof setTimeout> }
   >();
   private harnessCatalog?: {
-    executable: string;
+    stamp: string;
     expires: number;
     models: Promise<ConnectionInspection["models"]>;
   };
@@ -151,13 +158,20 @@ export class CodexAdapter implements ConnectionAdapter {
     return sandbox ? this.transport(connection, home, cwd, undefined, undefined, sandbox) : this.transport(connection, home);
   }
   harnessModels(executable: string): Promise<ConnectionInspection["models"]> {
+    const stamp = agentModelCatalogInputStamp({ command: executable });
     const previous = this.harnessCatalog;
-    if (previous?.executable === executable && previous.expires > Date.now())
+    if (previous?.stamp === stamp && previous.expires > Date.now())
       return previous.models;
     const catalog = {
-      executable,
+      stamp,
       expires: Date.now() + 5 * 60_000,
-      models: this.readHarnessModels(executable).catch(() => {
+      models: this.readHarnessModels(executable).then(models => {
+        if (agentModelCatalogInputStamp({ command: executable }) !== stamp) {
+          catalog.expires = 0;
+          return [];
+        }
+        return models;
+      }).catch(() => {
         catalog.expires = Date.now() + 15_000;
         return [];
       }),

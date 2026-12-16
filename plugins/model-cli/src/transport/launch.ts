@@ -62,11 +62,6 @@ export function resolveLaunchCandidates(
   executable: string,
   env: NodeJS.ProcessEnv = process.env,
 ) {
-  const directories = [
-    ...toolchainDirs(env),
-    ...vendorInstallDirs(executable, env),
-    ...codexDesktopBins(executable, env),
-  ];
   const extensions =
     process.platform === "win32" && !extname(executable)
       ? [".exe", ".cmd", ""]
@@ -74,12 +69,40 @@ export function resolveLaunchCandidates(
   const bases =
     isAbsolute(executable) || /[/\\]/.test(executable)
       ? [resolve(executable)]
-      : directories.filter(Boolean).map((dir) => join(dir, executable));
+      : [...toolchainDirs(env), ...vendorInstallDirs(executable, env), ...codexDesktopBins(executable, env)]
+        .filter(Boolean).map((dir) => join(dir, executable));
   return [
     ...new Set(
       bases.flatMap((base) => extensions.map((ext) => base + ext)).filter(file),
     ),
   ];
+}
+
+/** Bind discovery results to the selected launcher and its current entrypoint.
+ * A repaired shim or an in-place CLI upgrade invalidates both lists and misses. */
+export function agentModelCatalogInputStamp({
+  command, cwd, env = process.env,
+}: { command: string; cwd?: string; env?: NodeJS.ProcessEnv }) {
+  const input = cwd && /[/\\]/.test(command) ? resolve(cwd, command) : command;
+  const candidates = resolveLaunchCandidates(input, env);
+  const identity = (path: string) => {
+    try {
+      const stat = statSync(path, { bigint: true });
+      return [path, stat.dev, stat.ino, stat.size, stat.mtimeNs, stat.ctimeNs].map(String);
+    } catch {
+      return [path, "unavailable"];
+    }
+  };
+  for (const path of candidates) {
+    if (!/\.(cmd|bat)$/i.test(path)) return JSON.stringify(identity(path));
+    try {
+      const target = resolveCandidate(path, env);
+      if (target) return JSON.stringify([path, target.executable, ...target.args].map(identity));
+    } catch {
+      // Inspecting never executes a wrapper. An unreadable command can be repaired.
+    }
+  }
+  return JSON.stringify(candidates.length ? candidates.map(identity) : [input, "missing"]);
 }
 type Launch = {
   executable: string;

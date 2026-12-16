@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type {
@@ -137,6 +137,53 @@ it.each(["fixed", "still refused", "account changed", "succeeded"])(
     }
   },
 );
+
+it.each(["now available", "upgraded", "replaced after failure"])(
+  "invalidates the ACP probe cache for an unchanged path that is %s", async mode => {
+    const { adapter, sync, ids, list, row } = fixture();
+    const file = join(root, "目录", "tool.cjs");
+    await mkdir(join(root, "目录"));
+    if (mode !== "now available") await writeFile(file, "v1");
+    await sync(file);
+    const item = await row();
+    expect(adapter.listings!.due(item)).toBe(false);
+    if (mode === "replaced after failure") {
+      list.mockRejectedValueOnce(new Error("unavailable"));
+      await sync(file);
+      expect(adapter.listings!.due(item)).toBe(false);
+    }
+    await writeFile(file, "v2-updated");
+    expect(adapter.listings!.due(item)).toBe(true);
+    list.mockResolvedValue(menu("brand-new"));
+    await sync(file, false);
+    expect(await ids()).toEqual(["brand-new"]);
+  },
+);
+
+it("ignores an older ACP listing and live update delivered after replacing its executable", async () => {
+  const { adapter, sync, list, row, ids } = fixture();
+  const file = join(root, "entry.cjs");
+  await writeFile(file, "v1");
+  await sync(file);
+  const item = await row();
+  const observe = adapter.listings!.observe(item);
+  const held = Promise.withResolvers<ConnectionInspection["models"]>();
+  list.mockReturnValueOnce(held.promise);
+  const request = sync(file);
+  await vi.waitFor(() => expect(list).toHaveBeenCalledTimes(2));
+  try {
+    await writeFile(file, "v2-renamed");
+    observe(menu("obsolete-live"));
+    expect(adapter.listings!.models(item)).toBeUndefined();
+  } finally {
+    held.resolve(menu("obsolete-list"));
+    await request;
+  }
+  expect(await ids()).toEqual(["a", "b", "c"]);
+  list.mockResolvedValue(menu("new"));
+  await sync(file, false);
+  expect(await ids()).toEqual(["new"]);
+});
 
 it("does not merge between launch commands or after an account invalidation", async () => {
   const { service, sync, ids, list, row } = fixture();

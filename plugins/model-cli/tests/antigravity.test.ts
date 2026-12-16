@@ -40,11 +40,13 @@ function update(data: object, sessionId = "stable") {
 async function fixture(messages: object[] = [], state: object = live, error?: object) {
   const executable = join(root, "agy.cjs");
   const path = join(root, "trace");
+  const menuFile = join(root, "models.json");
+  await writeFile(menuFile, JSON.stringify(state));
   await writeFile(executable, `
     const trace = data => require("node:fs").appendFileSync(${JSON.stringify(path)}, JSON.stringify(data)+"\\n");
     trace({args:process.argv.slice(2), env:process.env.AGY_CLI_DISABLE_AUTO_UPDATE});
     const send = data => console.log(JSON.stringify({jsonrpc:"2.0",...data}));
-    const state = ${JSON.stringify(state)};
+    const state = JSON.parse(require("node:fs").readFileSync(${JSON.stringify(menuFile)}, "utf8"));
     const frames = ${JSON.stringify(messages)};
     let prompt;
     require("node:readline").createInterface({input:process.stdin}).on("line", line => {
@@ -120,17 +122,30 @@ it("publishes a live ACP menu to the owning profile, keeps it across shorter pro
   expect(await models()).toEqual(["argon","flash","flash-low"]);
   await test.run();
   expect(observed).toHaveBeenCalledOnce();
-  const executable=test.connection.executable;
-  const script=await readFile(executable,"utf8");
-  expect(script).toContain(JSON.stringify(live));
-  await writeFile(executable, script.replace(JSON.stringify(live),JSON.stringify({
+  // A smaller account response from the same installation is not an upgrade.
+  await writeFile(join(root, "models.json"), JSON.stringify({
     models:{currentModelId:"flash",availableModels:[{modelId:"flash",name:"Flash Next"}]},
-  })));
+  }));
   expect((await service.inspect("test")).models.map(m=>m.name)).toEqual(["Flash Next","Argon","Flash (Low)"]);
   expect(await models()).toEqual(["flash","argon","flash-low"]);
   expect((await store.metadata("test"))?.models.map(m=>m.id)).toEqual(["flash"]);
   await service.invalidateAccount("test");
   expect(await models()).toEqual(["flash"]);
+});
+
+it("replaces a live ACP menu when the same command now runs a new installation", async () => {
+  const test = await fixture();
+  await test.run();
+  expect(test.adapter.listings?.models(test.connection)?.map(m => m.id)).toEqual(["argon","flash","flash-low"]);
+  const executable = test.connection.executable;
+  const script = await readFile(executable, "utf8");
+  await writeFile(executable, script + "\n// newer installation");
+  await writeFile(join(root, "models.json"), JSON.stringify({
+    models: {currentModelId:"flash", availableModels:[{modelId:"flash", name:"Flash Next"}]},
+  }));
+  expect(test.adapter.listings?.models(test.connection)).toBeUndefined();
+  expect((await test.inspect()).models.map(m => m.name)).toEqual(["Flash Next"]);
+  expect(test.adapter.listings?.models(test.connection)?.map(m => m.id)).toEqual(["flash"]);
 });
 
 it("folds level-only choices and applies the selected variant on legacy servers", async () => {

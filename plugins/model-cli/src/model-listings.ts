@@ -27,11 +27,13 @@ export class ModelListings {
   constructor(
     private readonly now: () => number = () => Date.now(),
     private readonly home?: () => string,
+    private readonly executableStamp?: (command: string) => string | undefined,
   ) {}
 
   private identity(scope: Scope) {
     return JSON.stringify([
       scope.executable,
+      this.executableStamp?.(scope.executable),
       scope.launchArgs,
       scope.authentication,
       this.home?.(),

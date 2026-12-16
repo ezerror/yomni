@@ -1,6 +1,7 @@
 import { isRemotePath } from "@yomni/plugin-sdk/workspace-path";
 import { mkdir } from "node:fs/promises";
-import { join } from "node:path";
+import { isAbsolute, join } from "node:path";
+import { agentModelCatalogInputStamp } from "../transport/launch";
 import type {
   AgentConnection,
   AgentRuntime,
@@ -61,7 +62,10 @@ export class AcpAdapter implements ConnectionAdapter {
     ): AgentRpc => new AcpStdioRpc(executable, args, cwd, env),
   ) {
     if (definition.keepRicherListings)
-      this.listings = new ModelListings(undefined, definition.extensions?.nativeRoot);
+      this.listings = new ModelListings(undefined, definition.extensions?.nativeRoot,
+        // Managed local discovery has already resolved PATH. Don't scan every
+        // installation directory on each read of a manually entered name.
+        command => isAbsolute(command) ? agentModelCatalogInputStamp({ command }) : undefined);
     // Reading the launch environment can require the active vendor profile.
     // Keep registration independent of the state of any individual account.
     const { id, name, executable, args, providerId, manualCatalog } = definition;
