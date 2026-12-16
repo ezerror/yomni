@@ -10,7 +10,15 @@ type Pen = IBufferCell & {
   extended?: { urlId?: number };
   hasExtendedAttrs?(): number;
 };
+type Tabs = Record<number, boolean | undefined>;
+type Charset = Record<string, string> | undefined;
+
 interface XtermState {
+  _charsetService?: {
+    charset: Charset;
+    _charsets?: Charset[];
+    glevel: number;
+  };
   _inputHandler?: { _curAttrData?: Pen };
   _oscLinkService?: {
     getLinkData(id: number): { id?: string; uri: string } | undefined;
@@ -20,10 +28,14 @@ interface XtermState {
       savedY: number;
       savedX: number;
       savedCurAttrData: Pen;
+      savedCharset?: Charset;
+      tabs?: Tabs;
       scrollTop: number;
       scrollBottom: number;
     };
-    buffers?: { normal?: { savedCurAttrData: Pen } };
+    buffers?: {
+      normal?: { savedCurAttrData: Pen; tabs?: Tabs; savedCharset?: Charset };
+    };
   };
 }
 
@@ -78,18 +90,63 @@ function hyperlink(core: XtermState | undefined, pen?: Pen) {
   return "\x1b]8;" + tag + ";" + link.uri + "\x07";
 }
 
+// xterm does not expose tab stops or the DEC graphics registers in modes.
+// Recreate only non-default stops, before restoring margins and the cursor.
+function tabStops(term: Terminal, tabs?: Tabs) {
+  if (!tabs) return "";
+  const width = term.options.tabStopWidth ?? 8;
+  let result = "";
+  let changed = false;
+  for (let col = 0; col < term.cols; col++) {
+    if (!!tabs[col] !== (col % width === 0)) changed = true;
+    if (tabs[col]) result += csi + (col + 1) + "G\x1bH";
+  }
+  return changed ? csi + "3g" + result : "";
+}
+
+function lineDrawing(set: Charset) {
+  return set?.q === "\u2500" && set.x === "\u2502";
+}
+
+function characterSets(service: XtermState["_charsetService"]) {
+  if (!service) return "";
+  let result = "";
+  for (let slot = 0; slot < 4; slot++) {
+    const set =
+      slot === service.glevel ? service.charset : service._charsets?.[slot];
+    if (lineDrawing(set)) result += "\x1b" + "()*+"[slot] + "0";
+  }
+  return result + (["", "\x0e", "\x1bn", "\x1bo"][service.glevel] ?? "");
+}
+
 export function snapshotBuffers(term: Terminal, serialized: string) {
   if (term.buffer.active.type !== "alternate") return serialized;
   const core = (term as unknown as { _core?: XtermState })._core;
-  const saved = core?._bufferService?.buffers?.normal?.savedCurAttrData;
+  const normal = core?._bufferService?.buffers?.normal;
+  const saved = normal?.savedCurAttrData;
   if (!saved) return serialized;
   // The serializer uses the active pen for both buffers. DECSET 1049 must
   // save the original shell pen before the alternate screen is repainted.
   const link = hyperlink(core, saved);
+  const tabs = tabStops(term, normal.tabs);
+  const shell = term.buffer.normal;
+  const position = tabs
+    ? csi + (shell.cursorY + 1) + ";" + (shell.cursorX + 1) + "H"
+    : "";
+  const graphics = lineDrawing(normal.savedCharset);
   const enter = csi + "?1049h";
   return serialized.replace(
     enter,
-    () => style(saved) + link + enter + (link ? closeLink : "") + style(),
+    () =>
+      tabs +
+      position +
+      style(saved) +
+      link +
+      (graphics ? "\x1b(0" : "") +
+      enter +
+      (graphics ? "\x1b(B" : "") +
+      (link ? closeLink : "") +
+      style(),
   );
 }
 
@@ -111,12 +168,15 @@ export function snapshotCursor(
   let result = "";
   if (modes.originMode) result += csi + "?6l";
   if (modes.insertMode) result += csi + "4l";
+  result += tabStops(term, source?.tabs);
   if (region && (region[0] > 1 || region[1] < term.rows))
     result += csi + region.join(";") + "r";
   if (saved) {
     const row = source ? source.savedY - buffer.baseY + 1 : saved[0];
     const column = source ? source.savedX + 1 : saved[1];
-    result += cup(row, column) + style(source?.savedCurAttrData) + "\x1b7";
+    const graphics = lineDrawing(source?.savedCharset);
+    result += cup(row, column) + style(source?.savedCurAttrData);
+    result += graphics ? "\x1b(0\x1b7\x1b(B" : "\x1b7";
   }
   // SGR 22 drops both bold and faint. The stock serializer drops a surviving
   // intensity on transitions between the two. It also omits OSC 8 links.
@@ -189,5 +249,6 @@ export function snapshotCursor(
     } else result += liveStyle + liveLink;
   }
   if (modes.insertMode) result += csi + "4h";
-  return result;
+  if (term.options.convertEol) result += csi + "20h";
+  return result + characterSets(core?._charsetService);
 }

@@ -113,6 +113,24 @@ it.each([
   ["multiple wrapped lines", "0123456789中文字ab12xyz45678901", "!"],
   ["erase and reset", "\x1b[?25l\x1b[2;5r\x1b[?1006h\x1b7x\x1bchello", "Y"],
   ["saved cursor", "\x1b[2;2H\x1b7abc\x1b[5;4H", "\x1b8R"],
+  [
+    "DEC private saved cursor",
+    "\x1b[2;2H\x1b[?1048habc\x1b[5;4H",
+    "\x1b[?1048lR",
+  ],
+  ["newline mode", "first\x1b[20h", "\nB"],
+  ["custom tab stops", "\x1b[3g\x1b[4G\x1bH\r", "A\tB"],
+  ["cleared tab stops", "\x1b[3g", "A\tB"],
+  ["DEC line drawing", "\x1b(0lqqk", "mqqj\x1b(Bok"],
+  ["line drawing in G1", "\x1b)0\x0elqqk", "mqqj\x0fqq"],
+  ["line drawing after shift out", "\x1b)0ascii", "\x0elqqk\x0f"],
+  ["saved line drawing", "\x1b(0lq\x1b7\x1b(Babc", "\x1b8qk"],
+  ["line drawing soft reset", "\x1b(0lqqk\x1b[!p", "qq"],
+  [
+    "normal tab stops under full screen",
+    "\x1b[3g\x1b[4G\x1bH\r\x1b[?1049h",
+    "\x1b[?1049lA\tB",
+  ],
   ["modes", "\x1b[?1h\x1b[?2004h\x1b[?1002h\x1b[?1006h\x1b[?25l", "x"],
 ])(
   "restores %s and continues in the correct cells",
@@ -207,4 +225,31 @@ it("bounds input backlog and never restores cleared scrollback", async () => {
   expect(pressure.mock.calls).toEqual([[true], [false]]);
   expect(snapshot!.data).not.toContain("old");
   expect(snapshot!.data).toContain("fresh");
+});
+
+it.each([
+  ["pixel coordinates", "\x1b[?1002;1016h"],
+  ["pending pixel coordinates", "\x1b[?1016h"],
+  ["cell then pixel", "\x1b[?1006;1016h"],
+  ["pixel then cell", "\x1b[?1016;1006h"],
+  ["disable pixels while using cells", "\x1b[?1006h\x1b[?1016l"],
+  ["disable cells while using pixels", "\x1b[?1016h\x1b[?1006l"],
+  ["alternate buffer", "\x1b[?1049h\x1b[?1016h\x1b[?1003h\x1b[?25l"],
+  ["reset after pixels", "\x1b[?1016h\x1bc"],
+  ["soft reset after hidden cursor", "\x1b[?1016h\x1b[?25l\x1b[!p"],
+])("answers terminal mode queries after restoring %s", async (_name, input) => {
+  const { expected, actual, restore } = pair();
+  await restore(input);
+  const modes = async (term: Terminal) => {
+    const answers: string[] = [];
+    const listener = term.onData((value) => answers.push(value));
+    const queries = [1006, 1016, 1002, 1003, 25]
+      .map((mode) => "\x1b[?" + mode + "$p")
+      .join("");
+    await new Promise<void>((done) => term.write(queries, done));
+    listener.dispose();
+    expect(answers.length).toBe(5);
+    return answers;
+  };
+  expect(await modes(actual)).toEqual(await modes(expected));
 });

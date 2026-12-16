@@ -17,7 +17,7 @@ export class PtyScreen {
   private queued = 0;
   private held = false;
   private hidden = false;
-  private sgrMouse = false;
+  private mouseEncoding: 1006 | 1016 | undefined;
   private region: [number, number] | undefined;
   private directory = "";
   private savedCursor: [number, number] | undefined;
@@ -56,10 +56,23 @@ export class PtyScreen {
         this.directory = "\x1b]7;" + value + "\x07";
       return false;
     });
+    const save = () => {
+      const buffer = term.buffer.active;
+      this.savedCursor = [buffer.cursorY + 1, buffer.cursorX + 1];
+      return false;
+    };
+    term.parser.registerEscHandler({ final: "7" }, save);
+    term.parser.registerCsiHandler({ final: "s" }, save);
     for (const final of ["h", "l"]) {
       term.parser.registerCsiHandler({ prefix: "?", final }, (params) => {
         if (params.includes(25)) this.hidden = final === "l";
-        if (params.includes(1006)) this.sgrMouse = final === "h";
+        if (final === "h" && params.includes(1048)) save();
+        // Mouse tracking and coordinate encoding are independent. xterm
+        // applies DECSET parameters in order and either reset clears both.
+        for (const mode of params) {
+          if (mode === 1006 || mode === 1016)
+            this.mouseEncoding = final === "h" ? mode : undefined;
+        }
         return false;
       });
     }
@@ -71,17 +84,19 @@ export class PtyScreen {
           first === 1 && last === term.rows ? undefined : [first, last];
       return false;
     });
-    const save = () => {
-      const buffer = term.buffer.active;
-      this.savedCursor = [buffer.cursorY + 1, buffer.cursorX + 1];
-      return false;
-    };
-    term.parser.registerEscHandler({ final: "7" }, save);
-    term.parser.registerCsiHandler({ final: "s" }, save);
-    term.parser.registerEscHandler({ final: "c" }, () => {
-      this.hidden = this.sgrMouse = false;
+    const resetCursor = () => {
+      this.hidden = false;
       this.region = this.savedCursor = undefined;
       return false;
+    };
+    // DECSTR resets the active cursor and margins but leaves mouse encoding intact.
+    term.parser.registerCsiHandler(
+      { intermediates: "!", final: "p" },
+      resetCursor,
+    );
+    term.parser.registerEscHandler({ final: "c" }, () => {
+      this.mouseEncoding = undefined;
+      return resetCursor();
     });
   }
 
@@ -127,7 +142,7 @@ export class PtyScreen {
     const term = this.terminal;
     let tail = this.directory;
     if (this.hidden) tail += csi + "?25l";
-    if (this.sgrMouse) tail += csi + "?1006h";
+    if (this.mouseEncoding) tail += csi + "?" + this.mouseEncoding + "h";
     return tail + snapshotCursor(term, this.savedCursor, this.region);
   }
 
