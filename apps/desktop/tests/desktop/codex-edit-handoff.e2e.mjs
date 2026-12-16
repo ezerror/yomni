@@ -92,7 +92,9 @@ const draftText = process.argv.includes("--keep-draft")
   : "";
 const stopTerminal = process.argv.includes("--stop-terminal");
 const checkBars = process.argv.includes("--check-action-bars");
-const busy = checkBars || stopTerminal || process.argv.includes("--busy");
+const refocusClose = process.argv.includes("--refocus-close");
+const busy =
+  refocusClose || checkBars || stopTerminal || process.argv.includes("--busy");
 let terminalAborted = false;
 let releaseReply;
 const heldReply = new Promise((resolve) => {
@@ -596,6 +598,35 @@ try {
       .getByRole("button", { name: "Close conversation tab", exact: true })
       .last()
       .click();
+    if (refocusClose) {
+      const window = await app.browserWindow(page);
+      await window.evaluate((value) => value.hide());
+      try {
+        await expect
+          .poll(async () => {
+            const logs = join(profile, "logs");
+            for (const name of await readdir(logs)) {
+              if (!/^diagnostics-.*\.jsonl$/.test(name)) continue;
+              const text = await readFile(join(logs, name), "utf8");
+              if (text.includes('"operation":"terminal.handoff.close"'))
+                return true;
+            }
+            return false;
+          })
+          .toBe(true);
+        await expect
+          .poll(() => window.evaluate((value) => value.isFocused()))
+          .toBe(false);
+        expect(await button("Stop and close").isVisible()).toBe(false);
+        expect(terminalAborted).toBe(false);
+      } finally {
+        await window.evaluate((value) => {
+          value.show();
+          value.focus();
+        });
+        await window.dispose();
+      }
+    }
     await expect(button("Stop and close")).toBeVisible();
     if (stopTerminal) {
       await shot("stop-close");
@@ -931,6 +962,7 @@ try {
     pinnedRestart,
     keepDraft: Boolean(draftText),
     busy,
+    refocusClose,
     stopTerminal,
     busyStore,
     busyState,

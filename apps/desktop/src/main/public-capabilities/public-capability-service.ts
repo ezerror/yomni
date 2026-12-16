@@ -110,7 +110,7 @@ export class PublicCapabilityService {
   private interactions(window: BrowserWindow) {
     let service = this.windows.get(window.id);
     if (!service) {
-      service = new InteractionService(() => {
+      const notify = () => {
         if (!window.isDestroyed()) {
           window.webContents.send("public:changed");
           for (const listener of this.presentationListeners.get(window.id) ??
@@ -124,9 +124,24 @@ export class PublicCapabilityService {
           for (const guest of webContents.getAllWebContents())
             if (!guest.isDestroyed()) guest.send("yomni.frontend.changed");
         }
-      });
-      this.windows.set(window.id, service);
+      };
+      const current = new InteractionService(notify);
+      service = current;
+      this.windows.set(window.id, current);
+      // The renderer may retain DOM focus while its native window is hidden.
+      // Re-read the existing queue on native focus, without recreating the
+      // request or treating a focus change as consent.
+      const onFocus = () => {
+        if (
+          current
+            .list()
+            .some(({ kind }) => kind !== "toast" && kind !== "message")
+        )
+          notify();
+      };
+      window.on("focus", onFocus);
       window.once("closed", () => {
+        window.off("focus", onFocus);
         this.windows.delete(window.id);
         this.presentationListeners.delete(window.id);
       });

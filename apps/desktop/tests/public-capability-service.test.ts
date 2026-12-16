@@ -1,3 +1,4 @@
+import { EventEmitter } from "node:events";
 import { expect, it, vi } from "vitest";
 vi.mock("electron", () => ({
   BrowserWindow: class {},
@@ -50,13 +51,12 @@ function fixture(
     ],
     authority.signal,
   );
-  const window = {
+  const window = Object.assign(new EventEmitter(), {
     id: 1,
     isDestroyed: () => false,
     isFocused: () => true,
     webContents: { send: vi.fn() },
-    once: vi.fn(),
-  } as unknown as BrowserWindow;
+  }) as unknown as BrowserWindow;
   const signal = new AbortController().signal;
   const source: PublicSource = {
     id: "view",
@@ -86,6 +86,62 @@ function fixture(
   } as unknown as PluginRuntime);
   return { service, source, tasks, authority, commands };
 }
+it("re-presents a pending dialog when its own native window regains focus", async () => {
+  const { service, source } = fixture();
+  const window = source.window!;
+  let focused = false;
+  const origin = { ...source, visible: () => focused };
+  delete origin.viewId;
+  const seen: string[][] = [];
+  const unsubscribe = service.subscribe(window, () =>
+    seen.push(service.list(window).map((item) => item.kind)),
+  );
+  const pending = service.call(origin, "dialog.confirm", {
+    title: "Stop and close?",
+  });
+  expect(seen).toEqual([[]]);
+  focused = true;
+  window.emit("focus");
+  expect(seen).toEqual([[], ["confirm"]]);
+  const [item] = service.list(window);
+  service.respond(window, item!.id, null);
+  await expect(pending).resolves.toBe(false);
+  expect(seen).toEqual([[], ["confirm"], []]);
+  window.emit("focus");
+  expect(seen).toHaveLength(3);
+  unsubscribe();
+  window.emit("closed");
+  expect(window.listenerCount("focus")).toBe(0);
+});
+
+it("does not bring back a revoked dialog on focus or notify another window", async () => {
+  const { service, source } = fixture();
+  const window = source.window!;
+  const other = Object.assign(new EventEmitter(), {
+    id: window.id + 1,
+    isDestroyed: () => false,
+    webContents: { send: vi.fn() },
+  }) as unknown as BrowserWindow;
+  const refresh = vi.fn();
+  const outside = vi.fn();
+  service.subscribe(window, refresh);
+  service.subscribe(other, outside);
+  const controller = new AbortController();
+  const pending = service.call(
+    { ...source, signal: controller.signal },
+    "dialog.confirm",
+    { title: "Close?" },
+  );
+  other.emit("focus");
+  expect(outside).not.toHaveBeenCalled();
+  controller.abort();
+  await expect(pending).resolves.toBe(false);
+  refresh.mockClear();
+  window.emit("focus");
+  expect(refresh).not.toHaveBeenCalled();
+  expect(outside).not.toHaveBeenCalled();
+});
+
 it("presents interactions without declarations while isolating plugins and individual views", async () => {
   const { service, source, commands, authority } = fixture(
     undefined,
