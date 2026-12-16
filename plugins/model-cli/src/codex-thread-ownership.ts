@@ -6,9 +6,13 @@ export const codexBusy = () =>
 
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 
+export function codexThreadKey(id: string) {
+  return uuid.test(id) ? id.toLowerCase() : id;
+}
+
 export class CodexThreadOwners extends NativeThreadOwners {
   constructor(storage?: string) {
-    super(storage, "codex", codexBusy, id => uuid.test(id) ? id.toLowerCase() : id);
+    super(storage, "codex", codexBusy, codexThreadKey);
   }
 }
 

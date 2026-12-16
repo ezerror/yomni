@@ -7,6 +7,7 @@ export const regressionFiles = [
   "acp-reopen", "acp-vendor-tools", "antigravity", "claude-dispatch", "claude-edit",
   "cli-ownership", "codex-inspection", "codex-rewind", "codex-runtime", "model-listings", "unsent-recovery",
   "codex-handoff-rollout", "codex-question-order",
+  "cursor-history",
   "acp-runtime", "vendor-acp", "acp-folder-context",
   "codex-shutdown", "codex-backlog",
   "history-adoption", "history-writers", "thread-binding",
@@ -252,6 +253,50 @@ export function regressionEvidence(regression, catalog, desktop) {
     [/^waits for both children/, 1],
     [/^lets a new Droid prompt reuse/, 1],
   ], "protocols/droid-activity", "真实双子任务跨父回执的交错、重放、结果及后续复用均通过。未测父回执后才首次声明的嵌套任务。", true);
+  // Guard history adoption, preserve startup refusals and check the lifetime of outstanding actions.
+  link("533d47a08d275279", "codex-children", [
+    [/^relays a waiting Codex question together with only the live command approval$/, 1],
+    [/^keeps a live question and only its own outstanding approval through parallel earlier/, 1],
+  ], "protocols/codex-approvals", "问题与命令审批并存，完成其他命令后审批仍在，工具标识匹配才撤回。逐项核对传给宿主的标题和审批对象。");
+  link("40a1dce87e1825cb", "codex-children", [
+    [/^relays a waiting Codex question together with only the live child approval$/, 1],
+  ], "protocols/codex-children", "根轮次结束时撤回根问题，子任务的审批只在自己的工具结束后撤回。子任务结束后只完成一次，无残留问答或审批。");
+  link("a72b6e78f8528e82", "codex-children", [
+    [/^relays a waiting Codex question together with only the live network approval$/, 1],
+  ], "protocols/codex-approvals", "命令结束后仍有独立网络审批，并行文件操作开始和结束后，等待的原命令和问题均在。明确解决后才撤回。");
+  link("2d1494bfa158ccad", "codex-children", [
+    [/^relays a waiting Codex question together with only the live auto approval$/, 1],
+  ], "protocols/codex-approvals", "自动审核通知不会请求人工审批，也不撤回当前问题，审核期间后续活动仍可传给宿主。验证 App Server 通知，不变更实际审批模式。");
+  link("995c19c3d1cec489", "codex-children", [
+    [/^relays a waiting Codex question together with only the live command approval$/, 1],
+    [/^relays a waiting Codex question together with only the live network approval$/, 1],
+    [/^relays a waiting Codex question together with only the live child approval$/, 1],
+  ], "protocols/codex-approvals", "验证问题与审批并存时审批对宿主可见，审批解除后问题保留。未对齐 Orca 另外展示的 waiting 与 blocked 标签。", true);
+  link("b958f7f9648afc89", "codex-children", [
+    [/^stops the active root even with no targetable children/, 2],
+  ], "protocols/codex-runtime", "存在尚未列明的子任务或只有历史引用时，仍可停止当前运行，向根轮次发一次中断且不猜测子任务目标。");
+  link("54c7c4aff4ff702a", "codex-children", [
+    [/^requires a live turn after a delayed child interaction .*expired/, 1],
+  ], "protocols/codex-children", "交互后五秒没有子轮次启动，不读历史，不接受回放的迟到轮次。再次交互后收到真实启动才恢复，核对最终回复和活动行。");
+  link("4026d5467809cd71", "codex-children", [
+    [/^requires a live turn after a delayed child interaction .*next/, 1],
+  ], "protocols/codex-children", "本机 App Server 受控时间推进一分钟，再交互时不显示旧任务，一秒后启动新轮次才恢复活动；WSL 和钩子开始时间未验证。", true);
+  link("a208fe6fed644631", "claude-dispatch", [
+    [/^replays a pre-initialize Claude refusal/, 3],
+    [/^does not send a prompt after conflicting startup/, 5],
+  ], "protocols/claude-channel", "首次请求注册前已经收到启动拒绝。后续关闭不覆盖原因，初始化按首次拒绝失败，不写入提示词，不重复关闭。");
+  link("428788826ba755b4", "history-adoption", [
+    [/^never brings a deleted Codex chat back/, 3],
+  ], "owner", "已删对话的原生记录被归档并 Zstd 压缩，新启动时不再创建对话。覆盖目录与 UUID 变换大小写，另一个新会话可导入。");
+  link("9c90886d8f2eee77", "history-adoption", [
+    [/^refuses a Codex restart into an/, 3],
+    [/^allows a different native home/, 1],
+  ], "owner", "两个账号实际有同编号日志。账号切换后拒绝用原会话指向较旧、同轮数不同内容或相同副本，两边文件、绑定不变。独立选择另一账号仍可导入。");
+  link("4d005cea74a1d4b5", "cursor-history", [
+    [/^keeps another host's owned Cursor preview/, 1],
+    [/^lists only the owned ACP chat/, 1],
+    [/^hides an ambiguous native handle/, 1],
+  ], "cursor-history", "仅显示所属会话的最后一问一答，保留另一宿主已有的会话预览。验证有无跨项目导航、原始存储无归属、解除绑定及重复归属。另一宿主以投影数据注入。");
   const historyService = "session-history-service";
   link("ad7746c3d71bbdac", "history-refresh", [
     [/^exposes all three old messages or all seven replacements/, 1],

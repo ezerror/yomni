@@ -1,4 +1,5 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { zstdCompressSync } from "node:zlib";
+import { mkdir, mkdtemp, readFile, rm, unlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -6,7 +7,7 @@ import type { PluginContext } from "@yomni/contracts/plugin";
 import type { ConversationRecordCreate } from "@yomni/contracts/conversation-records";
 import { ConnectionStore } from "../src/connection-store";
 import { ModelCliOwner } from "../src/owner";
-import { sessionRecord } from "../src/session-history";
+import { scanSessionHistory, sessionRecord } from "../src/session-history";
 
 let root: string;
 const signal = new AbortController().signal;
@@ -14,6 +15,7 @@ const projectId = "project";
 const instances: ModelCliOwner[] = [];
 beforeEach(async () => {
   root = await mkdtemp(join(tmpdir(), "history-adopt-"));
+  vi.stubEnv("CODEX_HOME", root);
   vi.stubEnv("CLAUDE_CONFIG_DIR", root);
   vi.stubEnv("KIMI_CODE_HOME", root);
 });
@@ -23,7 +25,7 @@ afterEach(async () => {
   await rm(root, { recursive: true, force: true, maxRetries: 3 });
 });
 
-async function fixture(agent: "claude" | "kimi" = "claude") {
+async function fixture(agent: "claude" | "kimi" | "codex" = "claude") {
   const store = new ConnectionStore(root);
   const save = (adapterId: string) => store.save({
     name: adapterId, adapterId, authentication: "cli", executable: process.execPath, enabled: true, models: ["default"],
@@ -204,4 +206,113 @@ it.each(["claude", "kimi"] as const)("reuses the committed %s chat when the next
   expect(f.create).toHaveBeenCalledOnce();
   expect(await f.binding(id)).toEqual(expected);
   expect([...f.rows.keys()]).toEqual([id]);
+});
+
+const original = "01a17c7f-6f58-7a73-b87a-a8702ff2da17";
+const fresh = "01a17c7f-6f58-7a73-b87a-a8702ff2da18";
+const day = "2026-07-20T10-00-00";
+function historyText(id: string, question = "start", later = false) {
+  const turn = (turn_id: string, message: string) => [
+    {type:"turn_context",payload:{turn_id,model:"default"}},
+    {type:"event_msg",payload:{type:"user_message",turn_id,message}},
+    {type:"event_msg",payload:{type:"agent_message",turn_id,message:"answer"}},
+    {type:"event_msg",payload:{type:"task_complete",turn_id}},
+  ];
+  return [
+    {type:"session_meta",payload:{id,cwd:root}},
+    ...turn("t1",question), ...(later ? turn("t2","second") : []),
+  ].map(record => JSON.stringify(record)).join("\n") + "\n";
+}
+async function putRollout(home: string, id: string, text: string, archive = false) {
+  const dir = archive ? join(home, "archived_sessions") : join(home, "sessions", "2026", "07", "20");
+  await mkdir(dir,{recursive:true});
+  const file = join(dir, "rollout-" + day + "-" + id + ".jsonl" + (archive ? ".zst" : ""));
+  await writeFile(file, archive ? zstdCompressSync(Buffer.from(text)) : text);
+  return file;
+}
+async function scanned(home: string, id: string) {
+  const result = await scanSessionHistory(signal, root, {CODEX_HOME: home}, new Set(["codex"]));
+  const record = result.records.find(row => row.id === id);
+  if (!record) throw new Error("Missing history");
+  return record;
+}
+
+it.each(["original", "upper-case home", "upper-case UUID"] as const)(
+  "never brings a deleted Codex chat back from a compressed archive (%s)", async spelling => {
+    const f = await fixture("codex");
+    const plain = await putRollout(root,original,historyText(original));
+    const before = await scanned(root,original);
+    const id = await f.resume(f.open(),before);
+    const receipt = await f.binding(id);
+    expect(receipt?.threadId).toBe(original);
+    f.rows.get(id)!.deletedAt = new Date().toISOString();
+    for (const owner of instances.splice(0)) owner.close();
+    const native = spelling === "upper-case UUID" ? original.toUpperCase() : original;
+    await putRollout(root,native,historyText(native),true);
+    await unlink(plain);
+    await putRollout(root,fresh,historyText(fresh,"different"));
+    const home = spelling === "original" || process.platform !== "win32" ? root : root.toUpperCase();
+    vi.stubEnv("CODEX_HOME", home);
+    const after = await scanned(home,native);
+    expect(after.path).toMatch(/\.zst$/);
+    await expect(f.resume(f.open(),after)).rejects.toThrow(/no longer linked/);
+    expect(f.rows.get(id)?.deletedAt).toBeTruthy();
+    expect(await f.binding(id)).toEqual(receipt);
+    const sibling = await f.resume(f.open(),await scanned(home,fresh));
+    expect(sibling).not.toBe(id);
+    expect((await f.binding(sibling))?.threadId).toBe(fresh);
+    expect(f.create).toHaveBeenCalledTimes(2);
+    expect(f.rows.size).toBe(2);
+  },
+);
+
+it.each(["older", "different", "same"])("refuses a Codex restart into an %s rollout in a different home", async version => {
+  const f = await fixture("codex");
+  const other = join(root,"other account");
+  const source = historyText(original,"start",true);
+  const target = historyText(original,version === "different" ? "another" : "start",version !== "older");
+  const from = await putRollout(root, original, source);
+  const to = await putRollout(other, original, target);
+  const selected = await scanned(root, original);
+  const id = await f.resume(f.open(),selected);
+  const receipt = await f.binding(id);
+  vi.stubEnv("CODEX_HOME",other);
+  await expect(f.resume(f.open(),selected)).rejects.toThrow(/original workspace/);
+  expect(f.create).toHaveBeenCalledOnce();
+  expect(await f.binding(id)).toEqual(receipt);
+  expect(await readFile(from,"utf8")).toBe(source);
+  expect(await readFile(to,"utf8")).toBe(target);
+});
+
+it.each(["first","last"])("retains the live chat when it has a deleted twin listed %s",async order => {
+  const f = await fixture();
+  const id = await f.resume();
+  const row = f.rows.get(id)!;
+  const saved = (await f.binding(id))!;
+  await f.store.saveConversationBinding(f.profileId,"purged",projectId,saved);
+  f.rows.set("purged",{...row,id:"purged",deletedAt:new Date().toISOString()});
+  if (order === "first") {
+    f.rows.delete(id);
+    f.rows.set(id,row);
+  }
+  expect(await f.resume()).toBe(id);
+  expect(f.create).toHaveBeenCalledOnce();
+  expect(await f.binding("purged")).toEqual(saved);
+});
+
+it("allows a different native home to use its own thread after a previous chat was deleted", async () => {
+  const f = await fixture("codex");
+  const other = join(root,"another home");
+  await putRollout(root,original,historyText(original));
+  const id = await f.resume(f.open(),await scanned(root,original));
+  f.rows.get(id)!.deletedAt = new Date().toISOString();
+  const previous = await f.binding(id);
+  vi.stubEnv("CODEX_HOME",other);
+  await putRollout(other,original,historyText(original,"different"));
+  const next = await f.resume(f.open(),await scanned(other,original));
+  expect(next).not.toBe(id);
+  expect(f.rows.get(id)?.deletedAt).toBeTruthy();
+  expect(await f.binding(id)).toEqual(previous);
+  expect((await f.binding(next))?.nativeRoot).toBe(other);
+  expect(f.create).toHaveBeenCalledTimes(2);
 });

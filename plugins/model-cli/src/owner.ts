@@ -56,6 +56,7 @@ import { withWorkspaceOperation } from "@yomni/plugin-sdk/workspace-services";
 import { ConversationWorkspaceClient } from "@yomni/plugin-sdk/workspace-bindings";
 import { conversationRecordsClient, recordMessages, restoreRecordMessages } from "@yomni/plugin-sdk/conversation-records";
 import { codexAccountHome } from "./adapters/codex-launch-environment";
+import { codexThreadKey } from "./codex-thread-ownership";
 import { checkNativeHome, claudeHome, clineHome, grokHome, hermesHome, historyNativeHome, kimiHome, kiroHome, matchesNativeHome, systemCodexHome, xdgDataHome } from "./native-session-home";
 import { piHarnessId } from "./pi/identity";
 import { piStoragePath } from "./pi/storage";
@@ -576,7 +577,7 @@ export class ModelCliOwner {
         const profileId = row.preferences.modelSelection?.profileId;
         if (row.deletedAt || row.projectId !== projectId || typeof profileId !== "string" || !profiles.has(profileId)) continue;
         const binding = await this.store.loadConversationBinding(profileId,row.id,projectId);
-        if (binding?.nativeRoot !== configDir) continue;
+        if (!binding?.nativeRoot || !matchesNativeHome(binding.nativeRoot, configDir)) continue;
         const current = await records.get({id:row.id},scope);
         if (!current || current.deletedAt || current.projectId !== projectId ||
             current.preferences.modelSelection?.profileId !== profileId) continue;
@@ -592,7 +593,7 @@ export class ModelCliOwner {
     }
     return readCursorHistory(owners,signal);
   }
-  async findHistoryChat(record: HistoryRecord, projectId: string, signal: AbortSignal) {
+  async findHistoryChat(record: HistoryRecord, projectId: string, signal: AbortSignal, adopting = false) {
     const { recordsQuery: query, recordsWrite: write } = this.host.services ?? {};
     if (!query || !write || record.parentId) return;
     if (record.ownedChat) {
@@ -604,7 +605,7 @@ export class ModelCliOwner {
       const profile = (await this.store.list()).find(row => row.id === profileId);
       if (profile?.adapterId !== record.entry.agent) return;
       const binding = await this.store.loadConversationBinding(profileId,sessionId,projectId);
-      if (binding?.threadId === record.id && binding.nativeRoot === cursorConfigDir() &&
+      if (binding?.threadId === record.id && binding.nativeRoot && matchesNativeHome(binding.nativeRoot, cursorConfigDir()) &&
           !relative(join(binding.nativeRoot,"acp-sessions",record.id),record.root)) return sessionId;
       return;
     }
@@ -612,7 +613,12 @@ export class ModelCliOwner {
     const profileIds = new Set(pi ? [] : this.historyChatConnections(await this.store.list(), true)
       .filter((source) => matchesHistoryChatSource(record, source)).map(({ connection }) => connection.id));
     if (!pi && !profileIds.size) return;
-    const candidates = await conversationRecordsClient({ query, write }).list({ projectId }, { projectId, signal });
+    // On import only, check old links as well. The history key can change
+    // after a move to the archive or a change of path/UUID casing.
+    const checkDeleted = adopting && !pi;
+    const candidates = await conversationRecordsClient({ query, write }).list(
+      { projectId, ...(checkDeleted && { includeDeleted: true }) }, { projectId, signal },
+    );
     if (pi) {
       const piChats = candidates.filter((item) => item.preferences.modelSelection?.harness === piHarnessId);
       if (!piChats.length) return;
@@ -624,18 +630,29 @@ export class ModelCliOwner {
       }
       return;
     }
+    const nativeRoot = historyNativeHome(record);
+    const threadKey = record.entry.agent === "codex" ? codexThreadKey : (id: string) => id;
+    const key = threadKey(record.id);
     let match: string | undefined;
+    let deleted = false;
     for (const candidate of candidates) {
-      if (candidate.deletedAt || candidate.projectId !== projectId) continue;
+      if (candidate.projectId !== projectId || (candidate.deletedAt && !checkDeleted)) continue;
       const profileId = candidate.preferences.modelSelection?.profileId;
       if (typeof profileId !== "string" || !profileIds.has(profileId)) continue;
       signal.throwIfAborted();
       const binding = await this.store.loadConversationBinding(profileId, candidate.id, projectId);
-      if (binding?.threadId !== record.id || !matchesNativeHome(binding.nativeRoot, historyNativeHome(record))) continue;
+      if (!binding || threadKey(binding.threadId) !== key || !matchesNativeHome(binding.nativeRoot, nativeRoot)) continue;
+      if (candidate.deletedAt) {
+        // A legacy checkpoint without a pinned account cannot identify a
+        // tombstone in a different home. The exact chat ID is checked below.
+        if (!nativeRoot || binding.nativeRoot) deleted = true;
+        continue;
+      }
       if (match && match !== candidate.id)
         throw new Error("Several chats are linked to this session. Open the original chat instead.");
       match = candidate.id;
     }
+    if (!match && deleted) throw new Error("This chat is no longer linked. Refresh session history.");
     return match;
   }
   private async restoreHistoryChat(record: HistoryRecord, id: string, projectId: string, signal: AbortSignal) {
@@ -701,8 +718,8 @@ export class ModelCliOwner {
     if (!workspace)
       throw new Error("Open the original workspace before resuming in chat");
     const codex = record.entry.agent === "codex";
-    const boundChat = await this.resumeBoundHistoryChat(record, projectId, signal);
-    if (boundChat) return boundChat;
+    const boundChat = await this.findHistoryChat(record, projectId, signal, true);
+    if (boundChat) return this.restoreHistoryChat(record, boundChat, projectId, signal);
     const pi = record.entry.agent === "pi";
     const connections = pi ? [] : await this.store.list();
     const profiles = pi ? await this.historyPiProfiles(signal) : this.historyChatConnections(connections)

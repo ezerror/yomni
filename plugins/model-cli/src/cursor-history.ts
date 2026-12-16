@@ -17,14 +17,16 @@ export async function readCursorHistory(owners: readonly CursorOwner[], signal: 
   for (const owner of owners) {
     if (!isAbsolute(owner.configDir) || !/^[a-z0-9_-]{1,255}$/i.test(owner.id)) continue;
     const dir = join(owner.configDir,"acp-sessions",owner.id);
-    const prior = unique.get(dir);
-    if (prior === undefined) unique.set(dir,owner);
+    const key = process.platform === "win32" ? dir.toLowerCase() : dir;
+    const prior = unique.get(key);
+    if (prior === undefined) unique.set(key,owner);
     else if (prior?.chat.sessionId !== owner.chat.sessionId || prior.chat.projectId !== owner.chat.projectId)
-      unique.set(dir,null);
+      unique.set(key,null);
   }
-  for (const [dir,owner] of unique) {
+  for (const owner of unique.values()) {
     signal.throwIfAborted();
     if (!owner) continue;
+    const dir = join(owner.configDir,"acp-sessions",owner.id);
     const store = join(dir,"store.db");
     const meta = join(dir,"meta.json");
     try {

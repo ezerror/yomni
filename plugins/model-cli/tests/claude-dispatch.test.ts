@@ -4,6 +4,8 @@ import { PassThrough, Writable } from "node:stream";
 import { expect, it, vi } from "vitest";
 import type { ModelRequest } from "@yomni/contracts";
 import type { ThreadBinding } from "../src/adapter";
+import { ClaudeChannel } from "../src/protocols/claude-channel";
+import { ClaudeStartup, MissingClaudeSession } from "../src/protocols/claude-startup";
 import { ClaudeRuntime } from "../src/protocols/claude-runtime";
 
 type Frame = Record<string, any>;
@@ -239,3 +241,30 @@ it.each(["folded", "omitted", "malformed"])("checks membership in Claude's resul
   else await expect(f.run()).rejects.toThrow();
   expect(!!f.saved()?.pending).toBe(kind !== "folded");
 });
+
+it.each(["fresh", "resume", "entry"] as const)(
+  "replays a pre-initialize Claude refusal to late subscribers without restarting (%s)", async kind => {
+    const child = new EventEmitter() as ChildProcessWithoutNullStreams;
+    child.stdout = new PassThrough();
+    child.stderr = new PassThrough();
+    child.stdin = new PassThrough();
+    child.kill = vi.fn(() => true);
+    const proof = new ClaudeStartup(session, kind !== "fresh", kind === "entry" ? "last" : undefined);
+    const channel = new ClaudeChannel("fixture", [], undefined, () => child, undefined, frame => proof.observe(frame));
+    const early = kind === "fresh" ? { type:"system", subtype:"init", session_id:"other" } : {
+      type:"result", session_id:session, subtype:"error_during_execution", num_turns:0, is_error:true,
+      errors: [kind === "entry" ? "No message found with message.uuid of: last" :
+        "No conversation found with session ID: " + session],
+    };
+    try {
+      (child.stdout as PassThrough).write(JSON.stringify(early) + "\n");
+      await vi.waitFor(() => expect(proof.error).toBeDefined());
+      child.emit("close", 1);
+      await expect(channel.initialize()).rejects.toBe(proof.error);
+      await expect(channel.initialize()).rejects.toBe(proof.error);
+      expect(proof.error instanceof MissingClaudeSession).toBe(kind !== "fresh");
+      expect((child.stdin as PassThrough).read()).toBeNull();
+      expect(child.kill).toHaveBeenCalledOnce();
+    } finally { channel.close(); }
+  },
+);

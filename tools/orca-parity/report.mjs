@@ -5,6 +5,12 @@ import { bindImports, csvLine, sha256 } from "./catalog.mjs";
 // A partial finding stays partial by default. Supersede only a reviewed
 // declaration with its exact prior evidence, after the named lane has passed.
 const promotions = new Map([
+  // Guard history adoption, preserve startup refusals and check the lifetime of outstanding actions.
+  ["40a1dce87e1825cb", ["plugin", "7feb44716bdfbb457c0b45ceefeeafbb8b80a294d693733351b18cfa0181c39a"]],
+  ["54c7c4aff4ff702a", ["plugin", "dd12bc6d6e989ecd05538aa94bf20eca1b305b0da7102d1c0068c137d0319464"]],
+  ["a208fe6fed644631", ["plugin", "62bbd515d6d17be8cd20412056f317c8444ddbff2d333a55f7e8adb971d88ab9"]],
+  ["9c90886d8f2eee77", ["plugin", "74f1940acf1b808adf0fc5c1805e4ac78c58eedb672f49b1af45318ca692fbd0"]],
+  ["4d005cea74a1d4b5", ["plugin", "24e6f2a4fc53dd15ee5b86519c3d872679df83f88d21b65a2309270999c7cfd9"]],
   // Exercise live option acknowledgements, provider notices, linked files and Droid task ownership.
   ["23b5ad4a13e8509a", ["plugin", "041545345e443fd247155179d4794eded4727bb2f9384d96221afde2d975dc94"]],
   ["e3082290c722ff98", ["plugin", "eb94e1d4cc8823543a0f12f8e0cbf76c7824fb27439e9421f45bd332290fd05c"]],

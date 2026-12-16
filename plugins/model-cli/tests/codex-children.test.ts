@@ -1033,3 +1033,129 @@ it.each(["replayed", "queued", "follow-up", "late-interrupt", "copied-history"] 
     }
   },
 );
+
+it.each(["command", "network", "stdin", "child", "auto"] as const)(
+  "relays a waiting Codex question together with only the live %s approval", async mode => {
+    const input = question("main","p",51);
+    input.params.questions[0]!.question = "SQLite or Postgres?";
+    const child = mode === "child";
+    const automatic = mode === "auto";
+    const yielded = mode === "network" || mode === "stdin";
+    const request = approve(child ? "child" : "main", child ? "h" : "p", 9);
+    request.params.command = mode === "network" ? "pnpm dev" : child ? "publish" : "build";
+    if (mode === "network") Object.assign(request.params, {
+      networkApprovalContext: { host:"example.invalid", protocol:"https" },
+    });
+    if (mode === "stdin") Object.assign(request.params, { kind:"writeStdin", approvalId:"callback" });
+    const review = (phase: string) => ({
+      method:"item/autoApprovalReview/" + phase, params:{threadId:"main",turnId:"p",itemId:"tool"},
+    });
+    let pending: AbortSignal | undefined;
+    const titles: string[] = [];
+    const f = run([
+      ...(child ? [spawn(),turn()] : []), input, ...(yielded ? [closedCommand()] : []),
+      automatic ? review("started") : request,
+    ], {
+      hold:true,
+      async ask(_, questions, signal) {
+        titles.push(questions[0]!.question);
+        pending = signal;
+        await new Promise<void>(resolve => signal!.addEventListener("abort", () => resolve(), {once:true}));
+        return null;
+      },
+    });
+    try {
+      await f.started;
+      await vi.waitFor(() => expect(pending).toBeDefined());
+      if (!automatic) await vi.waitFor(() => expect(f.hostApproval).toHaveBeenCalledOnce());
+      const approval = f.hostApproval.mock.calls[0];
+      const patch = item("fileChange", { id:"edit", changes:[] });
+      f.send(patch, {...patch,method:"item/completed"}, closedCommand("lint"));
+      if (automatic) {
+        f.send({method:"thread/name/updated", params:{threadId:"main",threadName:"still live"}});
+        await vi.waitFor(() => expect(f.events).toContainEqual({type:"session-title",title:"still live"}));
+        f.send(review("completed"));
+        expect(f.hostApproval).not.toHaveBeenCalled();
+      } else {
+        expect(approval![0]).toMatchObject({command:request.params.command});
+        expect(approval![1].signal.aborted).toBe(false);
+      }
+      expect(titles).toEqual(["SQLite or Postgres?"]);
+      expect(pending?.aborted).toBe(false);
+      if (child) {
+        f.send(parentEnd);
+        expect(pending?.aborted).toBe(true);
+        expect(approval![1].signal.aborted).toBe(false);
+        f.send(closedCommand("tool","child","h"), turn("child","h","completed"));
+      } else {
+        if (!automatic) {
+          if (yielded) f.send(resolved("main","p",9));
+          else f.send(closedCommand());
+          expect(approval![1].signal.aborted).toBe(true);
+        }
+        expect(pending?.aborted).toBe(false);
+        f.send(parentEnd);
+      }
+      await finishChildren(f);
+      expect(approval?.[1].signal.aborted ?? automatic).toBe(true);
+      expect(pending?.aborted).toBe(true);
+      expect(f.reply).not.toHaveBeenCalled();
+      expect(f.events.filter(event => event.type === "completed")).toHaveLength(1);
+      expect(f.events.at(-1)?.type).toBe("completed");
+      expect(f.saved.at(-1)?.lastTurnId).toBe("p");
+    } finally { f.controller.abort(); await f.result; }
+  },
+);
+
+it.each(["next", "expired"] as const)(
+  "requires a live turn after a delayed child interaction (%s)", async mode => {
+    vi.useFakeTimers({toFake:["Date"]});
+    const at = 1_700_000_000_000;
+    vi.setSystemTime(at);
+    const f = run();
+    const snapshot = async (title: string) => {
+      f.send({method:"thread/name/updated",params:{threadId:"main",threadName:title}});
+      await vi.waitFor(()=>expect(f.events).toContainEqual({type:"session-title",title}), {interval:10});
+      return [...new Map(helperRows(f).map(row=>[row.id,row])).values()].filter(row=>row.status==="running");
+    };
+    try {
+      await f.started;
+      f.send(spawn(),turn(),retired);
+      expect(await snapshot("retired")).toEqual([]);
+      vi.setSystemTime(at + 60_000);
+      f.send(interacted);
+      expect(await snapshot("queued")).toEqual([]);
+      if (mode === "expired") {
+        vi.setSystemTime(at + 65_000);
+        const old = turn("child","unobserved");
+        f.send({...old,params:{...old.params,_meta:{isReplay:true}}},answer("child","unobserved","stale"));
+        expect(await snapshot("expired")).toEqual([]);
+        expect(f.calls).not.toContain("thread/read");
+        f.send(childActivity("interacted","later"));
+      }
+      vi.setSystemTime(at + (mode === "next" ? 61_000 : 66_000));
+      f.send(turn("child","live"));
+      const active = await snapshot("reactivated");
+      expect(active).toHaveLength(1);
+      f.send(answer("child","live","new result"),turn("child","live","completed"),parentEnd);
+      await finishChildren(f);
+      expect(helperRows(f).at(-1)).toMatchObject({id:active[0]!.id,status:"completed",output:"new result"});
+      expect(JSON.stringify(f.events)).not.toContain("stale");
+      expect(f.calls).not.toContain("thread/read");
+    } finally { vi.useRealTimers(); f.controller.abort(); await f.result; }
+  },
+);
+
+it.each(["unlisted", "inactive history"] as const)(
+  "stops the active root even with no targetable children (%s)", async reason => {
+    const f=run(reason==="unlisted" ? [spawn()] : [], {history: reason==="unlisted" ? 0 : 10});
+    try {
+      await f.started;
+      f.controller.abort();
+      await f.result;
+      expect(f.interrupts).toEqual([{threadId:"main",turnId:"p"}]);
+      expect(helperRows(f)).toEqual([]);
+      expect(f.events.some(row=>row.type==="completed")).toBe(false);
+    } finally { f.controller.abort(); await f.result; }
+  },
+);

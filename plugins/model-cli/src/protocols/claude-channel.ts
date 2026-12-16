@@ -27,7 +27,9 @@ export class ClaudeChannel {
   private readonly child: ReturnType<typeof spawnCli>;
   private readonly lines: ReturnType<typeof createInterface>;
   private sequence = 0;
-  private closed = false;
+  // A startup refusal may arrive before initialize() has registered its
+  // request. Keep the first reason for requests that race with close.
+  private closed?: Error;
   private pending = new Map<
     string,
     {
@@ -83,8 +85,7 @@ export class ClaudeChannel {
     this.child.stdin.on("error", (error) => this.close(error));
   }
   request<T = any>(subtype: string, params: object = {}): Promise<T> {
-    if (this.closed)
-      return Promise.reject(new Error("Claude CLI connection closed"));
+    if (this.closed) return Promise.reject(this.closed);
     const id = String(++this.sequence);
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
@@ -128,7 +129,7 @@ export class ClaudeChannel {
   }
   close(error = new Error("Claude CLI connection closed")) {
     if (this.closed) return;
-    this.closed = true;
+    this.closed = error;
     this.events.fail(error);
     for (const pending of this.pending.values()) {
       clearTimeout(pending.timer);

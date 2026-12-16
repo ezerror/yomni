@@ -144,3 +144,58 @@ it("observes late metadata, updated activity and missing stores on every refresh
   await rm(f.database);
   expect(await f.scan()).toEqual([]);
 });
+
+it("keeps another host's owned Cursor preview and drops an unlinked store on refresh", async () => {
+  const f = await fixture();
+  const chat = f.records.get("chat")!;
+  chat.messages = [
+    {role:"user",content:"older"},{role:"assistant",content:"do not show"},
+    {role:"user",content:"Fix the build"}, {role:"tool",content:"private build log"},
+    {role:"assistant",content:"Fixed."},
+  ];
+  const [owned] = await f.scan();
+  expect(owned?.ownedChat).toMatchObject({projectId:"p",sessionId:"chat"});
+  const remoteId = "bbbbbbbb-0000-4000-8000-000000000000";
+  // Another host has already projected its own row. Its files need not be local.
+  const remote = {
+    ...owned!, id:remoteId,
+    root:"/other/acp-sessions/" + remoteId, path:"/other/acp-sessions/" + remoteId + "/store.db",
+    entry:{...owned!.entry,key:"separate",title:"Other project",preview:"Other reply"},
+    messages:[{role:"assistant" as const,text:"Other reply"}],
+    ownedChat:{sessionId:"remote-chat",projectId:"remote-project",profileId:"remote-profile"},
+  };
+  const history = new SessionHistory(async () => ({records:[remote],partial:false}), undefined, () => f.scan());
+  try {
+    const all = {...f.context, canNavigate:true};
+    const first = await history.query({agents:["cursor"]},all);
+    expect(history.page({agents:["cursor"]},f.context).entries.map(row=>row.key)).toEqual([owned!.entry.key]);
+    expect(first.entries.map(e => e.key).sort()).toEqual([owned!.entry.key,"separate"].sort());
+    expect(history.details(owned!.entry.key,f.context).messages.map(row=>[row.role,row.text])).toEqual([
+      ["user","Fix the build"],["assistant","Fixed."],
+    ]);
+    expect(first.entries.find(e=>e.key===owned!.entry.key)?.updatedAt).toBe(f.activity);
+    expect(history.details("separate",all).messages.map(row=>row.text)).toEqual(["Other reply"]);
+    f.records.clear();
+    const next = await history.query({agents:["cursor"]},all,true);
+    expect(next.entries.map(e=>e.key)).toEqual(["separate"]);
+    expect(next.entries[0]?.preview).toBe("Other reply");
+    expect(f.create).not.toHaveBeenCalled();
+  } finally { history.close(); f.history.close(); f.owner.close(); }
+});
+
+if(process.platform==="win32") {
+  it("identifies a Cursor account after a Windows path case change without double-listing a store",async()=>{
+    const f=await fixture();
+    try {
+      vi.stubEnv("CURSOR_CONFIG_DIR",f.configDir.toUpperCase());
+      const [active]=await f.scan();
+      expect(active?.ownedChat?.sessionId).toBe("chat");
+      expect(await f.owner.openHistoryChat(active!,true,f.context)).toBe("chat");
+      const row=f.records.get("chat")!;
+      f.records.set("other",{...row,id:"other"});
+      await new ConnectionStore(root).saveConversationBinding(row.preferences.modelSelection.profileId,
+        "other","p",{...f.binding,nativeRoot:f.configDir.toUpperCase(),threadId:id.toUpperCase()});
+      expect(await f.scan()).toEqual([]);
+    } finally { f.history.close(); f.owner.close(); }
+  });
+}
