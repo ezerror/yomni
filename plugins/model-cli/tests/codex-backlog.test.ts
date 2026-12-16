@@ -125,8 +125,7 @@ it("leaves the turn pending if an unthrottled source ignores the hard limit",asy
   expect(f.saved.at(-1)?.pending).toBe(true);
 });
 
-it("throttles a real stdio pipe without loss, duplicates or reordering",async()=>{
-  const fixture = `
+const floodFixture = `
     const lines = require("node:readline").createInterface({input:process.stdin});
     function send(value){ process.stdout.write(JSON.stringify(value)+"\\n"); }
     lines.on("line",line=>{
@@ -135,29 +134,75 @@ it("throttles a real stdio pipe without loss, duplicates or reordering",async()=
       else if(method==="turn/start"){
         send({id,result:{turn:{id:"p"}}});
         for(let i=0;i<12000;i++)
-          send({method:"item/agentMessage/delta",params:{threadId:"main",turnId:"p",delta:i+"中文🌲"}});
+          send({method:"item/agentMessage/delta",params:{threadId:"main",turnId:"p",delta:process.argv[1]+i+"中文🌲"}});
         send({method:"turn/completed",params:{threadId:"main",turn:{id:"p",status:"completed"}}});
       }else if(id!==undefined)send({id,result:{}});
     });
   `;
-  const rpc=new StdioRpc(process.execPath,["-e",fixture],false);
-  const pause=vi.spyOn(rpc,"pauseReading"), resume=vi.spyOn(rpc,"resumeReading");
-  let count=0;
-  rpc.subscribe(m=>{if(m.method==="item/agentMessage/delta")count++;});
-  const f=chat(rpc);
-  try {
-    await f.first;
-    await vi.waitFor(()=>expect(pause).toHaveBeenCalled(),{timeout:5000});
+
+function floodedPipe(prefix: string) {
+  const wire = new StdioRpc(process.execPath, ["-e", floodFixture, prefix], false);
+  const pause = vi.spyOn(wire, "pauseReading"), resume = vi.spyOn(wire, "resumeReading");
+  const request = vi.spyOn(wire, "request");
+  let count = 0;
+  wire.subscribe(message => { if (message.method === "item/agentMessage/delta") count++; });
+  const client = chat(wire);
+  async function held() {
+    await client.first;
+    await vi.waitFor(() => expect(pause).toHaveBeenCalled(), { timeout: 5000 });
     expect(count).toBeLessThan(12000);
-    expect(await drain(f)).toEqual(Array.from({length:12000},(_,i)=>i+"中文🌲"));
-    expect(resume.mock.calls.length).toBe(pause.mock.calls.length);
-    expect(f.saved.at(-1)?.lastTurnId).toBe("p");
-  } finally {
-    f.controller.abort();
-    rpc.close();
-    await f.iterator.return?.();
   }
-},15000);
+  async function verify() {
+    const output = await drain(client);
+    expect(output).toEqual(Array.from({ length: 12000 }, (_, i) => prefix + i + "中文🌲"));
+    expect(resume.mock.calls.length).toBe(pause.mock.calls.length);
+    expect(client.saved.at(-1)?.lastTurnId).toBe("p");
+  }
+  async function dispose() {
+    client.controller.abort();
+    wire.close();
+    await client.iterator.return?.();
+    await wire.processClosed;
+  }
+  return { client, wire, held, verify, dispose, request, resume, count: () => count };
+}
+
+it("throttles a real stdio pipe without loss, duplicates or reordering", async () => {
+  const f = floodedPipe("single:");
+  try {
+    await f.held();
+    await f.verify();
+  } finally { await f.dispose(); }
+}, 15000);
+
+it.each(["drain", "stop", "return"])(
+  "isolates two fully paused real pipes during %s before draining the remaining 12000 records", async kind => {
+    const first = floodedPipe("A:"), second = floodedPipe("B:");
+    try {
+      await Promise.all([first.held(), second.held()]);
+      const count = first.count();
+      expect(count).toBeGreaterThanOrEqual(4096);
+      if (kind === "drain") {
+        await second.verify();
+      } else {
+        if (kind === "stop") {
+          second.client.controller.abort();
+          await expect(second.client.iterator.next()).rejects.toThrow();
+        } else await second.client.iterator.return!();
+        expect(second.client.saved.at(-1)).toMatchObject({ pending: true, pendingTurnId: "p" });
+        const interrupts = second.request.mock.calls.filter(([method]) => method === "turn/interrupt");
+        expect(interrupts).toEqual([["turn/interrupt", { threadId: "main", turnId: "p" }, 1500]]);
+      }
+      await second.wire.processClosed;
+      expect(first.count()).toBe(count);
+      expect(first.resume).not.toHaveBeenCalled();
+      expect(first.client.saved.at(-1)?.pending).toBe(true);
+      expect(first.request.mock.calls.some(([method]) => method === "turn/interrupt")).toBe(false);
+      await first.verify();
+      await first.wire.processClosed;
+    } finally { await Promise.all([first.dispose(), second.dispose()]); }
+  }, 20000,
+);
 
 function privatePipe(mode: string) {
   const fixture = `
@@ -258,4 +303,18 @@ it("keeps another ongoing turn alive when stopping a busy chat", async () => {
   b.send(delta("survived"));
   b.send(end);
   expect(await drain(b)).toEqual(["survived"]);
+});
+
+it("targets Stop once even when the turn start is behind a full paused queue", async () => {
+  const f = chat();
+  await f.started;
+  f.send(delta("first"));
+  await f.first;
+  for (let i = 0; i < 4096; i++) f.send(delta(String(i)));
+  expect(f.paused()).toBe(true);
+  f.send({ method: "turn/started", params: { threadId: "main", turn: { id: "p" } } });
+  f.controller.abort();
+  await expect(f.iterator.next()).rejects.toThrow();
+  expect(f.interrupts).toEqual([false]);
+  expect(f.saved.at(-1)).toMatchObject({ pending: true, pendingTurnId: "p" });
 });

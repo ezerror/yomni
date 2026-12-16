@@ -61,11 +61,10 @@ class Server implements AgentRpc {
   waitForExit() { return this.exited.promise; }
 }
 
-function heldOpen(resume: boolean, autoFinish = true) {
+function heldOpen(resume: boolean, autoFinish = true, owners = new CodexThreadOwners(root)) {
   const rpc = new Server();
   const gateOpen = gate(), entered = gate(), controller = new AbortController();
   const events: unknown[] = [], save = vi.fn(async () => {});
-  const owners = new CodexThreadOwners(root);
   const original = rpc.request.bind(rpc);
   const response: Record<string, unknown> = { thread: { id: "native", name: "stale title" } };
   rpc.request = async <T>(method: string, params?: unknown): Promise<T> => {
@@ -364,3 +363,111 @@ it.each(["different thread","different home"])("allows independent Codex writers
   a.finish(); a.exited.release();
   expect((await first).at(-1)).toMatchObject({type:"completed"});
 });
+
+it.each(["released", "cancelled", "contended", "wrong account"] as const)(
+  "waits only for a closing writer before reconnecting a private thread (%s)", async outcome => {
+    const prior = heldOpen(true, false);
+    const pipe = gate();
+    Object.assign(prior.rpc, { processClosed: pipe.promise });
+    const waiting: ReturnType<typeof heldOpen>[] = [];
+    try {
+      await prior.entered;
+      prior.controller.abort();
+      prior.release();
+      await prior.rpc.closing.promise;
+      prior.rpc.exited.release();
+      expect(await prior.outcome).not.toBe("ok");
+      expect(prior.save).not.toHaveBeenCalled();
+      const next = heldOpen(true, true, prior.owners);
+      waiting.push(next);
+      if (outcome === "contended") waiting.push(heldOpen(true, true, prior.owners));
+      await new Promise(resolve => setImmediate(resolve));
+      for (const retry of waiting) expect(retry.rpc.calls).toEqual([]);
+      if (outcome === "cancelled") {
+        next.controller.abort(new Error("cancelled before reopen"));
+        expect(await next.outcome).toMatch(/cancelled before reopen/);
+        expect(next.rpc.calls).toEqual([]);
+        expect(next.save).not.toHaveBeenCalled();
+        return;
+      }
+      if (outcome === "wrong account") vi.stubEnv("CODEX_HOME", join(root, "another"));
+      pipe.release();
+      for (const retry of waiting) {
+        retry.release();
+        retry.rpc.exited.release();
+      }
+      const results = await Promise.all(waiting.map(retry => retry.outcome));
+      if (outcome === "wrong account") {
+        expect(results[0]).toMatch(/original CLI configuration/);
+        expect(next.rpc.calls).toEqual([]);
+        return;
+      }
+      expect(results.filter(value => value === "ok")).toHaveLength(1);
+      expect(waiting.flatMap(retry => retry.rpc.calls)).toEqual(["thread/resume", "turn/start"]);
+      if (outcome === "contended") expect(results.find(value => value !== "ok")).toMatch(/TERMINAL_BUSY/);
+    } finally {
+      pipe.release();
+      for (const retry of [prior, ...waiting]) {
+        retry.controller.abort();
+        retry.release();
+        retry.rpc.exited.release();
+        await retry.outcome;
+      }
+    }
+  },
+);
+
+it("does not wait for an active writer when it has not begun shutting down", async () => {
+  const active = heldOpen(true);
+  await active.entered;
+  try {
+    const peer = heldOpen(true, true, active.owners);
+    expect(await peer.outcome).toMatch(/TERMINAL_BUSY/);
+    expect(peer.rpc.calls).toEqual([]);
+    expect(peer.save).not.toHaveBeenCalled();
+  } finally {
+    active.release();
+    active.rpc.exited.release();
+    await active.outcome;
+  }
+});
+
+it("does not transfer a thread on a cleanup deadline or interrupt the other live chat", async () => {
+  const old = heldOpen(true, false);
+  const peer = heldOpen(false, false, old.owners);
+  peer.response.thread = { id: "peer" };
+  peer.rpc.thread = "peer";
+  const pipe = gate();
+  Object.assign(old.rpc, { processClosed: pipe.promise });
+  try {
+    await Promise.all([old.entered, peer.entered]);
+    peer.release();
+    await vi.waitFor(() => expect(peer.rpc.calls).toContain("turn/start"));
+    old.controller.abort();
+    old.release();
+    old.rpc.exited.release();
+    expect(await old.outcome).not.toBe("ok");
+    const retry = heldOpen(true, true, old.owners);
+    try {
+      expect(await retry.outcome).toMatch(/TERMINAL_BUSY/);
+      expect(retry.rpc.calls).toEqual([]);
+      expect(old.save).not.toHaveBeenCalled();
+      expect(peer.rpc.calls).toEqual(["thread/start", "turn/start"]);
+      peer.rpc.finish();
+      peer.rpc.exited.release();
+      expect(await peer.outcome).toBe("ok");
+    } finally {
+      retry.release();
+      retry.controller.abort();
+      retry.rpc.exited.release();
+    }
+  } finally {
+    pipe.release();
+    for (const f of [old, peer]) {
+      f.release();
+      f.controller.abort();
+      f.rpc.exited.release();
+      await f.outcome;
+    }
+  }
+}, 12000);

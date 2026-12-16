@@ -15,8 +15,8 @@ const server = String.raw`
   let held;
   require("node:readline").createInterface({input: process.stdin}).on("line", line => {
     const {id,method,params} = JSON.parse(line);
-    if (method === "thread/resume") {
-      if (params.threadId !== thread.id) throw Error("wrong thread");
+    if (method === "thread/resume" || method === "thread/start") {
+      if (method === "thread/resume" && params.threadId !== thread.id) throw Error("wrong thread");
       if (mode === "refuse") return send({id,error:{code:-32600,message:"no rollout found for thread id same"}});
       if (mode === "timeout") { held = id; return; }
       return send({id,result:{thread}});
@@ -26,7 +26,12 @@ const server = String.raw`
       send({method:"turn/started",params:{threadId:thread.id,turn:{id:"late-old"}}});
       return send({id,result:{delivered:held !== undefined}});
     }
+    if (method === "turn/interrupt") {
+      if (params.threadId !== thread.id || params.turnId !== "late-old") throw Error("wrong target");
+      return send({id,result:{}});
+    }
     if (method === "turn/start") {
+      if (mode === "late-turn") { held = id; return; }
       send({id,result:{turn}});
       return send({method:"turn/started",params:{threadId:thread.id,turn}});
     }
@@ -208,4 +213,78 @@ it.each(["timeout", "refuse"] as const)(
     }
   },
   12000,
+);
+
+it.each(["thread/start", "thread/resume", "turn/start"])(
+  "quarantines a genuinely late %s reply and its stale notifications on the private pipe", async method => {
+    const save = vi.fn(async (_session: string, _binding: import("../src/adapter").ThreadBinding) => {});
+    const old = new AbortController();
+    const methods: string[][] = [];
+    const interrupts: unknown[] = [];
+    const owners = new CodexThreadOwners(root);
+    const late = vi.fn();
+    const runtime = new CodexRuntime({
+      codexThreads: owners, isolatedHome: root,
+      connect: async () => {
+        const first = methods.length === 0;
+        const mode = first ? (method === "turn/start" ? "late-turn" : "timeout") : "live";
+        const channel = new StdioRpc(process.execPath, ["-e", server, mode], false, { cwd: root });
+        processes.add(channel);
+        const calls: string[] = [];
+        methods.push(calls);
+        const request = channel.request.bind(channel);
+        channel.subscribe(message => {
+          if (message.method !== "turn/started") return;
+          if (first) late(message.params?.turn?.id);
+          else channel.notify("fixture/finish");
+        });
+        channel.request = async (current, params, timeout) => {
+          calls.push(current);
+          if (current === "turn/interrupt") interrupts.push(params);
+          try { return await request(current, params, first && current === method ? 100 : timeout); }
+          catch (error) {
+            if (first && current === method) {
+              if (method === "turn/start") old.abort();
+              const issued = await request("fixture/late", {}, 2500);
+              expect(issued.delivered).toBe(true);
+            }
+            throw error;
+          }
+        };
+        return channel;
+      },
+      save, approve: async () => false,
+      load: async () => method === "thread/resume"
+        ? { threadId: "same", lastMessageId: "old", requireSameThread: true } : undefined,
+    }, { profileId: "local", model: "m", reasoningEffort: "none" });
+    const output: string[] = [];
+    async function run(signal: AbortSignal) {
+      for await (const event of runtime.run({
+        sessionId: "same-chat" as ModelRequest["sessionId"], runId: "send" as ModelRequest["runId"],
+        signal, tools: [], workspacePath: root,
+        messages: (method === "thread/resume" ? ["old", "new"] : ["new"])
+          .map(id => ({ id, role: "user", content: id, createdAt: "" })),
+      })) output.push(event.type);
+    }
+    await expect(run(old.signal)).rejects.toThrow("timed out: " + method);
+    await Promise.all([...processes].map(proc => proc.processClosed));
+    expect(late).toHaveBeenCalledExactlyOnceWith("late-old");
+    if (method === "turn/start") {
+      expect(interrupts).toEqual([{ threadId: "same", turnId: "late-old" }]);
+      expect(save).toHaveBeenCalledOnce();
+      expect(save.mock.calls[0]![1]).toMatchObject({ pending: true, lastMessageId: "new" });
+      expect(save.mock.calls[0]![1].pendingTurnId).toBeUndefined();
+      expect(methods).toEqual([["thread/start", "turn/start", "turn/interrupt"]]);
+      expect(output).not.toContain("completed");
+    } else {
+      expect(methods).toEqual([[method]]);
+      expect(save).not.toHaveBeenCalled();
+      expect(output).toEqual([]);
+      await run(AbortSignal.timeout(6000));
+      expect(methods).toEqual([[method], [method, "turn/start"]]);
+      expect(save.mock.calls.at(-1)![1]).toMatchObject({ lastTurnId: "new-turn", threadId: "same" });
+      expect(output.filter(type => type === "completed")).toHaveLength(1);
+      expect(interrupts).toEqual([]);
+    }
+  }, 12000,
 );

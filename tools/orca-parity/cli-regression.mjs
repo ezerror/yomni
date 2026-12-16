@@ -7,6 +7,7 @@ export const regressionFiles = [
   "acp-reopen", "acp-vendor-tools", "antigravity", "claude-dispatch", "claude-edit",
   "cli-ownership", "codex-inspection", "codex-rewind", "codex-runtime", "model-listings", "unsent-recovery",
   "codex-handoff-rollout", "codex-question-order",
+  "codex-shutdown", "codex-backlog",
   "history-adoption", "history-writers", "thread-binding",
   "codex-lineage", "history-refresh", "codex-compressed-history",
   "cli-transport", "codex-children", "codex-thread-ownership", "opencode-history", "transcript-range",
@@ -142,6 +143,63 @@ export function regressionEvidence(regression, catalog, desktop) {
     [/^releases the .* reservation if the request is cancelled/, 3],
     [/^releases the .* thread and chat if startup throws/, 3],
   ], "protocols/session-input", "启动前取消和启动抛错均释放会话与原生线程。未实现跨重启的保留阶段和未启动证据", true);
+  // Exercise private Codex pipes through stop, delayed replies, backpressure and reconnection.
+  link("b0870d6b8e8004fd", "codex-shutdown", [
+    [/^interrupts an unfinished turn once/, 3],
+  ], "protocols/codex-runtime", "拒绝停止后推进十分钟，退出消费、消费者异常和主动停止均只中断一次，不在后台反复发送。另一对话完成");
+  link("402c8bfac9d35ca1", "codex-shutdown", [
+    [/^interrupts an unfinished turn once/, 3],
+    [/^does not interrupt a completed turn/, 2],
+  ], "protocols/codex-runtime", "从事件流提前离开或抛错时，仍运行的本轮只发一次定向停止并关闭自己的连接，已结束的轮次不再停止，其他对话保持可用");
+  link("1f6629a125f3e35e", "codex-shutdown", [
+    [/^interrupts a live helper announced/, 2],
+  ], "protocols/codex-children", "请求退出时继续分发属于本轮的子任务启动事件。迟到的子轮只发一次中断，期间不批准新操作，也不触及其他对话");
+  link("ff0cfbdd384d07d2", "codex-backlog", [
+    [/^targets Stop once/, 1],
+    [/^isolates two fully paused real pipes during stop/, 1],
+  ], "protocols/codex-runtime", "4096 帧后排队的启动通知仍可按已确认轮次停止。双进程同时暂停时恢复本管道读取后发一次中断，保留未确认记录");
+  link("2f9ee4c56e22dc12", "codex-concurrent-recovery", [
+    [/^quarantines a genuinely late turn\/start/, 1],
+  ], "protocols/codex-runtime", "真实进程超时后送出迟到的轮次启动事件，仅向对应线程和轮次中断一次，不将超时、断开或中断视为完成，原输入保持待确认");
+  link("1617ae08b9ef4dec", "codex-thread-ownership", [
+    [/^waits only for a closing writer/, 4],
+    [/^does not wait for an active writer/, 1],
+    [/^does not transfer a thread on a cleanup deadline/, 1],
+  ], "protocols/codex-runtime", "仅等待同服务中已关闭连接、尚未退出的进程。等待后重查配置并竞争同一原生锁，超时或取消都不会抢占仍存活的进程");
+  link("e7541133f615a355", "codex-shutdown", [
+    [/^rejects an over-limit/, 2],
+  ], "protocols/codex-runtime", "打开或恢复时队列丢帧，即使收到迟到的有效线程回复也不得写入待确认记录或启动轮次。重新打开后可完成");
+  link("23a985cb702d5e79", "codex-shutdown", [
+    [/^does not treat the private server closing/, 1],
+  ], "protocols/codex-runtime", "停止期间服务退出，迟到的旧完成事件不能把待确认写成成功，原生轮次回执保留");
+  link("105ac7ddc0d15ece", "codex-thread-ownership", [
+    [/^does not transfer a thread on a cleanup deadline/, 1],
+    [/^discards a late thread response after 'close'/, 2],
+  ], "protocols/codex-runtime", "关闭后迟到的线程回复不能发送或落盘。连接长时间不退出时，重连仍报告占用，同时另一对话正常完成");
+  link("58a78d48cceb3c24", "codex-concurrent-recovery", [
+    [/^quarantines a genuinely late thread\/resume/, 1],
+    [/^keeps the successor turn alive after old resume timeout/, 1],
+  ], "protocols/codex-runtime", "同一运行时中，恢复超时的旧进程实际发来回复与通知，均不进入对话。释放旧连接后原会话可以重新恢复，旧关闭不影响新轮");
+  link("d617d83cfb5f8130", "codex-backlog", [
+    [/^isolates two fully paused real pipes during drain/, 1],
+    [/^throttles a real stdio pipe/, 1],
+  ], "protocols/codex-backlog", "两条真实独立管道均暂停后逐条恢复，各核对 12000 个中英文和表情片段的内容与顺序，无丢失、重复或串入");
+  link("17c83c39219c34b0", "codex-backlog", [
+    [/^isolates two fully paused real pipes during (stop|return)/, 2],
+  ], "protocols/codex-backlog", "两个真实进程均有积压，主动停止或退出其中一个。另一条仍停在原计数，随后完整读出 12000 条，未受中断");
+  link("7d866c9c1586b85a", "codex-shutdown", [
+    [/^sends no cleanup requests to/, 2],
+  ], "protocols/codex-children", "恢复 50 和 500 个只在历史出现的子线程，逐一核对实际请求列表。停止请求数恒定，只中断本轮");
+  link("6c835ec952793644", "codex-shutdown", [
+    [/^holds the early title through/, 2],
+  ], "protocols/codex-runtime", "打开与恢复线程的响应延迟一分钟，自己的早到标题仍可见，其他线程标题被过滤，交付只发生在收到正确的响应后");
+  link("99b2fa4acc9ed8c4", "codex-thread-ownership", [
+    [/^discards a late thread response after 'stop'/, 2],
+    [/^waits only for a closing writer/, 4],
+  ], "protocols/codex-runtime", "取消打开或恢复后才收到线程回复时无标题、无写入、无提交。确认进程退出后同线程可再用，旧进程未退出时不能占用");
+  link("b60053e9268a4059", "codex-concurrent-recovery", [
+    [/^quarantines a genuinely late thread\/start/, 1],
+  ], "protocols/codex-runtime", "同一聊天在真实进程打开超时后收到晚到的线程回应和启动通知。没有旧消息和旧记录，重开只提交一次");
   const historyService = "session-history-service";
   link("ad7746c3d71bbdac", "history-refresh", [
     [/^exposes all three old messages or all seven replacements/, 1],
@@ -293,15 +351,6 @@ export function regressionEvidence(regression, catalog, desktop) {
     "两组独立子进程，关闭只结束本组后台命令。未模拟共享服务器中脱离进程树的命令", true);
   link("0f377f9b679746ba", "codex-thread-ownership", [[/^keeps the native writer after a bounded cleanup wait/, 3]], opening,
     "连接未确认退出时保留占用，不依赖终端清单。未比较旧版共享进程的清理请求", true);
-  link("105ac7ddc0d15ece", "codex-thread-ownership", [
-    [/^discards a late thread response after 'close'/, 2], [/^keeps the native writer .*\(closed\)$/, 1],
-  ], opening, "断连后迟到的线程结果不能发布标题、写入或发送，关闭未证实时保留占用。未走共享进程的取消订阅", true);
-  link("58a78d48cceb3c24", "cli-transport", [[/^keeps a second private CLI alive .*thread\/resume/, 1]], pipe,
-    "超时的恢复响应不进入事件或后续请求。独立进程关闭，未复用共享连接", true);
-  link("99b2fa4acc9ed8c4", "codex-thread-ownership", [[/^discards a late thread response after 'stop'/, 2]], opening,
-    "停止时仍在打开的线程不会发布标题、保存或发送，退出后释放。未验证共享进程取消订阅", true);
-  link("b60053e9268a4059", "cli-transport", [[/^keeps a second private CLI alive .*thread\/start/, 1]], pipe,
-    "超时的打开响应不进入事件或后续请求。独立进程关闭，未留在共享连接中", true);
   link("cc4959b30ff86177", "opencode-history", [
     [/^recovers a 2500-message OpenCode 2 WAL gap/, 1], [/^follows OpenCode cursors/, 4],
   ], "opencode-history", "隔离 WAL 补齐 2,500 条后再追加，交接前检查每条内容及顺序。使用主动刷新，未验证实时订阅和替换通知", true);

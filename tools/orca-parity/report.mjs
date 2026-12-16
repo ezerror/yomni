@@ -5,6 +5,23 @@ import { bindImports, csvLine, sha256 } from "./catalog.mjs";
 // A partial finding stays partial by default. Supersede only a reviewed
 // declaration with its exact prior evidence, after the named lane has passed.
 const promotions = new Map([
+  // Exercise private Codex pipes through stop, delayed replies, backpressure and reconnection.
+  ["b0870d6b8e8004fd", ["plugin", "6e7c0461caba5e81121175fe9e877e1a839b4f7af644bf4cc6fa08af72e6c3a8"]],
+  ["402c8bfac9d35ca1", ["plugin", "180d4bc473e17ef9b72e249ea09b059f11f5e40c18288b6dfad3f3808392f500"]],
+  ["1f6629a125f3e35e", ["plugin", "57cf55f86042e2953499bdc8ff468ffb4479fbeb985a79bc56be56892a220113"]],
+  ["ff0cfbdd384d07d2", ["plugin", "ee9b309f42f6a55914f9449747689695a8d19485016243dc5cb53c3a02e0e6da"]],
+  ["2f9ee4c56e22dc12", ["plugin", "c0e9183d13a65a3ebffb286d081842ffa4af1c47bc49de79c2417399d4e87187"]],
+  ["1617ae08b9ef4dec", ["plugin", "1fea2aa9d1b9f4dd4ec7bc1f8bf77e39dcd93cf5f7f02a29410ffbb1c6fe3b70"]],
+  ["e7541133f615a355", ["plugin", "0e0ff231da8ead0f8cfa6202c5a7f46844601a2122599cfae0b3993c514d6b54"]],
+  ["23a985cb702d5e79", ["plugin", "aa92e01bb142ea7c55bc50d23481550353852853ff504628a5cc1266bf5ac751"]],
+  ["105ac7ddc0d15ece", ["plugin", "26f4a10ef3c23992fe619bc717e681375425d5c101386dcef35309a19f1cc429"]],
+  ["58a78d48cceb3c24", ["plugin", "e89a1c349229d81241da75ad6cf72534e0ed493372ba40baf5576d5aee775805"]],
+  ["d617d83cfb5f8130", ["plugin", "6e1212e6ee0b89094fe5aee00bdecfb36849ca3530489c2fe4a3ae484b402b29"]],
+  ["17c83c39219c34b0", ["plugin", "796ea7c301b0ed2c4d2e1fa936bb7725ddf322b6feb2157d34007503d46320d6"]],
+  ["7d866c9c1586b85a", ["plugin", "7d682d1a473ef298ff3cacadecd3b3631e0eafbe9fcf1e6b47e618f8c562237b"]],
+  ["6c835ec952793644", ["plugin", "57b377d4aeeed3d6c70f10d0418156626afd68fcb0dfbf5f71e37c0d4a88852d"]],
+  ["99b2fa4acc9ed8c4", ["plugin", "8e9292780a1c2351e179ff65c90569a41d84b8d6307ce4573b45b005b4526dc5"]],
+  ["b60053e9268a4059", ["plugin", "a0265ccb0924023d12c0b76669db5659593d9684800c83c0b92ef110c9949554"]],
   // Check native adoption, process ownership and recovery across independent readers.
   ["123f902765bccc3a", ["plugin", "41f03ca3170039befd2e53a3a175993d489d39e8cc54ec6ad2f69ec8f809b989"]],
   ["d322b1e98236d5e4", ["plugin", "f402ec5108aad613cd04ebe08bfb0fe3a9dfbd67c0e63d08e5e9c30e5001bd0b"]],

@@ -1,4 +1,5 @@
 import { stageRemoteAttachment } from "./local-attachments";
+import { abortable } from "@yomni/plugin-sdk";
 import { isRemotePath, physicalPath } from "@yomni/plugin-sdk/workspace-path";
 import { externalToolCallIdentity } from "@yomni/contracts";
 import type {
@@ -69,7 +70,19 @@ export class CodexRuntime implements AgentRuntime {
     const lease = nativeRoot ? this.ports.codexThreads?.open(nativeRoot) : undefined;
     let rpc: AgentRpc | undefined;
     try {
-      if (stored) lease?.claim(stored.threadId);
+      if (stored && lease) {
+        const closing = lease.pendingClose(stored.threadId);
+        if (closing) {
+          // Only a known, already closing local writer may be awaited.
+          // The timeout limits the wait; it never releases a live owner.
+          const deadline = AbortSignal.timeout(3000);
+          try { await abortable(closing, AbortSignal.any([request.signal, deadline])); }
+          catch (error) { if (!deadline.aborted) throw error; }
+          request.signal.throwIfAborted();
+          checkNativeHome(nativeRoot, this.ports.isolatedHome ?? systemCodexHome());
+        }
+        lease.claim(stored.threadId);
+      }
       await this.ports.imageTask?.progress?.("connecting", "", "");
       request.signal.throwIfAborted();
       rpc = await this.ports.connect(request.workspacePath, request);
@@ -77,12 +90,12 @@ export class CodexRuntime implements AgentRuntime {
     } finally {
       // A bounded UI wait expiring does not prove the old writer is gone.
       // Keep the process-local and on-disk leases until the private pipe closes.
+      if (lease && rpc?.processClosed) lease.closeAfter(rpc.processClosed);
       try {
         rpc?.close();
         await rpc?.waitForExit?.();
       } finally {
-        if (lease && rpc?.processClosed) void rpc.processClosed.then(lease.close);
-        else lease?.close();
+        if (!rpc?.processClosed) lease?.close();
       }
     }
   }
@@ -121,6 +134,10 @@ export class CodexRuntime implements AgentRuntime {
     let disconnected = false;
     const checkBeforeSend = () => {
       request.signal.throwIfAborted();
+      // A close can race a late thread reply. A truncated startup snapshot
+      // must never be used to dispatch, even if disconnect is still queued.
+      queue.check();
+      early.check();
       if (disconnected) throw new Error("Codex disconnected before sending. Retry this message.");
       if (nativeRoot) checkNativeHome(nativeRoot, this.ports.isolatedHome ?? systemCodexHome());
       if (activityConflict) throw new Error("Codex activity changed. Reopen the conversation before sending.");
@@ -167,7 +184,7 @@ export class CodexRuntime implements AgentRuntime {
         const deadline = new Promise<void>((resolve) => {
           watchdog = setTimeout(resolve, 1500);
         });
-        const parent = parentConfirmed ? Promise.resolve() : interruptOnce(turnId);
+        const parent = children.parentEnded ? Promise.resolve() : interruptOnce(turnId);
         interruption = Promise.race([
           parent.then(() => children.drain()),
           deadline,
@@ -525,6 +542,9 @@ export class CodexRuntime implements AgentRuntime {
       if (writerConflict(error, threadId || stored?.threadId)) throw writerBusy(threadId || stored?.threadId || "未知");
       throw error;
     } finally {
+      // A consumer may leave a yielded event without aborting its signal.
+      // Interrupt only the live turns, keeping routing until cleanup drains.
+      if (turnId && !disconnected && !interruption && (!children.parentEnded || children.waiting)) abort();
       queue.throttle(false);
       if (childTimer) clearTimeout(childTimer);
       approvals.close();

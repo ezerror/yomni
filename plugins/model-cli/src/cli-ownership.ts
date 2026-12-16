@@ -46,7 +46,7 @@ export function acquireCliOwner(root: string, key: readonly unknown[], busy: () 
 /** Different Yomni chats and profiles can point at the same native thread.
  * Match the launch home, not the profile or project that selected it. */
 export class NativeThreadOwners {
-  private readonly writers = new Map<string, symbol>();
+  private readonly writers = new Map<string, { closing?: Promise<void> }>();
   private readonly storage: string | undefined;
   private readonly agent: string;
   private readonly busy: () => Error;
@@ -64,12 +64,25 @@ export class NativeThreadOwners {
 
   open(home: string) {
     const root = nativeHomeKey(home);
-    const owner = Symbol();
+    const owner: { closing?: Promise<void> } = {};
     const keys = new Map<string, (() => void) | undefined>();
     let closed = false;
+    const close = () => {
+      closed = true;
+      for (const [key, release] of keys) {
+        if (this.writers.get(key) === owner) this.writers.delete(key);
+        release?.();
+      }
+      keys.clear();
+    };
     return {
+      close,
+      closeAfter: (exit: Promise<void>) => {
+        owner.closing ??= exit.then(close);
+      },
+      pendingClose: (id: string) => this.writers.get(JSON.stringify([root, this.threadKey(id)]))?.closing,
       claim: (id: string) => {
-        if (closed || !id) throw new Error("The CLI thread is unavailable.");
+        if (closed || owner.closing || !id) throw new Error("The CLI thread is unavailable.");
         const threadId = this.threadKey(id);
         const key = JSON.stringify([root, threadId]);
         const existing = this.writers.get(key);
@@ -79,14 +92,6 @@ export class NativeThreadOwners {
           ? acquireCliOwner(this.storage, ["native", this.agent, root, threadId], this.busy) : undefined;
         this.writers.set(key, owner);
         keys.set(key, release);
-      },
-      close: () => {
-        closed = true;
-        for (const [key, release] of keys) {
-          if (this.writers.get(key) === owner) this.writers.delete(key);
-          release?.();
-        }
-        keys.clear();
       },
     };
   }

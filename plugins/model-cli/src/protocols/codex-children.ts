@@ -74,6 +74,7 @@ export class CodexChildren {
     private readonly lease?: CodexThreadLease,
   ) {}
 
+  get parentEnded() { return this.parentDone; }
   get waiting() { return this.outstanding > 0 || this.checking.size > 0; }
 
   restore(root: string, result: Fields) {
