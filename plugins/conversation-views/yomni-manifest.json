@@ -378,6 +378,15 @@
       "bindingMode": "dynamic",
       "activation": "on-demand"
     },
+    "runContinuations": {
+      "contract": "yomni.runs.continuations",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic",
+      "activation": "on-demand"
+    },
     "runsCommands": {
       "contract": "yomni.runs.commands",
       "apiVersion": 1,
@@ -1805,6 +1814,16 @@
         }
       ],
       "access": [
+        {
+          "id": "yomni.runs.continuations.offer",
+          "reason": "Check whether the interrupted turn still offers manual continuation",
+          "optional": true
+        },
+        {
+          "id": "yomni.runs.continuations.dismiss",
+          "reason": "Hide the selected interrupted turn without changing the conversation",
+          "optional": true
+        },
         {
           "id": "yomni.app-projects.catalog.get",
           "reason": "Check the project that owns a conversation"

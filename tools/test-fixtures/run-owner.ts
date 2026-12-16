@@ -587,6 +587,7 @@ export async function createRunOwnerFixture(
   for (const [alias, contract] of Object.entries({
     query: "yomni.runs.query",
     scheduling: "yomni.runs.scheduling",
+    continuations: "yomni.runs.continuations",
     commands: "yomni.runs.commands",
     control: "yomni.runs.control",
     management: "yomni.runs.management",
@@ -605,7 +606,8 @@ export async function createRunOwnerFixture(
   }))
     consumes[alias] = { contract, apiVersion: 1, autoBind: true };
   if (options.execute === false)
-    consumes.commands = { ...consumes.commands!, optional: true } as never;
+    for (const alias of ["commands", "continuations"])
+      consumes[alias] = { ...consumes[alias]!, optional: true } as never;
   const defaultPermissions = [
     "yomni.runs.read",
     "yomni.runs.schedule",

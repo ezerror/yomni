@@ -82,6 +82,7 @@ const workspaces = [
   ["runs", [
     "tests/run-storage-reconciliation.test.ts", "tests/run-queue-continuation.test.ts",
     "tests/run-submissions.test.ts", "tests/conversation-input.test.ts",
+    "tests/run-continuations.test.ts",
   ]],
 ];
 const suites = new Map();

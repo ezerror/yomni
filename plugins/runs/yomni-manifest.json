@@ -293,6 +293,11 @@
       "contract": "yomni.runs.query",
       "apiVersion": 1
     },
+    "yomni.runs.continuations": {
+      "contract": "yomni.runs.continuations",
+      "apiVersion": 1,
+      "transport": "clone"
+    },
     "yomni.runs.commands": {
       "contract": "yomni.runs.commands",
       "apiVersion": 1
@@ -412,6 +417,42 @@
             "kind": "service-method",
             "contract": "yomni.runs.query",
             "operation": "hasUnsettledWork"
+          }
+        },
+        {
+          "id": "yomni.runs.continuations.offer",
+          "group": {
+            "id": "yomni.runs",
+            "title": "Runs",
+            "locales": { "zh": { "title": "运行" } }
+          },
+          "title": "Check an interrupted turn",
+          "description": "Check an interrupted turn",
+          "locales": { "zh": { "title": "查看中断回合的继续状态", "description": "查看中断回合的继续状态" } },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.runs.continuations",
+            "operation": "offer"
+          }
+        },
+        {
+          "id": "yomni.runs.continuations.dismiss",
+          "group": {
+            "id": "yomni.runs",
+            "title": "Runs",
+            "locales": { "zh": { "title": "运行" } }
+          },
+          "title": "Dismiss the resume prompt for this turn",
+          "description": "Dismiss the resume prompt for this turn",
+          "locales": { "zh": { "title": "不再提示继续当前回合", "description": "不再提示继续当前回合" } },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.runs.continuations",
+            "operation": "dismiss"
           }
         },
         {

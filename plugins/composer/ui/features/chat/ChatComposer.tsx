@@ -54,6 +54,7 @@ import { ComposerMentions, type MentionNavigation } from "./ComposerMentions";
 import { modelAvailable } from "./model-availability";
 import { ComposerRunPanel, type RunPanelActivity } from "./ComposerRunPanel";
 import { composerInlineToken, composerSkillMarker as skillMarker } from "@yomni/plugin-sdk/composer-ui";
+import { ResumeAction, useResumeOffer } from "./ResumeAction";
 import { ScheduleMessageAction } from "./ScheduleMessageAction";
 
 const clipboardExtension: Readonly<Record<string, string>> = {
@@ -860,7 +861,9 @@ export function ChatComposer({
     }
   }
   const hasDraft = !!(input.replace(/\uFFF9[^\uFFFB]*\uFFFB/g, "").trim() || attachments.length || ordinary.length || skill);
-  const resume = !running && executionMode !== "goal" && !hasDraft && !inline.length ? onResume : undefined;
+  const offer = useResumeOffer(projectId, sessionId, onResume ? runKey : undefined, pending);
+  const resume = !running && executionMode !== "goal" && !hasDraft && !inline.length && offer.visible
+    ? onResume : undefined;
   const submitLabel = t(
     pending && !running ? "conversation.sending"
       : running ? "conversation.stop"
@@ -1846,25 +1849,27 @@ export function ChatComposer({
                     ? t("conversation.scheduleMessage.missingInput") : ""}
               />
             )}
-            <Tooltip content={submitLabel}>
-              <PromptInputSubmit
-                className="send-button"
-                aria-label={submitLabel}
-                disabled={
-                  !!voice ||
-                  (!running &&
-                    (pending ||
-                      commandBusy ||
-                      pluginModes.busy ||
-                      uploading ||
-                      (!hasDraft && !resume) ||
-                      !modelAvailable(profiles, selection)))
-                }
-                onClick={running ? onCancel : (resume ?? onSend)}
-              >
-                {running ? <Square size={14} /> : resume ? <Play size={15} /> : <ArrowUp size={17} />}
-              </PromptInputSubmit>
-            </Tooltip>
+            <ResumeAction offer={offer} enabled={!!resume && !pending}>
+              <Tooltip content={submitLabel}>
+                <PromptInputSubmit
+                  className="send-button"
+                  aria-label={submitLabel}
+                  disabled={
+                    !!voice || (!!resume && offer.busy) ||
+                    (!running &&
+                      (pending ||
+                        commandBusy ||
+                        pluginModes.busy ||
+                        uploading ||
+                        (!hasDraft && !resume) ||
+                        !modelAvailable(profiles, selection)))
+                  }
+                  onClick={running ? onCancel : (resume ?? onSend)}
+                >
+                  {running ? <Square size={14} /> : resume ? <Play size={15} /> : <ArrowUp size={17} />}
+                </PromptInputSubmit>
+              </Tooltip>
+            </ResumeAction>
           </PromptInputActions>
         </PromptInputToolbar>
       </PromptInputSurface>

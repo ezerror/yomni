@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+import { RunContinuations } from "./run-continuations";
 import { RunSubmissions } from "./run-submissions";
 import { runDiagnostics } from "./run-diagnostics";
 import { DiagnosticsClient } from "@yomni/plugin-sdk";
@@ -784,6 +786,14 @@ export const activate: PluginModule["activate"] = async (host) => {
   const submissions = new RunSubmissions(host.storagePath, (cause, sessionId) => {
     void diagnostics?.failure("run.submission.storage", cause, 1, sessionId);
   });
+  const continuations = new RunContinuations(submissions.offers, async ({ sessionId }) => {
+    const chat = await workflow.get(sessionId as SessionId);
+    return chat && !chat.deletedAt ? chat : undefined;
+  }, (cause, sessionId) => void diagnostics?.failure("run.continuation.storage", cause, 1, sessionId));
+  if (existsSync(join(host.storagePath, "run-submissions.sqlite"))) {
+    try { submissions.offers.recover(); }
+    catch (error) { void diagnostics?.failure("run.continuation.recover", error, 1); }
+  }
   const quiesce = () => run.quiesce();
   host.signal.addEventListener("abort", quiesce, { once: true });
   host.lifetime.defer(() => {
@@ -1018,7 +1028,28 @@ export const activate: PluginModule["activate"] = async (host) => {
       ].includes(name)
     )
       await authorizeStart(name, args, context);
-    if (name === "start") return submissions.start(context.caller, args[0] as StartRunInput, run);
+    if (name === "offer" || name === "dismiss") {
+      const target = z.object({
+        sessionId: z.string().uuid(), projectId: z.string().min(1).optional(), runId: z.string().min(1),
+      });
+      if (name === "offer") {
+        const value = target.strict().parse(args[0]);
+        assertScope(value.projectId, value.sessionId, context);
+        return continuations.offer(value);
+      }
+      const value = target.extend({ witness: z.string().min(1) }).strict().parse(args[0]);
+      assertScope(value.projectId, value.sessionId, context);
+      const result = await continuations.dismiss(value);
+      if (result.dismissed) void diagnostics?.record({
+        operation: result.unconfirmed ? "run.continuation.dismiss.unconfirmed" : "run.continuation.dismiss",
+        level: result.unconfirmed ? "warn" : "info",
+      }, value.sessionId);
+      return result;
+    }
+    if (name === "start") return submissions.start(context.caller, args[0] as StartRunInput, {
+      list: () => run.list(),
+      start: input => continuations.start(input, () => run.start(input), context.signal),
+    });
     if (["enqueue", "steerQueued"].includes(name)) {
       const input = z
         .object({
@@ -1191,6 +1222,7 @@ export const activate: PluginModule["activate"] = async (host) => {
                 "list",
                 "isSessionBusy",
                 "hasUnsettledWork",
+                "offer",
                 "inspectScheduledTarget",
                 "scheduledRunResult",
                 "scheduledRunSnapshot",
@@ -1344,6 +1376,11 @@ export const activate: PluginModule["activate"] = async (host) => {
           },
         },
       },
+      [`${OWNER}.continuations`]: group(
+        { contract: "yomni.runs.continuations", apiVersion: 1 },
+        ["offer", "dismiss"],
+        "yomni.runs.execute",
+      ),
       [`${OWNER}.commands`]: group(
         RUN_EXECUTION_COMMANDS,
         RUN_COMMAND_METHODS,

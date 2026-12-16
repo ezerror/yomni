@@ -50,7 +50,7 @@ import {
 } from "react";
 import { AppMark } from "../../app/AppMark";
 import { runApi } from "../../app/run-api";
-import { RefusedStart, UnconfirmedStart } from "./run-start-receipt";
+import { beginContinuation, RefusedStart, UnconfirmedStart } from "./run-start-receipt";
 import { SendPreparation, UnsentMessage } from "./send-preparation";
 import { WorkModePicker } from "@yomni/ui/agent-tool-results";
 import { conversationApi } from "../../app/conversation-api";
@@ -1564,7 +1564,32 @@ export function ChatWorkspace({
     ],
   );
   const detailRunning = running && (!scopedDetail || scopedDetail.latest);
-  const resumeAvailable = !!resumable && !running && !taskSource &&
+  const resumeAttempt = useRef<ReturnType<typeof beginContinuation> | undefined>(undefined);
+  const [heldResume, setHeldResume] = useState<string>();
+  useLayoutEffect(() => {
+    setHeldResume(undefined);
+    return () => {
+      const attempt = resumeAttempt.current;
+      if (!attempt) return;
+      resumeAttempt.current = undefined;
+      attempt.detach();
+      pendingRef.current = false;
+      setPending(false);
+    };
+  }, [accountKey, conversation?.id]);
+  useLayoutEffect(() => {
+    const attempt = resumeAttempt.current;
+    if (!attempt) return;
+    const run = conversation?.run;
+    if (run?.submissionId && run.runId !== attempt.resumeRunId && run.submissionId !== attempt.submissionId) {
+      // The user has issued a newer message while an earlier reply was late.
+      resumeAttempt.current = undefined;
+      attempt.detach();
+      return;
+    }
+    attempt.publish(conversation);
+  }, [conversation]);
+  const resumeAvailable = !!resumable && heldResume !== resumable.runId && !running && !taskSource &&
     !activeComposerDraft && !conversation?.delegationSource &&
     (!scopedDetail || scopedDetail.latest);
   const [changingMode, setChangingMode] = useState(false);
@@ -2281,22 +2306,47 @@ export function ChatWorkspace({
     pendingRef.current = true;
     setPending(true);
     setError("");
-    try {
-      await runApi.start({
-        ...(conversation.projectId ? { projectId: conversation.projectId } : {}),
-        sessionId: conversation.id,
-        resumeRunId: resumable.runId,
-        executionMode: "default",
-        content: "",
-        selection,
+    const target = conversation;
+    const warning = t("conversation.resumeUnconfirmed");
+    const attempt = beginContinuation(services.runs, target, resumable.runId, selection, key => t(key),
+      (stage, cause) => {
+        const operation = "conversation.resume." + stage;
+        if (cause !== undefined) void services.diagnostics?.failure(operation, cause, 1, target.id);
+        else void services.diagnostics?.record({ operation, level: stage === "late" ? "info" : "warn" }, target.id);
       });
-      await onRefresh();
-    } catch (error) {
-      console.warn("Could not continue the interrupted run", error);
-      setError(t("conversation.resumeFailed"));
+    resumeAttempt.current = attempt;
+    const accepted = () => {
+      if (resumeAttempt.current !== attempt) return;
+      resumeAttempt.current = undefined;
+      setHeldResume(resumable.runId);
+      setError(current => current === warning ? "" : current);
+      void onRefresh().catch(cause => {
+        void services.diagnostics?.failure("conversation.resume.refresh", cause, 1, target.id);
+      });
+    };
+    const rejected = (cause: unknown) => {
+      if (resumeAttempt.current !== attempt) return;
+      if (cause instanceof RefusedStart) {
+        setHeldResume(undefined);
+        setError(cause.message);
+      } else {
+        setHeldResume(resumable.runId);
+        setError(warning);
+      }
+      if (cause instanceof UnconfirmedStart && cause.late)
+        void cause.late.then(accepted, rejected);
+      else resumeAttempt.current = undefined;
+    };
+    try {
+      await attempt.result;
+      accepted();
+    } catch (cause) {
+      rejected(cause);
     } finally {
-      pendingRef.current = false;
-      setPending(false);
+      if (isCurrentTranscript(target.id)) {
+        pendingRef.current = false;
+        setPending(false);
+      }
     }
   }
   const submitPanelDraft = useStableEvent(async () => {
@@ -4089,7 +4139,7 @@ export function ChatWorkspace({
               liveMetrics={activeComposerDraft ? undefined : liveMetrics}
               liveStartedAt={stream.startedAt}
               runKey={
-                activeComposerDraft ? undefined : (stream.runId ?? undefined)
+                activeComposerDraft ? undefined : (resumeAvailable ? resumable.runId : stream.runId ?? undefined)
               }
               runActivity={
                 stream.toolCalls.some(

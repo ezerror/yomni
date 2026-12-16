@@ -4,7 +4,7 @@ import {
   type NativeConversationReceipt,
 } from "@yomni/contracts";
 import type { RunExecutionClient } from "@yomni/plugin-sdk/run-execution";
-import type { ConversationViewStore } from "./conversation-view";
+import { createConversationView, type ConversationViewStore } from "./conversation-view";
 
 type Receipt = Pick<NativeConversationReceipt, "runId">;
 type Target = { id: SessionId; projectId?: string };
@@ -174,4 +174,55 @@ export function runStartErrorKey(error: unknown) {
     }
   }
   return "conversation.startUnconfirmed";
+}
+
+/** Resuming uses a system continuation, not a user message. Apply the same
+ * delivery boundary as Send without consuming or restaging the composer. */
+export function beginContinuation(
+  runs: Pick<RunExecutionClient, "start" | "withScope">,
+  target: Target,
+  resumeRunId: import("@yomni/contracts").RunId,
+  selection: import("@yomni/contracts").ModelSelection,
+  labels: (key: string) => string,
+  report: (stage: "timeout" | "recovered" | "late" | "lookup" | "refused" | "unconfirmed", cause?: unknown) => void,
+) {
+  const submissionId = crypto.randomUUID();
+  const warning = labels("conversation.resumeUnconfirmed");
+  const view = createConversationView();
+  const controller = new AbortController();
+  let overdue = false;
+  const request = Promise.resolve().then(() => {
+    controller.signal.throwIfAborted();
+    return runs.start({
+      ...(target.projectId ? { projectId: target.projectId } : {}),
+      sessionId: target.id, submissionId, resumeRunId, executionMode: "default",
+      content: "", selection,
+    });
+  });
+  const submitted = observeRunStart(request, {
+    target, submissionId, runs, view, changes: new Set(), signal: controller.signal,
+    lookupFailed: cause => report("lookup", cause),
+    recovered: () => report("recovered"),
+    rejected(cause) {
+      const key = runStartErrorKey(cause);
+      if (key === "conversation.startUnconfirmed") {
+        report("unconfirmed", cause);
+        return new UnconfirmedStart(warning);
+      }
+      report("refused", cause);
+      return new RefusedStart(labels(key));
+    },
+  }).then(({ runId }) => {
+    if (overdue) report("late");
+    return { sessionId: target.id, runId };
+  });
+  return {
+    submissionId, resumeRunId,
+    publish: (active: Parameters<typeof view.publish>[0]) => view.publish(active, false, false),
+    detach: () => controller.abort(new UnconfirmedStart(warning)),
+    result: confirmSubmittedStart(submitted, warning, () => {
+      overdue = true;
+      report("timeout");
+    }),
+  };
 }

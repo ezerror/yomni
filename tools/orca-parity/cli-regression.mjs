@@ -94,6 +94,49 @@ export function regressionEvidence(regression, catalog, desktop) {
       ["tests/codex-history-items.test.ts", /^identifies TERMINAL_WORKSPACE before launching/, 1],
       ["tests/thread-binding.test.ts", /^does not weaken a malformed native location/, 2],
     ]);
+  const offers = "runs/tests/run-continuations.test.ts";
+  const offerStore = "plugins/runs/src/continuation-offers.ts";
+  const nextOffer = [offers, /^keeps a newer interruption behind a reservation/, 3];
+  combined("9ea98b15b65b8727", offerStore,
+    "选中单项及存储层批量忽略都排除重试中的一项，迟到失败不会再显示已忽略的提示。", [
+      [offers, /^does not report a retried failure as abandoned/, 2],
+    ]);
+  combined("e33f89126007c144", offerStore,
+    "已忽略的中断重写、退出前的旧记录和同时间旧回执都不会重新提示，之后的新中断可以继续。", [
+      [offers, /^fences late teardown records/, 1],
+    ]);
+  combined("f1d545c5e5f7a0bf", "plugins/runs/src/run-continuations.ts",
+    "未确认的继续操作跨重启保留状态，忽略时返回任务可能仍在运行的标记，既不触发新任务也不把私有错误写入状态。", [
+      [offers, /^warns on dismissal only when/, 1],
+      [offers, /^restores an in-flight attempt/, 1],
+    ]);
+  combined("8a92138276238b61", offerStore,
+    "忽略只统计本次移除且无人继续的中断；正在交接与重复忽略不计入未继续任务。", [
+      [offers, /^counts only unused offers/, 1],
+      [offers, /^does not report a retried failure as abandoned/, 2],
+    ]);
+  combined("b6f4cdc2ac28ae71", offerStore,
+    "两个独立存储句柄验证，只有本次操作能写入其继续失败，后到旧失败不改变已接手任务。", [
+      [offers, /^only records a failed continuation/, 1],
+    ]);
+  combined("03e82f1900df95ba", offerStore,
+    "明确拒绝与交接未确认分开处理。读取旧失败后发生新尝试时，旧请求不能清除新失败。", [
+      [offers, /^can retire only the observed .* failure/, 2],
+    ]);
+  combined("86508659d80e763f", "plugins/runs/src/run-continuations.ts",
+    "正常新消息只在实际受理后清除当初读到的提示，期间更新的中断保留。", [
+      [offers, /^can retire only the observed pending interruption/, 1],
+    ]);
+  combined("10d41ab00f6a0a7d", offerStore,
+    "跨库连接竞争，非持有者不能回滚或结算继续操作，前一轮也不能替后一轮报告失败。", [
+      [offers, /^keeps a reservation across competing/, 1], nextOffer,
+    ]);
+  combined("d70189316f99c631", offerStore,
+    "继续过程中忽略的是更新的中断，旧操作退回和下一次重启都不会使它重新出现。", [
+      [offers, /^keeps a dismissed newer interruption/, 1],
+    ]);
+  combined("19af4f5df0344475", offerStore,
+    "同会话新中断在前一次继续完成、撤销或失败后才可接手，原操作不能覆盖新结果。", [nextOffer]);
   const mixedAdmissions = [workflow, /^recovers only unstarted queued admissions/, 1];
   const lostReceipt = [runs, /^does not acknowledge a lost send with the next identical queued message/, 1];
   const blocked = [retry, /keeps an unstarted recovered message at the queue head until explicit retry/, 1];

@@ -4,6 +4,8 @@ import type { ConversationWorkflowSnapshot } from "@yomni/contracts/conversation
 import type { RunExecutionClient } from "@yomni/plugin-sdk/run-execution";
 import { createConversationView } from "../ui/features/chat/conversation-view";
 import {
+  beginContinuation,
+  RefusedStart,
   confirmSubmittedStart,
   UnconfirmedStart,
   findStartReceipt,
@@ -280,4 +282,81 @@ it("only treats a failed reservation before dispatch as a local storage refusal"
     .toBe("conversation.startStorageUnavailable");
   expect(runStartErrorKey(new RemoteHostError("INVALID_STATE", "run-submission", "private", false)))
     .toBe("conversation.startUnconfirmed");
+});
+
+function continuation() {
+  const service = fixture();
+  const request = Promise.withResolvers<{ runId: string }>();
+  const start = vi.fn(() => request.promise);
+  const report = vi.fn();
+  const attempt = beginContinuation(
+    { ...service, start } as unknown as RunExecutionClient,
+    target, "prior" as import("@yomni/contracts").RunId,
+    { profileId: "local", model: "fixture", reasoningEffort: "none" },
+    key => key, report,
+  );
+  return { ...service, start, request, report, attempt };
+}
+
+it.each(["active", "reply", "refusal", "missing"] as const)(
+  "releases an interrupted continuation once and accepts only its own late %s", async kind => {
+    vi.useFakeTimers();
+    const { start, request, report, attempt } = continuation();
+    try {
+      const rejection = attempt.result.catch(cause => cause);
+      await vi.advanceTimersByTimeAsync(0);
+      const submitted = start.mock.calls[0] as unknown as [{ submissionId: string }];
+      expect(submitted[0]).toMatchObject({ sessionId: target.id, resumeRunId: "prior", content: "" });
+      const submissionId = submitted[0].submissionId;
+      expect(submissionId).toMatch(/^[a-f0-9-]{36}$/);
+      attempt.publish(snapshot({ submissionId: "other" }));
+      attempt.publish(snapshot({ submissionId, status: "starting" }));
+      await vi.advanceTimersByTimeAsync(30000);
+      const timeout = await rejection as UnconfirmedStart;
+      expect(timeout).toBeInstanceOf(UnconfirmedStart);
+      expect(timeout.message).toBe("conversation.resumeUnconfirmed");
+      expect(report).toHaveBeenCalledExactlyOnceWith("timeout");
+      if (kind === "active" || kind === "reply") {
+        if (kind === "active") {
+          attempt.publish(snapshot({ submissionId, runId: "next" }));
+          request.reject(new Error("closed after acceptance"));
+        } else request.resolve({ runId: "next" });
+        await expect(timeout.late).resolves.toEqual({ sessionId: target.id, runId: "next" });
+        expect(report).toHaveBeenCalledWith("late");
+      } else if (kind === "refusal") {
+        request.reject(new RemoteHostError("MODEL_UNAVAILABLE", "run", "private", false));
+        await expect(timeout.late).rejects.toBeInstanceOf(RefusedStart);
+        await expect(timeout.late).rejects.toThrow("queue.chooseModel");
+      } else {
+        request.reject(new Error("private error"));
+        await expect(timeout.late).rejects.toThrow("conversation.resumeUnconfirmed");
+      }
+      expect(start).toHaveBeenCalledOnce();
+    } finally {
+      attempt.detach();
+      vi.useRealTimers();
+    }
+  },
+);
+
+it("recovers an interrupted continuation from a scoped receipt without replaying the original input", async () => {
+  const { start, request, attempt, withScope, list, report } = continuation();
+  await Promise.resolve();
+  const [input] = start.mock.calls[0] as unknown as [{ submissionId: string }];
+  list.mockResolvedValueOnce([{ ...original, submissionId: input.submissionId, status: "completed" }]);
+  request.reject(new Error("lost reply"));
+  await expect(attempt.result).resolves.toEqual({ sessionId: target.id, runId: original.runId });
+  expect(withScope).toHaveBeenCalledWith({ projectId: "project", sessionId: "session" });
+  expect(report).toHaveBeenCalledExactlyOnceWith("recovered");
+  expect(start).toHaveBeenCalledOnce();
+});
+
+it("detaches an interrupted continuation when changing chats without looking up or submitting another turn", async () => {
+  const { request, attempt, list, start } = continuation();
+  await Promise.resolve();
+  attempt.detach();
+  request.reject(new Error("closed"));
+  await expect(attempt.result).rejects.toThrow("conversation.resumeUnconfirmed");
+  expect(list).not.toHaveBeenCalled();
+  expect(start).toHaveBeenCalledOnce();
 });

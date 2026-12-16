@@ -66,6 +66,10 @@ let terminalReadyMs;
 let terminalStarted;
 let terminalOutput = 0;
 const first = process.argv.includes("--first");
+const resumeCheck = process.argv.includes("--resume-receipt");
+const dismissCheck = process.argv.includes("--dismiss-resume");
+assert.ok(!dismissCheck || (!first && !resumeCheck), "Dismissal requires its own interrupted turn");
+const completedStage = resumeCheck ? "continued" : "edited";
 const holdTerminal = process.argv.includes("--hold-terminal");
 const checkTerminalStartup = holdTerminal || process.argv.includes("--check-terminal-startup");
 let terminalStages = [];
@@ -106,11 +110,12 @@ const heldReply = new Promise((resolve) => {
 const stages = [
   ...(first ? [] : ["anchor"]),
   "interrupt",
-  "edited",
+  completedStage,
   "terminal",
   "reopened",
 ];
-const prompt = (stage) => "YOMNI_" + stage.toUpperCase() + "_TEST";
+const prompt = (stage) => stage === "continued" ? "Continue from the interrupted turn in this conversation."
+  : "YOMNI_" + stage.toUpperCase() + "_TEST";
 const reply = (stage) => "Local " + stage + " reply";
 const deliveries = [];
 let titles = 0;
@@ -332,7 +337,7 @@ async function launch(zh = false) {
       join(
         host,
         "tests/desktop",
-        (delivery || holdTerminal) && !conversation
+        (delivery || holdTerminal || resumeCheck) && !conversation
           ? "local-delivery-launcher.mjs"
           : "bootstrap.mjs",
       ),
@@ -476,24 +481,95 @@ try {
   }
   if (draftText) await editor().fill(draftText);
   await checkDraft();
+  if (dismissCheck) {
+    phase = "dismiss across restarts";
+    const verifyHistory = async () => {
+      await expect(page.locator("article.message-row.user").filter({ hasText: prompt("interrupt") }).last()).toBeVisible();
+      await expect(page.getByText(reply("anchor"), { exact: true }).last()).toBeVisible();
+      assert.equal(deliveries.length, 2);
+    };
+    await verifyHistory();
+    await call("appearance", "setMode", { mode: "light" });
+    await resizeNativeWorkbench(app, page, 1360, 850);
+    await button("Resume").click({ button: "right" });
+    const choice = page.getByRole("menuitem", { name: "Hide this resume prompt", exact: true });
+    await expect(choice).toBeVisible();
+    await shot("resume-menu");
+    await page.keyboard.press("Escape");
+    await expect(choice).not.toBeVisible();
+    await expect(button("Resume")).toBeEnabled();
+    await quit();
+    await launch(true);
+    await activate();
+    await call("appearance", "setMode", { mode: "dark" });
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    await resizeNativeWorkbench(app, page, 920, 660);
+    await verifyHistory();
+    await button("继续").focus();
+    await page.keyboard.press("Shift+F10");
+    const hide = page.getByRole("menuitem", { name: "不再提示继续", exact: true });
+    await expect(hide).toBeVisible();
+    await shot("resume-menu-zh");
+    await page.keyboard.press("Enter");
+    await expect(hide).not.toBeVisible();
+    await expect(button("发送")).toBeDisabled();
+    await expect(button("继续")).not.toBeVisible();
+    await verifyHistory();
+    await shot("resume-hidden");
+    await quit();
+    await launch();
+    await activate();
+    await verifyHistory();
+    await expect(button("Send")).toBeDisabled();
+    await expect(button("Resume")).not.toBeVisible();
+    await shot("resume-hidden-reopened");
+    await expect(button("Resume")).not.toBeVisible();
+    console.log("Resume dismissal verified through reopen");
+  }
   const last = page
     .locator("article.message-row.user")
     .filter({ hasText: prompt("interrupt") })
     .last();
   await expect(last).toBeVisible();
   await shot("stopped");
-  phase = "edit";
-  await last.hover();
-  await last.getByRole("button", { name: "Edit message", exact: true }).click();
-  const edit = page.locator(".message-inline-edit");
-  await edit.locator("textarea").fill(prompt("edited"));
-  await edit.locator(".message-inline-edit-send").click();
-  await expect(
-    page.getByText(reply("edited"), { exact: true }).last(),
-  ).toBeVisible({ timeout: 35000 });
-  await expect(last).not.toBeVisible();
-  await expect(button("Stop")).not.toBeVisible();
-  await shot("edited");
+  if (resumeCheck) {
+    phase = "resume after a refusal and late confirmation";
+    await app.evaluate(({ app }) => { app.testRunScenario = "resume"; });
+    const receipt = () => app.evaluate(({ app }) => app.testRunReceipt);
+    await button("Resume").click();
+    await expect.poll(receipt).toEqual({ count: 1, phase: "refused" });
+    await expect(page.getByText(/Select an available model to continue/).first()).toBeVisible();
+    assert.equal(deliveries.length, 2);
+    await shot("resume-refused");
+    await button("Resume").click();
+    await expect.poll(receipt).toEqual({ count: 2, phase: "held" });
+    await expect(page.getByText(/Couldn’t confirm whether the turn resumed/).first()).toBeVisible({ timeout: 39000 });
+    await expect(button("Resume")).not.toBeVisible();
+    await shot("resume-wait");
+    assert.equal(deliveries.length, 2);
+    await app.evaluate(({ app }) => app.emit("test:resume-start"));
+    await expect.poll(receipt, { timeout: 30000 }).toEqual({ count: 2, phase: "forwarded" });
+    await expect(page.getByText(reply("continued"), { exact: true }).last()).toBeVisible({ timeout: 30000 });
+    await expect(page.getByText(/Couldn’t confirm whether the turn resumed/)).toHaveCount(0);
+    await expect(page.locator("body")).not.toContainText(/RemoteHostError|Test delivery closed|fixture-withdrawn-model/);
+    await expect(last).toBeVisible();
+    assert.equal(deliveries.length, 3);
+    await shot("continued");
+    await app.evaluate(({ app }) => { app.testRunScenario = undefined; });
+  } else {
+    phase = "edit";
+    await last.hover();
+    await last.getByRole("button", { name: "Edit message", exact: true }).click();
+    const edit = page.locator(".message-inline-edit");
+    await edit.locator("textarea").fill(prompt("edited"));
+    await edit.locator(".message-inline-edit-send").click();
+    await expect(
+      page.getByText(reply("edited"), { exact: true }).last(),
+    ).toBeVisible({ timeout: 35000 });
+    await expect(last).not.toBeVisible();
+    await expect(button("Stop")).not.toBeVisible();
+    await shot("edited");
+  }
   await checkDraft();
   if (handoffChecks) {
     const { verifyHandoffBarriers } = await import(
@@ -571,7 +647,7 @@ try {
       const text = await rows.innerText();
       terminalOutput = Math.max(terminalOutput, text.trim().length);
       return (
-        text.includes(reply("edited")) ||
+        text.includes(reply(completedStage)) ||
         /(?:trust this|yes, i trust)/i.test(text)
       );
     })
@@ -580,7 +656,7 @@ try {
     await page.keyboard.press("1");
     await page.keyboard.press("Enter");
   }
-  await expect(rows).toContainText(reply("edited"));
+  await expect(rows).toContainText(reply(completedStage));
 
   terminalReadyMs = Math.round(performance.now() - terminalStarted);
   console.log("terminal history visible in", terminalReadyMs, "ms");
@@ -818,7 +894,7 @@ try {
     await verifySaveArchive(app, page, output, firstFailure, saveRecovery);
   }
   const checkReceipt = ["early", "deadline", "refusal", "lost", "repeat", "late", "prepare", "restore", "clear"].includes(delivery);
-  if ((checkTerminalStartup || checkReceipt || busy || handoffChecks) && !busyStore) {
+  if ((checkTerminalStartup || checkReceipt || busy || handoffChecks || resumeCheck) && !busyStore) {
     phase = "delivery and terminal archive";
     const { zip, report } = await readDiagnosticArchive(app, page, output);
     if (checkTerminalStartup) {
@@ -875,6 +951,13 @@ try {
         blocked.map((e) => e.operation).join(" "),
       );
     }
+    if (resumeCheck) {
+      const events = report.timeline.filter(event => event.operation.startsWith("conversation.resume."));
+      for (const stage of ["refused", "timeout", "late"])
+        assert.equal(events.filter(event => event.operation === "conversation.resume." + stage).length, 1, stage);
+      assert.ok(events[0].trace && events.every(event => event.trace === events[0].trace));
+      console.log("continuation ZIP verified", events.map(event => event.operation).join(" "));
+    }
     if (checkReceipt) {
       const operation = {
         clear: "conversation.start.clear",
@@ -929,7 +1012,7 @@ try {
       entry.history,
       stages
         .slice(0, index + 1)
-        .filter((s) => s !== "interrupt" || entry.stage === "interrupt"),
+        .filter((s) => resumeCheck || s !== "interrupt" || entry.stage === "interrupt"),
     );
   }
   await quit();
@@ -1001,6 +1084,8 @@ try {
     phase,
     first,
     newChat,
+    dismissCheck,
+    resumeCheck,
     reopenBeforeEdit,
     delivery,
     receiptOperation,

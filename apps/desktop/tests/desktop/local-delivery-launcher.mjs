@@ -44,6 +44,23 @@ ipcMain.handle = (channel, handler) =>
       call.method !== "start"
     )
       return handler(event, ...args);
+    if (app.testRunScenario === "resume" && call.input.args[0].resumeRunId) {
+      const input = call.input.args[0];
+      if (input.content !== "" || !input.submissionId || input.submissionId === app.testResumeId)
+        throw new Error("Invalid continuation identity");
+      app.testResumeId = input.submissionId;
+      receipt.count++;
+      if (receipt.count === 1) {
+        input.selection.model = "fixture-withdrawn-model";
+        receipt.phase = "refused";
+        return handler(event, ...args);
+      }
+      receipt.phase = "held";
+      await once(app, "test:resume-start", { signal: AbortSignal.timeout(60000) });
+      await handler(event, ...args);
+      receipt.phase = "forwarded";
+      throw new Error("Test delivery closed after continuation");
+    }
     if (app.testRunScenario === "refusal" && (app.testRefusals ?? 0) < 2) {
       app.testRefusals = (app.testRefusals ?? 0) + 1;
       if (app.testRefusals === 2) {

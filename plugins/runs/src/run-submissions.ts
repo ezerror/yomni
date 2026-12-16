@@ -3,6 +3,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import type { RunId, StartedRun, StartRunInput } from "./domain";
+import { ContinuationOffers } from "./continuation-offers";
 import { HostError } from "./host-error";
 import type { RunService } from "./run-service";
 
@@ -27,6 +28,7 @@ function conflict() {
  * Do not retain message text, attachment names or local paths in this index. */
 export class RunSubmissions {
   private db?: DatabaseSync;
+  readonly offers = new ContinuationOffers(() => this.open());
   private active = new Map<string, Pending>();
 
   constructor(

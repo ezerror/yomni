@@ -1328,3 +1328,7 @@
   bottom:calc(100% - 4px);max-height:min(274px,35vh);
 }
 .composer .composer-mentions[data-invitation] [role=option] {gap:9px;}
+
+.composer .composer-resume-menu.yomni-menu-host {
+  display: contents;
+}

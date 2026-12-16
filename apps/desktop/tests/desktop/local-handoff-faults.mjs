@@ -50,6 +50,12 @@ export async function verifyHandoffBarriers(profile, beforeEditId, attempt) {
       { nativeRoot: join(profile, "another-codex-root") },
     ],
     [
+      "TERMINAL_WORKSPACE",
+      "请切回对话原来使用的本地工作区",
+      "Open the conversation in its original local workspace",
+      { requireSameThread: true, nativeWorkspaceKey: "1".repeat(64) },
+    ],
+    [
       "TERMINAL_UNLINKED",
       "当前连接没有这段对话的终端记录。请用原来的连接",
       "No terminal session is linked to this chat",
