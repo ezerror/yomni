@@ -60,7 +60,7 @@ function delivery(initial?: ConversationWorkflowSnapshot, signal?: AbortSignal) 
     target,
     submissionId: attempt,
     changes,
-    ...(signal ? { signal } : {}),
+    ...(signal ? { signal, waitForActivation: true } : {}),
     ...report,
   });
   return { view, request, done, report, stop, service, changes };
@@ -152,6 +152,48 @@ it("surfaces an unconfirmed request once and cleans up if no matching receipt ex
   expect(report.recovered).not.toHaveBeenCalled();
   expect(stop).toHaveBeenCalledOnce();
 });
+it.each(["view", "change", "abort"] as const)(
+  "waits for the admitted send if its reply disappears before activation (%s)",
+  async path => {
+    const controller = new AbortController();
+    const { request, done, service, report, changes, view, stop } = delivery(
+      path === "view" ? snapshot({ submissionId: "old" }) : undefined, controller.signal,
+    );
+    const complete = vi.fn();
+    const result = done.then(complete, error => complete(error.message));
+    service.list.mockResolvedValueOnce([{ ...original, status: "starting" }]);
+    request.reject(new Error("reply lost before activation"));
+    await vi.waitFor(() => expect(service.list).toHaveBeenCalledOnce());
+    expect(complete).not.toHaveBeenCalled();
+    expect(report.rejected).not.toHaveBeenCalled();
+    view.publish(snapshot({ status: "starting" }), true, false);
+    view.publish(snapshot({ runId: "another" }), false, true);
+    view.publish(snapshot({ submissionId: "new" }), false, true);
+    await Promise.resolve();
+    expect(complete).not.toHaveBeenCalled();
+    if (path === "abort") {
+      controller.abort(new Error("left project"));
+      await result;
+      expect(complete).toHaveBeenCalledExactlyOnceWith("left project");
+      expect(report.recovered).not.toHaveBeenCalled();
+    } else {
+      if (path === "view") {
+        view.publish(snapshot({ status: "completed" }), false, true);
+      } else {
+        view.publish(null, true, false);
+        service.list.mockResolvedValueOnce([{ ...original, status: "running" }]);
+        changes.forEach(listener => listener(target.id));
+      }
+      await result;
+      expect(complete).toHaveBeenCalledExactlyOnceWith({ runId: original.runId });
+      expect(report.recovered).toHaveBeenCalledOnce();
+    }
+    expect(stop).toHaveBeenCalledOnce();
+    expect(changes.size).toBe(0);
+    expect(service.list).toHaveBeenCalledTimes(path === "change" ? 2 : 1);
+  },
+);
+
 it("reconciles one scoped receipt even after the reply has finished", async () => {
   const service = fixture({ ...original, status: "completed" });
   expect(await findStartReceipt(service, target, attempt)).toEqual({

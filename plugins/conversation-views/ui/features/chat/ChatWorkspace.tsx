@@ -2284,6 +2284,8 @@ export function ChatWorkspace({
       setSubmission(undefined);
       if (unsent) {
         if (cause.reason === "timeout") showSendError(t("conversation.startNotSent"));
+      } else if (cause instanceof RefusedStart) {
+        showSendError(cause.message);
       } else {
         setError(
           sendingAgent ? t("conversation.turnAgentFailed") :

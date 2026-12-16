@@ -47,6 +47,7 @@ export async function findStartReceipt(
   runs: RunQuery,
   target: Target,
   submissionId: string,
+  onStarting?: (runId: Receipt["runId"]) => void,
 ): Promise<Receipt | undefined> {
   const scope = {
     sessionId: target.id,
@@ -60,8 +61,12 @@ export async function findStartReceipt(
       run.submissionId === submissionId,
   );
   const match = matches[0];
-  if (matches.length === 1 && match?.runId && match.startMessageId && match.status !== "starting")
-    return { runId: match.runId };
+  if (matches.length !== 1 || !match?.runId || !match.startMessageId) return;
+  if (match.status === "starting") {
+    onStarting?.(match.runId);
+    return;
+  }
+  return { runId: match.runId };
 }
 
 type Published = ReturnType<ConversationViewStore["getSnapshot"]>["active"];
@@ -84,6 +89,7 @@ export async function observeRunStart(
     submissionId: string;
     changes: Set<(sessionId: SessionId) => void>;
     signal?: AbortSignal;
+    waitForActivation?: boolean;
     lookupFailed(error: unknown): void;
     recovered(): void;
     rejected(error: unknown): Error;
@@ -91,9 +97,10 @@ export async function observeRunStart(
 ): Promise<Receipt> {
   const { view, runs, target, submissionId, changes, signal } = options;
   let confirmed: Receipt | undefined;
+  let activating: Receipt["runId"] | undefined;
   const { promise: recorded, resolve: confirm, reject } = Promise.withResolvers<Receipt>();
   const accept = (receipt: Receipt) => {
-    if (confirmed) return;
+    if (confirmed || (activating && activating !== receipt.runId)) return;
     confirmed = receipt;
     confirm(receipt);
   };
@@ -101,8 +108,8 @@ export async function observeRunStart(
     const receipt = publishedReceipt(view.getSnapshot().active, target, submissionId);
     if (receipt) accept(receipt);
   };
-  const lookup = () =>
-    findStartReceipt(runs, target, submissionId).catch(options.lookupFailed);
+  const lookup = (onStarting?: (runId: Receipt["runId"]) => void) =>
+    findStartReceipt(runs, target, submissionId, onStarting).catch(options.lookupFailed);
   // The very first message has no selected view until the send settles. Use
   // the same batched change feed, querying only the affected session.
   let checking = false;
@@ -139,10 +146,15 @@ export async function observeRunStart(
     else observe();
     const response = request.catch(async (cause: unknown) => {
       if (signal?.aborted) throw signal.reason;
-      const receipt = confirmed ?? (await lookup());
+      // A lost response can outrun activation. If the live run already owns
+      // this submission, keep the existing observer until activation or
+      // disposal. The caller's deadline still releases the composer.
+      const canWait = signal && options.waitForActivation &&
+        runStartErrorKey(cause) === "conversation.startUnconfirmed";
+      const receipt = confirmed ?? (await lookup(canWait ? id => { activating = id; } : undefined));
       if (signal?.aborted) throw signal.reason;
       // A journal update can also arrive while the scoped lookup is running.
-      const accepted = confirmed ?? receipt;
+      const accepted = confirmed ?? receipt ?? (activating ? await recorded : undefined);
       if (!accepted) throw options.rejected(cause);
       options.recovered();
       return accepted;

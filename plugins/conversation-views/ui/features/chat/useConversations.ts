@@ -878,7 +878,7 @@ export function useConversations(
           target,
           submissionId: traceId,
           changes: receiptChanges.current,
-          ...(watch ? { signal: watch.signal } : {}),
+          ...(watch ? { signal: watch.signal, waitForActivation: true } : {}),
           lookupFailed(error) {
             void services.diagnostics?.failure("conversation.start.lookup", error, 1, target.id);
           },
