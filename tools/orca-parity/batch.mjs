@@ -75,6 +75,7 @@ const workspaces = [
   ["model-cli", regressionFiles],
   ["conversation-views", [
     "tests/compact-tool-card.test.tsx", "tests/conversation-find.test.ts", "tests/orca-codex-file-change.test.tsx",
+    "tests/model-run-error.test.ts",
     "tests/command-display.test.ts", "tests/process-projection.test.ts", "tests/process-tool-state.test.ts",
   ]],
   ["conversation-workflow", ["tests/workflow.test.ts"]],

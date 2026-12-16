@@ -59,6 +59,30 @@ export class ModelRequestFailedError extends Error {
   }
 }
 
+/** Safe native CLI outcomes. These are presentation codes, not a retry policy. */
+export const CLI_RUN_ERRORS = [
+  "CLI_EXECUTABLE_MISSING",
+  "CLI_COMMAND_NOT_RUNNABLE",
+  "CLI_SESSION_OPEN_FAILED",
+  "CLI_SESSION_DISCONNECTED",
+  "CLI_SESSION_TIMEOUT",
+  "CLI_PROTOCOL_INVALID",
+  "CLI_REQUEST_REFUSED",
+  "CLI_MODEL_UNAVAILABLE",
+  "CLI_RESULT_UNCONFIRMED",
+  "CLI_SESSION_FAILED",
+  "CLI_SESSION_AUTH",
+] as const;
+export type CliRunError = (typeof CLI_RUN_ERRORS)[number];
+
+export function reportedCliRunError(message?: string): CliRunError | undefined {
+  if (!message) return;
+  // Older saved runs have a sentence rather than the current outcome code.
+  if (message.endsWith("Previous CLI result is unconfirmed; inspect the CLI session before sending another turn."))
+    return "CLI_RESULT_UNCONFIRMED";
+  return CLI_RUN_ERRORS.find(code => message === code || message.endsWith(`: ${code}`));
+}
+
 export const MODEL_CONNECTION_ERRORS = [
   "MODEL_CONNECTION_AUTH",
   "MODEL_CONNECTION_BALANCE",

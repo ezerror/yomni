@@ -1,3 +1,4 @@
+import { cliExitError } from "../transport/cli-transport-error";
 import { randomUUID } from "node:crypto";
 import { checkNativeHome } from "../native-session-home";
 import {
@@ -210,7 +211,8 @@ export class AcpRuntime implements AgentRuntime {
       if (!streaming) configurations.receive(message);
       if (message.method === "connection/closed") {
         ended.abort();
-        queue.fail(new Error(String(message.params?.message)));
+        queue.fail(message.transportError instanceof Error ? message.transportError
+          : cliExitError(String(message.params?.message ?? "ACP connection closed")));
       } else if (message.id !== undefined && message.method && !streaming)
         rpc.reject(message.id, "Session setup cannot request client actions");
       else if (streaming && message.method !== "yomni/completed") queue.push(message);

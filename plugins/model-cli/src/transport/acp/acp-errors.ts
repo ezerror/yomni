@@ -1,4 +1,6 @@
 export class AcpRpcError extends Error {
+  /** Method supplied by the local request, not by the remote agent. */
+  method?: string;
   constructor(
     readonly code: number,
     message: string,

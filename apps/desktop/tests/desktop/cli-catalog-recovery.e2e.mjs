@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { _electron as electron, expect as baseExpect } from "@playwright/test";
 import { parse, stringify } from "yaml";
 import { prepareBundledPlugins } from "../../../../tools/bundled-plugins.mjs";
+import { readDiagnosticArchive } from "./local-conversation-lock.mjs";
 import { localTerminalEnvironment } from "./local-terminal-environment.mjs";
 import { nativeContributionCall, workbenchPage } from "./native-services.mjs";
 import { resizeNativeWorkbench } from "./native-window.mjs";
@@ -32,7 +33,11 @@ env.PATH = process.platform === "win32" ? join(env.SystemRoot || env.SYSTEMROOT 
 const fixture = await readFile(join(host, "../../plugins/model-cli/tests/fixtures/mock-codex.cjs"), "utf8");
 const program = (name) => writeFile(cli, fixture
   .replace('model: "fixture"', 'model: "' + name + '"')
-  .replace('displayName: "Fixture"', 'displayName: "' + name + '"'));
+  .replace('displayName: "Fixture"', 'displayName: "' + name + '"')
+  .replace("  let result = {};", `
+  if (input.method === "thread/start" || input.method === "thread/resume")
+    return send({ id: input.id, error: { code: -32603, message: "boot failed: NOTION_TOKEN=PRIVATE_CLI_CANARY" } });
+  let result = {};`));
 const original = "local-saved";
 const restored = "local-restored";
 await program(original);
@@ -110,6 +115,42 @@ async function openSaved() {
   await expect(catalog).not.toContainText("CLI not found");
   await shot("catalog-repaired");
 }
+async function openRefusal(id, connection) {
+  // This setup can only select the locally generated program in this profile.
+  assert.equal(connection.executable, cli);
+  assert.deepEqual(connection.models, [restored]);
+  await call("modelOperations", "setDefault", {
+    selection: { profileId: connection.id, model: restored, reasoningEffort: "none" },
+  });
+  await page.getByRole("button", { name: "Back to workspace", exact: true }).click();
+  await page.reload();
+  await editor().waitFor({ state: "visible", timeout: 30_000 });
+  await page.locator('.app-sidebar [data-sidebar-session="' + id + '"]:visible').last().click();
+  await expect(page.locator(".composer .yomni-model-trigger").last()).toContainText(restored);
+  await editor().fill("Open this local fixture");
+  await editor().press("Enter");
+  const notice = page.getByText(/The CLI could not open this session/);
+  await expect(notice).toHaveCount(1);
+  await expect(notice).toBeVisible();
+  await expect(page.locator("body")).not.toContainText("PRIVATE_CLI_CANARY");
+  await shot("open-refused");
+  const { zip, report } = await readDiagnosticArchive(app, page, output);
+  const failures = report.timeline.filter(e => e.operation === "cli.codex.open" && e.rpcCode === -32603);
+  assert.equal(failures.length, 1);
+  assert.equal(failures[0].code, "CLI_SESSION_OPEN_FAILED");
+  assert.match(failures[0].trace, /^[a-f0-9]{16}$/);
+  for (const entry of Object.values(zip.files))
+    assert.doesNotMatch(await entry.async("string"), /PRIVATE_CLI_CANARY|Open this local fixture|NOTION_TOKEN/);
+  await page.keyboard.press("Escape");
+  await page.evaluate(() => localStorage.setItem("yomni.locale", "zh-CN"));
+  await page.reload();
+  await editor().waitFor({ state: "visible", timeout: 30_000 });
+  await page.locator('.app-sidebar [data-sidebar-session="' + id + '"]:visible').last().click();
+  await expect(page.getByText(/CLI 无法打开此会话/)).toHaveCount(1);
+  await expect(page.locator("body")).not.toContainText("PRIVATE_CLI_CANARY");
+  await shot("open-refused-zh");
+}
+
 try {
   app = await electron.launch({
     args: ["--disable-gpu", join(host, "tests/desktop/bootstrap.mjs")], cwd: workspace, env, timeout: 60000,
@@ -136,8 +177,9 @@ try {
   const repaired = await get();
   assert.equal(repaired.id, connection.id);
   assert.deepEqual(repaired.models, [restored]);
+  await openRefusal(id, repaired);
   assert.deepEqual(errors, []);
-  console.log(JSON.stringify({ passed: true, projection: true, saved: true, repaired: true, errors }));
+  console.log(JSON.stringify({ passed: true, projection: true, saved: true, repaired: true, diagnostic: true, errors }));
 } catch (e) {
   await shot("failed").catch(() => {});
   if (page) await writeFile(join(output, "controls.txt"), await page.locator("button")

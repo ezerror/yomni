@@ -439,6 +439,7 @@ export class ClaudeRuntime implements AgentRuntime {
       } finally {
         if (watchdog) clearTimeout(watchdog);
         channel.close();
+        await channel.waitForExit();
       }
     }
   }

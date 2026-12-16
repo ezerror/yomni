@@ -90,12 +90,10 @@ it.runIf(process.platform === "win32").each([
       if (variant === "ps1" || variant === "function") {
         const script = join(root, "forward args.ps1");
         const forward = "& $env:YOMNI_TEST_NODE 'argv probe.cjs' @args";
-        await writeFile(
-          script,
-          variant === "ps1"
-            ? forward
-            : `function Invoke-TestForwarder { ${forward} }\r\nInvoke-TestForwarder @args`,
-        );
+        const run = variant === "ps1"
+          ? forward
+          : `function Invoke-TestForwarder { ${forward} }\r\nInvoke-TestForwarder @args`;
+        await writeFile(script, "$ErrorActionPreference = 'Stop'\r\n" + run + "\r\nexit $LASTEXITCODE\r\n");
         executable = join(
           system,
           "WindowsPowerShell",
@@ -115,6 +113,7 @@ it.runIf(process.platform === "win32").each([
       const exited = new Promise<number | null>((resolve) => {
         finish = resolve;
       });
+      let transcript = "";
       const handle = await startProcess(
         {
           mode,
@@ -123,12 +122,18 @@ it.runIf(process.platform === "win32").each([
           cwd: root,
           env: { ELECTRON_RUN_AS_NODE: "1", YOMNI_TEST_NODE: process.execPath },
         },
-        { output() {}, exit: finish },
+        {
+          output(_channel, data) {
+            transcript = (transcript + data).slice(-2048);
+          },
+          exit: finish,
+        },
         worker(),
       );
       const timeout = setTimeout(() => handle.stop(), 10_000);
       try {
-        expect(await exited).toBe(0);
+        const exitCode = await exited;
+        expect(exitCode, transcript || "argument probe failed").toBe(0);
         expect(
           JSON.parse(await readFile(join(root, "args.json"), "utf8")),
         ).toEqual(args);

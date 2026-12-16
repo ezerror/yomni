@@ -4,6 +4,8 @@ import {
   MODEL_NO_VISIBLE_RESPONSE,
   MODEL_RESPONSE_REFUSED,
   reportedModelConnectionError,
+  reportedCliRunError,
+  type CliRunError,
 } from "@yomni/contracts";
 import {
   modelConnectionError,
@@ -14,6 +16,7 @@ export function modelRunError(
   message?: string,
 ):
   | ModelConnectionError
+  | CliRunError
   | "MODEL_NO_VISIBLE_RESPONSE"
   | typeof MODEL_INPUT_IMAGE_BUDGET
   | typeof MODEL_INPUT_MEDIA_LIMIT
@@ -34,7 +37,7 @@ export function modelRunError(
     (value) => message === value || message.endsWith(`: ${value}`),
   );
   if (code) return code;
-  const known = reportedModelConnectionError(message);
+  const known = reportedCliRunError(message) ?? reportedModelConnectionError(message);
   if (known) return known;
 
   // Saved API failures can contain the same wrapper at multiple service boundaries.

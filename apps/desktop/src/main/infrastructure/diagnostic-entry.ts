@@ -108,6 +108,8 @@ export function project(time: number, source: string, event: HostEvent): Entry {
   if (allowed(event.version, version)) row.version = event.version;
   if (allowed(event.processType, processType))
     row.processType = event.processType!;
+  if (integer(event.rpcCode, -2147483648, 2147483647))
+    row.rpcCode = event.rpcCode!;
   if (integer(event.exitCode, -2147483648, 4294967295))
     row.exitCode = event.exitCode!;
   if (event.resources) {
@@ -208,6 +210,7 @@ export class DiagnosticReport {
       row.reason,
       row.syscall,
       row.status,
+      row.rpcCode,
       row.exitCode,
       row.frames?.[0],
     ]);

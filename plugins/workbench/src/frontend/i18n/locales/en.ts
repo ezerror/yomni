@@ -993,6 +993,28 @@ export const en: Record<keyof typeof zhCN, string> &
   "conversation.saveError.busy": RUN_SAVE_MESSAGES.busy,
   "conversation.saveError.full": RUN_SAVE_MESSAGES.full,
   "conversation.saveError.failed": RUN_SAVE_MESSAGES.failed,
+  "conversation.modelError.CLI_EXECUTABLE_MISSING":
+    "The CLI program could not be found. Check its path in Execution engines, then refresh the model list.",
+  "conversation.modelError.CLI_COMMAND_NOT_RUNNABLE":
+    "The CLI could not start. Select a runnable program in Execution engines and check its permissions.",
+  "conversation.modelError.CLI_SESSION_OPEN_FAILED":
+    "The CLI could not open this session. Check the launch settings and sign-in status, then reopen the conversation.",
+  "conversation.modelError.CLI_SESSION_DISCONNECTED":
+    "The CLI disconnected. Check its last response in session history before sending again.",
+  "conversation.modelError.CLI_SESSION_FAILED":
+    "The CLI did not finish this turn. Check its session history and export diagnostics if the problem continues.",
+  "conversation.modelError.CLI_SESSION_TIMEOUT":
+    "The CLI did not reply in time. Check the last turn in session history before sending again.",
+  "conversation.modelError.CLI_PROTOCOL_INVALID":
+    "The CLI returned an unreadable response. Check the CLI version and verify the last turn before retrying.",
+  "conversation.modelError.CLI_REQUEST_REFUSED":
+    "The CLI declined the request. Check the selected model and account, then review the last turn before retrying.",
+  "conversation.modelError.CLI_MODEL_UNAVAILABLE":
+    "The selected model is unavailable in this CLI. Choose another model and send again.",
+  "conversation.modelError.CLI_RESULT_UNCONFIRMED":
+    "The last CLI result is unconfirmed. Check session history before continuing. Start a new conversation if you cannot confirm it.",
+  "conversation.modelError.CLI_SESSION_AUTH":
+    "The CLI needs you to sign in again. Open Models in Settings, reconnect the account and check the last turn.",
   "conversation.modelError.MODEL_CONNECTION_AUTH":
     "The model service denied access. Check the API key and permissions in Models settings.",
   "conversation.modelError.MODEL_CONNECTION_BALANCE":

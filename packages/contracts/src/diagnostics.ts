@@ -1,3 +1,4 @@
+import { CLI_RUN_ERRORS } from "./model-errors";
 import { isTerminalHandoffCode, terminalHandoffCode } from "./terminal-handoff";
 import { PTY_RETENTION_CODES } from "./process-commands";
 
@@ -18,6 +19,8 @@ export interface DiagnosticEvent {
   causes?: string[] | undefined;
   durationMs?: number | undefined;
   status?: number | undefined;
+  /** A numeric JSON-RPC response code, independent of process exit and HTTP status. */
+  rpcCode?: number | undefined;
   exitCode?: number | undefined;
   syscall?: string | undefined;
   reason?: string | undefined;
@@ -26,6 +29,14 @@ const errorCode =
   /^(?:E(?:ACCES|PERM|IO|BUSY|EXIST|NOENT|NOSPC|DQUOT|FBIG|NAMETOOLONG|NOTEMPTY|MFILE|NFILE|CONNRESET|TIMEDOUT|PIPE|CONNREFUSED|NOTFOUND|AI_AGAIN|HOSTUNREACH|NETUNREACH|ROFS|ISDIR|NOTDIR|INVAL|NOMEM|AGAIN|ADDRINUSE)|ABORT_ERR|CLOSED|INVALID_STATE|STORAGE_FAILED|CONNECTION_FAILED|CONFLICT|NOT_FOUND|MODEL_UNAVAILABLE|ATTACHMENT_UNAVAILABLE|UNSUPPORTED_ATTACHMENT|VISION_UNAVAILABLE|MODEL_CONNECTION_(?:AUTH|BALANCE|MODEL|RATE_LIMIT|REQUEST|UNAVAILABLE)|MODEL_(?:INPUT_IMAGE_BUDGET|INPUT_MEDIA_LIMIT|RESPONSE_REFUSED)|CORRUPT|TIMEOUT|UNAVAILABLE|PERMISSION|METHOD|CANCELLED|NETWORK|AbortError|QuotaExceededError|TypeError|RangeError|SyntaxError|TimeoutError|ZodError|Error|RemoteHostError|DataCloneError|ServiceError|ReferenceError|URIError|AggregateError|NotAllowedError|NetworkError|InvalidStateError|SecurityError|ChunkLoadError|MODULE_NOT_FOUND|ERR_MODULE_NOT_FOUND|ERR_REQUIRE_ESM|ERR_INVALID_ARG_TYPE|ERR_INVALID_URL|ERR_STREAM_PREMATURE_CLOSE|UND_ERR_(?:CONNECT_TIMEOUT|HEADERS_TIMEOUT|SOCKET|BODY_TIMEOUT)|SQLITE_(?:BUSY|LOCKED|CORRUPT|IOERR|FULL|READONLY|CANTOPEN|CONSTRAINT)|BUFFER_OVERFLOW|CONCURRENT_PULL|DISABLED|INVALID_DECLARATIONS|DUPLICATE_PLUGIN|MISSING_PLUGIN|DISABLED_PLUGIN|DEPENDENCY_VERSION_MISMATCH|MISSING_BINDING|MISSING_SERVICE|CONTRACT_MISMATCH|VERSION_MISMATCH|TRANSPORT_MISMATCH|AMBIGUOUS_SERVICE|MISSING_PERMISSION_PROVIDER|AMBIGUOUS_PERMISSION_PROVIDER|CYCLE|DEPENDENCY_BLOCKED|STALE|DELETED|UNSAFE|HISTORY|CONTENDED|Other)$/;
 const serviceCodes = new Set([
   ...PTY_RETENTION_CODES,
+  ...CLI_RUN_ERRORS,
+  "RpcRequestError",
+  "AcpAgentError",
+  "AcpRpcError",
+  "AcpRequestTimeoutError",
+  "AcpConnectionClosedError",
+  "AcpInvalidResponseError",
+  "AcpFrameTooLargeError",
   "ModelRequestFailedError",
   "ModelLimitError",
   "ModelStreamInterruptedError",

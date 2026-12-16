@@ -6,6 +6,8 @@ import {
   type PluginContext,
   type PluginContributions,
 } from "@yomni/contracts";
+import { DiagnosticsClient } from "@yomni/plugin-sdk";
+import { cliRunFailure } from "../cli-run-failure";
 import { PiOwner } from "./owner";
 import { preparePiTerminal } from "./terminal-launch";
 import { piHarnessId, piHarnessService, piRuntimeService, piTerminalService } from "./identity";
@@ -42,7 +44,15 @@ export function piContributions(host: PluginContext, owner: PiOwner) {
                 context.signal,
               ]);
               const bound = { ...request, signal };
-              yield* owner.runtime(dependencies, context, bound).run(bound);
+              try {
+                yield* owner.runtime(dependencies, context, bound).run(bound);
+              } catch (error) {
+                if (signal.aborted) throw error;
+                const failure = cliRunFailure(error, "pi");
+                if (host.services?.diagnostics)
+                  void new DiagnosticsClient(host.services.diagnostics).record(failure.event, bound.sessionId);
+                throw failure.error;
+              }
             },
           },
         },

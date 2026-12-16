@@ -178,9 +178,9 @@ export function harnessTurnInput(
 ) {
   request.signal.throwIfAborted();
   if (stored?.pending)
-    throw new Error(
+    throw Object.assign(new Error(
       "Previous CLI result is unconfirmed; inspect the CLI session before sending another turn.",
-    );
+    ), { code: "CLI_RESULT_UNCONFIRMED" });
   const latest = request.messages.at(-1);
   if (!latest) throw new Error("CLI prompt is empty");
   // Rebuilding context can change the history digest, but cannot make an

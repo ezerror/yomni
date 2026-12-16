@@ -1,7 +1,8 @@
 import { spawnCli } from "./launch";
-import { terminateTree } from "./terminate-tree";
+import { terminateTree, waitForCliExit } from "./terminate-tree";
 import type { AgentRpc, RpcId, RpcMessage } from "./stdio-rpc";
 import { AcpRpcError } from "./acp/acp-errors";
+import { cliSpawnError, CliTransportError } from "./cli-transport-error";
 import { AcpJsonRpcPeer } from "./acp/acp-json-rpc-peer";
 
 /** Connect the ACP stream to the model CLI's event and approval interface. */
@@ -38,6 +39,7 @@ export class AcpStdioRpc implements AgentRpc {
         this.replies.clear();
         this.disconnected = {
           method: "connection/closed",
+          transportError: error,
           params: { message: error.message },
         };
         try {
@@ -48,9 +50,7 @@ export class AcpStdioRpc implements AgentRpc {
         }
       },
     });
-    child.once("error", (error) =>
-      this.peer.close(new Error(`Cannot start CLI: ${error.message}`)),
-    );
+    child.once("error", error => this.peer.close(cliSpawnError(error)));
     child.once("close", () => this.peer.close());
   }
 
@@ -62,7 +62,11 @@ export class AcpStdioRpc implements AgentRpc {
     return this.peer.request<T>(method, params, {
       timeoutMs,
       settle: (response) => {
-        if ("error" in response) throw response.error;
+        if ("error" in response) {
+          const { error } = response;
+          if (error instanceof AcpRpcError) error.method = method;
+          throw error instanceof CliTransportError ? error.forRequest(method) : error;
+        }
         return response.value as T;
       },
     });
@@ -99,16 +103,8 @@ export class AcpStdioRpc implements AgentRpc {
 
   // On Windows the CLI owns its working directory until the process exits.
   // Register before the peer starts so an early exit cannot be missed.
-  async waitForExit() {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    try {
-      await Promise.race([
-        this.exited,
-        new Promise<void>(resolve => { timer = setTimeout(resolve, 3000); }),
-      ]);
-    } finally {
-      if (timer) clearTimeout(timer);
-    }
+  waitForExit() {
+    return waitForCliExit(this.exited);
   }
 
   private publish(message: RpcMessage, params?: unknown) {

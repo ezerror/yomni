@@ -8,6 +8,22 @@ import {
 import { modelRunError } from "../ui/features/chat/model-run-error";
 
 describe("model run error presentation", () => {
+
+  it.each([
+    ["CLI_COMMAND_NOT_RUNNABLE", "CLI_COMMAND_NOT_RUNNABLE"],
+    ["RemoteHostError: CLI_SESSION_TIMEOUT", "CLI_SESSION_TIMEOUT"],
+    ["Error: CLI_SESSION_DISCONNECTED", "CLI_SESSION_DISCONNECTED"],
+    ["CLI_MODEL_UNAVAILABLE", "CLI_MODEL_UNAVAILABLE"],
+    ["CLI_RESULT_UNCONFIRMED", "CLI_RESULT_UNCONFIRMED"],
+    ["Previous CLI result is unconfirmed; inspect the CLI session before sending another turn.", "CLI_RESULT_UNCONFIRMED"],
+  ])("keeps the CLI cause across service boundaries (%s)", (message, expected) => {
+    expect(modelRunError(message)).toBe(expected);
+  });
+
+  it("does not infer a CLI error from arbitrary provider or user content", () => {
+    expect(modelRunError("User printed CLI_SESSION_TIMEOUT in stdout")).toBeUndefined();
+    expect(modelRunError("Unknown: CLI_FUTURE_CODE")).toBeUndefined();
+  });
   it("localizes the actionable message when the model finished without a visible reply", () => {
     expect(modelRunError(MODEL_NO_VISIBLE_RESPONSE)).toBe("MODEL_NO_VISIBLE_RESPONSE");
     expect(modelRunError(`Error: ${MODEL_NO_VISIBLE_RESPONSE}`)).toBe("MODEL_NO_VISIBLE_RESPONSE");

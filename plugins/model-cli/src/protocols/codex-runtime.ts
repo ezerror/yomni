@@ -1,3 +1,5 @@
+import { cliExitError } from "../transport/cli-transport-error";
+import { RpcRequestError } from "../transport/stdio-rpc";
 import { stageRemoteAttachment } from "./local-attachments";
 import { abortable } from "@yomni/plugin-sdk";
 import { isRemotePath, physicalPath } from "@yomni/plugin-sdk/workspace-path";
@@ -58,7 +60,7 @@ export class CodexRuntime implements AgentRuntime {
       const code = MODEL_CONNECTION_ERRORS.find((value) => detail.includes(value));
       return new Error(code ?? "MODEL_CONNECTION_UNAVAILABLE");
     }
-    return new Error(prefix + detail);
+    return new RpcRequestError("turn/result", null, prefix + detail);
   }
   async *run(request: ModelRequest): AsyncIterable<AgentEvent> {
     request.signal.throwIfAborted();
@@ -386,7 +388,7 @@ export class CodexRuntime implements AgentRuntime {
         if (decisions.withdrawn(message)) continue;
         const params = message.params ?? {};
         if (message.method === "connection/closed")
-          throw new Error(String(params.message));
+          throw message.transportError instanceof Error ? message.transportError : cliExitError(String(params.message));
         if (child && message.id === undefined) {
           const tool = children.project(child,message);
           if (tool) yield { ...tool, order: activity.order(tool.id) };

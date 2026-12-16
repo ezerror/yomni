@@ -943,6 +943,28 @@ export const zhCN = {
     "磁盘空间不足，无法保存任务。请释放空间，重新打开对话后检查最后一条回复。",
   "conversation.saveError.failed":
     "任务状态保存失败，已停止执行。请检查存储，重新打开对话后检查最后一条回复。",
+  "conversation.modelError.CLI_EXECUTABLE_MISSING":
+    "找不到 CLI 程序。请在「执行引擎」中检查程序路径，再刷新模型列表。",
+  "conversation.modelError.CLI_COMMAND_NOT_RUNNABLE":
+    "CLI 无法启动。请在「执行引擎」中选择可运行的程序，并检查执行权限。",
+  "conversation.modelError.CLI_SESSION_OPEN_FAILED":
+    "CLI 无法打开此会话。请检查启动设置和登录状态，再重新打开对话。",
+  "conversation.modelError.CLI_SESSION_DISCONNECTED":
+    "CLI 连接已断开。请先在会话历史中核对最后一轮结果，再决定是否重发。",
+  "conversation.modelError.CLI_SESSION_FAILED":
+    "CLI 未能完成本轮操作。请核对会话历史，若问题持续，请导出诊断日志。",
+  "conversation.modelError.CLI_SESSION_TIMEOUT":
+    "CLI 响应超时。请先在会话历史中核对最后一轮结果，再决定是否重发。",
+  "conversation.modelError.CLI_PROTOCOL_INVALID":
+    "无法读取 CLI 返回的内容。请检查 CLI 版本，并在重试前核对最后一轮结果。",
+  "conversation.modelError.CLI_REQUEST_REFUSED":
+    "CLI 未接受请求。请检查所选模型和账号，并在重试前核对最后一轮结果。",
+  "conversation.modelError.CLI_MODEL_UNAVAILABLE":
+    "此 CLI 无法使用当前模型。请选择其他模型后重新发送。",
+  "conversation.modelError.CLI_RESULT_UNCONFIRMED":
+    "上一轮 CLI 结果尚未确认。请先核对会话历史，无法确认时请新建对话。",
+  "conversation.modelError.CLI_SESSION_AUTH":
+    "CLI 需要重新登录。请在「设置 → 模型」中重新连接账号，再核对最后一轮结果。",
   "conversation.modelError.MODEL_CONNECTION_AUTH":
     "模型服务拒绝了访问。请在模型设置中检查 API 密钥和权限。",
   "conversation.modelError.MODEL_CONNECTION_BALANCE":

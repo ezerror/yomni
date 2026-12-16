@@ -79,6 +79,7 @@ const sent = async () =>
 async function run(
   protocol: Protocol, fault: Fault, edit = false,
   replay?: (request: ModelRequest) => ModelRequest,
+  observeChild?: (child: ReturnType<typeof spawnCli>) => void,
 ) {
   const store = new ConnectionStore(root);
   const controller = new AbortController();
@@ -147,6 +148,7 @@ async function run(
             const child = spawnCli(process.execPath, [exe, fault], {
               cwd: root,
             });
+            observeChild?.(child);
             disconnect = async () => {
               const done = once(child, "close");
               child.stdin.end();
@@ -178,6 +180,20 @@ async function run(
   for await (const event of runtime.run(replay ? replay(request) : request)) events.push(event);
   return events.at(-1)?.type;
 }
+it.each(["after-write", "normal", "abort"] as const)(
+  "closes the real Claude process before releasing the conversation after %s", async fault => {
+    const closed: number[] = [];
+    const launched: number[] = [];
+    const result = run("claude", fault, false, undefined, child => {
+      launched.push(child.pid!);
+      child.once("close", () => closed.push(child.pid!));
+    });
+    if (fault === "normal") expect(await result).toBe("completed");
+    else await expect(result).rejects.toThrow();
+    expect(launched).toHaveLength(1);
+    expect(closed).toEqual(launched);
+  },
+);
 for (const protocol of protocols) {
   it.each(["disconnect", "after-write", "abort", "account-change"] as const)(
     protocol +

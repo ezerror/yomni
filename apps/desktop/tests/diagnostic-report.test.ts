@@ -241,6 +241,7 @@ it("associates SDK and run events through a host-derived trace and filters again
     ...rows[0],
     reason: "PRIVATE",
     message: "PRIVATE",
+    rpcCode: "PRIVATE",
     causes: ["PRIVATE"],
     syscall: "PRIVATE",
     resources: { private: "sk-secret" },
@@ -499,4 +500,31 @@ it("does not report caller cancellation or calls to diagnostics itself", async (
   log.runtime({ ...event, error: { code: "CANCELLED" } });
   log.runtime({ ...event, contract: "yomni.platform.diagnostics" });
   expect((await report(log)).system.count).toBe(0);
+});
+
+it("keeps distinct RPC refusals and process exits separate in the exported session timeline", async () => {
+  const log = await fixture();
+  const module = await diagnosticsSource(log, {
+    open: async () => {},
+    save: async () => ({ saved: false }),
+  }).load();
+  const services = (await module.activate({} as never))!.services!;
+  const client = new DiagnosticsClient({
+    call: async (method, input, scope) =>
+      services["yomni.diagnostics.events"]!.methods![method]!.call(input, {
+        caller: "sample", ...scope,
+      } as never),
+  });
+  const base = { operation: "cli.codex.initialize", level: "error" as const, code: "CLI_SESSION_OPEN_FAILED" };
+  for (const rpcCode of [-32603, -32602, -32603]) {
+    await client.record({ ...base, rpcCode, causes: ["RpcRequestError"] }, "secret-session");
+  }
+  await client.record({ ...base, code: "CLI_SESSION_DISCONNECTED", exitCode: 23 }, "secret-session");
+  const { report: data } = await report(log);
+  expect(data.errors).toBe(4);
+  expect(data.groups).toHaveLength(3);
+  expect(data.timeline.map((row: { rpcCode?: number }) => row.rpcCode)).toEqual([-32603, -32602, -32603, undefined]);
+  expect(data.timeline[0]).toMatchObject({ ...base, causes: ["RpcRequestError"] });
+  expect(data.timeline[3]).toMatchObject({ code: "CLI_SESSION_DISCONNECTED", exitCode: 23, trace: data.timeline[0].trace });
+  expect(data.timeline[0].trace).toMatch(/^[0-9a-f]{16}$/);
 });

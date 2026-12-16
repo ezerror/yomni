@@ -7,6 +7,7 @@ export const regressionFiles = [
   "acp-reopen", "acp-vendor-tools", "antigravity", "claude-dispatch", "claude-edit",
   "cli-ownership", "codex-inspection", "codex-rewind", "codex-runtime", "model-listings", "unsent-recovery",
   "codex-handoff-rollout", "codex-question-order",
+  "cli-run-failure", "model-cli-owner",
   "cursor-history", "pi/receipts",
   "pi/native-blocks", "codex-recorded-reopen", "codex-history-items", "codex-rollout-interruptions",
   "acp-runtime", "vendor-acp", "acp-folder-context",
@@ -375,6 +376,25 @@ export function regressionEvidence(regression, catalog, desktop) {
     [/^lists only the owned ACP chat/, 1],
     [/^hides an ambiguous native handle/, 1],
   ], "cursor-history", "仅显示所属会话的最后一问一答，保留另一宿主已有的会话预览。验证有无跨项目导航、原始存储无归属、解除绑定及重复归属。另一宿主以投影数据注入。");
+  // Classify native startup and request failures without copying provider text.
+  link("88612934e69b8e53", "cli-run-failure", [
+    [/^recognizes a closed session from an error/, 6],
+  ], "cli-run-failure", "覆盖 Error、字符串、结构化超时及原生传输关闭，转换为明确断连或超时代码，保留诊断类别而非服务端原文");
+  link("2898080f8ddaea7e", "cli-run-failure", [
+    [/^omits nonexistent refusal/, 3],
+    [/^does not show a detail when/, 4],
+  ], "cli-run-failure", "空字符串、空白、无原因或缺少错误信息时没有虚构的详细说明、状态、退出值或 RPC 代码");
+  link("92568a3df3cdbb5d", "cli-run-failure", [
+    [/^recognizes a closed session from an error/, 6],
+    [/^retains a safe timeout/, 1],
+  ], "cli-run-failure", "保留结构化超时、命令故障、阶段及诊断原因。产品不向用户展示未筛选的原始报文", true);
+  link("168235506cb7939c", "model-cli-owner", [
+    [/reports a redacted CLI failure through the model service/, 5],
+  ], "connection-service", "用独立进程触发未知启动拒绝、无效帧、退出、程序缺失和模型拒绝，均从运行服务返回相应提示。原始异常未显示", true);
+  link("71fa459e95368b8c", "cli-run-failure", [
+    [/^reports an unavailable model once/, 2],
+    [/^keeps unknown startup refusals/, 5],
+  ], "cli-run-failure", "嵌套的故障描述只产生一次标准模型提示，启动拒绝不泄露参数或服务端报文。未逐字展示厂商的说明", true);
   const historyService = "session-history-service";
   link("ad7746c3d71bbdac", "history-refresh", [
     [/^exposes all three old messages or all seven replacements/, 1],

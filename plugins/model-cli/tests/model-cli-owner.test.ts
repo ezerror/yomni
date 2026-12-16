@@ -456,6 +456,41 @@ async function drain(stream: AsyncIterable<unknown>) {
   return events;
 }
 describe("native CLI owner", () => {
+  it.each([
+    ["missing", "CLI_EXECUTABLE_MISSING"],
+    ["exit", "CLI_SESSION_DISCONNECTED"],
+    ["broken", "CLI_PROTOCOL_INVALID"],
+    ["rejection", "CLI_SESSION_OPEN_FAILED"],
+    ["model", "CLI_MODEL_UNAVAILABLE"],
+  ])("reports a redacted CLI failure through the model service (%s)", async (mode, expected) => {
+    const f = await fixture();
+    const connection = await f.save("safe-failure");
+    const call = await f.open(connection.id);
+    if (mode === "missing") await rm(connection.executable);
+    else {
+      await writeFile(connection.executable, `
+        require("node:readline").createInterface({ input: process.stdin }).on("line", line => {
+          const { id, method } = JSON.parse(line);
+          if (id === undefined) return;
+          require("node:fs").appendFileSync(__dirname + "/safe-failure.jsonl", JSON.stringify({ method }) + "\\n");
+          const mode = ${JSON.stringify(mode)};
+          if (mode === "exit") process.exit(23);
+          if (mode === "broken") return console.log("not-json-with-private-content");
+          const message = mode === "model" ? "Provider error: Model fixture is not available."
+            : "boot failed: PRIVATE_FIELD=never-print-this";
+          console.log(JSON.stringify({ id, error: { code: -32603, message } }));
+        });
+      `);
+    }
+    const error = await drain(call.stream).then(() => null, (e: unknown) => e);
+    expect(error).toBeInstanceOf(Error);
+    const display = (error as Error).message;
+    expect(display).toContain(expected);
+    expect(display).not.toMatch(/never-print-this|PRIVATE_FIELD|not-json-with-private-content|Provider error/);
+    expect(display).not.toContain(f.root);
+    expect((await f.logs("safe-failure")).filter(event => event.method === "turn/start")).toHaveLength(0);
+  });
+
   it("publishes a cancellable install task that survives its requesting view", async () => {
     const findExecutable = ConnectionService.prototype.findAgentExecutable;
     const discovery = vi.spyOn(ConnectionService.prototype, "findAgentExecutable")

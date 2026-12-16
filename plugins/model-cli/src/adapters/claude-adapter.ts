@@ -74,6 +74,7 @@ export class ClaudeAdapter implements ConnectionAdapter {
       };
     } finally {
       channel.close();
+      await channel.waitForExit();
     }
   }
 

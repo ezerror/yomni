@@ -17,6 +17,7 @@ import type {
   ToolCall,
   TokenUsage,
 } from "@yomni/contracts";
+import { RpcRequestError } from "../transport/stdio-rpc";
 import { diagnosticCode, diagnosticError, serializePromptDocument } from "@yomni/contracts";
 import { abortable } from "@yomni/plugin-sdk";
 import { RuntimeChannel } from "./channel";
@@ -417,9 +418,9 @@ export class NativePiRuntime implements AgentRuntime {
       const delivery = await piTurnReceipt(sessionDir, previous);
       const uncertain = delivery.uncertainInput !== undefined;
       if (delivery.uncertainInput === inputKey)
-        throw new Error(
+        throw Object.assign(new Error(
           "The previous Pi turn has an unconfirmed result. Inspect the session before repeating this input.",
-        );
+        ), { code: "CLI_RESULT_UNCONFIRMED" });
       if (previous?.inputKey === inputKey)
         throw new Error(
           "This input has already been delivered to the Pi session.",
@@ -753,7 +754,7 @@ export class NativePiRuntime implements AgentRuntime {
           const stage = lastAssistant.yomniBridgeFailure?.stage;
           if (lastAssistant.provider === "yomni" && ["connect", "read", "decode"].includes(stage))
             throw new Error("MODEL_CONNECTION_UNAVAILABLE");
-          throw new Error(
+          throw new RpcRequestError("turn/result", null,
             lastAssistant.errorMessage ||
               "Pi could not finish. Retry the conversation.",
           );

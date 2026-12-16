@@ -20,6 +20,7 @@ import type {
 } from "@yomni/contracts";
 import type { RuntimePorts, ConnectionAdapter } from "./adapter";
 import { ConnectionStore } from "./connection-store";
+import { cliRunFailure } from "./cli-run-failure";
 import { ListingChanged } from "./model-listings";
 import { codexBusy, CodexThreadOwners } from "./codex-thread-ownership";
 import { acquireCliOwner, NativeThreadOwners } from "./cli-ownership";
@@ -577,6 +578,11 @@ export class ConnectionService {
               ? service.acquireLocalConversation(request.sessionId, project)
               : acquireCliOwner(service.store.root, ["binding", id, remoteWorkspace, request.sessionId], cliBusy);
           yield* runtime.run(request);
+        } catch (error) {
+          if (request.signal.aborted) throw error;
+          const failure = cliRunFailure(error, connection.adapterId);
+          service.diagnostic?.(failure.event, request.sessionId);
+          throw failure.error;
         } finally {
           release?.();
           await releaseRemoteAttachments(request);

@@ -1,6 +1,8 @@
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { StringDecoder } from "node:string_decoder";
 import { once } from "node:events";
+import { RpcRequestError } from "../transport/stdio-rpc";
+import { CliTransportError, cliExitError, cliSpawnError } from "../transport/cli-transport-error";
 import { piProgram } from "./executable";
 
 export type RpcRecord = Record<string, any>;
@@ -40,11 +42,9 @@ export class NativePiProcess {
       stdio: ["pipe", "pipe", "pipe"],
     });
     this.exited = new Promise<void>((resolve) =>
-      this.child.once("close", () => {
+      this.child.once("close", code => {
         this.ended = true;
-        const error = new Error(
-          "Pi stopped unexpectedly. Retry the conversation.",
-        );
+        const error = cliExitError("Pi stopped unexpectedly. Retry the conversation.", code);
         for (const job of this.pending.values()) {
           clearTimeout(job.timer);
           job.reject(error);
@@ -54,18 +54,14 @@ export class NativePiProcess {
         resolve();
       }),
     );
-    this.child.on("error", (error) => {
-      this.failed(error);
-    });
+    this.child.on("error", error => this.failed(cliSpawnError(error)));
     // Stderr is diagnostic only. Never turn untrusted extension output into a protocol record.
     this.child.stderr.on("data", () => {});
     this.child.stdout.on("data", (chunk: Buffer) => {
       this.buffer += this.decoder.write(chunk);
       if (this.buffer.length > 16 * 1024 * 1024) {
         this.failed(
-          new Error(
-            "Pi returned an oversized record. Retry with smaller input.",
-          ),
+          new CliTransportError("CLI_PROTOCOL_INVALID", "Pi returned an oversized record. Retry with smaller input."),
         );
         void this.close();
         return;
@@ -98,7 +94,7 @@ export class NativePiProcess {
   }
   async send(record: RpcRecord): Promise<void> {
     if (this.ended || this.child.stdin.destroyed)
-      throw new Error("Pi is unavailable. Retry the conversation.");
+      throw cliExitError("Pi is unavailable. Retry the conversation.");
     if (!this.child.stdin.write(JSON.stringify(record) + "\n"))
       await once(this.child.stdin, "drain");
   }
@@ -109,7 +105,7 @@ export class NativePiProcess {
         timeoutMs > 0
           ? setTimeout(() => {
               this.pending.delete(id);
-              reject(new Error("Pi did not respond. Retry the operation."));
+              reject(new CliTransportError("CLI_SESSION_TIMEOUT", "Pi did not respond. Retry the operation.", record.type));
             }, timeoutMs)
           : undefined;
       this.pending.set(id, { resolve, reject, ...(timer ? { timer } : {}) });
@@ -123,7 +119,7 @@ export class NativePiProcess {
   async call(record: RpcRecord, timeoutMs?: number): Promise<any> {
     const response = await this.request(record, timeoutMs);
     if (!response.success)
-      throw new Error(
+      throw new RpcRequestError(record.type, null,
         typeof response.error === "string"
           ? response.error
           : "Pi could not complete the operation.",

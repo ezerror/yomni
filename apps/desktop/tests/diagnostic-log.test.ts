@@ -126,6 +126,11 @@ it("separates recording and management permissions, rejects arbitrary request fi
       ctx,
     ),
   ).rejects.toThrow();
+  for (const rpcCode of ["-32603", null, -32700.5, 2147483648, -2147483649]) {
+    await expect(async () => methods.record!.call({
+      operation: "cli.acp.open", level: "error", rpcCode,
+    }, ctx)).rejects.toThrow();
+  }
   await expect(async () =>
     methods.export!.call({ hours: 2 }, ctx),
   ).rejects.toThrow();
@@ -150,4 +155,17 @@ it("persists a final crash marker synchronously without writing sensitive string
   expect(raw).toContain("main.uncaught");
   expect(raw).toContain("TypeError");
   expect(raw).not.toContain("private");
+});
+
+it("falls back to legacy diagnostic fields for a host that predates numeric RPC errors", async () => {
+  const calls: unknown[] = [];
+  const client = new DiagnosticsClient({
+    async call(_method, input) {
+      calls.push(input);
+      if ("rpcCode" in (input as object)) throw new Error("legacy input");
+    },
+  });
+  const event = { operation: "cli.codex.resume", level: "error" as const, code: "CLI_SESSION_OPEN_FAILED" };
+  await client.record({ ...event, rpcCode: -32603 });
+  expect(calls).toEqual([{ ...event, rpcCode: -32603 }, event]);
 });

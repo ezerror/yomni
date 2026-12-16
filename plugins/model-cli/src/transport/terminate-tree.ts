@@ -33,3 +33,17 @@ export function terminateTree(child: ChildProcess) {
     }
   }
 }
+
+/** A termination request may return before stdio and the working directory
+ * have been released. Use the close listener installed when spawning. */
+export async function waitForCliExit(closed: Promise<void>) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.race([
+      closed,
+      new Promise<void>(resolve => { timer = setTimeout(resolve, 3000); }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}

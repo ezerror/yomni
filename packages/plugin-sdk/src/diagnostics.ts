@@ -20,6 +20,7 @@ export class DiagnosticsClient {
         causes,
         durationMs,
         status,
+        rpcCode,
         exitCode,
         syscall,
         reason,

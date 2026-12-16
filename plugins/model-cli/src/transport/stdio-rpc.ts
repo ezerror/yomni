@@ -1,6 +1,7 @@
 import type { ChildProcessWithoutNullStreams } from "node:child_process";
 import { spawnCli } from "./launch";
-import { terminateTree } from "./terminate-tree";
+import { cliExitError, cliSpawnError, CliTransportError } from "./cli-transport-error";
+import { terminateTree, waitForCliExit } from "./terminate-tree";
 import { createInterface } from "node:readline";
 
 export type RpcId = number | string | null;
@@ -13,6 +14,8 @@ export class RpcRequestError extends Error {
 export interface RpcMessage {
   /** Local lifetime of an incoming request, supplied by the ACP peer. */
   requestSignal?: AbortSignal;
+  /** Local error for a closed transport. Wire data cannot construct an Error instance. */
+  transportError?: Error;
   id?: RpcId;
   method?: string;
   params?: Record<string, any>;
@@ -90,14 +93,14 @@ export class StdioRpc implements AgentRpc {
     const lines = createInterface({ input: this.process.stdout });
     lines.on("line", (line) => {
       if (line.length > (options.maxResponseChars ?? 8_000_000))
-        return this.fail(new Error("CLI response exceeds limit"));
+        return this.fail(new CliTransportError("CLI_PROTOCOL_INVALID", "CLI response exceeds limit"));
       let message: RpcMessage;
       try {
         message = JSON.parse(line);
         if (!message || typeof message !== "object" || Array.isArray(message))
           throw new Error("Invalid RPC envelope");
       } catch {
-        return this.fail(new Error("Invalid CLI protocol response"));
+        return this.fail(new CliTransportError("CLI_PROTOCOL_INVALID", "Invalid CLI protocol response"));
       }
       const destination = rpcDestination(message);
       if (destination === undefined) return;
@@ -117,12 +120,10 @@ export class StdioRpc implements AgentRpc {
         for (const listener of this.listeners) listener(message, bytes);
       }
     });
-    this.process.on("error", (error) =>
-      this.fail(new Error(`Cannot start CLI: ${error.message}`)),
-    );
-    this.process.on("close", () => this.fail(new Error("CLI disconnected")));
-    this.process.stdin.on("error", () =>
-      this.fail(new Error("CLI input closed")),
+    this.process.on("error", error => this.fail(cliSpawnError(error)));
+    this.process.on("close", code => this.fail(cliExitError("CLI disconnected", code)));
+    this.process.stdin.on("error", (cause) =>
+      this.fail(new CliTransportError("CLI_SESSION_DISCONNECTED", "CLI input closed", undefined, undefined, { cause })),
     );
   }
   request<T = any>(
@@ -130,12 +131,12 @@ export class StdioRpc implements AgentRpc {
     params: unknown = {},
     timeoutMs = 30_000,
   ): Promise<T> {
-    if (this.closed) return Promise.reject(new Error("CLI connection closed"));
+    if (this.closed) return Promise.reject(cliExitError("CLI connection closed").forRequest(method));
     const id = ++this.sequence;
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         this.pending.delete(id);
-        reject(new Error(`CLI request timed out: ${method}`));
+        reject(new CliTransportError("CLI_SESSION_TIMEOUT", `CLI request timed out: ${method}`, method));
       }, timeoutMs);
       this.pending.set(id, { method, resolve, reject, timer });
       this.send({ id, method, params });
@@ -165,16 +166,8 @@ export class StdioRpc implements AgentRpc {
   close() {
     this.fail(new Error("CLI connection closed"));
   }
-  async waitForExit(): Promise<void> {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    try {
-      await Promise.race([
-        this.processClosed,
-        new Promise<void>(resolve => { timer = setTimeout(resolve, 3000); }),
-      ]);
-    } finally {
-      if (timer) clearTimeout(timer);
-    }
+  waitForExit(): Promise<void> {
+    return waitForCliExit(this.processClosed);
   }
   private send(value: unknown) {
     if (!this.closed)
@@ -189,12 +182,13 @@ export class StdioRpc implements AgentRpc {
     this.closed = true;
     for (const pending of this.pending.values()) {
       clearTimeout(pending.timer);
-      pending.reject(error);
+      pending.reject(error instanceof CliTransportError ? error.forRequest(pending.method) : error);
     }
     this.pending.clear();
     for (const listener of this.listeners)
       listener({
         method: "connection/closed",
+        transportError: error,
         params: { message: error.message },
       });
     this.listeners.clear();

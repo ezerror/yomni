@@ -16,6 +16,7 @@ const event = z
     causes: z.array(z.string().max(80)).max(4).optional(),
     durationMs: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional(),
     status: z.number().int().min(100).max(599).optional(),
+    rpcCode: z.number().int().min(-2147483648).max(2147483647).optional(),
     exitCode: z.number().int().min(-2147483648).max(4294967295).optional(),
     syscall: z.string().max(32).optional(),
     reason: z.string().max(40).optional(),

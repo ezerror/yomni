@@ -341,10 +341,18 @@ it("releases the thread after an unexpected process exit without confirming its 
   const f=await setup();
   const run=f.start("one",f.first,"native");
   const a=await f.server(0);
-  const failed=expect(run).rejects.toThrow("lost transport");
+  const diagnostics = vi.fn();
+  f.service.diagnostic = diagnostics;
+  const failed = expect(run).rejects.toMatchObject({
+    code: "CLI_SESSION_DISCONNECTED", message: "CLI_SESSION_DISCONNECTED",
+  });
   a.emit({method:"connection/closed",params:{message:"lost transport"}});
   a.exited.release();
   await failed;
+  expect(diagnostics).toHaveBeenCalledWith(expect.objectContaining({
+    operation: "cli.codex.run", code: "CLI_SESSION_DISCONNECTED",
+  }), "one");
+  expect(JSON.stringify(diagnostics.mock.calls)).not.toContain("lost transport");
   expect(await f.store.loadConversationBinding(f.first,"one","p")).toMatchObject({pending:true,pendingTurnId:"turn"});
   const lease=f.service.codexThreads.open(process.env.CODEX_HOME!);
   expect(()=>lease.claim("native")).not.toThrow();
