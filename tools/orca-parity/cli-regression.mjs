@@ -86,6 +86,14 @@ export function regressionEvidence(regression, catalog, desktop) {
     });
     evidence.set(id, { source: "plugin", status: "passed", implementation, note, matched });
   }
+  combined("23ba44e376e9cbc3", "plugins/model-cli/src/native-workspace.ts",
+    "真正导入并重开原生历史，使用新操作编号验证更换工作目录、工作区来源、WSL 路径及 SSH 目标均在启动前被拒。核对未送达回退、完成写回和 Codex 终端交接。目标仅作为路由输入，不连接 WSL 或 SSH。", [
+      ["tests/history-adoption.test.ts", /^refuses to move a linked CLI history/, 4],
+      ["tests/history-adoption.test.ts", /^keeps a pinned .* history in its original location/, 3],
+      ["tests/history-adoption.test.ts", /^rechecks the actual workspace/, 1],
+      ["tests/codex-history-items.test.ts", /^identifies TERMINAL_WORKSPACE before launching/, 1],
+      ["tests/thread-binding.test.ts", /^does not weaken a malformed native location/, 2],
+    ]);
   const mixedAdmissions = [workflow, /^recovers only unstarted queued admissions/, 1];
   const lostReceipt = [runs, /^does not acknowledge a lost send with the next identical queued message/, 1];
   const blocked = [retry, /keeps an unstarted recovered message at the queue head until explicit retry/, 1];

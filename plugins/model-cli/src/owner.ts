@@ -53,6 +53,7 @@ import type { ModelWorkerTransportLease } from "@yomni/contracts/model-backgroun
 import { HostToolGateway } from "./protocols/host-tool-gateway";
 import { isRemotePath } from "@yomni/plugin-sdk/workspace-path";
 import { withWorkspaceOperation } from "@yomni/plugin-sdk/workspace-services";
+import { nativeWorkspaceKey } from "./native-workspace";
 import { ConversationWorkspaceClient } from "@yomni/plugin-sdk/workspace-bindings";
 import { conversationRecordsClient, recordMessages, restoreRecordMessages } from "@yomni/plugin-sdk/conversation-records";
 import { codexAccountHome } from "./adapters/codex-launch-environment";
@@ -124,6 +125,11 @@ export class ModelCliOwner {
         );
       await shell.call("openExternal", { url }, this.current().scope);
     });
+    const workspaceContext = host.services?.workspaceContext;
+    if (workspaceContext) this.connections.conversationWorkspace = (sessionId, projectId) =>
+      new ConversationWorkspaceClient(workspaceContext).context({
+        sessionId, ...(projectId ? { projectId } : {}),
+      }, this.current().scope);
     this.connections.onLiveModelsChanged = () => {
       if (!this.host.signal.aborted) void this.publish().catch(() => {
         console.warn("Could not publish the updated CLI model list.");
@@ -754,6 +760,7 @@ export class ModelCliOwner {
     const id = [hash.slice(0, 8), hash.slice(8, 12), "5" + hash.slice(13, 16),
       "8" + hash.slice(17, 20), hash.slice(20, 32)].join("-");
     const nativeRoot = historyNativeHome(record);
+    const location = pi ? undefined : nativeWorkspaceKey(workspace.path, workspace.worktree ? "resource" : "project");
     const changed = () => new Error("This chat is no longer linked. Refresh session history.");
     const existing = async () => {
       // Include tombstones: the conversation store never reuses a deleted ID.
@@ -768,7 +775,8 @@ export class ModelCliOwner {
         if (typeof linked !== "string" || (linked !== profileId && !profiles.some(item => item.id === linked)))
           throw changed();
         const binding = await this.store.loadConversationBinding(linked, id, projectId);
-        if (!binding || binding.threadId !== record.id) throw changed();
+        if (!binding || binding.threadId !== record.id ||
+            (binding.nativeWorkspaceKey && binding.nativeWorkspaceKey !== location)) throw changed();
         checkNativeHome(binding.nativeRoot, nativeRoot);
       }
       return true;
@@ -789,6 +797,7 @@ export class ModelCliOwner {
         // can be replaced. Only a previous, unstarted import can be retried.
         const before = await this.store.loadConversationBinding(profileId, id, projectId);
         if (before && (before.pending || before.runId || before.historyHash || !before.requireSameThread ||
+            (before.nativeWorkspaceKey && before.nativeWorkspaceKey !== location) ||
             before.threadId !== record.id || !matchesNativeHome(before.nativeRoot, nativeRoot))) throw changed();
         signal.throwIfAborted();
         for (const [index, message] of messages.entries()) message.id = `${id}-${index}`;
@@ -797,6 +806,7 @@ export class ModelCliOwner {
           threadId: record.id,
           lastMessageId: snapshot.filter((message) => !message.runInterruption).at(-1)?.id ?? messages.at(-1)!.id,
           requireSameThread: true,
+          ...(location && { nativeWorkspaceKey: location }),
           ...(record.lastTurnId ? { lastTurnId: record.lastTurnId } : {}),
         });
       }

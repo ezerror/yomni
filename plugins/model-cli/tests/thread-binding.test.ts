@@ -180,3 +180,13 @@ it("preserves an unreadable legacy receipt during lookup, restore, and an unrela
   expect(await readFile(path)).toEqual(invalid);
   expect(await fresh.loadBinding("local", "second")).toEqual(old);
 });
+
+it.each([
+  { nativeWorkspaceKey: "not-a-digest", requireSameThread: true as const },
+  { nativeWorkspaceKey: "9".repeat(64) },
+])("does not weaken a malformed native location on save (%j)", async location => {
+  await store.saveConversationBinding("local", "chat", "p", old);
+  await expect(store.saveConversationBinding("local", "chat", "p", { ...old, ...location }))
+    .rejects.toThrow(/checkpoint/);
+  expect(await store.loadConversationBinding("local", "chat", "p")).toEqual(old);
+});

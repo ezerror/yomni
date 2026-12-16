@@ -7,6 +7,7 @@ import type { PluginContext, ServiceCallContext } from "@yomni/contracts/plugin"
 import { recordMessages, restoreRecordMessages } from "@yomni/plugin-sdk/conversation-records";
 import { expect, it, vi } from "vitest";
 import { startCodexTerminalServer } from "../src/adapters/codex-terminal-server";
+import { nativeWorkspaceKey } from "../src/native-workspace";
 import { prepareCodexTerminalHandoff } from "../src/codex-terminal-handoff";
 import type { ConnectionService } from "../src/connection-service";
 import { codexTurnMessages, readCodexHistory, repairCodexHistory } from "../src/protocols/codex-history-items";
@@ -208,6 +209,7 @@ it("repairs historical activity metadata without replacing existing messages or 
 });
 
 it.each([
+  ["TERMINAL_WORKSPACE", { lastMessageId: user.id, nativeWorkspaceKey: nativeWorkspaceKey(process.cwd(), "resource") }],
   ["TERMINAL_PENDING", { pending: true, lastMessageId: assistant.id }],
   ["TERMINAL_UNLINKED", undefined],
   ["TERMINAL_HISTORY", { lastMessageId: "missing" }],
@@ -334,6 +336,7 @@ it.each([[false, false], [true, false], [false, true], [true, true]] as const)(
     expect(saved.at(-1)?.runInterruption).toMatchObject({ status: "interrupted", startMessageId: user.id });
     expect(save).toHaveBeenCalledWith("profile", "chat", "project", expect.objectContaining({
       threadId: "original", lastTurnId: turnId, lastMessageId: "codex-image-result", nativeRoot:dir,
+      nativeWorkspaceKey: nativeWorkspaceKey(dir),
     }));
   } finally {
     await rm(dir, { recursive: true, force: true });

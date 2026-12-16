@@ -5,6 +5,9 @@ import { join } from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { PluginContext } from "@yomni/contracts/plugin";
 import type { ConversationRecordCreate } from "@yomni/contracts/conversation-records";
+import type { ModelRequest } from "@yomni/contracts";
+import type { ConnectionAdapter, RuntimePorts } from "../src/adapter";
+import { ConnectionService } from "../src/connection-service";
 import { ConnectionStore } from "../src/connection-store";
 import { ModelCliOwner } from "../src/owner";
 import { scanSessionHistory, sessionRecord } from "../src/session-history";
@@ -315,4 +318,87 @@ it("allows a different native home to use its own thread after a previous chat w
   expect(await f.binding(id)).toEqual(previous);
   expect((await f.binding(next))?.nativeRoot).toBe(other);
   expect(f.create).toHaveBeenCalledTimes(2);
+});
+
+async function pinned(agent: "claude" | "codex" | "kimi") {
+  const f = await fixture(agent);
+  const sessionId = await f.resume() as ModelRequest["sessionId"];
+  const dispatch = vi.fn();
+  const diagnostic = vi.fn();
+  const open = async (workspacePath: string, source = "project", restore = false, current = workspacePath) => {
+    const adapter = {
+      descriptor: { id: agent },
+      runtime(_connection: unknown, _input: unknown, ports: RuntimePorts) {
+        return { async *run() {
+          const prior = await ports.load(sessionId);
+          dispatch(prior?.threadId);
+          const receipt = { threadId: "original", lastMessageId: "new", requireSameThread: true as const, runId: "next" };
+          const pending = { ...receipt, pending: true };
+          await ports.save(sessionId, pending);
+          if (restore) await ports.restoreUnsent?.(sessionId, pending, prior);
+          else await ports.save(sessionId, receipt);
+          yield { type: "completed" };
+        } };
+      },
+    } as unknown as ConnectionAdapter;
+    const service = new ConnectionService(new ConnectionStore(root), async () => {}, [adapter]);
+    service.diagnostic = diagnostic;
+    service.conversationWorkspace = async () => ({
+      projectId, sessionId, path: current, source: source as "project" | "resource",
+    });
+    try {
+      const runtime = await service.runtime(f.profileId, {
+        sessionId, projectId, workspacePath, content: "next",
+        selection: { profileId: f.profileId, model: "default", reasoningEffort: "none" },
+      });
+      for await (const _ of runtime.run({
+        workspacePath, sessionId, projectId, runId: "new-operation" as ModelRequest["runId"],
+        signal, tools: [], messages: [],
+      })) { /* Drain the fixture adapter. */ }
+    } finally { service.close(); }
+  };
+  return { ...f, sessionId, dispatch, diagnostic, run: open };
+}
+
+it.each(["claude", "codex", "kimi"] as const)(
+  "keeps a pinned %s history in its original location through an unsent retry, completion and reopen", async agent => {
+    const f = await pinned(agent);
+    const before = await f.binding(f.sessionId);
+    await f.run(root, "project", true);
+    expect(await f.binding(f.sessionId)).toEqual(before);
+    await f.run(join(root, "."));
+    const after = await f.binding(f.sessionId);
+    expect(after).toMatchObject({ lastMessageId: "new", requireSameThread: true });
+    await expect(f.run(join(root, "another"))).rejects.toThrow("CLI_WORKSPACE_CHANGED");
+    expect(await f.binding(f.sessionId)).toEqual(after);
+    expect(f.dispatch.mock.calls).toEqual([["original"], ["original"]]);
+    expect(f.diagnostic).toHaveBeenCalledWith(expect.objectContaining({
+      operation: "cli." + agent + ".preflight", code: "CLI_WORKSPACE_CHANGED",
+    }), f.sessionId);
+    expect(JSON.stringify(f.diagnostic.mock.calls)).not.toContain("another");
+  },
+);
+
+it.each(["workspace kind", "project path", "WSL", "SSH"] as const)(
+  "refuses to move a linked CLI history to another %s even on a new operation", async destination => {
+    const f = await pinned("claude");
+    const original = await f.binding(f.sessionId);
+    const workspace = destination === "WSL" ? "//wsl.localhost/yomni-fixture/home"
+      : destination === "SSH" ? "ssh://fixture/project"
+      : destination === "project path" ? join(root, "elsewhere") : root;
+    await expect(f.run(workspace, destination === "workspace kind" ? "resource" : "project"))
+      .rejects.toThrow("CLI_WORKSPACE_CHANGED");
+    expect(f.dispatch).not.toHaveBeenCalled();
+    expect(await f.binding(f.sessionId)).toEqual(original);
+    await f.run(root);
+    expect(f.dispatch).toHaveBeenCalledExactlyOnceWith("original");
+  },
+);
+
+it("rechecks the actual workspace after selection even when the pending request still names the original folder", async () => {
+  const f = await pinned("codex");
+  const before = await f.binding(f.sessionId);
+  await expect(f.run(root, "project", false, join(root, "moved"))).rejects.toThrow("CLI_WORKSPACE_CHANGED");
+  expect(f.dispatch).not.toHaveBeenCalled();
+  expect(await f.binding(f.sessionId)).toEqual(before);
 });

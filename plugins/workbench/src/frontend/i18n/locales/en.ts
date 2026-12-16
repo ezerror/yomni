@@ -910,7 +910,7 @@ export const en: Record<keyof typeof zhCN, string> &
   "conversation.tabs.terminalFailure.unsynced": "The terminal session does not include the latest message. Finish a turn in Chat with the same connection first.",
   "conversation.tabs.terminalFailure.busy": "This session is in use. Finish the current turn or return from the other terminal first.",
   "conversation.tabs.terminalFailure.session": "The original chat is unavailable in this project. Reopen it from its original project.",
-  "conversation.tabs.terminalFailure.workspace": "This terminal needs a local working directory. Open the conversation in a local project and retry.",
+  "conversation.tabs.terminalFailure.workspace": "Open the conversation in its original local workspace and retry.",
   "conversation.tabs.terminalFailure.expired": "The launch request is no longer valid. Open the original chat and choose Continue in Terminal again.",
   "conversation.tabs.terminalFailure.executable": "The agent executable was not found. Install it or check its path in Agent settings.",
   "conversation.tabs.terminalFailure.connection": "The selected connection cannot continue this chat in Terminal. Check that the original connection is enabled and selected.",
@@ -1012,6 +1012,8 @@ export const en: Record<keyof typeof zhCN, string> &
     "The CLI declined the request. Check the selected model and account, then review the last turn before retrying.",
   "conversation.modelError.CLI_MODEL_UNAVAILABLE":
     "The selected model is unavailable in this CLI. Choose another model and send again.",
+  "conversation.modelError.CLI_WORKSPACE_CHANGED":
+    "This CLI session belongs to another workspace. Return to the original folder or start a new chat here.",
   "conversation.modelError.CLI_RESULT_UNCONFIRMED":
     "The last CLI result is unconfirmed. Check session history before continuing. Start a new conversation if you cannot confirm it.",
   "conversation.modelError.CLI_SESSION_AUTH":

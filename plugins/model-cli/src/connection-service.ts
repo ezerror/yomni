@@ -18,7 +18,9 @@ import type {
   StartRunInput,
   ToolContext,
 } from "@yomni/contracts";
-import type { RuntimePorts, ConnectionAdapter } from "./adapter";
+import type { RuntimePorts, ConnectionAdapter, ThreadBinding } from "./adapter";
+import type { ConversationWorkspaceContext } from "@yomni/plugin-sdk/workspace-bindings";
+import { matchesNativeWorkspace, workspaceChanged } from "./native-workspace";
 import { ConnectionStore } from "./connection-store";
 import { cliRunFailure } from "./cli-run-failure";
 import { ListingChanged } from "./model-listings";
@@ -44,6 +46,7 @@ const cliBusy = () => new Error("Wait for the active CLI turn to finish, then se
 export class ConnectionService {
   onLiveModelsChanged?: () => void;
   diagnostic?: RuntimePorts["diagnostic"];
+  conversationWorkspace?: (session: string, project?: string) => Promise<ConversationWorkspaceContext>;
   approvalMode: () => import("@yomni/contracts").ApprovalMode = () => "ask";
   codexSandbox?: CodexSandboxSetup;
   codexWindowsSandbox: NonNullable<RuntimePorts["codexWindowsSandbox"]> = async () => undefined;
@@ -412,6 +415,14 @@ export class ConnectionService {
       input = { ...input, selection };
     }
     if (isRemotePath(input.workspacePath)) {
+      // Check the local link before asking a remote provider to launch. A
+      // remote binding has a different key, so loading it would look fresh.
+      const local = await this.store.loadConversationBinding(id, input.sessionId, input.projectId || undefined);
+      if (local?.nativeWorkspaceKey) {
+        const failure = cliRunFailure(workspaceChanged(), connection.adapterId);
+        this.diagnostic?.(failure.event, input.sessionId);
+        throw failure.error;
+      }
       return this.boundRuntime(
         id,
         await this.remoteConnection(connection, input.workspacePath),
@@ -516,6 +527,10 @@ export class ConnectionService {
     // local adapters. Keep API, remote and unscoped callers in their own store.
     const sharedSession = !apiRoute && !remoteWorkspace && (!!project || connection.adapterId === "codex");
     const service = this;
+    let location: string | undefined;
+    let dispatchWorkspace: string | undefined;
+    const pinned = (binding: ThreadBinding) => location && binding.requireSameThread
+      ? { ...binding, nativeWorkspaceKey: location } : binding;
     const runtime = this.adapter(connection.adapterId).runtime(
       connection,
       input,
@@ -536,6 +551,11 @@ export class ConnectionService {
         load: async (session) => {
           const scoped = sharedSession ? await this.store.loadConversationBinding(id, session, project) : undefined;
           if (!scoped) return this.store.loadBinding(id, session, remoteWorkspace);
+          if (scoped.nativeWorkspaceKey) {
+            const current = await this.conversationWorkspace?.(session, project);
+            if (!matchesNativeWorkspace(scoped.nativeWorkspaceKey, dispatchWorkspace, current)) throw workspaceChanged();
+            location = scoped.nativeWorkspaceKey;
+          }
           // Before project bindings were read by all native adapters, a chat
           // imported from history could already have sent a turn elsewhere.
           // Never replay that turn from the older import boundary.
@@ -547,11 +567,11 @@ export class ConnectionService {
           return scoped;
         },
         save: (session, binding) => sharedSession
-          ? this.store.saveConversationBinding(id, session, project, binding)
+          ? this.store.saveConversationBinding(id, session, project, pinned(binding))
           : this.store.saveBinding(id, session, binding, remoteWorkspace),
         restoreUnsent: (session, pending, previous) => this.store.restoreUnsent(
           id, session, sharedSession ? { shared: true, project } : { shared: false, workspace: remoteWorkspace },
-          pending, previous,
+          pinned(pending), previous,
         ),
         approve: (params, context, call) => this.approve(params, context, call),
         approvalMode: () => this.approvalMode(),
@@ -572,11 +592,17 @@ export class ConnectionService {
           throw new Error("SSH_CLI_WORKSPACE_UNAVAILABLE");
         let release: (() => void) | undefined;
         try {
+          if (request.sessionId !== input.sessionId ||
+              (request.projectId !== undefined && request.projectId !== project) ||
+              (workspace !== undefined && request.workspacePath !== undefined && workspace !== request.workspacePath))
+            throw workspaceChanged();
           release = connection.adapterId === "codex"
             ? service.acquireCodexConversation(request.sessionId, sharedSession ? project : undefined)
             : sharedSession
               ? service.acquireLocalConversation(request.sessionId, project)
               : acquireCliOwner(service.store.root, ["binding", id, remoteWorkspace, request.sessionId], cliBusy);
+          dispatchWorkspace = request.workspacePath;
+          location = undefined;
           yield* runtime.run(request);
         } catch (error) {
           if (request.signal.aborted) throw error;

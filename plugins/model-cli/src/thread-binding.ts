@@ -27,6 +27,8 @@ export function assertThreadBinding(value: unknown): asserts value is ThreadBind
   if (!record(value) || !text(value.threadId) || !text(value.lastMessageId) ||
       ![value.runId, value.historyHash, value.lastTurnId, value.nativeRoot, value.claudeEntryId].every(optionalText) ||
       (value.requireSameThread !== undefined && value.requireSameThread !== true) ||
+      (value.nativeWorkspaceKey !== undefined && (value.requireSameThread !== true ||
+        typeof value.nativeWorkspaceKey !== "string" || !/^[a-f0-9]{64}$/.test(value.nativeWorkspaceKey))) ||
       (value.pending !== undefined && typeof value.pending !== "boolean") ||
       (value.pendingTurnId !== undefined && (!value.pending || !text(value.pendingTurnId))) ||
       (value.codexRewind !== undefined && (!value.pending || value.pendingTurnId ||

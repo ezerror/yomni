@@ -67,7 +67,7 @@ export function cliRunFailure(error: unknown, adapter: string) {
     error instanceof AcpRequestTimeoutError || error instanceof AcpRpcError ? error.method : undefined;
   const code = issue(error, detail, phase(method));
   const stage = code === "CLI_EXECUTABLE_MISSING" || code === "CLI_COMMAND_NOT_RUNNABLE" ? "launch" :
-    code === "CLI_RESULT_UNCONFIRMED" ? "preflight" : phase(method);
+    code === "CLI_RESULT_UNCONFIRMED" || code === "CLI_WORKSPACE_CHANGED" ? "preflight" : phase(method);
   const causes = [detail.code, ...(detail.causes ?? [])].filter((item): item is string =>
     !!item && item !== code && item !== "Error" && item !== "Other",
   );

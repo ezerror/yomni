@@ -8,6 +8,7 @@ import type {
 import {
   conversationRecordsClient, matchesRecordHistory, recordHistoryBase, recordMessages, restoreRecordMessages,
 } from "@yomni/plugin-sdk/conversation-records";
+import { matchesNativeWorkspace, nativeWorkspaceKey } from "./native-workspace";
 import { ConversationWorkspaceClient } from "@yomni/plugin-sdk/workspace-bindings";
 import { isRemotePath } from "@yomni/plugin-sdk/workspace-path";
 import { inheritedCodexSessionKeys } from "./adapters/codex-launch-environment";
@@ -72,11 +73,14 @@ export async function prepareCodexTerminalHandoff(
     const record = await records.get({ id: sessionId }, scope);
     if (!record || record.projectId !== projectId)
       throw terminalHandoffError("TERMINAL_SESSION", "Reopen this Codex conversation and retry.");
-    const { path: cwd } = await new ConversationWorkspaceClient(workspaceContext).context({ sessionId, ...(projectId ? { projectId } : {}) }, scope);
+    const workspace = await new ConversationWorkspaceClient(workspaceContext).context({ sessionId, ...(projectId ? { projectId } : {}) }, scope);
+    const cwd = workspace.path;
     if (!cwd || isRemotePath(cwd))
       throw terminalHandoffError("TERMINAL_WORKSPACE", "Choose a local workspace for Codex Terminal.");
     const binding = await connections.store.loadConversationBinding(selection.profileId, sessionId, projectId) ??
       await connections.store.findLegacyConversationBinding(selection.profileId, new Set(record.messages.map(({ id }) => id)));
+    if (binding?.nativeWorkspaceKey && !matchesNativeWorkspace(binding.nativeWorkspaceKey, cwd, workspace))
+      throw terminalHandoffError("TERMINAL_WORKSPACE", "Open the original workspace before continuing in Terminal.");
     const checkpoint = binding && record.messages.findIndex(({ id }) => id === binding.lastMessageId);
     if (binding?.pending)
       throw terminalHandoffError("TERMINAL_PENDING", "Recover the pending Codex turn in Chat before switching.");
@@ -244,7 +248,7 @@ export async function prepareCodexTerminalHandoff(
       }
       else if (appendMessages.length) await records.commit({ id: sessionId, expectedRevision: latest.revision, appendMessages }, scope);
       if (checkpointMessage) await connections.store.saveConversationBinding(selection.profileId, sessionId, projectId, {
-        nativeRoot,
+        nativeRoot, nativeWorkspaceKey: nativeWorkspaceKey(cwd, workspace.source),
         threadId, lastMessageId: checkpointMessage.id, lastTurnId: turns.at(-1)!.id, requireSameThread: true, codexApproval: approval,
       });
       synced = true;

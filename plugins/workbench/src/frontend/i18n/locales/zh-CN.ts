@@ -857,7 +857,7 @@ export const zhCN = {
   "conversation.tabs.terminalFailure.unsynced": "终端记录还没包含最近的消息。请用同一连接在对话中完成一轮，再切换。",
   "conversation.tabs.terminalFailure.busy": "会话正在使用中。请等当前一轮结束，或先从其他终端返回对话。",
   "conversation.tabs.terminalFailure.session": "当前项目中找不到原对话。请从原项目重新打开对话。",
-  "conversation.tabs.terminalFailure.workspace": "此终端需要本地工作目录。请在本地项目中打开对话后重试。",
+  "conversation.tabs.terminalFailure.workspace": "请切回对话原来使用的本地工作区，再重试。",
   "conversation.tabs.terminalFailure.expired": "启动请求已失效。请回到原对话，重新选择「在终端中继续」。",
   "conversation.tabs.terminalFailure.executable": "找不到智能体启动程序。请安装对应的命令行工具，或检查智能体设置中的程序路径。",
   "conversation.tabs.terminalFailure.connection": "当前连接无法在终端中接续对话。请检查原连接是否已启用并选中。",
@@ -962,6 +962,8 @@ export const zhCN = {
     "CLI 未接受请求。请检查所选模型和账号，并在重试前核对最后一轮结果。",
   "conversation.modelError.CLI_MODEL_UNAVAILABLE":
     "此 CLI 无法使用当前模型。请选择其他模型后重新发送。",
+  "conversation.modelError.CLI_WORKSPACE_CHANGED":
+    "这条 CLI 会话关联了其他工作区。请切回原工作区，或在这里新建对话。",
   "conversation.modelError.CLI_RESULT_UNCONFIRMED":
     "上一轮 CLI 结果尚未确认。请先核对会话历史，无法确认时请新建对话。",
   "conversation.modelError.CLI_SESSION_AUTH":

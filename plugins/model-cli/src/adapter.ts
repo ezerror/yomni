@@ -17,6 +17,8 @@ export interface ThreadBinding {
   /** Last turn whose terminal state was confirmed and persisted by Yomni. */
   lastTurnId?: string;
   requireSameThread?: true;
+  /** Digest of the original native location and workspace source, when known. */
+  nativeWorkspaceKey?: string;
   /** Turn acknowledged by Codex whose terminal state is still unconfirmed. */
   pendingTurnId?: string;
   /** Only the latest paginated Codex turn can be edited in place. */
