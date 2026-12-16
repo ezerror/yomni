@@ -11,6 +11,7 @@ export type RunDiagnostics = (
   sessionId?: string,
 ) => void;
 type ReplayableWrite =
+  | "run.save.activation"
   | "run.save.terminal"
   | "run.save.activity"
   | "run.save.result"

@@ -137,6 +137,23 @@ export function regressionEvidence(regression, catalog, desktop) {
     ]);
   combined("19af4f5df0344475", offerStore,
     "同会话新中断在前一次继续完成、撤销或失败后才可接手，原操作不能覆盖新结果。", [nextOffer]);
+  combined("e272c3175c64ba4a", "plugins/runs/src/run-execution-service.ts",
+    "提交占位先写入。命令激活时分别注入写入失败和写后丢回执，只重试同一轮状态并复核原编号。重开后取回相同结果，命令只到达一次；取消和永久错误均不执行。", [
+      [runs, /^preserves a command handover and returns its single run/, 2],
+      [runs, /^does not launch a command after activation cannot proceed/, 2],
+      [pi, /^retains the delivered command receipt/, 2],
+      [pi, /^keeps the Pi handover if command acknowledgement/, 1],
+      ["tests/codex-runtime.test.ts", /interrupts once without replay when the accepted turn loses its /, 3],
+    ]);
+  combined("1722c1f91b0eaaaf", "plugins/runs/src/run-checkpoint-service.ts",
+    "命令交接后拒绝同时写入失败消息与终态，确认无半条结果；恢复存储后以原编号一并结算，重启仍只有一次。另以本机 Pi RPC 替身核验明确拒绝、断连和落盘失败。", [
+      [runs, /^keeps the command dispatch while failed result/, 1],
+      [pi, /^keeps a definite Pi command rejection/, 1],
+      [pi, /^keeps a rejected Pi command reserved/, 1],
+      [pi, /^does not guess a definite command refusal/, 1],
+      [pi, /^leaves a command with a lost reply uncertain/, 1],
+      [pi, /^reports lost Pi usage separately/, 1],
+    ]);
   const mixedAdmissions = [workflow, /^recovers only unstarted queued admissions/, 1];
   const lostReceipt = [runs, /^does not acknowledge a lost send with the next identical queued message/, 1];
   const blocked = [retry, /keeps an unstarted recovered message at the queue head until explicit retry/, 1];
@@ -517,8 +534,6 @@ export function regressionEvidence(regression, catalog, desktop) {
   link("bdbb7396d9044ec8", "antigravity", [
     [/^keeps a live family and its saved source distinct when the ACP menu also offers other levels$/, 1],
   ], "protocols/antigravity-acp", "仅有独立型号与档位的活动菜单也使用旧选择的 high，覆盖实时默认 medium，不改写原记录。按读写行为验收，不要求 Orca 的来源字段");
-  link("e272c3175c64ba4a", "codex-runtime", [[/interrupts once without replay when the accepted turn loses its /, 3]],
-    "protocols/codex-runtime", "轮次回执写入失败、回执丢失、并发停止，阻止重发。未覆盖 Orca 命令事务重试", true);
   const catalogCheck = (id, pattern, count, note, partial = false, implementation = adapter) =>
     link(id, "codex-catalog", [[pattern, count]], implementation, note, partial);
   link("3864cbc62f790cf3", "codex-catalog", [

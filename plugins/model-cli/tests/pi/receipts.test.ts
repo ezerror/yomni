@@ -53,11 +53,30 @@ async function fixture() {
     import { createInterface } from "node:readline";
     import { appendFileSync } from "node:fs";
     const emit = data => console.log(JSON.stringify(data));
+    let command;
     for await(const line of createInterface({input: process.stdin})) {
       const {id,type,message} = JSON.parse(line);
       if(type==="prompt"){
         appendFileSync(${JSON.stringify(trace)}, message+"\\n");
+        command = message;
         if(message==="drop" || message==="/compact") process.exit(0);
+        if(command==="/reject") {
+          emit({type:"response", id, success:false, error:"private Pi refusal"});
+          continue;
+        }
+        if(command==="/malformed") {
+          emit({type:"response", id, error:"no success flag"});
+          continue;
+        }
+      }
+      if(type==="get_state" && command?.startsWith("/detached")) {
+        emit({type:"response", id, success:true, data:command.endsWith("-gone")
+          ? {sessionFile:${JSON.stringify(file.file + ".missing")}} : {}});
+        continue;
+      }
+      if(type==="get_session_stats" && command==="/stats-error") {
+        emit({type:"response", id, success:false, error:"private usage details"});
+        continue;
       }
       emit({type:"response", id, success:true, data:{sessionFile:${JSON.stringify(file.file)}, disposition:"handled"}});
     }
@@ -271,7 +290,8 @@ it("leaves a command with a lost reply uncertain and preserves the last saved st
   expect(await f.received()).toBe("normal\n/compact\n");
 });
 
-it.each(["{", "{}", "null"])(
+it.each(["{", "{}", "null", '{"inputKey":"k","outcome":"completed"}',
+  '{"inputKey":"k","receiptId":"r","outcome":"unknown"}'])(
   "refuses a damaged delivery record %s in either surface",
   async (text) => {
     const f = await fixture();
@@ -282,3 +302,78 @@ it.each(["{", "{}", "null"])(
     expect(await readFile(f.pending, "utf8")).toBe(text);
   },
 );
+
+it.each(["/detached", "/detached-gone"])(
+  "retains the delivered command receipt without inventing a Pi file for %s",
+  async command => {
+    const f = await fixture();
+    await expect(f.run(command)).resolves.toContain("completed");
+    await expect(readFile(f.state)).rejects.toMatchObject({ code: "ENOENT" });
+    await expect(f.run(command)).rejects.toThrow(/already been delivered/);
+    expect(await f.received()).toBe(command + "\n");
+    await expect(f.run("fresh")).resolves.toContain("completed");
+    expect(await f.received()).toBe(command + "\nfresh\n");
+  },
+);
+
+it("keeps a definite Pi command rejection through a restart without persisting the private reason", async () => {
+  const f = await fixture();
+  await f.run();
+  const state = await readFile(f.state, "utf8");
+  await expect(f.run("/reject")).rejects.toThrow("private Pi refusal");
+  await expect(f.run("/reject")).rejects.toMatchObject({ method: "prompt" });
+  expect(await f.received()).toBe("normal\n/reject\n");
+  expect(await readFile(f.state, "utf8")).toBe(state);
+  expect(await readFile(f.pending, "utf8")).not.toMatch(/private|\/reject/);
+  await expect(f.run("another")).resolves.toContain("completed");
+  expect(await f.received()).toBe("normal\n/reject\nanother\n");
+});
+
+it("does not guess a definite command refusal from a malformed Pi response", async () => {
+  const f = await fixture();
+  await expect(f.run("/malformed")).rejects.toThrow();
+  await expect(f.run("/malformed")).rejects.toThrow(/unconfirmed/);
+  expect(await f.received()).toBe("/malformed\n");
+});
+
+it("keeps a rejected Pi command reserved when its terminal receipt cannot be saved", async () => {
+  const f = await fixture();
+  let writes = 0;
+  vi.mocked(rename).mockImplementation(async (from, to) => {
+    if (to === f.pending && ++writes === 2)
+      throw Object.assign(new Error("receipt storage refused"), { code: "ENOSPC" });
+    await real.rename(from, to);
+  });
+  await expect(f.run("/reject")).rejects.toThrow("private Pi refusal");
+  expect(writes).toBe(2);
+  expect(JSON.stringify(f.diagnostic.mock.calls)).toContain("cli.pi.receipt.settle");
+  expect(JSON.stringify(f.diagnostic.mock.calls)).not.toMatch(/private Pi refusal|receipt storage refused/);
+  vi.mocked(rename).mockReset();
+  await expect(f.run("/reject")).rejects.toThrow(/unconfirmed/);
+  expect(await f.received()).toBe("/reject\n");
+});
+
+it("reports lost Pi usage separately after committing a completed command", async () => {
+  const f = await fixture();
+  await expect(f.run("/stats-error")).resolves.toContain("completed");
+  await expect(f.run("/stats-error")).rejects.toThrow(/already been delivered/);
+  expect(await f.received()).toBe("/stats-error\n");
+  const log = JSON.stringify(f.diagnostic.mock.calls);
+  expect(log).toContain("cli.pi.stats");
+  expect(log).not.toContain("private usage details");
+});
+
+it("keeps the Pi handover if command acknowledgement storage fails without a native file", async () => {
+  const f = await fixture();
+  let writes = 0;
+  vi.mocked(rename).mockImplementation(async (from, to) => {
+    if (to === f.pending && ++writes === 2)
+      throw Object.assign(new Error("command receipt unavailable"), { code: "ENOSPC" });
+    await real.rename(from, to);
+  });
+  await expect(f.run("/detached")).rejects.toThrow("command receipt unavailable");
+  vi.mocked(rename).mockReset();
+  await expect(f.run("/detached")).rejects.toThrow(/unconfirmed/);
+  await expect(f.open()).rejects.toMatchObject({ code: "TERMINAL_PENDING" });
+  expect(await f.received()).toBe("/detached\n");
+});

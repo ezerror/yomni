@@ -7,6 +7,16 @@ import { piProgram } from "./executable";
 
 export type RpcRecord = Record<string, any>;
 
+export function piResponseData(method: string, response: RpcRecord) {
+  if (response.success !== true)
+    throw new RpcRequestError(method, null,
+      typeof response.error === "string"
+        ? response.error
+        : "Pi could not complete the operation.",
+    );
+  return response.data;
+}
+
 /** Official Pi RPC records, with LF framing and activation-owned process cleanup. */
 export class NativePiProcess {
   readonly child: ChildProcessWithoutNullStreams;
@@ -117,14 +127,7 @@ export class NativePiProcess {
     });
   }
   async call(record: RpcRecord, timeoutMs?: number): Promise<any> {
-    const response = await this.request(record, timeoutMs);
-    if (!response.success)
-      throw new RpcRequestError(record.type, null,
-        typeof response.error === "string"
-          ? response.error
-          : "Pi could not complete the operation.",
-      );
-    return response.data;
+    return piResponseData(record.type, await this.request(record, timeoutMs));
   }
   close(): Promise<void> {
     if (this.closing) return this.closing;

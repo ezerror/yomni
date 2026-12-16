@@ -196,10 +196,25 @@ export class RunExecutionService {
       };
       const publishStart = async () => {
         const statusAt = performance.now();
-        await this.conversations.updateRun(input.sessionId, runId, {
-          status: "running",
+        const activation = {
+          status: "running" as const,
           ...(input.submissionId ? { submissionId: input.submissionId } : {}),
           updatedAt: new Date().toISOString(),
+        };
+        await this.persistence.save("run.save.activation", async attempt => {
+          if (attempt > 1) {
+            // A lost acknowledgement may follow a successful write. Never
+            // revive a stopped turn or replay any model, tool or hook here.
+            controller.signal.throwIfAborted();
+            const current = await this.conversations.get(input.sessionId);
+            controller.signal.throwIfAborted();
+            const saved = current?.run;
+            if (!current || current.deletedAt || !saved || saved.runId !== runId)
+              throw new Error("The starting turn is no longer available.");
+            if (saved.status === "running" && saved.submissionId === activation.submissionId) return;
+            if (saved.status !== "starting") throw new Error("The starting turn changed.");
+          }
+          await this.conversations.updateRun(input.sessionId, runId, activation);
         });
         recordRunStartTiming({
           phase: "execution.status.saved",

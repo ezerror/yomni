@@ -5,6 +5,8 @@ import { bindImports, csvLine, sha256 } from "./catalog.mjs";
 // A partial finding stays partial by default. Supersede only a reviewed
 // declaration with its exact prior evidence, after the named lane has passed.
 const promotions = new Map([
+  // Retain the original command identity across transient activation writes and lost replies.
+  ["e272c3175c64ba4a", ["plugin", "82ed3d7b3d68f27dca121d162e5b33b16dd7d185f6c2825d6b4680a0e99ed9c1"]],
   // Check ownership across active and retried continuation records in two store handles.
   ["10d41ab00f6a0a7d", ["plugin", "54735f2150c1fa89d592a00a738508e333b779fda38e3c9c3e241a01a44199bb"]],
   // A live start reservation, matching operation and committed receipt are now checked across the execution and CLI providers.

@@ -17,6 +17,7 @@ import type {
 } from "@yomni/contracts/run-state";
 import { RunSubmissions } from "../src/run-submissions";
 import { createRunComponent } from "./fixtures/run-component";
+import { RunSubmissions } from "../src/run-submissions";
 
 const firstId = "00000000-0000-0000-0000-000000000011" as SessionId;
 const secondId = "00000000-0000-0000-0000-000000000012" as SessionId;
@@ -888,4 +889,173 @@ it("shares an in-progress start with its own operation and refuses a competing o
     receipts.close();
     await service.close();
   }
+});
+
+// Exercise the public workflow, durable admission and built agent together. Only
+// the local CLI transport is substituted. Retrying must never reissue /compact.
+const commandInput = {
+  sessionId: firstId, projectId: "project", content: "/compact",
+  submissionId: "5d8d3d24-0619-4b58-b7fb-457eb61f934c",
+  selection: { profileId: "profile", model: "fixture", reasoningEffort: "none" as const },
+};
+function commandRun(
+  owner: Awaited<ReturnType<typeof conversationOwner>>,
+  stream: ModelAdapter["stream"],
+) {
+  const events: RunEvent[] = [];
+  const diagnostics: DiagnosticEvent[] = [];
+  const args: Parameters<typeof createRunComponent> = [
+    owner.conversations, modelProfiles(), new SessionEventJournal(owner.runs.journal),
+    event => events.push(event), () => ({ stream }),
+  ];
+  args[20] = event => diagnostics.push(event);
+  const service = createRunComponent(...args);
+  const receipts = new RunSubmissions(owner.root, error => { throw error; });
+  return {
+    events, diagnostics, service,
+    request: () => receipts.start("composer", commandInput, service),
+    async close() {
+      try { await service.close(); } finally { receipts.close(); }
+    },
+  };
+}
+
+it.each(["write", "reply"])(
+  "preserves a command handover and returns its single run after a lost running %s",
+  async fault => {
+    let attempts = 0;
+    let committed = 0;
+    const owner = await conversationOwner({
+      faults: {
+        runCommit: async (input, perform) => {
+          const row = (input as RunSessionCommit).data.run;
+          if (row?.status !== "running" || row.submissionId !== commandInput.submissionId ||
+              run.events.some(e => e.type === "run.started")) return perform();
+          attempts++;
+          if (attempts === 1 && fault === "write")
+            throw Object.assign(new Error("fixture activation busy"), { code: "EBUSY" });
+          const value = await perform();
+          committed++;
+          if (attempts === 1)
+            throw Object.assign(new Error("fixture activation timeout"), { code: "ETIMEDOUT" });
+          return value;
+        },
+      },
+    });
+    const received: string[] = [];
+    const run = commandRun(owner, async function* (input) {
+      received.push(input.messages.at(-1)!.content);
+      yield { type: "text-delta", text: "compact finished" };
+      yield { type: "completed" };
+    });
+    let runId;
+    try {
+      const first = await run.request();
+      runId = first.runId;
+      await vi.waitFor(() => expect(run.events.some(e => ["run.completed", "run.failed"].includes(e.type))).toBe(true));
+      expect(run.events.filter(e => e.type === "run.failed")).toEqual([]);
+      expect(run.events.filter(e => e.type === "run.started")).toHaveLength(1);
+      expect(run.diagnostics.filter(e => e.operation === "run.save.activation.recovered"))
+        .toMatchObject([{ attempt: 2 }]);
+      expect(received).toEqual(["/compact"]);
+      expect((await run.request()).runId).toBe(runId);
+      expect(committed).toBe(1);
+    } finally { await run.close(); }
+    const reopened = await owner.reopen();
+    const later = commandRun(reopened, async function* () { throw new Error("unexpected redispatch"); });
+    try {
+      expect((await later.request()).runId).toBe(runId);
+      expect((await reopened.stored(firstId))?.run).toMatchObject({ runId, status: "completed" });
+      expect((await reopened.stored(firstId))?.messages.map(m => m.content)).toEqual(["/compact", "compact finished"]);
+      expect(later.events).toEqual([]);
+    } finally { await later.close(); }
+  },
+);
+
+it("keeps the command dispatch while failed result and lifecycle settlement are both unavailable", async () => {
+  let refuse = true;
+  const attempts: string[] = [];
+  const owner = await conversationOwner({
+    faults: {
+      runPrepare: async (input, perform) => {
+        const value = input as PrepareRunCommit;
+        if (value.next.run?.status === "failed") {
+          attempts.push(value.recordCommit.appendMessages?.[0]?.id ?? "absent");
+          if (refuse) throw Object.assign(new Error("fixture settlement unavailable"), { code: "ENOSPC" });
+        }
+        return perform();
+      },
+    },
+  });
+  let calls = 0;
+  const run = commandRun(owner, async function* () {
+    calls++;
+    yield { type: "text-delta", text: "compact refused" };
+    throw new Error("Command failed");
+  });
+  let runId;
+  try {
+    runId = (await run.request()).runId;
+    await vi.waitFor(() => expect(run.events.some(e => e.type === "run.failed")).toBe(true));
+    expect(attempts).toHaveLength(1);
+    expect(attempts[0]).not.toBe("absent");
+    const before = await owner.stored(firstId);
+    expect(before?.run).toMatchObject({ status: "running", runId, submissionId: commandInput.submissionId });
+    expect(before?.messages.map(m => m.content)).toEqual(["/compact"]);
+    expect((await run.request()).runId).toBe(runId);
+    expect(calls).toBe(1);
+    refuse = false;
+  } finally {
+    refuse = false;
+    await run.close();
+  }
+  const reopened = await owner.reopen();
+  const saved = await reopened.stored(firstId);
+  expect(saved?.run).toMatchObject({ status: "failed", runId, error: "Command failed" });
+  expect(saved?.messages.filter(m => m.outcome === "failed")).toMatchObject([
+    { id: attempts[0], content: "compact refused", sourceRunId: runId },
+  ]);
+  expect(attempts.length).toBeGreaterThan(1);
+  expect(new Set(attempts)).toEqual(new Set([attempts[0]]));
+  expect(calls).toBe(1);
+});
+
+it.each(["cancel", "permanent"])("does not launch a command after activation cannot proceed on %s", async fault => {
+  const blocked = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  let writes = 0;
+  const owner = await conversationOwner({
+    faults: {
+      runCommit: async (input, perform) => {
+        const current = (input as RunSessionCommit).data.run;
+        if (current?.status !== "running") return perform();
+        writes++;
+        blocked.resolve();
+        await release.promise;
+        throw Object.assign(new Error("private command storage detail"), {
+          code: fault === "cancel" ? "EBUSY" : "ENOSPC",
+        });
+      },
+    },
+  });
+  let calls = 0;
+  const run = commandRun(owner, async function* () {
+    calls++;
+    yield { type: "completed" };
+  });
+  try {
+    const { runId } = await run.request();
+    await blocked.promise;
+    if (fault === "cancel") expect(run.service.cancel(runId)).toBe(true);
+    release.resolve();
+    const status = fault === "cancel" ? "cancelled" : "failed";
+    await vi.waitFor(async () => expect((await owner.stored(firstId))?.run?.status).toBe(status));
+    expect((await run.request()).runId).toBe(runId);
+    expect(writes).toBe(1);
+    expect(calls).toBe(0);
+    expect(run.events.filter(e => e.type === "run.started")).toEqual([]);
+    expect(JSON.stringify([run.events, run.diagnostics])).not.toContain("private command storage detail");
+    if (fault === "permanent")
+      expect((await owner.stored(firstId))?.run?.error).toBe(RUN_SAVE_MESSAGES.full);
+  } finally { release.resolve(); await run.close(); }
 });

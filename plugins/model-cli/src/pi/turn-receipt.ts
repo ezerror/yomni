@@ -20,7 +20,8 @@ export class InvalidPiReceipt extends Error {
   }
 }
 
-function decode(text: string): { inputKey: string; receiptId?: string } {
+type Outcome = "completed" | "rejected";
+function decode(text: string): { inputKey: string; receiptId?: string; outcome?: Outcome } {
   let value;
   try {
     value = JSON.parse(text);
@@ -30,7 +31,9 @@ function decode(text: string): { inputKey: string; receiptId?: string } {
   if (
     typeof value?.inputKey !== "string" ||
     !value.inputKey ||
-    (value.receiptId !== undefined && typeof value.receiptId !== "string")
+    (value.receiptId !== undefined && (typeof value.receiptId !== "string" || !value.receiptId)) ||
+    (value.outcome !== undefined && (!value.receiptId ||
+      (value.outcome !== "completed" && value.outcome !== "rejected")))
   )
     throw new InvalidPiReceipt();
   return value;
@@ -49,7 +52,8 @@ export async function piTurnReceipt(
     pending?.receiptId === binding.receiptId &&
     pending.inputKey === binding.inputKey;
   return {
-    uncertainInput: committed ? undefined : pending?.inputKey,
+    uncertainInput: committed || pending?.outcome ? undefined : pending?.inputKey,
+    settled: pending?.outcome ? { inputKey: pending.inputKey, outcome: pending.outcome } : undefined,
     async begin(inputKey: string) {
       const receiptId = randomUUID();
       const text = JSON.stringify({ inputKey, receiptId });
@@ -60,6 +64,12 @@ export async function piTurnReceipt(
       await writeAtomicText(path, text, 0o600);
       return {
         receiptId,
+        // A handled command can legitimately have no session file. Keep its
+        // result with the original dispatch instead of fabricating a binding.
+        async settle(outcome: Outcome) {
+          if ((await readMarker(path)) !== text) throw new InvalidPiReceipt();
+          await writeAtomicText(path, JSON.stringify({ inputKey, receiptId, outcome }), 0o600);
+        },
         // Never discard another attempt's marker. Only restore the old bytes
         // when we know the first RPC prompt was never invoked.
         async finish(unsent = false) {

@@ -21,7 +21,7 @@ import { RpcRequestError } from "../transport/stdio-rpc";
 import { diagnosticCode, diagnosticError, serializePromptDocument } from "@yomni/contracts";
 import { abortable } from "@yomni/plugin-sdk";
 import { RuntimeChannel } from "./channel";
-import { NativePiProcess, type RpcRecord } from "./native-process";
+import { NativePiProcess, piResponseData, type RpcRecord } from "./native-process";
 import { PiAssistantBlocks } from "./assistant-blocks";
 import { fromNative, toNative, historyKey } from "./native-messages";
 import {
@@ -421,7 +421,9 @@ export class NativePiRuntime implements AgentRuntime {
         throw Object.assign(new Error(
           "The previous Pi turn has an unconfirmed result. Inspect the session before repeating this input.",
         ), { code: "CLI_RESULT_UNCONFIRMED" });
-      if (previous?.inputKey === inputKey)
+      if (delivery.settled?.inputKey === inputKey && delivery.settled.outcome === "rejected")
+        throw new RpcRequestError("prompt", null, "Pi rejected this request. Send a new message to try again.");
+      if (previous?.inputKey === inputKey || delivery.settled?.inputKey === inputKey)
         throw new Error(
           "This input has already been delivered to the Pi session.",
         );
@@ -688,6 +690,7 @@ export class NativePiRuntime implements AgentRuntime {
         await receipt.finish(true);
         signal.throwIfAborted();
       }
+      let firstPrompt = true;
       let input = latest ?? {
         id: randomUUID(),
         role: "user" as const,
@@ -702,7 +705,7 @@ export class NativePiRuntime implements AgentRuntime {
           failSettle = reject;
         });
         void settled.catch(() => {});
-        const result = await proc.call(
+        const response = await proc.request(
           {
             type: "prompt",
             message: input.content,
@@ -717,6 +720,16 @@ export class NativePiRuntime implements AgentRuntime {
           },
           0,
         );
+        if (firstPrompt && response.success === false) {
+          // A later queued prompt is not proof the original request failed.
+          // Only the matching explicit refusal can retire this reservation.
+          try { await receipt.settle("rejected"); }
+          catch (error) {
+            record({ operation: "cli.pi.receipt.settle", level: "warn", ...diagnosticError(error) });
+          }
+        }
+        firstPrompt = false;
+        const result = piResponseData("prompt", response);
         if (result?.disposition !== "handled") {
           pollTimer = setInterval(() => {
             if (polling) return;
@@ -790,17 +803,21 @@ export class NativePiRuntime implements AgentRuntime {
           cwd,
         };
         await savePiChatBinding(sessionDir, snapshot);
-      }
-      try {
-        await receipt.finish();
-      } catch (error) {
-        if (!savedFile) throw error;
-        record({ operation: "cli.pi.receipt.cleanup", level: "warn", ...diagnosticError(error) });
+        try { await receipt.finish(); }
+        catch (error) {
+          record({ operation: "cli.pi.receipt.cleanup", level: "warn", ...diagnosticError(error) });
+        }
+      } else {
+        await receipt.settle("completed");
       }
       if (pendingFinal?.modelBlocks)
         await send({ type: "model-blocks", blocks: pendingFinal.modelBlocks });
-      const stats = await proc.call({ type: "get_session_stats" });
-      if (stats.contextUsage?.tokens !== undefined)
+      const stats = await proc.call({ type: "get_session_stats" }, 2500).catch(error => {
+        signal.throwIfAborted();
+        record({ operation: "cli.pi.stats", level: "warn", ...diagnosticError(error) });
+        return undefined;
+      });
+      if (stats?.contextUsage?.tokens !== undefined)
         await send({
           type: "context-usage",
           phase: "end",
