@@ -75,11 +75,14 @@ const workspaces = [
   ["model-cli", regressionFiles],
   ["conversation-views", [
     "tests/compact-tool-card.test.tsx", "tests/conversation-find.test.ts", "tests/orca-codex-file-change.test.tsx",
-    "tests/model-run-error.test.ts",
+    "tests/model-run-error.test.ts", "tests/run-start-receipt.test.ts",
     "tests/command-display.test.ts", "tests/process-projection.test.ts", "tests/process-tool-state.test.ts",
   ]],
   ["conversation-workflow", ["tests/workflow.test.ts"]],
-  ["runs", ["tests/run-storage-reconciliation.test.ts", "tests/run-queue-continuation.test.ts"]],
+  ["runs", [
+    "tests/run-storage-reconciliation.test.ts", "tests/run-queue-continuation.test.ts",
+    "tests/run-submissions.test.ts", "tests/conversation-input.test.ts",
+  ]],
 ];
 const suites = new Map();
 if (mode === "regression" || mode === "all") {

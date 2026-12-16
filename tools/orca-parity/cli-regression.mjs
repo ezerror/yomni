@@ -206,9 +206,21 @@ export function regressionEvidence(regression, catalog, desktop) {
     [/^reuses a live claim/, 1],
     [/^elects one live writer/, 1],
   ], "cli-ownership", "无持有者的本地锁可再次使用，同一持有者重复认领和旧释放均无副作用。不同线程保留各自占用，不维护超时序号");
-  link("747c142fd138f68c", "history-writers", [
-    [/^reuses a live claim/, 1],
-  ], "cli-ownership", "同一个存活的持有者尝试多次认领只持有一份，其他操作被拒。没有跨重启的认领操作编号重放", true);
+  const submissions = "runs/tests/run-submissions.test.ts";
+  combined("747c142fd138f68c", "plugins/runs/src/run-submissions.ts",
+    "实测原任务在模型准备阶段停留时，同操作拿到同一结果，竞争操作在调用模型前被拒。重开后只读已落盘回执，不重新执行。", [
+      [runs, /^shares an in-progress start with its own operation/, 1],
+      [submissions, /^shares one admission, refuses an unproved/, 1],
+      ["tests/history-writers.test.ts", /^reuses a live claim/, 1],
+    ]);
+  combined("d878f30334bc95c5", "plugins/runs/src/run-submissions.ts",
+    "在同一调用方下跨会话和跨项目重用提交编号、改正文、附件、模型或工作区时均拒绝。进程内等待、第二个存储连接及重新打开后均不重复调模型。", [
+      [submissions, /^refuses reuse with changed /, 9],
+      [submissions, /^does not repeat a lost delivery/, 6],
+      [runs, /^reopens the exact submitted turn/, 1],
+      ["runs/tests/conversation-input.test.ts", /^refuses a changed transport message/, 1],
+      ["conversation-views/tests/run-start-receipt.test.ts", /^only treats a failed reservation/, 1],
+    ]);
   link("7228691fa9c87eae", "history-writers", [
     [/^elects one live writer/, 1],
   ], "cli-ownership", "已验证进程异常退出只放行一个后继者。Yomni 不持久化 PID 死亡证据和递增序号", true);

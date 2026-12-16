@@ -15,6 +15,7 @@ import type {
   PrepareRunCommit,
   RunSessionCommit,
 } from "@yomni/contracts/run-state";
+import { RunSubmissions } from "../src/run-submissions";
 import { createRunComponent } from "./fixtures/run-component";
 
 const firstId = "00000000-0000-0000-0000-000000000011" as SessionId;
@@ -792,4 +793,99 @@ it("does not acknowledge a lost send with the next identical queued message", as
   expect(restored.run?.submissionId).toBeUndefined();
   expect(restored.run?.startMessageId).toBe(messageId);
   expect(restored.messages.filter(m => m.id === messageId)).toHaveLength(1);
+});
+
+it("reopens the exact submitted turn after a lost receipt and a newer run without a second model invocation", async () => {
+  const fixture = await conversationOwner();
+  const events: RunEvent[] = [];
+  const calls: string[] = [];
+  const service = createRunComponent(
+    fixture.conversations,
+    modelProfiles(),
+    new SessionEventJournal(fixture.runs.journal),
+    event => events.push(event),
+    () => ({
+      async *stream() {
+        calls.push("model");
+        yield { type: "text-delta", text: "answer" };
+        yield { type: "completed" };
+      },
+    }),
+  );
+  const send = {
+    sessionId: firstId, projectId: "project", content: "same message",
+    selection: { profileId: "profile", model: "fixture", reasoningEffort: "none" as const },
+    submissionId: "082e07df-4174-4a51-80fc-60870857774d",
+  };
+  const report = vi.fn();
+  const open = () => new RunSubmissions(fixture.root, report);
+  let receipts = open();
+  try {
+    const first = await receipts.start("chat", send, service);
+    await waitFor(() => events.filter(e => e.type === "run.completed").length === 1);
+    const next = await receipts.start("chat", { ...send, submissionId: "07652ed2-4cfe-48ff-ad10-1914c05fe1ff" }, service);
+    expect(next.runId).not.toEqual(first.runId);
+    await waitFor(() => events.filter(e => e.type === "run.completed").length === 2);
+    receipts.close();
+    receipts = open();
+    expect(await receipts.start("chat", send, service)).toEqual(first);
+    await expect(receipts.start("chat", { ...send, sessionId: secondId }, service)).rejects.toThrow("different request");
+    expect(calls).toEqual(["model", "model"]);
+    expect((await fixture.conversations.get(firstId))!.messages.map(m => m.content))
+      .toEqual(["same message", "answer", "same message", "answer"]);
+    expect(report).not.toHaveBeenCalled();
+  } finally {
+    receipts.close();
+    await service.close();
+  }
+  const reopened = await fixture.reopen();
+  expect((await reopened.conversations.get(firstId))?.messages).toHaveLength(4);
+});
+
+it("shares an in-progress start with its own operation and refuses a competing operation before model dispatch", async () => {
+  const fixture = await conversationOwner();
+  const waiting = Promise.withResolvers<void>();
+  const seen = Promise.withResolvers<void>();
+  const events: RunEvent[] = [];
+  const profiles = modelProfiles() as unknown as { resolve(): Promise<unknown> };
+  const original = profiles.resolve;
+  profiles.resolve = async () => {
+    seen.resolve();
+    await waiting.promise;
+    return original();
+  };
+  const turn = vi.fn();
+  const service = createRunComponent(
+    fixture.conversations, profiles as never,
+    new SessionEventJournal(fixture.runs.journal), event => events.push(event),
+    () => ({ async *stream() {
+      turn();
+      yield { type: "text-delta", text: "answer" };
+      yield { type: "completed" };
+    } }),
+  );
+  const request = {
+    sessionId: firstId, projectId: "project", content: "question",
+    selection: { profileId: "profile", model: "fixture", reasoningEffort: "none" as const },
+    submissionId: "08bb1dea-ab42-4d84-97bd-f89c02c44003",
+  };
+  const receipts = new RunSubmissions(fixture.root, vi.fn());
+  const first = receipts.start("chat", request, service);
+  try {
+    await Promise.race([seen.promise, first.then(() => { throw new Error("Expected preparation"); })]);
+    const matching = receipts.start("chat", { ...request }, service);
+    await expect(receipts.start("chat", {
+      ...request, submissionId: "1ed69529-8cab-46b9-ab8e-4d40735afc16",
+    }, service)).rejects.toMatchObject({ code: "CONFLICT" });
+    expect(turn).not.toHaveBeenCalled();
+    waiting.resolve();
+    expect(await matching).toEqual(await first);
+    await waitFor(() => events.some(event => event.type === "run.completed"));
+    expect(turn).toHaveBeenCalledOnce();
+  } finally {
+    waiting.resolve();
+    await first.catch(() => {});
+    receipts.close();
+    await service.close();
+  }
 });

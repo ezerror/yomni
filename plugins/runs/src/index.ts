@@ -1,3 +1,4 @@
+import { RunSubmissions } from "./run-submissions";
 import { runDiagnostics } from "./run-diagnostics";
 import { DiagnosticsClient } from "@yomni/plugin-sdk";
 import { BackgroundModelsClient } from "@yomni/plugin-sdk/background-models";
@@ -780,6 +781,9 @@ export const activate: PluginModule["activate"] = async (host) => {
     receiptPath: join(host.storagePath, "external-run-receipts.json"),
   });
   await externalInputs.initialize();
+  const submissions = new RunSubmissions(host.storagePath, (cause, sessionId) => {
+    void diagnostics?.failure("run.submission.storage", cause, 1, sessionId);
+  });
   const quiesce = () => run.quiesce();
   host.signal.addEventListener("abort", quiesce, { once: true });
   host.lifetime.defer(() => {
@@ -803,6 +807,7 @@ export const activate: PluginModule["activate"] = async (host) => {
           while (calls.size) await Promise.allSettled([...calls]);
         })(),
       ]);
+      submissions.close();
       const toolsResult = await Promise.allSettled([tools.close()]);
       while (notifications.size) await Promise.allSettled([...notifications]);
       const failures = [...results, ...toolsResult]
@@ -1013,6 +1018,7 @@ export const activate: PluginModule["activate"] = async (host) => {
       ].includes(name)
     )
       await authorizeStart(name, args, context);
+    if (name === "start") return submissions.start(context.caller, args[0] as StartRunInput, run);
     if (["enqueue", "steerQueued"].includes(name)) {
       const input = z
         .object({

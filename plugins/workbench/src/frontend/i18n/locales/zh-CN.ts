@@ -175,6 +175,7 @@ export const zhCN = {
   "conversation.startNotSent": "消息未发送。请检查草稿后重试。",
   "conversation.startRestoreFailed": "未能恢复草稿。请复制消息，核对对话记录后再重试。",
   "conversation.startUnconfirmed": "无法确认消息是否已送达。请重新打开对话，核对最新一轮后再发送。",
+  "conversation.startStorageUnavailable": "消息未能发送。请检查本地存储后重试。",
   "conversation.startConflict": "对话已变化或有任务正在运行。请核对最新一轮后再试。",
   "conversation.startHookRefused": "启动钩子阻止了本次任务。请检查钩子设置后重试。",
   "conversation.startAttachmentUnavailable": "请检查附件，或改用支持这些附件的模型后重试。",

@@ -158,6 +158,9 @@ export async function observeRunStart(
 export function runStartErrorKey(error: unknown) {
   if (error instanceof RemoteHostError) {
     switch (error.code) {
+      case "INVALID_STATE":
+        if (error.source === "run-submission-storage") return "conversation.startStorageUnavailable";
+        break;
       case "MODEL_UNAVAILABLE":
         return "queue.chooseModel";
       case "ATTACHMENT_UNAVAILABLE":

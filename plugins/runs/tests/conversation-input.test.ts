@@ -129,6 +129,32 @@ async function fixture() {
   };
 }
 
+it("refuses a changed transport message while the first submission is still checking availability", async () => {
+  const f = await fixture();
+  const checking = Promise.withResolvers<boolean>();
+  const entered = Promise.withResolvers<void>();
+  const owner = f.ports.runs();
+  vi.spyOn(f.ports, "runs").mockReturnValue({
+    ...owner,
+    isSessionBusy: async () => {
+      entered.resolve();
+      return checking.promise;
+    },
+  });
+  const first = f.bridge.submit(f.input, f.context);
+  await entered.promise;
+  const different = f.bridge.submit({ ...f.input, content: "Different" }, f.context);
+  const identical = f.bridge.submit({ ...f.input }, f.context);
+  const pending = Promise.allSettled([first, different, identical]);
+  await new Promise<void>(resolve => setImmediate(resolve));
+  checking.resolve(false);
+  const results = await pending;
+  expect(results.map(item => item.status)).toEqual(["fulfilled", "rejected", "fulfilled"]);
+  expect(results[1]).toMatchObject({ reason: expect.objectContaining({ message: expect.stringContaining("different input") }) });
+  expect(f.start).toHaveBeenCalledTimes(1);
+  expect(f.uploaded).toHaveBeenCalledTimes(1);
+});
+
 it("deduplicates concurrent delivery and persisted transport replays without rerunning the model", async () => {
   const f = await fixture();
   expect(

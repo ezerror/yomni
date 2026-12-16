@@ -274,3 +274,10 @@ it("clears the receipt timer on early confirmation or refusal", async () => {
     vi.useRealTimers();
   }
 });
+
+it("only treats a failed reservation before dispatch as a local storage refusal", () => {
+  expect(runStartErrorKey(new RemoteHostError("INVALID_STATE", "run-submission-storage", "private", true)))
+    .toBe("conversation.startStorageUnavailable");
+  expect(runStartErrorKey(new RemoteHostError("INVALID_STATE", "run-submission", "private", false)))
+    .toBe("conversation.startUnconfirmed");
+});

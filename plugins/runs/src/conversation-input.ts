@@ -151,7 +151,10 @@ function externalAttachmentName(
 export class ConversationRunBridge {
   private receipts: Receipt[] = [];
   private serial: Promise<unknown> = Promise.resolve();
-  private inFlight = new Map<string, Promise<{ runId: string }>>();
+  private inFlight = new Map<string, {
+    fingerprint: string;
+    result: Promise<{ runId: string }>;
+  }>();
   private activeRuns = new Map<string, { receipt: Receipt; release(): void }>();
   private closed = false;
   constructor(private readonly ports: ConversationRunsPorts) {}
@@ -209,7 +212,7 @@ export class ConversationRunBridge {
     }
     this.activeRuns.clear();
     await Promise.allSettled([
-      ...this.inFlight.values(),
+      ...Array.from(this.inFlight.values(), entry => entry.result),
       ...cancellations,
       this.serial,
     ]);
@@ -262,11 +265,13 @@ export class ConversationRunBridge {
       .update(JSON.stringify(value))
       .digest("hex");
     const previous = this.receipts.find((entry) => entry.key === key);
-    if (previous && previous.fingerprint !== fingerprint)
-      throw new Error("Message identity was reused with different input");
-    if (previous?.runId) return { runId: previous.runId };
     const pending = this.inFlight.get(key);
-    if (pending) return pending;
+    if ((previous && previous.fingerprint !== fingerprint) || (pending && pending.fingerprint !== fingerprint))
+      throw new Error("Message identity was reused with different input");
+    // The busy check may still be pending before the first durable receipt.
+    // A matching caller must wait for the completion write as well.
+    if (pending) return pending.result;
+    if (previous?.runId) return { runId: previous.runId };
     if (previous)
       throw new Error(
         "Previous message submission is unresolved. Review its conversation before sending it again.",
@@ -373,7 +378,7 @@ export class ConversationRunBridge {
       }
     };
     const job = execute();
-    this.inFlight.set(key, job);
+    this.inFlight.set(key, { fingerprint, result: job });
     try {
       return await job;
     } finally {

@@ -5,6 +5,9 @@ import { bindImports, csvLine, sha256 } from "./catalog.mjs";
 // A partial finding stays partial by default. Supersede only a reviewed
 // declaration with its exact prior evidence, after the named lane has passed.
 const promotions = new Map([
+  // A live start reservation, matching operation and committed receipt are now checked across the execution and CLI providers.
+  ["747c142fd138f68c", ["plugin", "f99aab5d16aae64855b6d1244adcad450085e94ea3e8add2a83aebac93a2b0d3"]],
+  ["d878f30334bc95c5", ["plugin", "cecbd10d90741c9da3debf174d2999b327bee42eb10fa624d508447a43417153"]],
   // Read argv from fresh child programs using the initial prompt API through issued and redeemed launch tickets.
   ["a31b19d651c43132", ["plugin", "753cb4f1af7a1bc56dfad86cad6ccd2241301ac92ca0b622a001d001ed50967f"]],
   ["731604c845b456c5", ["plugin", "7edbeae3e0e826650297c99a50091bfe5682c3416d3b13ef773875ce8c4a4306"]],
