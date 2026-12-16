@@ -11,6 +11,7 @@ import type {
 import { readJson, writeJson } from "./atomic-json";
 import type { ThreadBinding } from "./adapter";
 import { matchesNativeHome } from "./native-session-home";
+import { assertThreadBinding, readThreadBinding, writeThreadBinding } from "./thread-binding";
 
 export class ConnectionStore {
   private writes: Promise<unknown> = Promise.resolve();
@@ -164,25 +165,22 @@ export class ConnectionStore {
     return join(this.root, "threads", id, `${key}.json`);
   }
   loadBinding(id: string, sessionId: string, workspace?: string) {
-    return readJson<ThreadBinding | undefined>(
-      this.bindingPath(id, sessionId, workspace),
-      undefined,
-    );
+    return readThreadBinding(this.bindingPath(id, sessionId, workspace));
   }
   saveBinding(id: string, sessionId: string, binding: ThreadBinding, workspace?: string) {
     const path = this.bindingPath(id, sessionId, workspace);
-    return this.mutate(() => writeJson(path, binding));
+    return this.mutate(() => writeThreadBinding(path, binding));
   }
   private conversationBindingPath(id: string, session: string, project?: string) {
     const key = createHash("sha256").update(JSON.stringify([project, session])).digest("hex");
     return join(this.root, "conversation-threads", id, `${key}.json`);
   }
   loadConversationBinding(id: string, session: string, project?: string) {
-    return readJson<ThreadBinding | undefined>(this.conversationBindingPath(id, session, project), undefined);
+    return readThreadBinding(this.conversationBindingPath(id, session, project));
   }
   saveConversationBinding(id: string, session: string, project: string | undefined, binding: ThreadBinding) {
     const path = this.conversationBindingPath(id, session, project);
-    return this.mutate(() => writeJson(path, binding));
+    return this.mutate(() => writeThreadBinding(path, binding));
   }
   restoreUnsent(
     id: string, session: string,
@@ -195,11 +193,13 @@ export class ConnectionStore {
     return this.mutate(async () => {
       // A newer writer or an acknowledged turn owns its checkpoint. Match
       // the complete on-disk record, including the run and its history.
-      const current = await readJson<ThreadBinding | undefined>(path, undefined);
+      const current = await readThreadBinding(path);
       if (!current?.pending || current.pendingTurnId ||
           !isDeepStrictEqual(current, JSON.parse(JSON.stringify(pending)))) return;
-      if (previous) await writeJson(path, previous);
-      else await unlink(path);
+      if (previous !== undefined) {
+        assertThreadBinding(previous);
+        await writeJson(path, previous);
+      } else await unlink(path);
     });
   }
   async findLegacyConversationBinding(id: string, messageIds: ReadonlySet<string>) {
@@ -212,9 +212,9 @@ export class ConnectionStore {
     let match: ThreadBinding | undefined;
     for (const file of files) {
       if (!file.isFile() || !/^[0-9a-f]{64}\.json$/.test(file.name)) continue;
-      const candidate = await readJson<ThreadBinding | undefined>(join(directory, file.name), undefined);
-      if (!candidate || !messageIds.has(candidate.lastMessageId)) continue;
-      if (match && (match.threadId !== candidate.threadId ||
+      const candidate = await readThreadBinding(join(directory, file.name), messageIds);
+      if (!candidate) continue;
+      if (match && (!isDeepStrictEqual({ ...match, nativeRoot: undefined }, { ...candidate, nativeRoot: undefined }) ||
           !matchesNativeHome(match.nativeRoot, candidate.nativeRoot) ||
           !matchesNativeHome(candidate.nativeRoot, match.nativeRoot)))
         throw new Error("Several Codex sessions match this history. Continue in Chat first.");

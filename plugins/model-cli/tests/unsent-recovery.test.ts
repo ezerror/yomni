@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { once } from "node:events";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -391,3 +391,13 @@ for (const protocol of protocols) {
     expect(await load(protocol)).toMatchObject({ lastMessageId:"modified" });
   });
 }
+
+it.each(protocols)("%s blocks sending after restart with an invalid receipt", async protocol => {
+  await new ConnectionStore(root).saveConversationBinding(protocol, sessionId, "test", previous);
+  const dir = join(root, "conversation-threads", protocol);
+  const path = join(dir, (await readdir(dir))[0]!);
+  await writeFile(path, "null");
+  await expect.soft(run(protocol, "normal")).rejects.toThrow(/checkpoint/);
+  expect.soft(await sent()).toEqual([]);
+  expect(await readFile(path, "utf8")).toBe("null");
+});

@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, it } from "vitest";
@@ -74,5 +74,18 @@ it("migrates legacy local checkpoints on the next save without masking newer pro
   await ports.save(session,pending);
   expect(await store.loadBinding(id,session)).toEqual(original);
   expect(await store.loadConversationBinding(id,session,"p")).toEqual(pending);
+  expect(await (await open("p")).load(session)).toEqual(pending);
+});
+
+it.each(["codex", "claude", "kimi"])("blocks %s fallback when a project checkpoint exists but is invalid", async adapter => {
+  const { store, id, open } = await setup(adapter);
+  await store.saveBinding(id, session, original);
+  await store.saveConversationBinding(id, session, "p", pending);
+  const dir = join(root, "conversation-threads", id);
+  const path = join(dir, (await readdir(dir))[0]!);
+  await writeFile(path, "null");
+  await expect((await open("p")).load(session)).rejects.toThrow(/checkpoint/);
+  expect(await store.loadBinding(id, session)).toEqual(original);
+  await writeFile(path, JSON.stringify(pending));
   expect(await (await open("p")).load(session)).toEqual(pending);
 });
