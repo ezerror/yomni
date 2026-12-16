@@ -736,3 +736,89 @@ describe("ACP adapter lifecycle", () => {
     expect(rpc.closed).toBe(true);
   });
 });
+
+describe("ACP options before delivery", () => {
+  const options = (model = "live-model", effort = "low", available = ["low", "high"]) => [
+    { id: "model", category: "model", type: "select", currentValue: model,
+      options: ["live-model","old"].map(value => ({ value, name: value })) },
+    { id: "effort", category: "thought_level", type: "select", currentValue: effort,
+      options: available.map(value => ({ value, name: value })) },
+  ];
+  function menu(rpc: AcpFixture, rows: ReturnType<typeof options>, replay = "", id = "remote-session") {
+    rpc.emit({
+      method: "session/update", params: { sessionId: id, ...(replay === "params" && { _meta: { isReplay: true } }),
+        update: { sessionUpdate: "config_option_update", configOptions: rows,
+          ...(replay === "update" && { _meta: { isReplay: true } }) } },
+    });
+  }
+  function peer(action: "new" | "load", task: (rpc: AcpFixture, method: string, params: any, result: any) => void,
+      saving?: (rpc: AcpFixture) => void) {
+    const rpc = new AcpFixture();
+    const saved: ThreadBinding[] = [];
+    const restored: unknown[] = [];
+    const request = rpc.request.bind(rpc);
+    rpc.request = async (method, params) => {
+      const result = await request(method, params);
+      if (method === "session/" + action) result.configOptions = options();
+      task(rpc, method, params, result);
+      return result;
+    };
+    const prior = action === "load" ? { threadId: "remote-session", lastMessageId: "old" } : undefined;
+    const runtime = new AcpRuntime(() => rpc, {
+      load: async () => prior,
+      save: async (_, value) => { saved.push(value); if (value.pending) saving?.(rpc); },
+      restoreUnsent: async (_, pending, old) => { restored.push([pending,old]); },
+      approve: async () => false,
+    }, { ...selection, cliReasoning: "low" });
+    return { rpc, saved, restored, prior, run: () => collect(runtime) };
+  }
+  const sends = (rpc: AcpFixture) => rpc.calls.filter(c => c.method === "session/prompt").length;
+  const changes = (rpc: AcpFixture) => rpc.calls.filter(c => c.method === "session/set_config_option")
+    .map(c => [c.params.configId, c.params.value]);
+
+  describe.each(["new", "load"] as const)("session %s", action => {
+    it.each(["params", "update"])("ignores replayed choices marked on %s during open", async replay => {
+      const f = peer(action, (rpc, method) => {
+        if (method === "session/" + action) menu(rpc, options("old", "high", ["high"]), replay);
+      });
+      await f.run();
+      expect(changes(f.rpc)).toEqual([]);
+      expect(sends(f.rpc)).toBe(1);
+      expect(f.saved.at(-1)?.adapterState).toMatchObject({ configOptions: options() });
+    });
+    it.each(["model", "effort", "removed"])("does not send after the CLI refused the selected %s", async fault => {
+      const f = peer(action, (rpc, method, _, result) => {
+        const current = fault === "model" ? options("old")
+          : fault === "removed" ? options("live-model", "low", ["high"]) : options("live-model", "high");
+        if (method === "session/" + action) result.configOptions = current;
+        if (method === "session/set_config_option") {
+          if (fault === "model") result.configOptions = current;
+          else menu(rpc, current);
+        }
+      });
+      await expect(f.run()).rejects.toThrow(/model|thinking level/i);
+      expect([f.saved.length, sends(f.rpc)]).toEqual([0,0]);
+    });
+    it.each(["model", "effort"])("restores the unsent binding when the %s changes during save", async fault => {
+      const f = peer(action, () => {}, rpc =>
+        menu(rpc, fault === "model" ? options("old") : options("live-model", "high")));
+      await expect(f.run()).rejects.toThrow(/model|thinking level/i);
+      expect(f.restored).toEqual([[f.saved[0], f.prior]]);
+      expect(sends(f.rpc)).toBe(0);
+    });
+    it("uses a live effort reported before the model choice returns and ignores other sessions", async () => {
+      const f = peer(action, (rpc, method, params, result) => {
+        if (method === "session/" + action) result.configOptions = options("old","high",["high"]);
+        if (method === "session/set_config_option" && params.configId === "model") {
+          menu(rpc, options("live-model","high"));
+          menu(rpc, options("old","high",["high"]), "", "other");
+        }
+        if (method === "session/set_config_option" && params.configId === "effort") result.configOptions = options();
+      }, rpc => { menu(rpc, options("old"), "params"); menu(rpc, options("old"), "", "other"); });
+      await f.run();
+      expect(changes(f.rpc)).toEqual([["model", "live-model"], ["effort", "low"]]);
+      expect(f.saved.at(-1)?.adapterState).toMatchObject({configOptions:options()});
+      expect(sends(f.rpc)).toBe(1);
+    });
+  });
+});

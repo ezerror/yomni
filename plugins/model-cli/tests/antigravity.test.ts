@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { AgentConnection, AgentEvent, ModelRequest } from "@yomni/contracts";
 import { pickerModelIds, resolveCliModelVariant } from "@yomni/model-catalog";
 import type { RuntimePorts, ThreadBinding } from "../src/adapter";
+import { antigravityNotice, executorFailure } from "../src/protocols/antigravity-notices";
 import { createAdapters } from "../src/adapters/registry";
 import { ConnectionStore } from "../src/connection-store";
 import { ConnectionService } from "../src/connection-service";
@@ -38,7 +39,8 @@ const interaction = { id:0, method:"session/request_permission", params:{ sessio
 function update(data: object, sessionId = "stable") {
   return { method:"session/update", params:{sessionId, update:data} };
 }
-async function fixture(messages: object[] = [], state: object = live, error?: object) {
+async function fixture(messages: object[] = [], state: object = live, error?: object,
+    deferred?: { end: string; onLoad: object[] }) {
   const executable = join(root, "agy.cjs");
   const path = join(root, "trace");
   const menuFile = join(root, "models.json");
@@ -49,7 +51,8 @@ async function fixture(messages: object[] = [], state: object = live, error?: ob
     const send = data => console.log(JSON.stringify({jsonrpc:"2.0",...data}));
     const state = JSON.parse(require("node:fs").readFileSync(${JSON.stringify(menuFile)}, "utf8"));
     const frames = ${JSON.stringify(messages)};
-    let prompt;
+    let prompt, resumed;
+    const deferred = ${JSON.stringify(deferred ?? null)};
     require("node:readline").createInterface({input:process.stdin}).on("line", line => {
       const row=JSON.parse(line);
       trace(row);
@@ -57,10 +60,19 @@ async function fixture(messages: object[] = [], state: object = live, error?: ob
       if(method==="initialize") return send({id,result:{protocolVersion:1,agentCapabilities:{
         loadSession:true, promptCapabilities:{image:true}
       }}});
+      if(method==="session/load") resumed = true;
       if(method==="session/new" || method==="session/load") return send({id,result:{sessionId:"stable",...state}});
       if(method==="session/prompt") {
         prompt=id;
-        frames.forEach(send);
+        (deferred && resumed ? deferred.onLoad : frames).forEach(send);
+        if (deferred && !resumed) {
+          const timer = setInterval(() => {
+            if (!require("node:fs").existsSync(deferred.end)) return;
+            clearInterval(timer);
+            send({id, result:{ stopReason:"end_turn" }});
+          }, 15);
+          return;
+        }
         const error = ${JSON.stringify(error ?? null)};
         if(error) return send({id,error});
         if(frames.some(f=>f.id!==undefined)) return;
@@ -407,3 +419,94 @@ it("keeps a live family and its saved source distinct when the ACP menu also off
     .toEqual(["high"]);
   expect(original).toEqual({ profileId: "test", model: neon + "-high", reasoningEffort: "none" });
 });
+
+it("leaves oversized executor warnings unparsed and keeps diagnostics bounded", () => {
+  const line = "⚠ agent executor error: " + "Error 400, Message: , Status: A, ".repeat(2000) + "Status: B";
+  expect(executorFailure(line)).toBeUndefined();
+  expect(antigravityNotice(line)).toEqual({
+    operation: "cli.antigravity.executor", level: "error", code: "MODEL_CONNECTION_UNAVAILABLE",
+  });
+});
+
+it.each(["Error 400, Message: , Status: A, ", ", Status: A", "Error 400, Message: "])(
+  "parses near-limit repeated fragments within the upstream time bound (%s)", part => {
+    const lead = "⚠ agent executor error: ";
+    const input = lead + part.repeat(Math.floor((16000 - lead.length) / part.length)) + "x";
+    expect(input.length).toBeLessThanOrEqual(16384);
+    const start = performance.now();
+    const result = executorFailure(input);
+    const elapsed = performance.now() - start;
+    expect(elapsed).toBeLessThan(100);
+    expect(result).toBeUndefined();
+  },
+);
+
+it.each([
+  ["⚠ agent executor error: failed to create Gemini client: failed to find default credentials", "auth"],
+  ["API key not valid. Please pass a valid API key.", "auth.key"],
+])("leaves unstructured warnings to the outer notice handler (%s)", (line, kind) => {
+  expect(executorFailure(line)).toBeUndefined();
+  expect(antigravityNotice(line)).toEqual({
+    level:"error", operation:"cli.antigravity." + kind, code:"MODEL_CONNECTION_AUTH",
+  });
+});
+
+it.each([
+  ["Please use API Key or other form of API consumer identity", "[]", "auth"],
+  ["Please use API Key", "[reason:API_KEY_EXPIRED]", "auth.key"],
+  ["API_KEY_INVALID", "[reason:OTHER]", "auth"],
+])("names the rejected key only for a provider reason (%s, %s)", (message, details, kind) => {
+  const line = "⚠ agent executor error: generating and executing: Error 403, Message: " +
+    message + ", Status: PERMISSION_DENIED, Details: " + details;
+  expect(executorFailure(line)).toEqual({
+    level:"error", operation:"cli.antigravity." + kind, code:"MODEL_CONNECTION_AUTH", status:403,
+  });
+});
+
+it("waits for a final quota receipt, then keeps the same words in a successful reply", async () => {
+  const end = join(root, "complete");
+  const test = await fixture([chunk("⚠ agent executor error: " + exhausted)], live, undefined,
+    { end, onLoad: [chunk(exhausted)] });
+  const outcome = test.run().then(() => "unexpected success", (error: Error) => error.message);
+  try {
+    await vi.waitFor(() => expect(test.diagnostic).toHaveBeenCalledOnce(), { timeout: 3500 });
+    expect(test.saved.map(row => !!row.pending)).toEqual([true]);
+    expect(test.events).toEqual([]);
+  } finally {
+    await writeFile(end, "finish");
+  }
+  expect(await outcome).toContain("MODEL_CONNECTION_RATE_LIMIT");
+  expect(test.saved.map(row => !!row.pending)).toEqual([true,false]);
+  await test.run();
+  expect(test.events).toEqual([{ type: "text-delta", text: exhausted }, { type: "completed" }]);
+  expect(test.diagnostic).toHaveBeenCalledOnce();
+  expect((await test.rows()).filter(row => row.method === "session/prompt")).toHaveLength(2);
+});
+
+it.each(["gemini-9-ultra-high", "gpt-oss-120b-medium"])(
+  "sends an enabled ungrouped model without rewriting its suffix (%s)", async model => {
+    const test = await fixture([], { models:{
+      currentModelId: "flash",
+      availableModels: [{modelId: "flash",name: "Flash"}, {modelId:model, name:"Unpaired"}, ...variants],
+    } });
+    const store = new ConnectionStore(root);
+    const service = new ConnectionService(store, async () => {}, [test.adapter]);
+    await store.syncLaunchConnection(undefined, { ...test.connection, launchManaged:true }, await test.inspect(), 0);
+    const [profile] = await service.profiles();
+    const saved = {profileId:"test", model, reasoningEffort:"none" as const};
+    const selection = resolveCliModelVariant(profile, saved);
+    expect(pickerModelIds(profile!, selection)).toContain(model);
+    expect(selection).toEqual(saved);
+    const sessionId = "solo" as ModelRequest["sessionId"];
+    const runtime = await service.runtime("test", { projectId:"test", sessionId, content:"hello", workspacePath:root, selection });
+    const events: AgentEvent[] = [];
+    for await (const event of runtime.run({
+      sessionId,runId:"solo" as ModelRequest["runId"],tools:[],workspacePath:root,signal:AbortSignal.timeout(5000),
+      messages:[{ id:"one",role:"user",content:"hello",createdAt:"" }],
+    })) events.push(event);
+    expect(events).toEqual([{type:"completed"}]);
+    const rows = await test.rows();
+    expect(rows.filter(r=>r.method==="session/set_model").map(r=>r.params.modelId)).toEqual([model]);
+    expect(rows.filter(r=>r.method==="session/prompt")).toHaveLength(1);
+  },
+);

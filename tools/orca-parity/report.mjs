@@ -5,6 +5,13 @@ import { bindImports, csvLine, sha256 } from "./catalog.mjs";
 // A partial finding stays partial by default. Supersede only a reviewed
 // declaration with its exact prior evidence, after the named lane has passed.
 const promotions = new Map([
+  // Exercise live option acknowledgements, provider notices, linked files and Droid task ownership.
+  ["23b5ad4a13e8509a", ["plugin", "041545345e443fd247155179d4794eded4727bb2f9384d96221afde2d975dc94"]],
+  ["e3082290c722ff98", ["plugin", "eb94e1d4cc8823543a0f12f8e0cbf76c7824fb27439e9421f45bd332290fd05c"]],
+  ["5889d995d3ae120b", ["plugin", "c68c9052554af2ad8dc1f9ea6d7c9ed0ee47b829a6e2b2f36e78cfdbca6db402"]],
+  ["97490d08fe331a66", ["plugin", "33f93f5607915f5067a3355378a8bf736a13bb1425b44d0a3b3dbb621d866f43"]],
+  ["27de5249e34dc36d", ["plugin", "1b1aec2f4528b4d58852e7d6975e8963c53fe281d0e29c11e0c747d28fa8ac20"]],
+  ["8759016f09fcfc9b", ["plugin", "7f6bea77ba2587077682a089ea63ddeb6088895fc5a2aa70dbf3ef8d0092ae8e"]],
   // The desktop checks unknown bubbles, Esc after dispatch, and immediate or late refusals.
   ["537c10105b53734e", ["delivery", "fea124392e3b4a9fbf97ab102c45a42f1d5f609c63be790332413e17769884a5"]],
   ["7bb1b296ff2590ae", ["delivery", "d0d1d6d1ebf1566bc7fd19bdd821eeb34dd4010bb07a2f6be023f03e37cafb72"]],

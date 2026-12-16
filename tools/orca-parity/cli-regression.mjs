@@ -7,6 +7,7 @@ export const regressionFiles = [
   "acp-reopen", "acp-vendor-tools", "antigravity", "claude-dispatch", "claude-edit",
   "cli-ownership", "codex-inspection", "codex-rewind", "codex-runtime", "model-listings", "unsent-recovery",
   "codex-handoff-rollout", "codex-question-order",
+  "acp-runtime", "vendor-acp", "acp-folder-context",
   "codex-shutdown", "codex-backlog",
   "history-adoption", "history-writers", "thread-binding",
   "codex-lineage", "history-refresh", "codex-compressed-history",
@@ -200,6 +201,57 @@ export function regressionEvidence(regression, catalog, desktop) {
   link("b60053e9268a4059", "codex-concurrent-recovery", [
     [/^quarantines a genuinely late thread\/start/, 1],
   ], "protocols/codex-runtime", "同一聊天在真实进程打开超时后收到晚到的线程回应和启动通知。没有旧消息和旧记录，重开只提交一次");
+  // Exercise live option acknowledgements, provider notices, linked files and Droid task ownership.
+  link("23b5ad4a13e8509a", "antigravity", [
+    [/^leaves oversized executor/, 1],
+  ], "protocols/antigravity-notices", "按上游构造 2000 次重复的超长状态行，解析器不提取字段，通知只留固定分类。");
+  link("e3082290c722ff98", "antigravity", [
+    [/^parses near-limit repeated fragments/, 3],
+  ], "protocols/antigravity-notices", "三种近 16000 字符输入逐条计时，均低于上游各自 100ms 上限，未误提取结构化错误。");
+  link("5889d995d3ae120b", "antigravity", [
+    [/^leaves unstructured warnings/, 2],
+  ], "protocols/antigravity-notices", "缺少状态结构的两类通知均交还上层通知分类，不拆出状态字段。");
+  link("97490d08fe331a66", "antigravity", [
+    [/^names the rejected key only/, 3],
+    [/^does not present .*API_KEY_(?:INVALID|EXPIRED)/, 2],
+  ], "protocols/antigravity-notices", "提到密钥或通用 403 不标为密钥错误，Details 明示失效才归入 auth.key；仅验证分类，不在界面展示原始行。");
+  link("27de5249e34dc36d", "antigravity", [
+    [/^waits for a final quota receipt/, 1],
+    [/^identifies quota exhaustion/, 2],
+    [/^keeps a successful answer quoting/, 1],
+  ], "protocols/antigravity-notices", "同一 ACP 会话里，配额通知出现后保持运行，最终回执才确认失败。续接的正常答复逐字引用同一错误仍成功收尾。");
+  link("8759016f09fcfc9b", "acp-vendor-tools", [
+    [/^separates kiro tool output/, 1],
+    [/^keeps only the actual Kiro reply/, 2],
+  ], "protocols/acp-runtime", "Kiro 工具输出与回复分离。隔离子进程重复发送结束回执，缺回复时保持空，有真实回复时只保留一次。");
+  link("50737e9afc1a2321", "acp-folder-context", [
+    [/^refuses to write project context/, 1],
+  ], "protocols/acp-folder-context", "实测嵌套规则目录指向工作区之外，Windows 目录联接保持原样，目标没有写入。");
+  link("76b49d7b29333d26", "acp-folder-context", [
+    [/^leaves a .*absent.* link target/, 1],
+  ], "protocols/acp-folder-context", "Windows 规则路径上创建实际目录联接后删除目标。拒绝启动、保留悬空链接，不补建目标，移除链接后正常重试。");
+  link("18e76bedfd2220f0", "acp-folder-context", [
+    [/^leaves a .*present.* link target/, 1],
+    [/^preserves an existing linked file/, 1],
+  ], "protocols/acp-folder-context", "Windows 实测文件硬链接和目录联接的原目标不变。无创建文件符号链接权限，POSIX 文件链接仍待验证。", true);
+  link("e874d3645ee3af4f", "vendor-acp", [
+    [/^keeps a Droid Task on its root/, 1],
+  ], "protocols/droid-activity", "真实管道交错接收根会话和子任务的标题、提问、运行和结束事件。根绑定、标题与回复均未被替换。");
+  link("e9cd126a9982f634", "vendor-acp", [
+    [/^uses the new Droid root/, 1],
+  ], "protocols/acp-runtime", "编辑首条消息后第二条根会话接管，旧会话的回复不混入新轮次。两个根分别提交和结束一次。");
+  link("bd17f34b77a7f679", "vendor-acp", [
+    [/^reports an explicitly opened Droid worker/, 1],
+  ], "protocols/droid-activity", "独立打开子会话且没有父会话时，按选中子会话续接，工具执行、答复和完成均留在该会话。");
+  link("edfed1949c6eaee1", "vendor-acp", [
+    [/^retains Droid Task until the late result/, 4],
+    [/^keeps the confirmed parent receipt if its Droid child/, 2],
+  ], "protocols/droid-activity", "父轮次已结束的成功、失败、中断、取消和断连，均保持父回执和原任务归属。未覆盖钩子对后台问答、审批状态切换。", true);
+  link("349a4d1d6a2e50d9", "vendor-acp", [
+    [/^keeps a second Droid child active/, 1],
+    [/^waits for both children/, 1],
+    [/^lets a new Droid prompt reuse/, 1],
+  ], "protocols/droid-activity", "真实双子任务跨父回执的交错、重放、结果及后续复用均通过。未测父回执后才首次声明的嵌套任务。", true);
   const historyService = "session-history-service";
   link("ad7746c3d71bbdac", "history-refresh", [
     [/^exposes all three old messages or all seven replacements/, 1],
@@ -253,17 +305,11 @@ export function regressionEvidence(regression, catalog, desktop) {
   link("efe542ec55d916ed", "antigravity", [
     familyProjection, [/^sends the saved level and a manual override across a real ACP reload with no earlier prompt$/, 1],
   ], "protocols/antigravity-acp", "映射组合型号到已列出的模型和三档，保留手选档位。隔离 ACP 新会话与续接分别收到 high、low，两条提问各投递一次");
-  link("78092dac4014e6a9", "antigravity", [familyProjection], "protocols/antigravity-acp",
+  link("78092dac4014e6a9", "antigravity", [familyProjection, [/^sends an enabled ungrouped model/, 2]], "protocols/antigravity-acp",
     "单独列出的型号及未知旧型号均保留原值和菜单行。Yomni 禁止向未启用的未知型号发送，未覆盖上游直接发送的行为", true);
   link("bdbb7396d9044ec8", "antigravity", [
     [/^keeps a live family and its saved source distinct when the ACP menu also offers other levels$/, 1],
   ], "protocols/antigravity-acp", "仅有独立型号与档位的活动菜单也使用旧选择的 high，覆盖实时默认 medium，不改写原记录。按读写行为验收，不要求 Orca 的来源字段");
-  link("27de5249e34dc36d", "antigravity", [
-    [/^identifies quota exhaustion/, 2], [/^keeps a successful answer quoting the quota/, 1],
-    [/^does not present .*RESOURCE_EXHAUSTED \(code 429\)/, 1],
-  ], "protocols/antigravity-notices", "验证 ACP 失败、通知和正常引用，未重放钩子 fullyIdle 状态变化", true);
-  link("8759016f09fcfc9b", "acp-vendor-tools", [[/^separates kiro tool output from an optional final reply$/, 1]],
-    "protocols/acp-runtime", "Kiro ACP 提示结束有无回复，工具输出均不进入正文，未重放重复 Stop 钩子", true);
   link("e272c3175c64ba4a", "codex-runtime", [[/interrupts once without replay when the accepted turn loses its /, 3]],
     "protocols/codex-runtime", "轮次回执写入失败、回执丢失、并发停止，阻止重发。未覆盖 Orca 命令事务重试", true);
   const catalogCheck = (id, pattern, count, note, partial = false, implementation = adapter) =>

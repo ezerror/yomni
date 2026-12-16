@@ -105,6 +105,9 @@ async function fixture(agent:Vendor, frames:object[]=[], behavior="normal") {
     const frames=${JSON.stringify(frames)};
     const modeValues=${JSON.stringify(modes[agent])};
     const behavior=${JSON.stringify(behavior)};
+    const fs=require("node:fs");
+    const native=behavior==="edited" && fs.existsSync(__filename+".next") ? "native-2" :
+      behavior==="orphan" ? "worker" : "native";
     const configOptions=[{type:"select",id:"model",category:"model",currentValue:"m",options:[{value:"m",name:"m"}]}];
     if(modeValues.length && behavior!=="absent") configOptions.push({type:"select",id:"policy",category:"mode",currentValue:behavior==="stale"?modeValues[0]:"unknown",
       options:modeValues.map(value=>({value,name:value}))});
@@ -112,15 +115,24 @@ async function fixture(agent:Vendor, frames:object[]=[], behavior="normal") {
     require("node:readline").createInterface({input:process.stdin}).on("line",s=>{
       const row=JSON.parse(s),{id,method,params}=row;log(row);
       if(method==="initialize") return send({id,result:{protocolVersion:1,agentCapabilities:{loadSession:true,promptCapabilities:{image:true}}}});
-      if(method==="session/new" || method==="session/load") return send({id,result:{sessionId:"native",configOptions}});
+      if(method==="session/new" || method==="session/load") {
+        if (behavior==="edited") fs.writeFileSync(__filename+".next","opened");
+        return send({id,result:{sessionId:native,configOptions}});
+      }
       if(method==="session/set_config_option"){
         if(behavior==="stale") return send({id,result:{}});
+        if(behavior==="old-mode"){
+          configOptions.find(o=>o.id===params.configId).currentValue=params.value;
+          send({method:"session/update",params:{sessionId:native,_meta:{isReplay:true},
+            update:{sessionUpdate:"config_option_update",configOptions}}});
+          return send({id,result:{}});
+        }
         if(behavior!=="ignored") configOptions.find(o=>o.id===params.configId).currentValue=params.value;
         if(behavior==="notify"){
           send({method:"session/update",params:{sessionId:"native",update:{sessionUpdate:"config_option_update",configOptions}}});
           return send({id,result:{}});
         }
-        return send({id,result:{sessionId:behavior==="foreign"?"another":"native",configOptions}});
+        return send({id,result:{sessionId:behavior==="foreign"?"another":native,configOptions}});
       }
       if(method==="session/prompt"){
         prompt=id;
@@ -156,7 +168,8 @@ async function fixture(agent:Vendor, frames:object[]=[], behavior="normal") {
         image:async()=>({path:join(root,"test.png"),mimeType:"image/png",data:"Zg=="})});
     for await (const event of runtime.run({sessionId,runId:"r" as ModelRequest["runId"],workspacePath:root,tools:[],
       signal,...(guard&&{workspaceGuard:guard}),
-      messages:(saved.length?["one","two"]:["one"]).map(id=>({id,content:id,role:"user",createdAt:"",
+      messages:(saved.length ? behavior==="edited" ? ["edit"] : ["one","two"] : ["one"]).map(id=>({id,content:id,role:"user",createdAt:"",
+        ...(id==="edit" && { previousLinkIds:["one"] }),
         ...(behavior==="image"&&{attachments:[{id:"image",name:"test.png",mimeType:"image/png",size:1}]})}))}))
       events.push(event);
   };
@@ -278,7 +291,7 @@ for (const agent of ["droid","qwen-code","hermes"] as const) {
     expect(rows[change].params).toEqual({sessionId:"native",configId:"policy",value:modes[agent][modeNames.indexOf(mode)]});
     expect(rows.findIndex(row=>row.method==="session/prompt")).toBeGreaterThan(change);
   });
-  it.each(["foreign","ignored","absent","stale"])(agent+" never sends a prompt after an unconfirmed mode (%s)",async fault=>{
+  it.each(["foreign","ignored","absent","stale","old-mode"])(agent+" never sends a prompt after an unconfirmed mode (%s)",async fault=>{
     const f=await fixture(agent,[],fault);
     await expect(f.run("full","ask")).rejects.toThrow();
     expect(f.saved).toEqual([]);
@@ -490,4 +503,58 @@ it("keeps a second Droid child active across stale progress, foreign sessions an
   ]);
   expect(tools.at(-1)).toMatchObject({name:"Task",output:"ok"});
   expect(f.saved.map(record => !!record.pending)).toEqual([true,false]);
+});
+
+const droidText = (sessionId: string, text: string) => ({
+  method:"session/update",params:{sessionId,update:{
+    sessionUpdate:"agent_message_chunk",content:{type:"text",text},
+  }},
+});
+const droidTitle = (sessionId: string, title: string) => ({
+  method:"session/update", params:{sessionId,update:{sessionUpdate:"session_info_update",title}},
+});
+
+it("keeps a Droid Task on its root amid worker titles, prompts, results and terminal events",async()=>{
+  const f=await fixture("droid",[
+    ...launch, droidTitle("native","root title"), droidTitle("linked","worker title"),
+    droidText("linked","private prompt"),
+    task({status:"completed",rawOutput:{text:"unrelated"}},"linked"),
+    {method:"yomni/completed",params:{sessionId:"linked",stopReason:"end_turn"}},
+    task({status:"in_progress"}), done, droidText("native","result"),
+  ]);
+  await f.run();
+  expect(f.saved.map(item=>[item.threadId,!!item.pending])).toEqual([["native",true],["native",false]]);
+  expect(f.events.filter(event=>event.type==="session-title")).toEqual([{type:"session-title",title:"root title"}]);
+  expect(f.events.filter(event=>event.type==="text-delta")).toEqual([{type:"text-delta",text:"result"}]);
+  const tasks=f.events.filter(event=>event.type==="external-tool");
+  expect(tasks[0]?.status).toBe("running");
+  expect(tasks.at(-1)).toMatchObject({status:"completed",output:"PONG"});
+  expect(f.events.at(-1)).toEqual({type:"completed"});
+  expect(JSON.stringify(f.events)).not.toMatch(/private|worker title|unrelated/);
+});
+
+it("uses the new Droid root for an edited first input, ignoring old root activity",async()=>{
+  const f=await fixture("droid",[droidText("native","first"), droidText("native-2","second")],"edited");
+  await f.run();
+  await f.run();
+  expect(f.events.filter(event=>event.type==="text-delta").map(event=>event.text)).toEqual(["first","second"]);
+  expect(f.saved.map(record=>record.threadId)).toEqual(["native","native","native-2","native-2"]);
+  const rows=await f.rows();
+  expect(rows.filter(row=>row.method==="session/new")).toHaveLength(2);
+  expect(rows.filter(row=>row.method==="session/prompt").map(row=>row.params.sessionId)).toEqual(["native","native-2"]);
+  expect(f.events.filter(event=>event.type==="completed")).toHaveLength(2);
+});
+
+it("reports an explicitly opened Droid worker when no root is present",async()=>{
+  const f=await fixture("droid",[
+    droidText("elsewhere","outside"), task({status:"in_progress"},"worker"),
+    task({status:"completed",rawOutput:{text:"worker result"}},"worker"), droidText("worker","here"),
+  ],"orphan");
+  f.saved.push({threadId:"worker",lastMessageId:"one", requireSameThread:true});
+  await f.run();
+  expect((await f.rows()).find(row=>row.method==="session/load")?.params.sessionId).toBe("worker");
+  expect(f.saved.map(record=>record.threadId)).toEqual(["worker","worker","worker"]);
+  expect(f.events.filter(event=>event.type==="external-tool").map(event=>event.status)).toEqual(["running","completed"]);
+  expect(f.events.filter(event=>event.type==="text-delta").map(event=>event.text)).toEqual(["here"]);
+  expect(f.events.at(-1)).toEqual({type:"completed"});
 });

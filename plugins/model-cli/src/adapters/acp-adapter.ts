@@ -17,6 +17,7 @@ import {
   AcpOptionUpdates,
   acpModels,
   acpReasoningOptions,
+  checkAcpOptions,
   currentAcpModel,
   selectAcpModel,
   type AcpSession,
@@ -162,7 +163,7 @@ export class AcpAdapter implements ConnectionAdapter {
           continue;
         // The initial menu describes the original model, even after querying another model.
         const selected = current === model.id ? session :
-          configurations.take(await selectAcpModel(rpc, session, model.id));
+          checkAcpOptions(session, configurations.take(await selectAcpModel(rpc, session, model.id)), { model: model.id });
         Object.assign(model, {
           reasoningOptions: acpReasoningOptions(selected),
         });

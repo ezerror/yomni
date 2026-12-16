@@ -20,8 +20,10 @@ import { acpFormElicitationPresentation, type NativeAnswers } from "./native-que
 import { EventQueue } from "../transport/event-queue";
 import {
   AcpOptionUpdates,
+  checkAcpOptions,
   currentAcpModel,
   initializeAcp,
+  modelMenu,
   selectAcpModel,
   selectAcpReasoning,
   selectAcpOption,
@@ -308,21 +310,30 @@ export class AcpRuntime implements AgentRuntime {
       const choice = extensions?.selection?.(session, this.selection.model, this.selection.cliReasoning)
         ?? { model: this.selection.model, effort: this.selection.cliReasoning };
       const selected = currentAcpModel(session) === choice.model;
+      const model = selected || session.models || modelMenu(session) ? choice.model : undefined;
+      const options: Record<string, string> = {};
       request.signal.throwIfAborted();
-      if (!selected)
-        session = configurations.take(await selectAcpModel(rpc, session, choice.model));
+      if (!selected) {
+        const changed = await selectAcpModel(rpc, session, choice.model);
+        session = checkAcpOptions(session, configurations.take(changed), { model });
+      }
       for (const [id, value] of Object.entries(choice.options ?? {})) {
         request.signal.throwIfAborted();
-        session = configurations.take(await selectAcpOption(rpc, session, id, value));
+        const changed = await selectAcpOption(rpc, session, id, value);
+        options[id] = value;
+        session = checkAcpOptions(session, configurations.take(changed), { model, options });
       }
       request.signal.throwIfAborted();
-      session = configurations.take(await selectAcpReasoning(
-        rpc, session, choice.effort, selected,
-      ));
+      const expected = { model, options, effort: choice.effort };
+      const adjusted = await selectAcpReasoning(rpc, session, choice.effort, selected);
+      session = checkAcpOptions(session, configurations.take(adjusted), expected);
+      let selectedMode: string | undefined;
       if (extensions?.permissionModes) {
         request.signal.throwIfAborted();
         const mode = request.workspaceGuard === "allow" ? "full" : request.workspaceGuard ?? this.ports.approvalMode?.() ?? "ask";
-        session = await selectAcpPermission(rpc, session, configurations, extensions.permissionModes[mode]);
+        selectedMode = extensions.permissionModes[mode];
+        const confirmed = await selectAcpPermission(rpc, session, configurations, selectedMode);
+        session = checkAcpOptions(session, confirmed, expected);
       }
       request.signal.throwIfAborted();
       checkpoint = {
@@ -372,6 +383,7 @@ export class AcpRuntime implements AgentRuntime {
         await this.ports.save(request.sessionId, pending);
         request.signal.throwIfAborted();
         if (ended.signal.aborted) throw new Error("The agent disconnected before sending. Retry this message.");
+        checkAcpOptions(session, configurations.take(session), { ...expected, mode: selectedMode });
         checkNativeHome(nativeRoot, resolveRoot?.());
       } catch (error) {
         await this.ports.restoreUnsent?.(request.sessionId, pending, stored);

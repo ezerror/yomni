@@ -69,6 +69,7 @@ export class AcpOptionUpdates {
   receive({ method, params }: RpcMessage) {
     const update = params?.update;
     if (method === "session/update" && update?.sessionUpdate === "config_option_update" &&
+        params?._meta?.isReplay !== true && update._meta?.isReplay !== true &&
         Array.isArray(update.configOptions))
       this.pending.set(params?.sessionId, update.configOptions);
   }
@@ -105,6 +106,34 @@ export function currentAcpModel(session: AcpSession) {
   return modelMenu(session)?.currentValue ?? session.models?.currentModelId;
 }
 
+/** A successful void setter can retain the old menu locally. Check only
+ * fields the agent actually sent back, including updates during persistence. */
+export function checkAcpOptions(
+  previous: AcpSession, next: AcpSession,
+  expected: { model?: string | undefined; effort?: string | undefined;
+    options?: Record<string, string>; mode?: string | undefined },
+) {
+  const fresh = next.configOptions !== previous.configOptions;
+  const changedModel = (fresh ? modelMenu(next)?.currentValue : undefined)
+    ?? (next.models !== previous.models ? next.models?.currentModelId : undefined);
+  if (expected.model && changedModel && changedModel !== expected.model)
+    throw new Error("The CLI changed the selected model. Refresh its options before sending.");
+  if (!fresh) return next;
+  const effort = effortMenu(next);
+  if (expected.effort && effort &&
+      ((effort.currentValue && effort.currentValue !== expected.effort) ||
+       (effort.options && !choices(effort).some(item => item.value === expected.effort))))
+    throw new Error("The CLI changed the selected thinking level. Refresh its options before sending.");
+  for (const item of next.configOptions ?? []) {
+    if (item.type !== "select" || !item.currentValue) continue;
+    if (item.category === "mode" && expected.mode && item.currentValue !== expected.mode)
+      throw new Error("The CLI changed the selected approval mode. Check its settings before sending.");
+    if (expected.options && Object.hasOwn(expected.options, item.id) && item.currentValue !== expected.options[item.id])
+      throw new Error("The CLI changed a selected model option. Refresh its options before sending.");
+  }
+  return next;
+}
+
 export async function selectAcpModel(
   rpc: AgentRpc,
   session: AcpSession,
@@ -139,7 +168,8 @@ export async function selectAcpReasoning(
 ) {
   if (!reasoning) return session;
   const config = effortMenu(session);
-  if (modelUnchanged && config?.currentValue === reasoning) return session;
+  if (modelUnchanged && config?.currentValue === reasoning &&
+      (!config.options || choices(config).some(item => item.value === reasoning))) return session;
   if (!config || !choices(config).some((option) => option.value === reasoning))
     throw new Error(
       "Selected thinking level is not supported by this CLI model; refresh its options",

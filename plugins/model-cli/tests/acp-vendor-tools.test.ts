@@ -25,7 +25,7 @@ const updates = [
   } },
   { toolCallId: "null", status: "completed", rawOutput: { output: "top", metadata: { output: "fallback", exit: null } } },
 ];
-async function runVendor(adapterId: string, frames: unknown[] = [], trailing:unknown[] = []) {
+async function runVendor(adapterId: string, frames: unknown[] = [], trailing:unknown[] = [], repeatEnd = false) {
   const root = await mkdtemp(join(tmpdir(), "yomni-acp-vendor-"));
   const executable = join(root, "peer.cjs");
   try {
@@ -54,6 +54,7 @@ async function runVendor(adapterId: string, frames: unknown[] = [], trailing:unk
             send({method:"session/update",params:{sessionId:"current",update:{sessionUpdate:"tool_call_update",...update}}});
           }
           send({id,result:{stopReason:"end_turn"}});
+          if (${repeatEnd}) send({id,result:{stopReason:"end_turn"}});
           return setTimeout(()=>{for(const frame of ${JSON.stringify(trailing)})send(frame);},25);
         }
         send({id,result:{}});
@@ -265,3 +266,15 @@ it.each(["custom-acp", "trae-cli", "reasonix", "vibe"])(
     expect(tools[8]?.commandOutcome).toBeUndefined();
   },
 );
+
+it.each([true, false])("keeps only the actual Kiro reply across duplicate end receipts (reply %s)", async reply => {
+  const tool = sessionUpdate({
+    sessionUpdate: "tool_call_update", toolCallId: "shell", status: "completed", content: [block("Output: foo")],
+  });
+  const answer = sessionUpdate({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: "Here are the files." } });
+  const { tools, events } = await runVendor("kiro", reply ? [tool,answer] : [tool], [], true);
+  expect(tools.map(tool => tool.output)).toEqual(["Output: foo"]);
+  expect(events.filter(event => event.type === "text-delta")).toEqual(
+    reply ? [{type:"text-delta",text:"Here are the files."}] : []);
+  expect(events.filter(event => event.type === "completed")).toHaveLength(1);
+});
