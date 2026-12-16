@@ -1,6 +1,6 @@
 import { Terminal } from "@xterm/headless";
 import type { TerminalReplayFrame } from "@yomni/contracts";
-import { prepareTerminalReflow } from "@yomni/plugin-sdk/terminal-reflow";
+import { clearTerminalScrollback, prepareTerminalReflow } from "@yomni/plugin-sdk/terminal-reflow";
 
 import { maxFrameChars } from "./pty-grid";
 import { snapshotBuffers, snapshotCursor } from "./pty-snapshot";
@@ -130,7 +130,8 @@ export class PtyScreen {
 
   clear() {
     this.terminal.write("", () => {
-      if (!this.disposed) this.terminal.clear();
+      if (!this.disposed)
+        clearTerminalScrollback(this.terminal, process.platform === "win32");
     });
   }
 

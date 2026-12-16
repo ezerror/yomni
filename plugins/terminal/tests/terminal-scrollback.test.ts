@@ -1,7 +1,49 @@
 import { expect, test } from "vitest";
-import { prepareTerminalReflow } from "@yomni/plugin-sdk/terminal-reflow";
+import { clearTerminalScrollback, prepareTerminalReflow } from "@yomni/plugin-sdk/terminal-reflow";
 import { Terminal } from "@xterm/xterm";
 import { createTerminalScrollback, writeReplayFrame } from "../ui/terminal-scrollback";
+
+test.each([true, false])("clears at the exact output offset without splitting a partial control sequence (ConPTY %s)", async conpty => {
+  const term = new Terminal({ cols: 14, rows: 5, allowProposedApi: true });
+  try {
+    const scrollback = createTerminalScrollback(term, () => clearTerminalScrollback(term, conpty));
+    const prefix = "erased\r\n".repeat(8) + "PS project> \x1b[32";
+    const tail = "m" + (conpty ? "\x1b[5;13H" : "") + "ls";
+    scrollback.remember([prefix.length]);
+    await new Promise<void>(done => scrollback.write(prefix + tail, prefix.length + tail.length, done));
+    const b = term.buffer.active;
+    const row = conpty ? 4 : 0;
+    expect([b.baseY, b.cursorY]).toEqual([0, row]);
+    expect(b.getLine(row)?.translateToString(true)).toBe("PS project> ls");
+    expect(b.getLine(row)?.getCell(12)?.getFgColor()).toBe(2);
+    for (let i = 0; i < b.length; i++)
+      if (i !== row) expect(b.getLine(i)?.translateToString(true)).toBe("");
+  } finally { term.dispose(); }
+});
+
+test("clearing a wrapped ConPTY edit retains both sides of the cursor and no stale output", async () => {
+  const term = new Terminal({ cols: 6, rows: 6, allowProposedApi: true });
+  try {
+    const prompt = "PS C:\\项目\\demo> xyz";
+    const write = (text: string) => new Promise<void>(done => term.write(text, done));
+    await write("old\r\n" + prompt + "\x1b[3;2H");
+    clearTerminalScrollback(term, true);
+    clearTerminalScrollback(term, true);
+    const b = term.buffer.active;
+    expect([b.cursorY, b.cursorX]).toEqual([2, 1]);
+    expect(Array.from({ length: 6 }, (_, i) => b.getLine(i)?.translateToString(true)).join("")).toBe(prompt);
+    expect(b.getLine(1)?.isWrapped).toBe(false);
+    expect(b.getLine(2)?.isWrapped).toBe(true);
+    await write("\x1b[1;1Hnew");
+    expect(b.getLine(1)?.translateToString(true)).toBe("PS C:\\");
+  } finally { term.dispose(); }
+});
+
+test("uses the regular clear operation if the renderer has no xterm grid", () => {
+  let called = 0;
+  clearTerminalScrollback({ rows: 4, clear() { called++; } }, true);
+  expect(called).toBe(1);
+});
 
 test("clears between replayed chunks without inserting any terminal escape bytes", () => {
   const order: string[] = [];

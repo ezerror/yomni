@@ -51,3 +51,52 @@ export function prepareTerminalReflow(
     previous = line;
   }
 }
+
+type ClearBuffer = {
+  y: number;
+  ybase: number;
+  savedY: number;
+  lines: {
+    get(index: number): Line | undefined;
+    set(index: number, line: Line): void;
+  };
+};
+
+/** ConPTY can repaint an edit at an absolute screen position even after
+ * ClearPseudoConsole. Keep the logical input line on its physical rows.
+ * This runs at a precise point in the write queue, so it must not inject VT
+ * bytes or finish a partial escape sequence. */
+export function clearTerminalScrollback(
+  terminal: { readonly rows: number; clear(): void },
+  conpty: boolean,
+): void {
+  const service = (terminal as {
+    _core?: { _bufferService?: { buffer?: ClearBuffer; buffers?: { normal?: ClearBuffer } } };
+  })._core?._bufferService;
+  const buffer = service?.buffers?.normal;
+  if (!conpty || !buffer || buffer !== service?.buffer || !buffer.lines?.get || !buffer.lines.set)
+    return terminal.clear();
+
+  const { lines, y, ybase, savedY } = buffer;
+  let start = y;
+  while (start > 0 && lines.get(ybase + start)?.isWrapped) start--;
+  const input: Line[] = [];
+  for (let row = start; row < terminal.rows; row++) {
+    const line = lines.get(ybase + row);
+    if (!line || (row > y && !line.isWrapped)) break;
+    input.push(line);
+  }
+  terminal.clear();
+  // xterm 6 clears markers and history, moves the row at the cursor to
+  // row zero and fills the remaining viewport with distinct blank rows.
+  if (!input.length || buffer.ybase !== 0 || buffer.y !== 0) return;
+  if (start > 0) {
+    const blank = lines.get(y);
+    if (!blank) return;
+    lines.set(0, blank);
+  }
+  input[0]!.isWrapped = false;
+  input.forEach((line, index) => lines.set(start + index, line));
+  buffer.y = y;
+  buffer.savedY = Math.max(0, savedY - ybase);
+}

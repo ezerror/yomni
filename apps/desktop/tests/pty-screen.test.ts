@@ -364,6 +364,27 @@ it("settles queued frame requests immediately when the retained screen is releas
   ]);
 }, 1000);
 
+it.runIf(process.platform === "win32").each([0, 3, 20])(
+  "preserves the Windows prompt line for absolute repaints after a clear with %i prior lines",
+  async (prior) => {
+    const { screen, actual } = pair(16, 6);
+    const prompt = "PS C:\\workspace\\project> ";
+    const column = (prompt.length % 16) + 1;
+    const row = Math.min(6, prior + 2);
+    screen.write("old\r\n".repeat(prior) + prompt, false);
+    screen.clear();
+    screen.write("\x1b[" + row + ";" + column + "Hdir", true);
+    const frame = await screen.snapshot(72);
+    expect(frame!.data).not.toContain("old");
+    await new Promise<void>(done => actual.write(frame!.data, done));
+    const b = actual.buffer.active;
+    expect(b.baseY).toBe(0);
+    expect(b.cursorY).toBe(row - 1);
+    expect(b.getLine(row - 2)?.translateToString(true)).toBe(prompt.slice(0, 16));
+    expect(b.getLine(row - 1)?.translateToString(true)).toBe(prompt.slice(16) + "dir");
+  },
+);
+
 it("bounds input backlog and never restores cleared scrollback", async () => {
   const { screen, pressure } = pair(100, 24);
   screen.write("old\r\n".repeat(110000), false);

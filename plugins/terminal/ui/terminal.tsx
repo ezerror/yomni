@@ -1,4 +1,4 @@
-import { prepareTerminalReflow } from "@yomni/plugin-sdk/terminal-reflow";
+import { clearTerminalScrollback, prepareTerminalReflow } from "@yomni/plugin-sdk/terminal-reflow";
 import { bindTerminalInput } from "./terminal-replay-input";
 import { monitorTerminalStartup, terminalStartupNotice } from "./terminal-startup";
 import { usableTerminalLayout } from "./terminal-layout";
@@ -307,7 +307,7 @@ export default function TerminalPanel({
       if (stopped) return;
       terminal.clearSelection();
       search.clearDecorations();
-      terminal.clear();
+      clearTerminalScrollback(terminal, conpty);
       terminal.scrollToBottom();
     });
     const clipboardReports = terminal.parser.registerOscHandler(52, createTerminalOscClipboard({
