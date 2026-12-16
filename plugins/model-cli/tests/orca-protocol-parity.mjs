@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createVitest, startVitest } from "vitest/node";
+import { approvedSuites } from "../../../tools/orca-parity/bindings.mjs";
 import { compareIncrementalHistory, compareKimiHistory, comparePairedHistory } from "./orca-incremental-history.mjs";
 import { compareCursor } from "./orca-cursor.mjs";
 import { compareVendorAcp } from "./orca-vendor-acp.mjs";
@@ -83,7 +84,10 @@ const shimDifferences = [
   "gives up when cmd would resolve `node` to a non-.exe PATHEXT spelling",
   "falls back to cmd.exe when the cached interpreter has been uninstalled",
 ];
+const generated = args[0] === "--baseline" ? [] :
+  await approvedSuites(fileURLToPath(new URL("../../../", import.meta.url)), root);
 const reference = [
+  ...generated,
   ...(process.platform === "win32" ? [{
     test: shimTest, imports: ["@orca/process-host/windows-cmd-shim-resolution"], target: shimAdapter,
   }] : []),
@@ -168,21 +172,6 @@ const reference = [
     target: protocol("antigravity-acp"),
   },
   {
-    test: "src/main/acp/acp-dialects/grok-requests.test.ts",
-    imports: ["./grok-requests"],
-    target: protocol("grok-acp"),
-  },
-  {
-    test: "src/main/acp/requests/acp-form-elicitation.test.ts",
-    imports: ["./acp-form-elicitation"],
-    target: protocol("native-questions"),
-  },
-  {
-    test: "src/main/acp/launch/acp-windows-install-directories.test.ts",
-    imports: ["./acp-windows-install-directories"],
-    target: canonical(fileURLToPath(new URL("../src/transport/vendor-install-dirs.ts", import.meta.url))),
-  },
-  {
     test: "src/main/claude/structured/journal/claude-usage-limits.test.ts",
     imports: ["./claude-usage-limits"],
     target: protocol("claude-usage-limits"),
@@ -200,10 +189,6 @@ const reference = [
   {
     test: "src/main/acp/transport/acp-json-rpc-peer.test.ts",
     imports: ["./acp-json-rpc-peer", "./acp-errors"],
-  },
-  {
-    test: "src/main/daemon/transport/framing/testing/ndjson.test.ts",
-    imports: ["../../../../../shared/json-stream/main-process-ndjson-framer"],
   },
 ];
 const redirect = new Map();
@@ -561,7 +546,7 @@ async function replayCatalogs(temp) {
 }
 
 async function run(target, temp, suites = reference) {
-  const comparingShims = suites === reference && process.platform === "win32";
+  const comparingShims = suites.some(item => item.test === shimTest && item.imports.length);
   const differences = [];
   const report = join(temp, target + ".json");
   const resolved = new Set();
@@ -686,7 +671,7 @@ async function run(target, temp, suites = reference) {
     }
   }
   assert.equal(result.testResults.length, suites.length);
-  if (target === "yomni") {
+  if (target === "yomni" && suites === reference) {
     for (const module of ["model-listings", "transcript-range", "transcript-lines", "session-history", "session-history-service", "cursor-history",
       "protocols/claude-reply-model","protocols/droid-activity","protocols/opencode-children","protocols/acp-runtime","protocols/cursor-opening-rule","protocols/acp-folder-context"])
       assert(transformed.has(canonical(fileURLToPath(new URL("../src/" + module + ".ts", import.meta.url)))));
@@ -731,23 +716,35 @@ async function baselineOnly(temp, files) {
     platformSkips:platformSkips(suites) }));
 }
 
-async function compare(temp) {
-  const inputs = await fingerprints();
-  const baseline = await run("orca", temp);
-  const actual = await run("yomni", temp);
+async function compare(temp, suites = reference) {
+  const inputs = await fingerprints(suites);
+  const baseline = await run("orca", temp, suites);
+  const actual = await run("yomni", temp, suites);
   assert.deepEqual(actual, baseline, "Different reference and plugin test cases");
-  assert.deepEqual(await fingerprints(), inputs, "Test source changed between runs");
-  const fixtures = { ...await replayMenus(),
+  assert.deepEqual(await fingerprints(suites), inputs, "Test source changed between runs");
+  const fixtures = suites !== reference ? {} : { ...await replayMenus(),
     ...await compareSharedInputs(root, temp, orcaRequire),
     codex: await replayCodex(), ...await replayCatalogs(temp),
     grok: await replayAcpWorker(root, temp, "grok"), opencode: await replayAcpWorker(root, temp, "opencode") };
-  console.log(JSON.stringify({ matched: actual.length, platformSkips:win32FolderSkips,
-    shimDifferences: process.platform === "win32" ? shimDifferences : [], inputs, targets: [...redirect.values()], fixtures }));
+  const bindings = suites.map(({test, imports}) => ({
+    test, generated: generated.some(g => g.test === test),
+    targets: imports.map(id => redirect.get(root + "/" + test + "::" + id)),
+  }));
+  console.log(JSON.stringify({ matched: actual.length, cases: actual, platformSkips:platformSkips(suites),
+    shimDifferences: suites.some(s => s.test === shimTest) ? shimDifferences : [], inputs, bindings,
+    targets: [...new Set(bindings.flatMap(b => b.targets))], fixtures }));
 }
 
 const temp = await mkdtemp(join(tmpdir(), "yomni-acp-compare-"));
 try {
   if (args[0] === "--baseline") await baselineOnly(temp, args.slice(1).map(canonical));
+  else if (args[0] === "--suite") {
+    const requested = new Set(args.slice(1).map(canonical));
+    const suites = reference.filter(({ test }) => requested.has(test));
+    assert(suites.length && suites.length === requested.size, "Expected registered Orca suite paths");
+    await compare(temp, suites);
+  }
+  else if (args[0] === "--generated" && args.length === 1) await compare(temp, generated);
   else {
     assert(!args.length, "Unexpected option: " + args[0]);
     await compare(temp);

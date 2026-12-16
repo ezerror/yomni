@@ -1,0 +1,125 @@
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { open, mkdir, mkdtemp, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
+import { join, relative, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
+import { sourceCommit } from "../../apps/desktop/tests/desktop/orca-functional-cases.mjs";
+import { productExports } from "./bindings.mjs";
+import { findCandidates } from "./candidates.mjs";
+import { csvLine, git, loadCatalog, readRows, sha256 } from "./catalog.mjs";
+import { readFunctionalEvidence } from "./evidence.mjs";
+import { buildReport, protocolEvidence, updatedCsv } from "./report.mjs";
+
+const { values } = parseArgs({ options: {
+  orca: { type: "string" }, catalog: { type: "string" }, output: { type: "string" },
+  run: { type: "string", default: "scan" }, deps: { type: "string" },
+  suite: { type: "string", multiple: true, default: [] },
+  evidence: { type: "string", multiple: true, default: [] },
+  apply: { type: "boolean", default: false },
+} });
+const repo = fileURLToPath(new URL("../../", import.meta.url));
+const root = values.orca ? resolve(values.orca) : resolve(repo, "../reference-repos/orca");
+const catalogPath = values.catalog ? resolve(values.catalog) : resolve(repo, "../yomni-docs/development/orca-test-catalog.csv");
+const mode = values.run;
+assert(["scan", "generated", "suite", "cli", "functional", "all"].includes(mode), "Unknown --run mode");
+assert.equal(mode === "suite", Boolean(values.suite.length), "Use --run suite with one or more --suite <source path>");
+assert(!values.apply || mode !== "scan" && !values.evidence.length, "--apply requires fresh runs only");
+const started = performance.now();
+const catalog = await loadCatalog(catalogPath, root, sourceCommit);
+assert(!catalog.rows.some(r => r.unmatched), "Catalog declaration drift. Reconcile hashes before recording results.");
+assert.equal(git(root, "diff", "--name-only", "HEAD", "--"), "", "Orca checkout has tracked changes");
+const artifacts = resolve(repo, "apps/desktop/artifacts/desktop");
+await mkdir(artifacts, { recursive: true });
+const out = values.output ? resolve(values.output) : await mkdtemp(join(artifacts, "orca-bulk-"));
+if (values.output) await mkdir(out);
+console.log("Batch output", out);
+
+async function run(name, args) {
+  const path = join(out, name + ".log");
+  const log = await open(path, "wx");
+  try {
+    const child = spawn(process.execPath, args, {
+      cwd: repo, shell: false, windowsHide: true, stdio: ["ignore", log.fd, log.fd],
+    });
+    await new Promise((done, reject) => {
+      child.on("error", reject);
+      child.on("close", (code, signal) => {
+        if (code === 0) done();
+        else reject(new Error(name + " failed (" + (signal ?? code) + "). See " + path));
+      });
+    });
+  } finally {
+    await log.close();
+  }
+  console.log("Completed", name);
+}
+
+const jobs = [];
+const files = [...values.evidence];
+let cli;
+if (mode === "all" || mode === "functional") {
+  const dir = join(out, "functional");
+  files.push(join(dir, "functional-report.json"));
+  jobs.push(() => run("functional", ["apps/desktop/tests/desktop/orca-functional-batch.mjs", "--output", dir]));
+}
+if (["generated", "suite", "cli", "all"].includes(mode)) jobs.push(async () => {
+  const args = ["plugins/model-cli/tests/orca-protocol-parity.mjs", root];
+  if (values.deps) args.push(resolve(values.deps));
+  if (mode === "generated") args.push("--generated");
+  if (mode === "suite") args.push("--suite", ...values.suite);
+  await run("protocol", args);
+  const log = await readFile(join(out, "protocol.log"), "utf8");
+  const line = log.trim().split(/\r?\n/).findLast(line => line.startsWith('{"matched":'));
+  assert(line, "Missing protocol completion record");
+  cli = JSON.parse(line);
+});
+const results = await Promise.allSettled(jobs.map(job => job()));
+for (const result of results) if (result.status === "rejected") throw result.reason;
+const [functional, candidates, targets] = await Promise.all([
+  readFunctionalEvidence(catalog.rows, repo, files, root),
+  findCandidates(catalog.rows, repo), productExports(repo),
+]);
+const protocol = protocolEvidence(catalog, cli, repo);
+const { rows, summary, proposals, backlog } = buildReport(catalog, candidates, targets, functional, protocol);
+const editable = updatedCsv(catalog, proposals);
+assert.equal(readRows(editable).length, rows.length);
+for (const path of new Set([...proposals.values()].map(p => p.implementation)))
+  assert((await stat(join(repo, path))).isFile(), "Missing implementation " + path);
+const meta = {
+  orca: catalog.revision, yomni: git(repo, "rev-parse", "HEAD"),
+  changedFiles: git(repo, "diff", "--name-only", "HEAD", "--").split("\n").filter(Boolean),
+  catalogSha256: sha256(catalog.source), mode,
+  functional: functional.size, dualCases: cli?.matched ?? 0, dualFiles: cli?.inputs.length ?? 0,
+  durationSeconds: Math.round((performance.now() - started) / 100) / 10,
+  ...summary,
+};
+const csv = lines => "\uFEFF" + lines.map(line => csvLine(line.map(v => /^[=+@\-\t\r]/.test(String(v)) ?
+  "'" + v : v))).join("\r\n") + "\r\n";
+const review = [["模块", "追踪编号", "已有证据", "本批结论", "Orca 文件", "行", "测试组", "行为",
+  "被测符号", "已验证路径", "候选一", "候选二", "候选三", "证据说明"],
+  ...rows.map(r => [r.module, r.id, r.previous, r.decision, r.file, r.line, r.group, r.title,
+    r.symbols.join(" "), r.implementation ?? "", ...[0, 1, 2].map(i => r.candidates[i]?.path ?? ""),
+    r.evidence.flatMap(e => [e.note, ...(e.limitations ?? [])]).join(" / ")])];
+const queue = [["模块", "Orca 文件", "未核验", "有候选", "精确导出映射（待审查）", "平台"],
+  ...backlog.map(q => [q.module, q.file, q.remaining, q.withCandidate, q.bindings ? JSON.stringify(q.bindings) : "",
+    q.native ? "原生" : "JS/TS"])];
+await Promise.all([
+  writeFile(join(out, "summary.json"), JSON.stringify(meta, null, 2) + "\n"),
+  writeFile(join(out, "cases.jsonl"), rows.map(r => JSON.stringify(r)).join("\n") + "\n"),
+  writeFile(join(out, "review.csv"), csv(review)), writeFile(join(out, "queue.csv"), csv(queue)),
+  writeFile(join(out, "catalog.next.csv"), editable),
+]);
+if (rows.some(r => r.decision === "本批失败")) throw new Error("Failures recorded. Original catalog unchanged.");
+if (values.apply && proposals.size) {
+  const temp = catalogPath + "." + process.pid + ".tmp";
+  await writeFile(temp, editable, { flag: "wx" });
+  try {
+    assert.equal(await readFile(catalogPath, "utf8"), catalog.source, "Catalog changed during run");
+    await rename(temp, catalogPath);
+  } finally {
+    await rm(temp, { force: true });
+  }
+}
+console.log(JSON.stringify({ ...meta, modules: undefined, applied: values.apply ? proposals.size : 0,
+  report: relative(repo, join(out, "summary.json")) }));

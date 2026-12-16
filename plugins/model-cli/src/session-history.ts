@@ -6,7 +6,7 @@ import { antigravityStep, antigravityWorkspaces } from "./antigravity-history";
 import { snapshotLines, transcriptCursor } from "./transcript-lines";
 import { transcriptVersion } from "./transcript-range";
 import type { AgentSessionHistoryEntry, AgentSessionHistoryMessage } from "@yomni/contracts/model-cli";
-import { clipHistoryText, historyDisplayText } from "./session-history-text";
+import { agentMessagePreviewLine, clipHistoryText, historyDisplayText } from "./session-history-text";
 import { isCodexInterruptNotice, transcriptStream } from "./codex-rollout";
 import { CodexHistorySources, codexIndexLines, physicalThread } from "./codex-lineage";
 import { readCodexTranscript } from "./protocols/codex-history-items";
@@ -85,9 +85,14 @@ export function sessionRecord(
   data: SessionData,
 ): HistoryRecord {
   let summary: string | undefined;
+  let prompt = data.prompt;
   for (const message of data.messages) {
-    if (message.role === "user") summary = historyDisplayText(message.text);
-    if (summary) break;
+    if (message.role !== "user") continue;
+    summary = historyDisplayText(message.text);
+    if (summary) {
+      prompt = message.text;
+      break;
+    }
   }
   summary ??= historyDisplayText(data.prompt);
   const title = clipHistoryText(historyDisplayText(data.title) ?? summary, 160);
@@ -95,10 +100,10 @@ export function sessionRecord(
   let previewRole: AgentSessionHistoryMessage["role"] = "assistant";
   for (let index = data.messages.length - 1; index >= 0 && !preview; index--) {
     const message = data.messages[index]!;
-    if (message.role === "assistant") preview = historyDisplayText(message.text);
+    if (message.role === "assistant") preview = agentMessagePreviewLine(message.text).line;
   }
-  if (!preview && summary) {
-    preview = summary;
+  if (!preview && prompt) {
+    preview = agentMessagePreviewLine(prompt).line;
     previewRole = "user";
   }
   const timestamp = data.createdAt ? Date.parse(data.createdAt) : NaN;
@@ -116,7 +121,7 @@ export function sessionRecord(
       ...(data.model ? { model: data.model } : {}),
       ...(data.branch ? { branch: data.branch } : {}),
       ...(title ? { title } : {}),
-      ...(preview ? { preview: clipHistoryText(preview, 320)!, previewRole } : {}),
+      ...(preview ? { preview, previewRole } : {}),
     },
   };
 }
