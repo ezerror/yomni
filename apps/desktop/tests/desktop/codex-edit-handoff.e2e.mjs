@@ -380,15 +380,14 @@ const activate = async () => {
   await page.locator(selector).filter({ visible: true }).last().click();
   await expect(editor()).toBeEditable();
 };
-async function setup() {
-  phase = "configure";
+async function selectExecutable(executable) {
   await call("connectionOperations", "saveLaunchPreferences", {
     defaultSurface: "chat",
     defaultAgentId: "codex",
     approvalMode: "own",
     overrides: {
       codex: {
-        executable: codex,
+        executable,
         approvalMode: "ask",
         args: ["--no-alt-screen", "--no-daemon"],
         ...(process.platform === "win32"
@@ -398,6 +397,10 @@ async function setup() {
     },
     customAgents: [],
   });
+}
+async function setup() {
+  phase = "configure";
+  await selectExecutable(codex);
   const rows = await call("connections", "list");
   const native = rows.find(
     (row) => row.adapterId === "codex" && row.launchManaged,
@@ -618,12 +621,13 @@ try {
     handoffFailures = await verifyHandoffBarriers(
       profile,
       beforeEditId,
-      async (code, notice, zhNotice) => {
+      async (code, notice, zhNotice, fixture) => {
         phase = "handoff " + code;
         const action = zhHandoff ? "在终端中继续" : "Continue in Terminal";
         try {
           await launch(zhHandoff);
           await activate();
+          if (fixture) await selectExecutable(fixture);
           if (zhHandoff) {
             await call("appearance", "setMode", { mode: "dark" });
             await expect(page.locator("html")).toHaveAttribute(
@@ -651,6 +655,7 @@ try {
           assert.equal(deliveries.length, count);
           console.log("handoff notice verified", code);
         } finally {
+          if (fixture && page && app) await selectExecutable(codex);
           await quit();
         }
       },

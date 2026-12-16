@@ -51,28 +51,22 @@ export function verifyDelivery(test, report) {
 
 // The same request can be acknowledged by the live run or by the stored
 // projection. Each runner owns its own profile, loopback model and PTY.
-export async function deliveryEvidence(catalog, launch) {
+export function deliveryArgs(test) {
+  const flags = ["--receipt=" + test.id.split("-")[0]];
+  if (test.newChat) flags.push("--new-chat");
+  flags.push(test.holdTerminal ? "--hold-terminal" : "--check-terminal-startup");
+  return [script, ...flags];
+}
+
+export function deliveryEvidence(catalog, entries) {
   const evidence = new Map();
-  const queue = deliveryCases.slice();
-  let failure;
-  const verify = async (test) => {
-    const flags = ["--receipt=" + test.id.split("-")[0]];
-    if (test.newChat) flags.push("--new-chat");
-    flags.push(test.holdTerminal ? "--hold-terminal" : "--check-terminal-startup");
-    const result = await launch("delivery-" + test.id, [script, ...flags]);
-    verifyDelivery(test, result);
-  };
-  async function worker() {
-    while (queue.length && !failure) {
-      const test = queue.shift();
-      try { await verify(test); }
-      catch (cause) { failure ??= cause; }
-    }
+  const results = entries.filter(entry => entry.name.startsWith("delivery-"));
+  assert.equal(results.length, deliveryCases.length);
+  for (const test of deliveryCases) {
+    const entry = results.find(entry => entry.name === "delivery-" + test.id);
+    assert(entry, "Missing delivery check " + test.id);
+    verifyDelivery(test, entry.report);
   }
-  // Keep two isolated desktops busy. Drain both on failure so a completed
-  // or rejected batch cannot leave a window running against its fixtures.
-  await Promise.all([worker(), worker()]);
-  if (failure) throw failure;
   function link(id, line, status, cases, note, file = "run-start-receipt.ts") {
     const row = catalog.rows.find(r => r.id === id);
     assert(row?.file === source && row.line === line, "Unexpected sender declaration " + id);

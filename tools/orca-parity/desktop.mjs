@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
+import { deliveryArgs, deliveryCases, verifyDelivery } from "./delivery.mjs";
 import { join, relative } from "node:path";
 import { splitIterations, terminalCases } from "../../apps/desktop/tests/desktop/terminal-reconnect-cases.mjs";
 
@@ -108,6 +109,7 @@ export function checkRecovery(name, report) {
     assert.deepEqual(report.handoffFailures, [
       "TERMINAL_HISTORY", "TERMINAL_PENDING", "TERMINAL_UNSYNCED",
       "TERMINAL_CONNECTION", "TERMINAL_WORKSPACE", "TERMINAL_UNLINKED",
+      "TERMINAL_LISTEN", "TERMINAL_CONNECT", "TERMINAL_INITIALIZE",
     ]);
     if (!report.zhHandoff) assert(report.keepDraft && report.reopenBeforeEdit);
   } else assert.deepEqual(report.handoffFailures, []);
@@ -137,20 +139,52 @@ export async function readDesktopReport(out, name, prefix, file = "report.json")
   return { name, folder: child, report };
 }
 
+export function desktopJobs(mode) {
+  const jobs = [];
+  if (mode === "recovery" || mode === "desktop") {
+    for (const [id, flags] of Object.entries(recoveryCases)) {
+      const script = id === "history" ? "agent-history-pages.e2e.mjs" :
+        id === "catalog" ? "cli-catalog-recovery.e2e.mjs" : "codex-edit-handoff.e2e.mjs";
+      const prefix = id === "history" ? "agent-history-" :
+        id === "catalog" ? "cli-catalog-recovery-" : "codex-edit-";
+      jobs.push({ name: "recovery-" + id, args: [desktop + script, ...flags], prefix,
+        check: report => checkRecovery(id, report) });
+    }
+  }
+  if (mode === "terminal" || mode === "desktop") {
+    for (const id of terminalCases) {
+      jobs.push({ name: "terminal-" + id, args: [desktop + "terminal-reconnect.e2e.mjs", id],
+        prefix: "terminal-reconnect-", file: "results.json", check: report => checkTerminal(id, report) });
+    }
+  }
+  if (mode === "delivery" || mode === "desktop") {
+    for (const test of deliveryCases) {
+      jobs.push({ name: "delivery-" + test.id, args: deliveryArgs(test),
+        prefix: "codex-edit-", check: report => verifyDelivery(test, report) });
+    }
+  }
+  assert(jobs.length && new Set(jobs.map(job => job.name)).size === jobs.length);
+  return jobs;
+}
+
 export async function runDesktopChecks(mode, out, launch) {
-  const terminal = mode === "terminal";
-  const names = terminal ? terminalCases : Object.keys(recoveryCases);
-  return desktopGroup(names, async id => {
-    const name = mode + "-" + id;
-    const args = terminal ? ["terminal-reconnect.e2e.mjs", id] :
-      id === "history" ? ["agent-history-pages.e2e.mjs"] :
-      id === "catalog" ? ["cli-catalog-recovery.e2e.mjs"] :
-      ["codex-edit-handoff.e2e.mjs", ...recoveryCases[id]];
-    await launch(name, [desktop + args[0], ...args.slice(1)]);
-    const entry = await readDesktopReport(out, name, terminal ? "terminal-reconnect-" :
-      id === "history" ? "agent-history-" : id === "catalog" ? "cli-catalog-recovery-" : "codex-edit-", terminal ? "results.json" : "report.json");
-    if (terminal) checkTerminal(id, entry.report);
-    else checkRecovery(id, entry.report);
-    return entry;
-  });
+  const passed = new Map();
+  const jobs = desktopJobs(mode);
+  try {
+    return await desktopGroup(jobs, async ({ name, args, prefix, file, check }) => {
+      await launch(name, args);
+      const entry = await readDesktopReport(out, name, prefix, file);
+      check(entry.report);
+      passed.set(name, entry);
+      return entry;
+    });
+  } catch (error) {
+    // Keep per-case evidence for diagnosis. Never feed a partial run into
+    // the mapping and promotion stage, even when called with --apply.
+    const progress = jobs.map(({ name }) => ({
+      name, passed: passed.has(name), log: name + ".log", folder: passed.get(name)?.folder,
+    }));
+    await writeFile(join(out, "desktop-failed.json"), JSON.stringify(progress, null, 2) + "\n");
+    throw error;
+  }
 }

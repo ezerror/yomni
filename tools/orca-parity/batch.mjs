@@ -3,7 +3,7 @@ import { spawn } from "node:child_process";
 import { open, mkdir, mkdtemp, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { join, relative, resolve } from "node:path";
 import { availableParallelism } from "node:os";
-import { readDesktopReport, runDesktopChecks } from "./desktop.mjs";
+import { runDesktopChecks } from "./desktop.mjs";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { sourceCommit } from "../../apps/desktop/tests/desktop/orca-functional-cases.mjs";
@@ -14,7 +14,7 @@ import { readFunctionalEvidence } from "./evidence.mjs";
 import { buildReport, protocolEvidence, updatedCsv } from "./report.mjs";
 import { classify, scopeReport } from "./scope.mjs";
 import { regressionFiles, verifyRegression, regressionEvidence } from "./cli-regression.mjs";
-import { deliveryCases, deliveryEvidence } from "./delivery.mjs";
+import { deliveryEvidence } from "./delivery.mjs";
 
 const { values } = parseArgs({ options: {
   orca: { type: "string" }, catalog: { type: "string" }, output: { type: "string" },
@@ -150,16 +150,11 @@ if (interactive || mode === "terminal") {
   const launch = (name, args) => run(name, args, repo, {
     ...process.env, YOMNI_E2E_ARTIFACTS: out, YOMNI_E2E_PLUGINS: plugins,
   });
+  desktopChecks.push(...await runDesktopChecks(mode, out, launch));
   if (mode === "delivery" || mode === "desktop") {
-    const checks = await deliveryEvidence(catalog, async (name, args) => {
-      await launch(name, args);
-      return (await readDesktopReport(out, name, "codex-edit-")).report;
-    });
-    for (const [id, check] of checks) plugin.set(id, check);
+    for (const [id, check] of deliveryEvidence(catalog, desktopChecks)) plugin.set(id, check);
   }
   if (mode === "recovery" || mode === "desktop") {
-    const reports = await runDesktopChecks("recovery", out, launch);
-    desktopChecks.push(...reports);
     const id = "ded0c0728a4f5976";
     const row = catalog.rows.find(r => r.id === id);
     assert(row?.file === "src/shared/agent-hook-listener/providers/codex/codex-async-questions.test.ts" &&
@@ -171,8 +166,6 @@ if (interactive || mode === "terminal") {
       note: "受控 Codex App Server 与真实桌面。三问逐项输入，审批撤回和独立工具结束后仍停在未答问题，原编号仅提交一次。未测 TUI 的 PostToolUse 钩子和跳题。",
     });
   }
-  if (mode === "terminal" || mode === "desktop")
-    desktopChecks.push(...await runDesktopChecks("terminal", out, launch));
   if (desktopChecks.length)
     await writeFile(join(out, "desktop.json"), JSON.stringify(desktopChecks, null, 2) + "\n");
 }
@@ -189,7 +182,7 @@ const meta = {
   catalogSha256: sha256(catalog.source), mode,
   pluginSuites: regression?.tests.size ?? 0,
   pluginCases: regression?.count ?? 0, hostCases: desktop?.count ?? 0, pluginMappings: plugin.size,
-  deliveryCases: mode === "delivery" || mode === "desktop" ? deliveryCases.length : 0,
+  deliveryCases: desktopChecks.filter(item => item.name.startsWith("delivery-")).length,
   recoveryCases: desktopChecks.filter(item => item.name.startsWith("recovery-")).length,
   terminalCases: desktopChecks.filter(item => item.name.startsWith("terminal-")).length,
   functional: functional.size, dualCases: cli?.matched ?? 0, dualFiles: cli?.inputs.length ?? 0,

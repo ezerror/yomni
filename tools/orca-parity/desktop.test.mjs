@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import {
-  checkRecovery, checkTerminal, desktopGroup, readDesktopReport, recoveryCases, terminalCases,
+  checkRecovery, checkTerminal, desktopGroup, desktopJobs, runDesktopChecks, readDesktopReport, recoveryCases, terminalCases,
 } from "./desktop.mjs";
 
 test("terminal checks compare process identities across fresh desktop launches", () => {
@@ -100,4 +100,29 @@ test("batch profiles stay independent and diagnostics survive a failed sibling",
   assert.equal(active, 0);
   assert.equal(peak, 2);
   assert.deepEqual([...seen], ["a", "b", "c", "d"]);
+});
+
+test("the complete desktop batch drains all three suites after failures and withholds promotions", async t => {
+  const out = await mkdtemp(join(tmpdir(), "yomni-drain-"));
+  t.after(() => rm(out, { recursive: true, force: true }));
+  const entries = desktopJobs("desktop");
+  assert.equal(entries.length, 48);
+  const seen = new Set();
+  await assert.rejects(runDesktopChecks("desktop", out, async (name, args) => {
+    assert(!seen.has(name));
+    seen.add(name);
+    assert(args[0].startsWith("apps/desktop/tests/desktop/"));
+    if (name !== "recovery-history") throw new Error("incomplete " + name);
+    const dir = await mkdtemp(join(out, "agent-history-"));
+    const data = JSON.stringify({ passed: true, count: 20, openCodeLive: 2503, copy: true, child: true, locale: "zh-CN" });
+    await writeFile(join(out, name + ".log"), dir + "\n" + data);
+    await writeFile(join(dir, "report.json"), data);
+  }), error => error instanceof AggregateError && error.errors.length === 47);
+  assert.deepEqual([...seen].sort(), entries.map(entry => entry.name).sort());
+  const report = JSON.parse(await readFile(join(out, "desktop-failed.json")));
+  assert.deepEqual(report.filter(r => r.passed).map(r => r.name), ["recovery-history"]);
+  for (const suite of ["recovery", "terminal", "delivery"]) {
+    assert.deepEqual(report.filter(row => row.name.startsWith(suite + "-")).map(row => row.name),
+      desktopJobs(suite).map(row => row.name));
+  }
 });
