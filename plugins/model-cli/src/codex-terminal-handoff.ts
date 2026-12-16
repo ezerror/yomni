@@ -32,6 +32,15 @@ class CodexTerminalBusyError extends Error {
   }
 }
 
+// This TUI connects to a private App Server. Codex rejects --no-daemon with
+// --remote. Preserve the standalone launch preference and everything after --.
+function remoteDefaults(args: readonly string[]) {
+  const separator = args.indexOf("--");
+  return args.filter((arg, index) =>
+    arg !== "--no-daemon" || (separator >= 0 && index > separator),
+  );
+}
+
 export async function prepareCodexTerminalHandoff(
   host: PluginContext,
   connections: ConnectionService,
@@ -246,7 +255,7 @@ export async function prepareCodexTerminalHandoff(
         ...(binding ? ["resume", binding.threadId] : []),
         // The private App Server owns permissions. Codex rejects CLI permission
         // overrides when its TUI is resuming a thread on an App Server.
-        ...withoutCodexPermissionOverrides(applyCodexTerminalModel(defaults, options))],
+        ...withoutCodexPermissionOverrides(applyCodexTerminalModel(remoteDefaults(defaults), options))],
       env: { ...launch.env, [codexTerminalTokenEnv]: rpc.token },
       signal: lifetime,
       async requestFinish(options) {

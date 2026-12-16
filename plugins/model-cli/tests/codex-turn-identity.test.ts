@@ -231,10 +231,14 @@ it.each(["prior", "retry", "missing-log", "paged", "overlap", "stuck",
         args: [],
         env: { CODEX_HOME: home },
       },
-      [],
+      ["--no-alt-screen", "--no-daemon", "--", "--no-daemon"],
       "own",
     );
     try {
+      expect(launch.args).toContain("--remote");
+      // Only a standalone launch option conflicts. Literal prompt arguments are preserved.
+      expect(launch.args.slice(-3)).toEqual(["--no-alt-screen", "--", "--no-daemon"]);
+      expect(launch.args.slice(0, -3)).not.toContain("--no-daemon");
       if (broken) {
         await expect(launch.requestFinish?.()).rejects.toThrow(/history|thread/i);
         expect(write).not.toHaveBeenCalled();

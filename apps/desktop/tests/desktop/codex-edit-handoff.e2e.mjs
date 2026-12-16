@@ -1,0 +1,545 @@
+import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import { mkdir, mkdtemp, readFile, readdir, writeFile } from "node:fs/promises";
+import { dirname, join, resolve } from "node:path";
+import { tmpdir } from "node:os";
+import { execFileSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { zstdDecompressSync } from "node:zlib";
+import { _electron as electron, expect as baseExpect } from "@playwright/test";
+import { parse, stringify } from "yaml";
+import { prepareBundledPlugins } from "../../../../tools/bundled-plugins.mjs";
+import { nativeContributionCall, workbenchPage } from "./native-services.mjs";
+import { sendResponses } from "./local-responses-fixture.mjs";
+
+const codex = process.env.YOMNI_E2E_CODEX;
+assert.ok(codex, "Set YOMNI_E2E_CODEX to the local Codex executable.");
+const host = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+const artifacts = resolve(
+  process.env.YOMNI_E2E_ARTIFACTS ?? join(host, "artifacts/desktop"),
+);
+await mkdir(artifacts, { recursive: true });
+const output = await mkdtemp(join(artifacts, "codex-edit-"));
+console.log(output);
+const profile = join(output, "profile");
+const workspace = await mkdtemp(join(tmpdir(), "Yomni Codex edit "));
+execFileSync("git", ["init", "--quiet", workspace], { windowsHide: true });
+const home = join(output, "isolated-home");
+const codexHome = join(home, ".codex");
+const configPath = join(output, "config.yml");
+const expect = baseExpect.configure({ timeout: 18000 });
+const plugins =
+  process.env.YOMNI_E2E_PLUGINS ?? (await prepareBundledPlugins());
+for (const dir of [
+  profile,
+  workspace,
+  codexHome,
+  join(home, "temp"),
+  join(home, "AppData", "Local"),
+  join(home, "AppData", "Roaming"),
+])
+  await mkdir(dir, { recursive: true });
+const config = parse(await readFile(join(host, "config/default.yml"), "utf8"));
+config.profiles.default.plugins["yomni.user-accounts"].enabled = false;
+await writeFile(configPath, stringify(config));
+
+const fixtureKey = "test-only-yomni-local";
+const first = process.argv.includes("--first");
+const reopenBeforeEdit = process.argv.includes("--reopen-before-edit");
+const stopTerminal = process.argv.includes("--stop-terminal");
+const busy = stopTerminal || process.argv.includes("--busy");
+let terminalAborted = false;
+let releaseReply;
+const heldReply = new Promise((resolve) => {
+  releaseReply = resolve;
+});
+const stages = [
+  ...(first ? [] : ["anchor"]),
+  "interrupt",
+  "edited",
+  "terminal",
+  "reopened",
+];
+const prompt = (stage) => "YOMNI_" + stage.toUpperCase() + "_TEST";
+const reply = (stage) => "Local " + stage + " reply";
+const deliveries = [];
+let titles = 0;
+const refused = [];
+let interrupted = false;
+const server = createServer(async (request, response) => {
+  try {
+    const url = new URL(request.url, "http://127.0.0.1");
+    if (request.method !== "POST" || !url.pathname.endsWith("/responses")) {
+      response.writeHead(404).end();
+      return;
+    }
+    const chunks = [];
+    for await (const chunk of request) chunks.push(chunk);
+    const bytes = Buffer.concat(chunks);
+    const body = JSON.parse(
+      (request.headers["content-encoding"] === "zstd"
+        ? zstdDecompressSync(bytes)
+        : bytes
+      ).toString("utf8"),
+    );
+    const authorized = request.headers.authorization === "Bearer " + fixtureKey;
+    if (!authorized) {
+      refused.push("missing fixture token");
+      response.writeHead(401).end();
+      return;
+    }
+    const user = body.input
+      .filter((item) => item.role === "user")
+      .map((item) => JSON.stringify(item.content));
+    const last = user.at(-1) ?? "";
+    if (/Generate a concise, single-line task title/.test(last)) {
+      titles++;
+      sendResponses(
+        response,
+        body.model,
+        "Terminal recovery",
+        "title" + titles,
+      );
+      return;
+    }
+    const stage = stages.find((key) => last.includes(prompt(key)));
+    const history = user.flatMap((item) =>
+      stages.filter((key) => item.includes(prompt(key))),
+    );
+    if (!stage) {
+      refused.push("unrecognized model request");
+      response.writeHead(400).end();
+      return;
+    }
+    deliveries.push({ stage, history, model: body.model });
+    console.log("local model", stage, history.join(","));
+    if (stage === "interrupt") {
+      response.once("close", () => {
+        interrupted = true;
+      });
+      response.writeHead(200, { "Content-Type": "text/event-stream" });
+      response.write(
+        'event: response.created\ndata: {"type":"response.created","response":{"id":"resp_held","status":"in_progress","output":[]}}\n\n',
+      );
+      return;
+    }
+    if (busy && stage === "terminal") {
+      response.once("close", () => {
+        terminalAborted = !response.writableEnded;
+        releaseReply();
+      });
+      await heldReply;
+      if (terminalAborted) return;
+    }
+    sendResponses(response, body.model, reply(stage), stage);
+  } catch (error) {
+    refused.push(error.name);
+    response.writeHead(400).end();
+  }
+});
+const proxy = createServer((_request, response) =>
+  response.writeHead(403).end(),
+);
+proxy.on("connect", (_request, socket) =>
+  socket.end("HTTP/1.1 403 Forbidden\r\n\r\n"),
+);
+const listen = (server) =>
+  new Promise((done, fail) =>
+    server
+      .once("error", fail)
+      .listen(0, "127.0.0.1", () =>
+        done("http://127.0.0.1:" + server.address().port),
+      ),
+  );
+const stop = (server) =>
+  new Promise((done) => {
+    server.close(done);
+    server.closeAllConnections();
+  });
+const [origin, block] = await Promise.all([listen(server), listen(proxy)]);
+const base = origin + "/v1";
+const env = Object.fromEntries(
+  Object.entries(process.env).filter(([key]) =>
+    /^(?:SystemRoot|SystemDrive|ComSpec|windir|Path|PATHEXT|USERNAME|OS|NUMBER_OF_PROCESSORS|PROCESSOR_ARCHITECTURE|ProgramFiles(?:\(x86\))?|ProgramData|CommonProgramFiles|LANG)$/i.test(
+      key,
+    ),
+  ),
+);
+Object.assign(env, {
+  YOMNI_TEST_DATA: profile,
+  YOMNI_DATA_DIR: profile,
+  YOMNI_DEFAULT_CONFIG: configPath,
+  YOMNI_PLUGINS_DIR: plugins,
+  YOMNI_TRUSTED_CORE_PLUGINS_DIR: plugins,
+  ELECTRON_RENDERER_URL: "",
+  CODEX_HOME: codexHome,
+  HOME: home,
+  USERPROFILE: home,
+  TEMP: join(home, "temp"),
+  TMP: join(home, "temp"),
+  LOCALAPPDATA: join(home, "AppData", "Local"),
+  APPDATA: join(home, "AppData", "Roaming"),
+  YOMNI_LOCAL_FIXTURE_KEY: fixtureKey,
+  OPENAI_BASE_URL: base,
+  HTTP_PROXY: block,
+  HTTPS_PROXY: block,
+  ALL_PROXY: block,
+  NO_PROXY: "127.0.0.1,localhost,::1",
+});
+const settings = [
+  'model_provider = "fixture"',
+  'cli_auth_credentials_store = "file"',
+  "check_for_update_on_startup = false",
+  'web_search = "disabled"',
+  "[model_providers.fixture]",
+  'name = "Local fixture"',
+  "base_url = " + JSON.stringify(base),
+  'wire_api = "responses"',
+  'env_key = "YOMNI_LOCAL_FIXTURE_KEY"',
+  "requires_openai_auth = false",
+  "supports_websockets = false",
+  "request_max_retries = 0",
+  "stream_max_retries = 0",
+];
+await writeFile(join(codexHome, "config.toml"), settings.join("\n"));
+await writeFile(
+  join(codexHome, "auth.json"),
+  JSON.stringify({ OPENAI_API_KEY: fixtureKey }),
+);
+
+let app, page, conversation;
+let phase = "launch";
+const notes = [];
+const call = (alias, method, input) =>
+  nativeContributionCall(
+    page,
+    ["yomni.app-shell.workspace"],
+    alias,
+    method,
+    input,
+  );
+const workflow = (method, ...args) => call("workflowWrite", method, { args });
+const editor = () =>
+  page.locator(".composer :is(textarea,.composer-rich-input):visible").last();
+const button = (name) =>
+  page
+    .getByRole("button", { name, exact: true })
+    .filter({ visible: true })
+    .last();
+const shot = async (name) => {
+  await page.waitForTimeout(320);
+  await page.screenshot({
+    path: join(output, name + ".png"),
+    scale: "css",
+    animations: "disabled",
+  });
+};
+const send = async (stage) => {
+  phase = "send " + stage;
+  await editor().fill(prompt(stage));
+  await editor().press("Enter");
+  await expect
+    .poll(() => deliveries.filter((item) => item.stage === stage).length)
+    .toBe(1);
+  if (stage !== "interrupt")
+    await expect(
+      page.getByText(reply(stage), { exact: true }).last(),
+    ).toBeVisible();
+};
+async function launch() {
+  app = await electron.launch({
+    args: ["--disable-gpu", join(host, "tests/desktop/bootstrap.mjs")],
+    cwd: workspace,
+    env,
+    timeout: 60000,
+  });
+  assert.equal(await app.evaluate(() => process.env.CODEX_HOME), codexHome);
+  page = await workbenchPage(app);
+  page.setDefaultTimeout(12000);
+  page.on("pageerror", (err) => notes.push(err.name));
+  await editor().waitFor({ state: "visible", timeout: 30000 });
+  await page.evaluate(() => localStorage.setItem("yomni.locale", "en"));
+  await page.reload();
+  await expect(editor()).toBeEditable();
+}
+async function quit() {
+  if (!app) return;
+  const old = app;
+  const child = old.process();
+  await old.evaluate(({ app }) => {
+    setTimeout(() => app.quit(), 0);
+  });
+  await expect.poll(() => child.exitCode).not.toBeNull();
+  app = undefined;
+}
+const activate = async () => {
+  const selector =
+    '.app-sidebar [data-sidebar-session="' + conversation.id + '"]';
+  await page.locator(selector).filter({ visible: true }).last().click();
+  await expect(editor()).toBeEditable();
+};
+async function setup() {
+  phase = "configure";
+  await call("connectionOperations", "saveLaunchPreferences", {
+    defaultSurface: "chat",
+    defaultAgentId: "codex",
+    approvalMode: "own",
+    overrides: {
+      codex: {
+        executable: codex,
+        approvalMode: "ask",
+        args: ["--no-alt-screen", "--no-daemon"],
+        ...(process.platform === "win32"
+          ? { windowsSandbox: "unelevated" }
+          : {}),
+      },
+    },
+    customAgents: [],
+  });
+  const rows = await call("connections", "list");
+  const native = rows.find(
+    (row) => row.adapterId === "codex" && row.launchManaged,
+  );
+  assert.ok(native?.models.length, "Isolated Codex must list models");
+  const model =
+    native.models.find((name) => name === "gpt-5.4") ?? native.models[0];
+  console.log("Codex model", model);
+  await call("modelOperations", "setDefault", {
+    selection: { profileId: native.id, model, reasoningEffort: "none" },
+  });
+  const id = "yomni.terminal";
+  const current = await call("pluginConfiguration", "read", { id });
+  await call("pluginConfiguration", "save", {
+    id,
+    revision: current.revision,
+    overrides: { ...current.overrides, gpuRendering: false },
+  });
+  await call("projectOperations", "importDirectory", {
+    path: workspace,
+    displayName: "Test project",
+  });
+  const project = (await call("projects", "list")).items.find(
+    (item) => item.path === workspace,
+  );
+  assert.ok(project);
+  conversation = await workflow("create", project.id);
+  await workflow("update", conversation.id, {
+    title: "Codex recovery fixture",
+  });
+  await page.reload();
+  await activate();
+  await shot("initial");
+}
+
+try {
+  await launch();
+  await setup();
+  if (!first) await send("anchor");
+  await send("interrupt");
+  phase = "stop";
+  await button("Stop").click();
+  await expect.poll(() => interrupted).toBe(true);
+  await expect(button("Stop")).not.toBeVisible();
+  if (reopenBeforeEdit) {
+    phase = "reopen before edit";
+    await quit();
+    await launch();
+    await activate();
+  }
+  const last = page.getByText(prompt("interrupt"), { exact: true }).last();
+  await last.hover();
+  await shot("stopped");
+  phase = "edit";
+  await button("Edit message").click();
+  const edit = page.locator(".message-inline-edit");
+  await edit.locator("textarea").fill(prompt("edited"));
+  await edit.locator(".message-inline-edit-send").click();
+  await expect(
+    page.getByText(reply("edited"), { exact: true }).last(),
+  ).toBeVisible({ timeout: 35000 });
+  await expect(last).not.toBeVisible();
+  await expect(button("Stop")).not.toBeVisible();
+  await shot("edited");
+  phase = "continue in terminal";
+  await button("Continue in Terminal").click();
+  const terminal = page.locator(".xterm:visible");
+  await expect(terminal).toHaveCount(1);
+  const rows = terminal.locator(".xterm-rows");
+  await expect
+    .poll(async () => {
+      const text = await rows.innerText();
+      return (
+        text.includes(reply("edited")) ||
+        /(?:trust this|yes, i trust)/i.test(text)
+      );
+    })
+    .toBe(true);
+  if (/(?:trust this|yes, i trust)/i.test(await rows.innerText())) {
+    await page.keyboard.press("1");
+    await page.keyboard.press("Enter");
+  }
+  await expect(rows).toContainText(reply("edited"));
+  await terminal
+    .locator(".xterm-screen")
+    .click({ button: "right", position: { x: 180, y: 82 } });
+  await expect(
+    page.getByRole("menuitem", { name: "Keep After Restart", exact: true }),
+  ).toHaveCount(0);
+  await expect(page.getByRole("menuitem").first()).toBeVisible();
+  await page.keyboard.press("Escape");
+  await shot("terminal");
+  const input = terminal.locator(".xterm-helper-textarea");
+  await input.focus();
+  await page.keyboard.type(prompt("terminal"), { delay: 32 });
+  await page.waitForTimeout(350);
+  await page.keyboard.press("Enter");
+  if (busy) {
+    phase = "busy terminal";
+    await expect.poll(() => deliveries.at(-1)?.stage).toBe("terminal");
+    await button("Return to Chat").click();
+    await expect(
+      page.getByText(/The agent is still working/).first(),
+    ).toBeVisible();
+    await expect(terminal).toHaveCount(1);
+    await shot("busy");
+    const strip = page.locator(".conversation-tabs");
+    await strip.getByRole("tab", { selected: true }).last().hover();
+    await strip
+      .getByRole("button", { name: "Close conversation tab", exact: true })
+      .last()
+      .click();
+    await expect(button("Stop and close")).toBeVisible();
+    if (stopTerminal) {
+      await shot("stop-close");
+      await button("Stop and close").click();
+      await expect.poll(() => terminalAborted).toBe(true);
+      await expect(terminal).toHaveCount(0);
+      await activate();
+    } else {
+      await shot("cancel-close");
+      await page.keyboard.press("Escape");
+      await expect(button("Stop and close")).not.toBeVisible();
+      await expect(terminal).toHaveCount(1);
+      releaseReply();
+    }
+  }
+  if (!stopTerminal) {
+    await expect(rows).toContainText(reply("terminal"));
+    await shot("terminal-reply");
+    phase = "return";
+    await button("Return to Chat").click();
+    await expect(terminal).toHaveCount(0);
+  }
+  const verifyTerminal = async () => {
+    await expect(
+      page.getByText(prompt("terminal"), { exact: true }),
+    ).toHaveCount(1);
+    await expect(
+      page.getByText(reply("terminal"), { exact: true }),
+    ).toHaveCount(stopTerminal ? 0 : 1);
+  };
+  await verifyTerminal();
+  await shot("returned");
+  phase = "restart";
+  await quit();
+  await launch();
+  await activate();
+  await verifyTerminal();
+  await send("reopened");
+  await shot("reopened");
+  assert.deepEqual(refused, []);
+  assert.deepEqual(notes, []);
+  assert.equal(terminalAborted, stopTerminal);
+  assert.deepEqual(
+    deliveries.map((row) => row.stage),
+    stages,
+  );
+  for (const [index, entry] of deliveries.entries()) {
+    assert.deepEqual(
+      entry.history,
+      stages
+        .slice(0, index + 1)
+        .filter((s) => s !== "interrupt" || entry.stage === "interrupt"),
+    );
+  }
+  await quit();
+  const sessions = (
+    await readdir(join(codexHome, "sessions"), { recursive: true })
+  ).filter((name) => /\.jsonl$/.test(name));
+  // A reverted turn can split the same native thread across rollout segments.
+  const events = [];
+  const threads = new Set();
+  for (const file of sessions) {
+    const rows = (await readFile(join(codexHome, "sessions", file), "utf8"))
+      .trim()
+      .split("\n")
+      .map((line) => JSON.parse(line));
+    assert.equal(rows[0].type, "session_meta");
+    assert.ok(rows[0].payload.id);
+    threads.add(rows[0].payload.id);
+    events.push(
+      ...rows
+        .filter((row) => row.type === "event_msg")
+        .map((row) => row.payload),
+    );
+  }
+  assert.equal(threads.size, 1);
+  assert.deepEqual(
+    events.filter((e) => e.type === "turn_aborted").map((e) => e.reason),
+    stopTerminal ? ["interrupted", "interrupted"] : ["interrupted"],
+  );
+  assert.equal(
+    events.filter((e) => e.type === "task_complete").length,
+    stages.length - (stopTerminal ? 2 : 1),
+  );
+  console.log(
+    "native recovery",
+    threads.size,
+    "thread,",
+    sessions.length,
+    "rollout segments",
+  );
+  phase = "passed";
+} catch (error) {
+  process.exitCode = 1;
+  console.error("failure", phase, error);
+  if (page && !page.isClosed()) {
+    await shot("failure").catch(() => {});
+    await writeFile(
+      join(output, "ui.txt"),
+      await page
+        .locator("body")
+        .innerText()
+        .catch(() => ""),
+    );
+    await writeFile(
+      join(output, "controls.txt"),
+      await page
+        .getByRole("button")
+        .evaluateAll((items) =>
+          items
+            .map((i) => i.getAttribute("aria-label") || i.innerText)
+            .join("\n"),
+        )
+        .catch(() => ""),
+    );
+  }
+} finally {
+  await quit().catch(() => app?.close().catch(() => {}));
+  await Promise.all([stop(server), stop(proxy)]);
+  const report = {
+    phase,
+    first,
+    reopenBeforeEdit,
+    busy,
+    stopTerminal,
+    terminalAborted,
+    deliveries,
+    titles,
+    interrupted,
+    refused,
+    notes,
+  };
+  await writeFile(join(output, "report.json"), JSON.stringify(report, null, 2));
+  console.log(JSON.stringify(report));
+}

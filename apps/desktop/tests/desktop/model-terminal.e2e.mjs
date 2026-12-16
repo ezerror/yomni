@@ -1,5 +1,7 @@
 import { createServer } from "node:http";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { execFileSync } from "node:child_process";
 import { delimiter, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { _electron as electron, expect as baseExpect } from "@playwright/test";
@@ -11,6 +13,7 @@ import {
   workbenchPage,
 } from "./native-services.mjs";
 import { resizeNativeWorkbench } from "./native-window.mjs";
+import { sendResponses } from "./local-responses-fixture.mjs";
 
 const codex = process.env.YOMNI_E2E_CODEX;
 if (!codex)
@@ -21,7 +24,9 @@ const artifacts = join(
   `model-terminal-${Date.now()}`,
 );
 const profile = join(artifacts, "profile");
-const workspace = join(artifacts, "fixture workspace");
+const workspace = await mkdtemp(join(tmpdir(), "Yomni TUI workspace "));
+// Keep the CLI's workspace choice scoped to a disposable fixture repository.
+execFileSync("git", ["init", "--quiet", workspace], { windowsHide: true });
 const codexHome = join(artifacts, "codex-home");
 const processTemp = join(artifacts, "process-temp");
 const configPath = join(artifacts, "config.yml");
@@ -33,60 +38,15 @@ await Promise.all(
 );
 const config = parse(await readFile(join(host, "config/default.yml"), "utf8"));
 config.profiles.default.plugins["yomni.user-accounts"].enabled = false;
+config.profiles.default.plugins["yomni.terminal"].config = {
+  gpuRendering: false,
+};
 await writeFile(configPath, stringify(config));
 
 const models = ["terminal-fixture-a", "terminal-fixture-b"];
 const directModel = "terminal-fixture-direct";
 const key = "terminal-fixture-upstream-only";
 const requests = [];
-function sendResponses(response, model, text) {
-  const part = { type: "output_text", text, annotations: [] };
-  const item = {
-    id: "msg_terminal_fixture",
-    type: "message",
-    role: "assistant",
-    status: "completed",
-    content: [part],
-  };
-  const result = { id: "resp_terminal_fixture", model, object: "response" };
-  const index = { output_index: 0, content_index: 0, item_id: item.id };
-  const events = [
-    {
-      type: "response.created",
-      response: { ...result, status: "in_progress", output: [] },
-    },
-    {
-      type: "response.output_item.added",
-      output_index: 0,
-      item: { ...item, status: "in_progress", content: [] },
-    },
-    {
-      type: "response.content_part.added",
-      ...index,
-      part: { ...part, text: "" },
-    },
-    { type: "response.output_text.delta", ...index, delta: text },
-    { type: "response.output_text.done", ...index, text },
-    { type: "response.output_item.done", output_index: 0, item },
-    {
-      type: "response.completed",
-      response: {
-        ...result,
-        status: "completed",
-        output: [item],
-        usage: { input_tokens: 10, output_tokens: 5, total_tokens: 15 },
-      },
-    },
-  ];
-  response.writeHead(200, { "Content-Type": "text/event-stream" });
-  response.end(
-    events
-      .map(
-        (event) => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`,
-      )
-      .join(""),
-  );
-}
 const server = createServer(async (request, response) => {
   const direct = request.url === "/v1/responses";
   if (
@@ -184,6 +144,7 @@ async function launchTerminal(
   endpoint = "/v1/chat/completions",
 ) {
   await strip().getByRole("button", { name: "Add tab", exact: true }).click();
+  await launcher().locator("input").first().fill(agent);
   await launcher()
     .getByRole("button", { name: `Launch options for ${agent}`, exact: true })
     .click();
@@ -202,9 +163,20 @@ async function launchTerminal(
   const input = page.locator(".panel-main-content .xterm-helper-textarea");
   await input.focus();
   if (agent === "Codex") {
-    // A new isolated Codex profile can show its own project trust prompt.
+    // Wait for the first interactive screen, including the current Codex folder prompt.
+    await expect
+      .poll(async () => {
+        const text = await terminal().innerText();
+        return (
+          text.includes(model) ||
+          /do you (?:want to )?trust|yes, i trust|trust this folder|trust and continue/i.test(
+            text,
+          )
+        );
+      })
+      .toBe(true);
     if (
-      /do you (?:want to )?trust|yes, i trust/i.test(
+      /do you (?:want to )?trust|yes, i trust|trust this folder|trust and continue/i.test(
         await terminal().innerText(),
       )
     ) {
@@ -226,7 +198,8 @@ async function launchTerminal(
   });
   await screenshot(`${model}-terminal`);
   await strip()
-    .getByRole("button", { name: "Close panel tab", exact: true })
+    .getByRole("button", { name: "Close conversation tab", exact: true })
+    .last()
     .click();
   await expect(terminal()).toHaveCount(0);
 }
@@ -302,6 +275,12 @@ try {
     defaultAgentId: null,
     approvalMode: "own",
     overrides: {
+      pi: {
+        executable: resolve(
+          host,
+          "../../node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js",
+        ),
+      },
       codex: {
         executable: codex,
         approvalMode: "ask",
@@ -366,11 +345,11 @@ try {
     ),
   );
   console.log(
-    "Verified selected models in the bundled Pi TUI and real Codex direct and compatible TUIs.",
+    "Verified selected models in the test-installed Pi TUI and real Codex direct and compatible TUIs.",
   );
 } catch (error) {
   await page
-    ?.screenshot({ path: join(artifacts, "failure.png") })
+    ?.screenshot({ path: join(artifacts, "failure.png"), scale: "css" })
     .catch(() => {});
   throw error;
 } finally {
