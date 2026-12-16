@@ -23,7 +23,10 @@ await mkdir(artifacts, { recursive: true });
 const output = await mkdtemp(join(artifacts, "terminal-reconnect-"));
 console.log(output);
 const profile = join(output, "profile");
-const workspace = join(output, "project");
+const workspace = join(
+  output,
+  process.argv[2] === "split-unicode" ? "项目 文件" : "project",
+);
 const configPath = join(output, "config.yml");
 const config = parse(await readFile(join(host, "config/default.yml"), "utf8"));
 const scenario = process.argv[2] ?? "basic";
@@ -60,6 +63,12 @@ assert.ok(
   [
     "basic",
     "split",
+    "split-left",
+    "split-right",
+    "split-unicode",
+    "split-expired",
+    "normal-crash",
+    "split-loop",
     "screen",
     "close",
     "delete",
@@ -78,7 +87,12 @@ assert.ok(
     "logout-unopened",
   ].includes(scenario),
 );
-const split = scenario === "split";
+const split = scenario.startsWith("split") && scenario !== "split-loop";
+const pair = scenario === "split";
+const leftOnly = scenario === "split-left";
+const rightOnly = scenario === "split-right" || scenario === "split-unicode";
+const expiredSplit = scenario === "split-expired";
+const ordinary = ["normal", "normal-crash", "split-loop"].includes(scenario);
 const zh = scenario === "bad-shell-zh";
 const missingShell = scenario === "bad-shell" || zh;
 const otherShell = scenario === "cmd" || scenario === "git-bash";
@@ -89,12 +103,28 @@ let replacement;
 const strip = () => page.locator(".conversation-tabs");
 const terminals = () => page.locator(".panel-mounted-content .xterm:visible");
 const terminal = () => terminals().last();
-const visibleScreen = () =>
-  terminal()
+const screenRows = (target) =>
+  target
     .locator(".xterm-rows > div")
     .evaluateAll((rows) =>
       rows.map((row) => row.textContent.trimEnd()).join("\n"),
     );
+const visibleScreen = () => screenRows(terminal());
+const verifyIdlePrompt = async (target, label) => {
+  await expect.poll(() => screenRows(target)).toContain("PS ");
+  await delay(400);
+  const value = await screenRows(target);
+  await writeFile(join(output, label + "-screen.txt"), value);
+  assert.ok(
+    value
+      .replaceAll("\n", "")
+      .trimEnd()
+      .endsWith("PS " + workspace + ">"),
+    label +
+      " prompt did not wrap to its original text: " +
+      JSON.stringify(value.slice(-265).trimEnd()),
+  );
+};
 const panelTabs = () => strip().getByRole("tab", { name: /^(Terminal|终端)$/ });
 const panelClose = () =>
   strip().getByRole("button", { name: /^(Close panel tab|关闭面板标签)$/ });
@@ -360,7 +390,11 @@ try {
         .setSize(950, 610),
     );
   }
-  if (["screen", "restart", "hidden"].includes(scenario)) {
+  if (
+    leftOnly ||
+    rightOnly ||
+    ["screen", "restart", "hidden", "split-loop"].includes(scenario)
+  ) {
     const id = "yomni.terminal";
     const current = await call("pluginConfiguration", "read", { id });
     await call("pluginConfiguration", "save", {
@@ -431,7 +465,21 @@ try {
         ? "YomniProbe=641"
         : "$YomniProbe = 641",
   );
-  if (scenario !== "normal") {
+  if (scenario === "split-loop") {
+    for (let i = 0; i < 8; i++) {
+      await menuItem("Split Right", "loop-menu-" + i);
+      await expect(terminals()).toHaveCount(2);
+      const sibling = await shellPid("SIDE" + i);
+      assert.notEqual(sibling, original);
+      await panelTabs().last().hover();
+      await panelClose().last().click();
+      await expect(terminals()).toHaveCount(1);
+      await expect.poll(() => alive(sibling)).toBe(false);
+      assert.equal(await shellPid("MAIN" + i), original);
+      await expect.poll(async () => (await records()).length).toBe(0);
+    }
+  }
+  if (!ordinary && !rightOnly) {
     await menuItem(zh ? "重启后保留终端" : "Keep After Restart", "keep");
     await expect.poll(async () => (await records()).length).toBe(1);
   }
@@ -458,13 +506,24 @@ try {
     right = await shellPid("RIGHT");
     assert.notEqual(right, original);
     await command("$YomniProbe = 977");
-    await menuItem("Keep After Restart", "keep-right");
-    await expect.poll(async () => (await records()).length).toBe(2);
-    await call("appearance", "setMode", { mode: "dark" });
-    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-    await page.evaluate(() => {
-      localStorage.setItem("yomni.locale", "zh-CN");
-    });
+    if (leftOnly) await verifyIdlePrompt(terminals().first(), "narrow");
+    if (!leftOnly) await menuItem("Keep After Restart", "keep-right");
+    await expect
+      .poll(async () => (await records()).length)
+      .toBe(leftOnly || rightOnly ? 1 : 2);
+    if (expiredSplit) {
+      await command(
+        "Set-Content waiting.txt yes; while (!(Test-Path done.txt)) { Start-Sleep -Milliseconds 100 }; exit 12",
+      );
+      await expect.poll(() => evidence("waiting.txt")).toBe("yes");
+    }
+    if (pair) {
+      await call("appearance", "setMode", { mode: "dark" });
+      await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+      await page.evaluate(() => {
+        localStorage.setItem("yomni.locale", "zh-CN");
+      });
+    }
   }
   await shot("before");
   if (scenario === "reload") {
@@ -514,15 +573,23 @@ try {
   }
   if (scenario === "offline-exit")
     await command("Start-Sleep -Seconds 4; exit 23");
-  if (scenario === "crash") {
+  if (scenario === "crash" || scenario === "normal-crash") {
     const pid = results.desktopPids.at(-1);
     process.kill(pid, "SIGKILL");
     await expect.poll(() => alive(pid)).toBe(false);
     app = undefined;
   } else await quit();
-  if (scenario === "normal")
+  if (ordinary || rightOnly)
     await expect.poll(() => alive(original)).toBe(false);
   else assert.ok(alive(original), "retained shell survived desktop quit");
+  if (right) {
+    if (leftOnly) await expect.poll(() => alive(right)).toBe(false);
+    else assert.ok(alive(right), "retained split shell survived desktop quit");
+    if (expiredSplit) {
+      await writeFile(join(workspace, "done.txt"), "ready");
+      await expect.poll(() => alive(right)).toBe(false);
+    }
+  }
   if (scenario === "screen") {
     await writeFile(join(workspace, "go.txt"), "go");
     await expect.poll(() => evidence("offline.txt")).toBe("ready");
@@ -530,7 +597,7 @@ try {
   if (scenario === "offline-exit")
     await expect.poll(() => alive(original)).toBe(false);
   await launch();
-  if (scenario === "normal") {
+  if (ordinary) {
     await parent();
     await expect(terminals()).toHaveCount(0);
     await expect.poll(async () => (await records()).length).toBe(0);
@@ -552,7 +619,7 @@ try {
     await expect(panelTabs()).toHaveCount(0);
     await expect.poll(() => alive(original)).toBe(false);
     await shot("closed");
-  } else if (!["delete", "normal", "logout-unopened"].includes(scenario)) {
+  } else if (!ordinary && !["delete", "logout-unopened"].includes(scenario)) {
     await panelTabs().first().click();
     if (scenario === "offline-exit") {
       await expect(
@@ -561,7 +628,15 @@ try {
       await expect(terminals()).toHaveCount(0);
       await shot("expired");
     } else {
-      await expect(terminals()).toHaveCount(split ? 2 : 1);
+      await expect(terminals()).toHaveCount(pair ? 2 : 1);
+      if (expiredSplit) {
+        await expect(
+          page
+            .getByRole("status")
+            .filter({ hasText: /original terminal ended/ }),
+        ).toBeVisible();
+        await expect.poll(async () => (await records()).length).toBe(1);
+      }
       if (scenario === "screen") {
         await expect.poll(visibleScreen).toContain("OFFLINE-641");
         const screen = await visibleScreen();
@@ -571,11 +646,24 @@ try {
         assert.doesNotMatch(screen, /FIRST-/);
         await shot("offline");
       }
+      if (leftOnly || rightOnly)
+        await verifyIdlePrompt(terminals().first(), "wide");
       const restored = await shellPid("SECOND", terminals().first());
-      assert.equal(restored, original);
+      if (rightOnly || leftOnly) {
+        const commandRow = (await visibleScreen()).replaceAll("\n", "");
+        await writeFile(join(output, "resized-input.txt"), commandRow);
+        assert.ok(
+          commandRow.includes(
+            "PS " + workspace + "> Set-Content SECOND.created",
+          ),
+          "First command after resize overwrote the prompt: " +
+            JSON.stringify(commandRow.slice(-461)),
+        );
+      }
+      assert.equal(restored, rightOnly ? right : original);
       assert.equal(
         await evidence("SECOND.created"),
-        await evidence("FIRST.created"),
+        await evidence(rightOnly ? "RIGHT.created" : "FIRST.created"),
       );
       await command(
         scenario === "cmd"
@@ -585,10 +673,16 @@ try {
             : "Set-Content value.txt ($YomniProbe + 1); Write-Output ('VALUE-' + ($YomniProbe + 1))",
         terminals().first(),
       );
-      await expect.poll(() => evidence("value.txt")).toBe("642");
-      if (split) {
+      await expect
+        .poll(() => evidence("value.txt"))
+        .toBe(rightOnly ? "978" : "642");
+      if (pair) {
         const restoredRight = await shellPid("RIGHT-SECOND");
         assert.equal(restoredRight, right);
+        assert.equal(
+          await evidence("RIGHT.created"),
+          await evidence("RIGHT-SECOND.created"),
+        );
         await command(
           "Set-Content right-value.txt ($YomniProbe + 1); Write-Output ('RIGHT-' + ($YomniProbe + 1))",
         );
@@ -665,7 +759,7 @@ try {
           await shot("restored-" + next);
         }
       }
-      if (split) {
+      if (pair) {
         await app.evaluate(({ BrowserWindow }) =>
           BrowserWindow.getAllWindows()
             .find((item) => item.webContents.getURL().endsWith("/index.html"))

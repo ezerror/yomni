@@ -135,6 +135,42 @@ it("restores completed and open OSC 8 links without extending them to unrelated 
   expect(linkId(2)).toBe(linkId(0));
 });
 
+it.runIf(process.platform === "win32")(
+  "keeps an idle ConPTY prompt intact when it wraps without a repaint",
+  async () => {
+    const { screen, actual } = pair(40, 5);
+    const prompt = "PS C:\\workspace\\交付\\project> ";
+    screen.write("ready\r\n" + prompt, false);
+    for (const width of [15, 40]) {
+      screen.resize(width, 5);
+      const frame = await screen.snapshot(45);
+      actual.reset();
+      actual.resize(width, 5);
+      await new Promise<void>((done) => actual.write(frame!.data, done));
+      const b = actual.buffer.active;
+      const text = Array.from({ length: b.length }, (_, i) =>
+        b.getLine(i)?.translateToString(true),
+      ).join("");
+      expect(text.trimEnd()).toBe("ready" + prompt.trimEnd());
+    }
+  },
+);
+
+it.runIf(process.platform === "win32")(
+  "keeps scrolled ConPTY rows in history when a pane gets taller",
+  async () => {
+    const { screen, actual } = pair(12, 3);
+    screen.write("history\r\none\r\ntwo\r\nthree", false);
+    screen.resize(12, 5);
+    const frame = await screen.snapshot(30);
+    actual.resize(12, 5);
+    await new Promise<void>((done) => actual.write(frame!.data, done));
+    const b = actual.buffer.active;
+    expect(b.getLine(b.baseY)?.translateToString(true)).toBe("one");
+    expect(b.cursorY).toBe(2);
+  },
+);
+
 it("keeps the final geometry and forwards only queries issued offline", async () => {
   const { screen, reply } = pair();
   screen.write("\x1b[6n\x1b]7;file:///D:/example\x07\x1b]52;c;Zm9v\x07", false);

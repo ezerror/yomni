@@ -199,7 +199,10 @@ export class TerminalControl {
         ? [
             "-NoExit",
             "-EncodedCommand",
-            Buffer.from(powerShellTerminalDirectory, "utf16le").toString("base64"),
+            Buffer.from(
+              powerShellTerminalDirectory(process.platform === "win32" && !isRemotePath(cwd)),
+              "utf16le",
+            ).toString("base64"),
           ]
         : process.platform === "win32"
           ? lowerName.includes("bash")

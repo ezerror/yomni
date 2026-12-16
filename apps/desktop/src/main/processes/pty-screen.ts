@@ -36,6 +36,11 @@ export class PtyScreen {
       rows,
       allowProposedApi: true,
       scrollback: 2000,
+      // Keep the grid in sync with the ConPTY view. A resize need not send
+      // a repaint, even when the line at the cursor changed width.
+      ...(process.platform === "win32"
+        ? { windowsPty: { backend: "conpty" as const }, reflowCursorLine: true }
+        : {}),
       logLevel: "off",
     }));
     // The addon's types refer to the browser Terminal. It serializes the same

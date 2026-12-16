@@ -101,11 +101,13 @@ export default function TerminalPanel({
   const themeRef = useRef(snapshot.theme);
   themeRef.current = snapshot.theme;
   const startup = snapshot?.view.data as
-    | { kind?: "conversation"; tabId?: string; startupError?: string; newLaunchRequired?: boolean; restartable?: boolean; retained?: boolean; shiftEnter?: "escape-return" | "csi-u"; windowsInputRecords?: boolean }
+    | { kind?: "conversation"; tabId?: string; startupError?: string; newLaunchRequired?: boolean; restartable?: boolean; retained?: boolean; shiftEnter?: "escape-return" | "csi-u"; windowsInputRecords?: boolean; conpty?: boolean }
     | undefined;
   const startupError = startup?.startupError;
   const shellControls = startup?.kind !== "conversation";
   const shiftEnter = startup?.shiftEnter;
+  const conpty = startup?.conpty === true;
+  const reflowPrompt = conpty && startup?.retained !== undefined;
   const windowsInputRecords = startup?.windowsInputRecords === true;
   const restartableRef = useRef(false);
   restartableRef.current = startup?.restartable === true;
@@ -145,6 +147,10 @@ export default function TerminalPanel({
       allowProposedApi: true,
       cursorBlink: true,
       convertEol: false,
+      // Growing ConPTY's grid leaves scrollback in place. Only ordinary local
+      // shells use the matching retained-screen policy for the cursor row.
+      ...(conpty ? { windowsPty: { backend: "conpty" as const } } : {}),
+      reflowCursorLine: reflowPrompt,
       fontFamily: String(
         values.fontFamily ?? "Cascadia Mono, Consolas, monospace",
       ),
@@ -860,7 +866,7 @@ export default function TerminalPanel({
       terminal.dispose();
       if (terminalRef.current === terminal) terminalRef.current = null;
     };
-  }, [api, clipboard, shellControls, startupError, shiftEnter, windowsInputRecords, retry]);
+  }, [api, clipboard, shellControls, startupError, shiftEnter, windowsInputRecords, conpty, reflowPrompt, retry]);
   useEffect(() => {
     if (active) {
       const frame = requestAnimationFrame(() => fitOnActivation.current?.());

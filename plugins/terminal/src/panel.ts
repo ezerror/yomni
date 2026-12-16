@@ -512,6 +512,7 @@ export function registerTerminalPanel(
             binding,
             cwd: terminal.cwd,
             restartable: terminal.restartable,
+            conpty: process.platform === "win32" && !isRemotePath(terminal.cwd),
             ...(terminal.retained !== undefined ? { retained: terminal.retained } : {}),
             shiftEnter: terminal.shiftEnter,
             windowsInputRecords:

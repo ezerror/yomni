@@ -23,8 +23,36 @@ export const defaultTerminalConfiguration: TerminalConfiguration = {
   integratedShell: "auto",
 };
 
+const conptyPromptWrap = String.raw`
+    # PSReadLine reuses the last prompt column after a resize. Preserve the
+    # final wrap of the stock prompt so a wider pane cannot join it into
+    # the previous line and let the next edit overwrite the directory.
+    if ($promptText -is [string] -and $promptText -ceq ('PS ' + $location.Path + '> ')) {
+      try {
+        $ui = $Host.UI.RawUI
+        $width = $ui.BufferSize.Width
+        $cells = $ui.LengthInBufferCells($promptText)
+        if ($width -gt 2 -and $cells -ge $width) {
+          $wrap = $cells - ($cells % $width)
+          $offsets = [System.Globalization.StringInfo]::ParseCombiningCharacters($promptText)
+          $lo = 0
+          $hi = $offsets.Length - 2
+          while ($lo -lt $hi) {
+            $mid = ($lo + $hi + 1) -shr 1
+            if ($ui.LengthInBufferCells($promptText.Substring(0, $offsets[$mid])) -le $wrap) {
+              $lo = $mid
+            } else {
+              $hi = $mid - 1
+            }
+          }
+          $promptText = $promptText.Insert($offsets[$lo], [System.Environment]::NewLine)
+        }
+      } catch {}
+    }
+`;
+
 // Wrap the existing prompt so user profiles keep control of its presentation.
-export const powerShellTerminalDirectory = String.raw`
+export const powerShellTerminalDirectory = (conpty: boolean) => String.raw`
 $global:YomniOriginalPrompt = $function:prompt
 function global:prompt {
   $promptText = & $global:YomniOriginalPrompt
@@ -34,7 +62,7 @@ function global:prompt {
       $uri = [System.Uri]::new($location.ProviderPath).AbsoluteUri
       [Console]::Write(('{0}]7;{1}{2}' -f [char]27, $uri, [char]7))
     } catch {}
-  }
+${conpty ? conptyPromptWrap : ""}  }
   $promptText
 }
 `;
