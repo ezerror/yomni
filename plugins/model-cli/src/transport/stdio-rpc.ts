@@ -5,7 +5,7 @@ import { createInterface } from "node:readline";
 
 export type RpcId = number | string | null;
 export class RpcRequestError extends Error {
-  constructor(readonly method: string, readonly code: number | null, message: string) {
+  constructor(readonly method: string, readonly code: number | null, message: string, readonly failureKind?: string) {
     super(message);
     this.name = "RpcRequestError";
   }
@@ -17,7 +17,7 @@ export interface RpcMessage {
   method?: string;
   params?: Record<string, any>;
   result?: any;
-  error?: { message: string; code?: number };
+  error?: { message: string; code?: number; data?: unknown };
 }
 // Outgoing calls use numeric IDs only. The peer can concurrently ask for
 // approval with the same ID (including a string spelling) in its own namespace.
@@ -79,6 +79,8 @@ export class StdioRpc implements AgentRpc {
       env?: NodeJS.ProcessEnv;
       replaceEnv?: boolean;
       maxResponseChars?: number;
+      /** Reduce provider error data to a known category. Never retain the raw payload. */
+      classifyFailure?: (method: string, data: unknown) => string | undefined;
     } = {},
   ) {
     this.process = spawnCli(executable, args, options);
@@ -107,6 +109,7 @@ export class StdioRpc implements AgentRpc {
         if (message.error) pending.reject(new RpcRequestError(
           pending.method, typeof message.error.code === "number" ? message.error.code : null,
           rpcErrorDetail(message.error),
+          options.classifyFailure?.(pending.method, message.error.data),
         ));
         else pending.resolve(message.result);
       } else {

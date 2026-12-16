@@ -5,6 +5,9 @@ import { bindImports, csvLine, sha256 } from "./catalog.mjs";
 // A partial finding stays partial by default. Supersede only a reviewed
 // declaration with its exact prior evidence, after the named lane has passed.
 const promotions = new Map([
+  // Verify typed account decisions and the menu and reason in one persisted response.
+  ["3864cbc62f790cf3", ["plugin", "f1ab247ae4c08352ab836a5bced20caba7c06897cf3cfef5b626d9ede16a3203"]],
+  ["64787ff798cae323", ["plugin", "ef7970e2032be463bb8dbcb9582e5e8565810cadb7f507420d7e3c4dea64f676"]],
   // Reopen native recordings through the conversation store and verify their UI projections.
   ["4b9a4ce48cf3f7aa", ["plugin", "6bb2a4d6f06d1c431d71914249a04b86b6570b4e44c7b730382aeedeb7bc1742"]],
   ["a4a7b79added5885", ["plugin", "24194682ca1982b65097956d5d4eaae2c902040aaf56e81d238c6811e403cb23"]],

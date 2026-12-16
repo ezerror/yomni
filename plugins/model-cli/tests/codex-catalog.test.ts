@@ -277,3 +277,32 @@ it("discards the old probe result after replacement during a live catalog reques
   expect((await adapter.harnessModels(path)).map(r => r.id)).toEqual(["new"]);
   expect(await starts()).toHaveLength(2);
 });
+
+it("presents the saved account menu with its exact launcher refusal until repair", async () => {
+  const store = new ConnectionStore(root);
+  const service = new ConnectionService(store, async () => {}, [adapter]);
+  const launch = codexLaunch(path);
+  await writeFile(path, program("page", "first"));
+  await service.syncLaunchModels(launch, true);
+  const initial = (await store.list())[0]!;
+  await rm(path);
+  await mkdir(path);
+  for (const issue of ["CLI_COMMAND_NOT_RUNNABLE", "CLI_EXECUTABLE_MISSING"]) {
+    expect(await service.syncLaunchModels(launch, false)).toBe(true);
+    const reopened = (await new ConnectionStore(root).list())[0]!;
+    expect(reopened).toMatchObject({
+      id: initial.id, models: [], availableModels: [],
+      inspection: { connected: false, launchIssue: issue, status: { state: "unavailable" } },
+    });
+    expect(reopened.inspection!.models.map(model => model.id)).toEqual(["first", "second"]);
+    expect(JSON.stringify(reopened.inspection)).not.toContain(root);
+    expect(await service.syncLaunchModels(launch, false)).toBe(false);
+    if (issue === "CLI_COMMAND_NOT_RUNNABLE") await rmdir(path);
+  }
+  await writeFile(path, program("unicode", "repaired"));
+  await service.syncLaunchModels(launch, false);
+  const repaired = await store.get(initial.id);
+  expect(repaired.models).toEqual(["repaired"]);
+  expect(repaired.inspection).not.toHaveProperty("launchIssue");
+  expect(await starts()).toHaveLength(2);
+});

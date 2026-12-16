@@ -1,6 +1,8 @@
 import { useTranslation } from "react-i18next";
 
 const en = {
+  CLI_EXECUTABLE_MISSING: "CLI not found. Check the program in Agent Launch, then refresh the saved models.",
+  CLI_COMMAND_NOT_RUNNABLE: "This CLI cannot start. Select an executable in Agent Launch, then refresh the saved models.",
   credits: "Available reset credits",
   expires: "Next expires {{date}}",
   cardExpiry: "Expires {{date}}",
@@ -35,6 +37,8 @@ const en = {
 };
 
 const zh: typeof en = {
+  CLI_EXECUTABLE_MISSING: "找不到 CLI。请在智能体启动设置中检查程序路径，再刷新已保存的模型列表。",
+  CLI_COMMAND_NOT_RUNNABLE: "无法运行此 CLI。请在智能体启动设置中选择可执行程序，再刷新已保存的模型列表。",
   credits: "可用重置卡",
   expires: "最早到期于 {{date}}",
   cardExpiry: "到期于 {{date}}",

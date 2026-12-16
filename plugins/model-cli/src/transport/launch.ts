@@ -118,9 +118,9 @@ export function cliCommandError(command: string, found: boolean) {
   const unsupported = found || (/[/\\]/.test(command) && existsSync(command));
   return unsupported
     ? Object.assign(new Error("Unsupported CLI wrapper or command is not runnable. Select a native executable or Node entrypoint."),
-        { code: "CLI_COMMAND_NOT_RUNNABLE" })
+        { code: "CLI_COMMAND_NOT_RUNNABLE" as const })
     : Object.assign(new Error("CLI executable not found. Check the selected program or install the CLI."),
-        { code: "CLI_EXECUTABLE_MISSING" });
+        { code: "CLI_EXECUTABLE_MISSING" as const });
 }
 
 export function resolveLaunch(

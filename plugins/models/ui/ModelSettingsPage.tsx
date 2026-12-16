@@ -902,6 +902,9 @@ function ManagedDetails({
     return () => onDirtyChange(false);
   }, [row.kind, manualId, onDirtyChange]);
   const inspection = row.kind === "cli" ? row.connection.inspection : undefined;
+  const launchIssue = inspection?.connected === false &&
+    (inspection.launchIssue === "CLI_EXECUTABLE_MISSING" || inspection.launchIssue === "CLI_COMMAND_NOT_RUNNABLE")
+    ? inspection.launchIssue : undefined;
   const [cliStatus, setCliStatus] = useState<ModelAccountStatus | undefined>(
     inspection?.status,
   );
@@ -1145,6 +1148,7 @@ function ManagedDetails({
         </Dialog>
       )}
       <section className="model-managed-catalog">
+        {launchIssue && <DialogNotice tone="error">{copy(launchIssue)}</DialogNotice>}
         <ModelCatalogToolbar
           count={models.length}
           enabledCount={enabled.length}
@@ -1157,7 +1161,7 @@ function ManagedDetails({
           disabled={!!editingModel || busy}
           adding={manualId !== undefined}
           onAdd={
-            row.kind === "cli" && adapter?.capabilities.manualModels
+            row.kind === "cli" && !launchIssue && adapter?.capabilities.manualModels
               ? () => setManualId("")
               : undefined
           }
@@ -1246,7 +1250,7 @@ function ManagedDetails({
                   account?.modelConfigurations?.[model.id]?.alias || model.name
                 }
                 enabled={enabled.includes(model.id)}
-                disabled={busy}
+                disabled={busy || !!launchIssue}
                 metadata={
                   row.kind === "cli" ? (
                     <span className="yomni-model-capabilities">

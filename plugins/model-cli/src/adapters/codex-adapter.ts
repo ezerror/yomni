@@ -10,6 +10,7 @@ import type {
 } from "@yomni/contracts";
 import { REASONING_EFFORTS, codexAccountStatus } from "@yomni/model-catalog";
 import type { ReasoningEffort } from "@yomni/contracts/model-profiles";
+import { RpcRequestError } from "../transport/stdio-rpc";
 import { CodexRpc, type AgentRpc } from "./codex-rpc";
 import { CodexRuntime } from "../protocols/codex-runtime";
 import { agentModelCatalogInputStamp } from "../transport/launch";
@@ -24,7 +25,14 @@ import { codexAccountHome } from "./codex-launch-environment";
 function rejectedUsageLogin(type: unknown, error: unknown) {
   if (typeof type !== "string" || !/^chatgpt(?:AuthTokens)?$/i.test(type) || !(error instanceof Error))
     return false;
-  return /\btoken_(?:revoked|expired|invalidated)\b|invalidated oauth token|refresh token (?:has expired|was revoked|was already used)|backend-api\/wham\/usage failed: 401\b/i.test(error.message);
+  if (error instanceof RpcRequestError && error.failureKind) return error.failureKind === "stale-token";
+  return [
+    /\btoken_(?:revoked|expired|invalidated)\b|invalidated oauth token/i,
+    /refresh token (?:has expired|was revoked|was already used)/i,
+    /(?:access token|authentication session) could not be refreshed/i,
+    /backend-api\/wham\/usage failed: 401\b/i,
+    /please (?:log out and )?sign in again|please reauthenticate|not logged in/i,
+  ].some(pattern => pattern.test(error.message));
 }
 
 interface CodexModelListItem {

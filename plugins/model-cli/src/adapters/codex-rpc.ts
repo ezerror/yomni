@@ -12,6 +12,20 @@ import {
   type HostToolEndpoint,
 } from "../protocols/host-tool-gateway";
 export type { AgentRpc, RpcMessage } from "../transport/stdio-rpc";
+// Keep only a bounded classification. Account metadata has priority over
+// matching substrings in a translated (and sometimes nested) error line.
+function usageFailureKind(method: string, data: unknown) {
+  if (method !== "account/rateLimits/read" || !data || typeof data !== "object") return;
+  const fields = data as Record<string, unknown>;
+  const metadata = fields.usageMetadata && typeof fields.usageMetadata === "object"
+    ? fields.usageMetadata as Record<string, unknown> : fields;
+  if ((fields.provider !== undefined && fields.provider !== "codex") ||
+      metadata.unverifiableOwner === true || fields.unverifiableOwner === true)
+    return "usage-unavailable";
+  const kind = metadata.failureKind ?? fields.failureKind;
+  if (typeof kind === "string" && kind) return kind === "stale-token" ? kind : "usage-unavailable";
+}
+
 /** Codex handshake and environment policy; transport is protocol independent. */
 export class CodexRpc extends StdioRpc {
   userAgent?: string;
@@ -54,6 +68,7 @@ export class CodexRpc extends StdioRpc {
       replaceEnv: true,
       ...(cwd ? { cwd } : {}),
       maxResponseChars: 36_000_000,
+      classifyFailure: usageFailureKind,
     });
   }
   async initialize() {

@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it, vi } from "vitest";
@@ -40,5 +40,47 @@ it.each([
     expect(close).toHaveBeenCalledOnce();
   } finally {
     await rm(root, { recursive: true, force: true });
+  }
+});
+
+it.each([
+  ["unavailable", { usageMetadata: { failureKind: "usage-unavailable" } }, "code: token_revoked", false],
+  ["stale", { usageMetadata: { failureKind: "stale-token" } }, "quota unavailable", true],
+  ["foreign", { provider: "claude", usageMetadata: { failureKind: "stale-token" } }, "code: token_revoked", false],
+  ["owner", { usageMetadata: { unverifiableOwner: true, failureKind: "stale-token" } }, "code: token_revoked", false],
+  ["flat", { failureKind: "usage-unavailable" }, "code: token_revoked", false],
+  ["unknown", { failureKind: "future-kind" }, "code: token_revoked", false],
+  ["transport", {}, "failed to fetch codex rate limits: error sending request for url", false],
+  ["fallback", {}, "access token could not be refreshed", true],
+  ["api-key", { usageMetadata: { failureKind: "stale-token" } }, "code: token_revoked", false],
+] as const)("resolves structured Codex usage failures before matching text (%s)", async (scenario, data, message, stale) => {
+  const root = await mkdtemp(join(tmpdir(), "yomni-usage-wire-"));
+  const executable = join(root, "quota.cjs");
+  const type = scenario === "api-key" ? "apiKey" : "chatgpt";
+  try {
+    await writeFile(executable, `
+      const replies = {
+        "account/read": { account: { type: ${JSON.stringify(type)} } },
+        "model/list": { data: [{ model: "fixture" }] },
+      };
+      require("node:readline").createInterface({ input: process.stdin }).on("line", line => {
+        const { id, method } = JSON.parse(line);
+        if (id === undefined) return;
+        const response = method === "account/rateLimits/read"
+          ? { id, error: ${JSON.stringify({ code: -32603, message, data: { ...data, private: "never-export-this" } })} }
+          : { id, result: replies[method] || {} };
+        console.log(JSON.stringify(response));
+      });
+    `);
+    const result = await new CodexAdapter(root, async () => {}).inspect({
+      id: "fixture", name: "Quota", adapterId: "codex", authentication: "isolated-cli",
+      executable, models: [], enabled: true, updatedAt: "",
+    });
+    expect(result.account.state).toBe(stale ? "sign-in-required" : "connected");
+    expect(result.status?.state).toBe(stale ? "signed-out" : "unavailable");
+    expect(result.models.map(m => m.id)).toEqual(["fixture"]);
+    expect(JSON.stringify(result)).not.toMatch(/never-export-this|token_revoked|stale-token|usage-unavailable/);
+  } finally {
+    await rm(root, { recursive: true, force: true, maxRetries: 3 });
   }
 });

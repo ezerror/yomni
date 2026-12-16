@@ -100,8 +100,12 @@ export class ConnectionService {
   adapters() {
     return [...this.registry.values()].map((a) => a.descriptor);
   }
-  findAgentExecutable(command: string, adapterId = ""): string | undefined {
-    return findCli(adapterId, command, this.discoveryEnv).executable;
+  findAgentExecutable(
+    command: string, adapterId = "", onFailure?: (issue: NonNullable<CliInstallation["launchIssue"]>) => void,
+  ): string | undefined {
+    const result = findCli(adapterId, command, this.discoveryEnv);
+    if (result.launchIssue) onFailure?.(result.launchIssue);
+    return result.executable;
   }
   installAgent(
     id: string,
@@ -164,7 +168,8 @@ export class ConnectionService {
       if (!adapter.descriptor.capabilities.modelDiscovery) continue;
       const configured = !!catalog.preferences.overrides[agent.id] ||
         catalog.preferences.defaultAgentId === agent.id || requested;
-      const command = this.findAgentExecutable(agent.executable, agent.adapterId);
+      let launchIssue: CliInstallation["launchIssue"];
+      const command = this.findAgentExecutable(agent.executable, agent.adapterId, issue => { launchIssue = issue; });
       const native = rows.filter(row => row.adapterId === agent.adapterId);
       const managed = native.find(row => row.launchManaged);
       const manual = native.find(row => !row.launchManaged && row.authentication === "cli" &&
@@ -175,7 +180,8 @@ export class ConnectionService {
       ));
       if (managed || (configured && agent.enabled && command && !manual)) {
         const executable = command ?? agent.executable;
-        if (!managed || refresh || managed.executable !== executable || !command && managed.models.length ||
+        if (!managed || refresh || managed.executable !== executable ||
+            !command && (managed.models.length || managed.inspection && managed.inspection.launchIssue !== launchIssue) ||
             command && (!managed.inspection?.connected || adapter.listings?.due(managed)))
           targets.push({ id: managed?.id ?? randomUUID(), name: agent.name,
             adapterId: agent.adapterId, executable, authentication: "cli",
@@ -207,6 +213,7 @@ export class ConnectionService {
             const observedAt = !previous.connected && previous.status?.state === "unavailable"
               ? previous.status.observedAt : Date.now();
             info = { connected: false, models: previous.models, account,
+              ...(launchIssue && { launchIssue }),
               status: { state: "unavailable", observedAt, windows: [] } };
           }
         }

@@ -423,7 +423,8 @@ export function regressionEvidence(regression, catalog, desktop) {
   ], adapter, "三种拒绝登录提示均用隔离的 Codex 适配器检查");
   link("64787ff798cae323", "codex-inspection", [
     [/^classifies apiKey /, 2], [/^classifies chatgpt .*error sending request/, 1],
-  ], adapter, "已测普通网络错误与 API Key 账号，不含 Orca 结构化 failureKind 或跨厂商分发", true);
+    [/^resolves structured Codex usage failures before matching text/, 9],
+  ], adapter, "用本地应用服务子进程返回冲突的错误字段和登录措辞。以结构类别、来源与所有者为先，区分普通网络失败、过期登录、API Key 和其他厂商。");
   const familyProjection = [/^projects a saved variant into its listed family without splitting a single model$/, 1];
   link("efe542ec55d916ed", "antigravity", [
     familyProjection, [/^sends the saved level and a manual override across a real ACP reload with no earlier prompt$/, 1],
@@ -437,8 +438,10 @@ export function regressionEvidence(regression, catalog, desktop) {
     "protocols/codex-runtime", "轮次回执写入失败、回执丢失、并发停止，阻止重发。未覆盖 Orca 命令事务重试", true);
   const catalogCheck = (id, pattern, count, note, partial = false, implementation = adapter) =>
     link(id, "codex-catalog", [[pattern, count]], implementation, note, partial);
-  catalogCheck("3864cbc62f790cf3", /^keeps saved Codex choices after an unavailable launcher/, 2,
-    "找不到程序或同名目录不可用时，发现接口报告原因，独立读取保留的账户菜单。未测同一选择器同时展示原因与菜单", true, "connection-service");
+  link("3864cbc62f790cf3", "codex-catalog", [
+    [/^keeps saved Codex choices after an unavailable launcher/, 2],
+    [/^presents the saved account menu with its exact launcher refusal until repair/, 1],
+  ], "connection-service", "同一连接重开时，一份模型列表响应同时保留原账户菜单和程序不可用原因，区分目录、缺失并在修复后清除，未重新启用旧模型。");
   catalogCheck("60ed780a8c2f1ce9", /^holds a Codex catalog miss until exactly the retry deadline/, 2,
     "Codex 独立查询被拒或返回空列表时，按子进程启动次数验证 15 秒到期前不重试，到期后重新读取");
   catalogCheck("5fbcae71daa7f13f", /^reports a direct Codex listing refusal/, 1,

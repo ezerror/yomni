@@ -32,7 +32,11 @@ export interface AgentModel {
   supportsFastMode?: boolean;
   reasoningOptions?: readonly CliReasoningOption[];
 }
+export type CliLaunchIssue = "CLI_EXECUTABLE_MISSING" | "CLI_COMMAND_NOT_RUNNABLE";
+
 export interface ConnectionInspection {
+  /** Launch failed. Saved models may be shown but are not a live selection. */
+  launchIssue?: CliLaunchIssue;
   status?: import("./model-account-status").ModelAccountStatus;
   resetOffer?: { token: string; retry: boolean };
   connected: boolean;
@@ -198,6 +202,7 @@ export interface CliDiscoveryInput {
   version?: boolean | undefined;
 }
 export interface CliInstallation {
+  launchIssue?: CliLaunchIssue;
   adapterId: string;
   executable?: string;
   version?: string;

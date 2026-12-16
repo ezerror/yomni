@@ -83,7 +83,9 @@ export function findCli(
       }
     }
   }
-  return fallback ?? { adapterId, error: cliCommandError(command, found).message };
+  if (fallback) return fallback;
+  const error = cliCommandError(command, found);
+  return { adapterId, error: error.message, launchIssue: error.code };
 }
 
 /** Version reporting is optional. A failed probe does not make the binary disappear. */
