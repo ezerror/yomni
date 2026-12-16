@@ -71,9 +71,13 @@ export function groupTurns(messages: readonly ChatMessage[]) {
     interruption?: RunInterruption["status"];
   }[] = [];
   const turnsById = new Map<string, (typeof turns)[number]>();
-  for (const message of new Map(
-    messages.map((message) => [message.id, message]),
-  ).values()) {
+  const records = new Map(messages.map((message) => [message.id, message]));
+  const interruptedStarts = new Set<string>();
+  for (const message of records.values()) {
+    const start = message.runInterruption?.startMessageId;
+    if (start) interruptedStarts.add(start);
+  }
+  for (const message of records.values()) {
     if (message.runInterruption) {
       const { startMessageId, status } = message.runInterruption;
       const turn = (startMessageId && turnsById.get(startMessageId)) || turns.at(-1);
@@ -81,7 +85,7 @@ export function groupTurns(messages: readonly ChatMessage[]) {
       continue;
     }
     const user = message.role === "user" && !message.delegationReport;
-    if (user || message.continuationOf || !turns.length) {
+    if (user || message.continuationOf || !turns.length || interruptedStarts.has(message.id)) {
       const turn = {
         id: message.id,
         ...(user ? { user: message } : {}),
@@ -244,7 +248,7 @@ export function compactActivity(items: readonly ProcessItem[], activeId?: string
       if (item.message.thinking.trim()) pending.push(item);
       continue;
     }
-    if (item.kind === "message" || item.calls.some(call => call.cliActivity)) {
+    if (item.kind === "message" || item.calls.some(call => call.cliActivity && call.cliActivity.kind !== "file-read")) {
       flush();
       group = undefined;
       visible.push(item);

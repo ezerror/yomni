@@ -208,8 +208,7 @@ it.each([
   ).toEqual([path, "/w/b.txt"]);
   const raw = rawCard([path, "/w/b.txt"], `${first}\n${second}`);
   expect(raw).not.toContain("data-file-change-index=");
-  expect(raw).toContain("-A");
-  expect(raw).toContain("+B");
+  expect(raw).toContain(first + "\n" + second);
 });
 
 it("ORCA Codex patch preserves every file in a large saved patch", () => {
@@ -233,4 +232,23 @@ it("ORCA Codex patch preserves every file in a large saved patch", () => {
   expect(html).toContain("/w/b.txt");
   const last = lineDiff("", files[0]?.after ?? "", 1, 8_000 - diffPageSize);
   expect(last.rows.at(-1)?.right?.text).toBe("added line 8000");
+});
+
+it("keeps a clipped raw patch as one text result without partial file cards", () => {
+  const raw = "--- /w/a.txt\n+++ /w/a.txt\n@@ -0,0 +1,70000 @@\n" + "+中文🛠️xx\n".repeat(70000) +
+    "\n--- /w/b.txt\n+++ /w/b.txt\n@@ -1 +1 @@\n-B\n+C\n";
+  const html = renderToStaticMarkup(
+    <I18nextProvider i18n={locale}>
+      <ToolCard
+        sessionId="fixture"
+        call={call({ paths: ["/w/a.txt", "/w/b.txt"] })}
+        message={{ id: "raw", toolCallId: "patch", role: "tool", createdAt: "",
+          content: raw.slice(0, 4096), toolOutputLength: raw.length, outcome: "completed" }}
+        label="Edit files" state="done" zh={false} open onToggle={() => {}}
+      />
+    </I18nextProvider>,
+  );
+  expect(html).toContain("cli-tool-text-result");
+  expect(html).not.toContain("data-file-change-index=");
+  expect(html).not.toContain("+++ /w/b.txt");
 });

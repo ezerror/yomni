@@ -4,7 +4,7 @@ import { displayMessageContent } from "@yomni/plugin-sdk/conversation-content";
 import { groupTurns, projectConversationProcess } from "./processProjection";
 import { sentSkillParts } from "./sent-skill-content";
 import { isNativeCommandTool, nativeCommandDetails } from "./commandDisplay";
-import { codexFileChanges } from "./codex-file-changes";
+import { nativeFileChanges } from "./codex-file-changes";
 import { indexToolResults, parsedResult, projectField, toolResult } from "./toolPresentation";
 import { transcriptTextPattern } from "./conversation-find-text";
 
@@ -212,10 +212,10 @@ export function conversationFindDocuments(
       for (const call of item.calls) {
         const result = results.get(call.id);
         if (!result && !isRunning) continue;
-        if (call.name === "cli.fileChange") {
+        if (call.name === "cli.fileChange" || result?.toolFileChange) {
           const outcome = result && toolResult(result);
           if (outcome && (!outcome.failed || outcome.approvalDeclined)) {
-            for (const [fileIndex, change] of codexFileChanges(call).entries())
+            for (const [fileIndex, change] of nativeFileChanges(call, result).entries())
               documents.push({ id: turn.id, toolCallId: call.id, fileIndex, change });
           }
           continue;

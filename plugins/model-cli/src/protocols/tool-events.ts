@@ -1,5 +1,6 @@
 import type { AgentEvent, CliToolActivity } from "@yomni/contracts";
 import type { AcpToolFormat } from "./acp-tool-format";
+import { codexReadPath } from "./codex-command-presentation";
 import { CodexCollaboration } from "./codex-collaboration";
 type ToolEvent = Extract<AgentEvent, { type: "external-tool" }>;
 
@@ -95,7 +96,11 @@ export function codexTool(
       (item.result ? JSON.stringify(item.result) : (item.error?.message ?? item.error ?? "")),
   );
   const patchDeclined = method === "item/completed" && item.type === "fileChange" && item.status === "declined";
-  const cliActivity = codexActivity(item);
+  const readPath = item.type === "commandExecution" && method === "item/completed" &&
+    item.status === "completed" && !commandOutcome?.exitCode
+    ? codexReadPath(item.commandActions, item.cwd) : undefined;
+  const cliActivity: CliToolActivity | undefined = readPath
+    ? { kind: "file-read", path: readPath } : codexActivity(item);
   return {
     type: "external-tool",
     id: item.id,
@@ -113,7 +118,7 @@ export function codexTool(
           : item.type,
     ...(commandOutcome ? { commandOutcome } : {}),
     ...(cliActivity ? { cliActivity } : {}),
-    input: item.command
+    input: item.command || (item.type === "commandExecution" && item.command === "")
       ? {
           command: item.command,
           ...(item.cwd ? { cwd: item.cwd } : {}),

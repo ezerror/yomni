@@ -263,6 +263,8 @@ async function replayCodex() {
         assert.deepEqual(calls.slice(0, 2).map(call => call.input.changes[0].diff),
           ["before\n", "@@ -1 +1 @@\n-before\n+after\n"]);
         assert.equal(calls[2].input.displayCommand, "cat codex-exec-import-sample.txt");
+        assert.equal(calls[2].cliActivity?.kind, "file-read");
+        assert(calls[2].cliActivity.path.endsWith("/run/workspace/codex-exec-import-sample.txt"));
         assert.equal(tools[2].content, "after\n");
       }
       reports.push({ file, sha256: createHash("sha256").update(bytes).digest("hex"), count, failed, cancelled });

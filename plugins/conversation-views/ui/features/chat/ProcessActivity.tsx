@@ -65,7 +65,7 @@ export function ProcessActivity({
     return calls.map(call => ({
       call,
       definition: byName.get(call.name.replace(/-/g, "_")),
-      cli: cliToolPresentation(call.name, i18n.language.startsWith("zh")),
+      cli: cliToolPresentation(call.name, i18n.language.startsWith("zh"), call.cliActivity),
     }));
   }, [calls, definitions, tools, i18n.language]);
   const failedCalls = useMemo(() => {

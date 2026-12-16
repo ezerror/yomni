@@ -175,6 +175,10 @@ export interface ChatMessage {
   /** Elapsed time reported for a restored CLI turn, independent of usage metrics. */
   readonly turnDurationMs?: number;
   readonly outcome?: "completed" | "cancelled" | "failed";
+  /** A completed native tool's display data, separate from the model-visible result. */
+  readonly toolFileChange?:
+    | { readonly path: string; readonly patch: string }
+    | { readonly path: string; readonly after: string };
   /** Runtime-reported metadata for a finished command. Tool content remains plain output. */
   readonly commandOutcome?: {
     readonly exitCode?: number;
@@ -212,6 +216,7 @@ export interface ToolCall {
 }
 
 export type CliToolActivity =
+  | { readonly kind: "file-read"; readonly path: string }
   | { readonly kind: "progress"; readonly runningLabel: string; readonly completedLabel: string }
   | { readonly kind: "image-view"; readonly paths: readonly string[] };
 

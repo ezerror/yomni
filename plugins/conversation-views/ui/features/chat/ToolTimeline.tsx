@@ -115,7 +115,7 @@ export function ToolTimeline({
     const open = (target && dismissedReveal !== revealTool) ||
       (chosenOpen ?? (expanded.has(call.id) || followTerminal));
     return {
-      call, message, definition, cli: cliToolPresentation(call.name, zh), state, open,
+      call, message, definition, cli: cliToolPresentation(call.name, zh, call.cliActivity), state, open,
       awaitingInput, awaitingApproval, childId, contributedTerminal,
       pinned: awaitingInput || awaitingApproval || target || chosenOpen === true,
     } as const;

@@ -73,6 +73,10 @@ if (process.platform === "win32" && (mode === "regression" || mode === "all")) {
 }
 const workspaces = [
   ["model-cli", regressionFiles],
+  ["conversation-views", [
+    "tests/compact-tool-card.test.tsx", "tests/conversation-find.test.ts", "tests/orca-codex-file-change.test.tsx",
+    "tests/command-display.test.ts", "tests/process-projection.test.ts", "tests/process-tool-state.test.ts",
+  ]],
   ["conversation-workflow", ["tests/workflow.test.ts"]],
   ["runs", ["tests/run-storage-reconciliation.test.ts", "tests/run-queue-continuation.test.ts"]],
 ];
@@ -83,7 +87,9 @@ if (mode === "regression" || mode === "all") {
     const name = workspace === "model-cli" ? "regression" : workspace;
     const output = join(out, name + ".json");
     await run(name, [join(repo, "node_modules/vitest/vitest.mjs"), "run", ...selected,
-      "--reporter=json", "--outputFile=" + output], cwd);
+      "--reporter=json", "--outputFile=" + output], cwd, {
+      ...process.env, YOMNI_ORCA_CODEX_RECORDINGS: join(root, "src/main/codex/__fixtures__"),
+    });
     suites.set(workspace, verifyRegression(JSON.parse(await readFile(output, "utf8")), cwd, selected));
   });
 }

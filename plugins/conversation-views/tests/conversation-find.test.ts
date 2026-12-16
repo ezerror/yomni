@@ -474,3 +474,17 @@ it.each([
     { ...location, part: "file-line", fileIndex: 2, diffPage: 1, diffCell: "left:201" },
   ]);
 });
+
+it.each(["edit", "write"])("indexes a completed native %s preview and hides a failed one", name => {
+  const content = "fresh line";
+  const change = name === "write" ? { path: "src/pi.ts", after: content } :
+    { path: "src/pi.ts", patch: "@@ -1 +1 @@\n-old\n+" + content + "\n" };
+  const messages = [
+    { id: "turn", role: "user", content: "change" },
+    { id: "assistant", role: "assistant", content: "", toolCalls: [{ id: "a", name, input: { path: change.path } }] },
+    { id: "result", role: "tool", toolCallId: "a", outcome: "completed", content: "done", toolFileChange: change },
+  ] as ChatMessage[];
+  const find = (rows: ChatMessage[]) => findAll(new ConversationFindIndex(), conversationFindDocuments(rows, false), content);
+  expect(find(messages)).toMatchObject([{ toolCallId: "a", part: "file-line", fileIndex: 0, diffPage: 0 }]);
+  expect(find([...messages.slice(0, 2), { ...messages[2]!, outcome: "failed" }])).toEqual([]);
+});

@@ -5,6 +5,13 @@ import { bindImports, csvLine, sha256 } from "./catalog.mjs";
 // A partial finding stays partial by default. Supersede only a reviewed
 // declaration with its exact prior evidence, after the named lane has passed.
 const promotions = new Map([
+  // Reopen native recordings through the conversation store and verify their UI projections.
+  ["4b9a4ce48cf3f7aa", ["plugin", "6bb2a4d6f06d1c431d71914249a04b86b6570b4e44c7b730382aeedeb7bc1742"]],
+  ["a4a7b79added5885", ["plugin", "24194682ca1982b65097956d5d4eaae2c902040aaf56e81d238c6811e403cb23"]],
+  ["b77167fbf96022d7", ["plugin", "fff3965466abec548b01844151387180fa97683ee14a998e798f130abaaa66b3"]],
+  ["4f6c32713bf1f35f", ["plugin", "37929649e80193203a2fcfdc3d17b567c5e9ab02c07f085b65ca23d18907584f"]],
+  ["a71905d3efcfee69", ["plugin", "e3286a18f2b45ed544f27f2d87b8c7f21331d1c28e52c0206f9c6804267e7816"]],
+  ["1bce0ebcd6cefaf9", ["plugin", "39ca7073be08a976cfbe86f58da2656a597f98cc9db4a7560bd5626b9de69c92"]],
   // Check native handover and queued input across the workflow, scheduler and Pi.
   ["4b150016f0c3467d", ["plugin", "fd4f431b5446f9ac296ce147355d1f604eabbf35d4e6f6e2d882a567e29de9e6"]],
   ["53c47c4cc662f54b", ["plugin", "7c6244f293895cff3485369a09acb1df91deb7f3bb0dbe66dfb4a5b48038ce21"]],

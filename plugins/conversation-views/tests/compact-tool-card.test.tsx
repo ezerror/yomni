@@ -140,3 +140,22 @@ it("keeps archived answers readable without a registered question renderer", () 
   expect(markup).not.toContain("selectedOptions");
   expect(markup).not.toContain("yomni-result-json");
 });
+
+it("shows the matching completed native tool patch once, without replacing the tool identity", () => {
+  const edit: ToolCall = { id: "e", name: "edit", input: { path: "src/note.txt" } };
+  const result: ChatMessage = {
+    id: "receipt", role: "tool", content: "Edited", createdAt: "", toolCallId: "e", outcome: "completed",
+    toolFileChange: { path: "src/note.txt", patch: "@@ -1 +1 @@\n-previous_unique\n+replacement_unique\n" },
+  };
+  const render = (message: ChatMessage) => renderToStaticMarkup(
+    <I18nextProvider i18n={i18n}>
+      <UiProvider locale="en">
+        <ToolCard call={edit} message={message} label="Edit" state="done" zh={false} open onToggle={() => {}} />
+      </UiProvider>
+    </I18nextProvider>,
+  );
+  const html = render(result);
+  expect(html.match(/replacement_unique/g)).toHaveLength(1);
+  expect(html).toContain("previous_unique");
+  expect(render({ ...result, toolCallId: "other" })).not.toContain("replacement_unique");
+});

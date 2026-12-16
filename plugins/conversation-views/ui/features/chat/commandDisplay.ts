@@ -64,6 +64,7 @@ function restoredPowerShellScript(command: string, action: string | undefined) {
 
 /** Keep launcher paths in the command details and show the executable name in the activity. */
 export function compactCommandPreview(call: ToolCall): string | undefined {
+  if (call.cliActivity?.kind === "file-read") return call.cliActivity.path;
   const command = nativeCommandDetails(call)?.command?.trim().split(/\r?\n/, 1)[0];
   return command?.replace(
     /^(?:&\s+)?(?:"((?:[a-z]:[\\/]|[\\/]{2}|\/)[^"]+)"|((?:[a-z]:[\\/]|[\\/]{2}|\/)\S+))(?=\s|$)/i,

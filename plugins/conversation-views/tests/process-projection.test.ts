@@ -351,3 +351,15 @@ it("folds interleaved summaries into the adjacent tools without touching search 
   expect(original).toHaveLength(8);
   expect(compactActivity(original).at(-1)).toMatchObject({ thoughts: [{ id: "three" }, { id: "tail" }] });
 });
+
+it("anchors an interrupted command-only turn separately from the preceding conversation", () => {
+  const question = message("user", "before", { role: "user" });
+  const answer = message("done", "complete");
+  const call = message("command", "", { toolCalls: [{ id: "x", name: "cli.commandExecution", input: {} }] });
+  const end = message("result", "", { role: "tool", toolCallId: "x", outcome: "cancelled" });
+  const marker = message("stopped", "", { runInterruption: { status: "interrupted", startMessageId: call.id } });
+  expect(groupTurns([question, answer, call, end, marker])).toEqual([
+    { id: question.id, user: question, steps: [answer] },
+    { id: call.id, steps: [call, end], interruption: "interrupted" },
+  ]);
+});

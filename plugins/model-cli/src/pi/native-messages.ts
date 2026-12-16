@@ -87,6 +87,9 @@ export function toNative(value: ChatMessage, toolName = "tool"): any {
       toolCallId: value.toolCallId,
       toolName,
       content,
+      ...(value.toolFileChange && "patch" in value.toolFileChange
+        ? { details: { patch: value.toolFileChange.patch } }
+        : {}),
       isError: value.outcome === "failed" || value.outcome === "cancelled",
       ...(value.outcome ? { yomniOutcome: value.outcome } : {}),
       timestamp,

@@ -35,6 +35,7 @@ import type { PiPackageStore } from "./package-store";
 import { PiSessionFile, piConversationDirectory, readPiChatBinding, savePiChatBinding } from "./session-file";
 import { piTurnReceipt } from "./turn-receipt";
 
+import { PiFileChanges } from "./file-changes";
 import { toolResultImages } from "../protocols/tool-result-images";
 
 export interface NativePiOptions {
@@ -103,6 +104,7 @@ export class NativePiRuntime implements AgentRuntime {
     let proc: NativePiProcess | undefined;
     const history = [...request.messages];
     const prepared = new Set<string>();
+    const fileChanges = new PiFileChanges();
     let toolRound: {
       assistant: ChatMessage;
       results: Map<string, ChatMessage>;
@@ -115,6 +117,7 @@ export class NativePiRuntime implements AgentRuntime {
       const saved = new Promise<void>((resolve) => {
         didSave = resolve;
       });
+      fileChanges.begin(assistant.toolCalls);
       toolRound = { assistant, results: new Map(), saved, didSave };
       prepared.add(assistant.id);
       history.push(assistant);
@@ -571,9 +574,7 @@ export class NativePiRuntime implements AgentRuntime {
             if (!prepared.has(item.id)) await prepareToolRound(item);
           } else pendingFinal = item;
         } else if (event.type === "tool_execution_start") {
-          const original = history
-            .flatMap((item) => item.toolCalls ?? [])
-            .find((call) => call.id === event.toolCallId);
+          const original = toolRound?.assistant.toolCalls?.find((call) => call.id === event.toolCallId);
           await send({
             type: "tool-started",
             call: original ?? {
@@ -582,17 +583,19 @@ export class NativePiRuntime implements AgentRuntime {
               input: event.args,
             },
           });
+        } else if (event.type === "tool_execution_end") {
+          fileChanges.finished(event);
         } else if (
           event.type === "message_end" &&
           event.message?.role === "toolResult"
         ) {
-          const item = {
+          const item = fileChanges.result({
             ...fromNative(event.message),
             ...deps.executor?.completedCall(
               request.sessionId,
               event.message.toolCallId,
             ),
-          };
+          }, event.message);
           history.push(item);
           await send({ type: "tool-finished", message: item });
           const round = toolRound;

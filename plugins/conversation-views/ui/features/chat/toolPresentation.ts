@@ -4,7 +4,7 @@ import type {
   ToolDefinition,
   ToolPresentation,
 } from "@yomni/contracts";
-import { codexFileChanges } from "./codex-file-changes";
+import { nativeFileChanges } from "./codex-file-changes";
 export function parsedResult(message?: ChatMessage): unknown {
   if (!message) return undefined;
   try {
@@ -152,8 +152,8 @@ export function toolFilePaths(
       .map((tool) => [tool.id, tool.presentation]),
   );
   return calls.flatMap((call) => {
-    if (call.name === "cli.fileChange")
-      return codexFileChanges(call).flatMap((file) => file.path ? [file.path] : []);
+    const native = nativeFileChanges(call, results.get(call.id));
+    if (native.length) return native.flatMap((file) => file.path ? [file.path] : []);
     const presentation = editTools.get(call.name.replace(/-/g, "_"));
     if (!presentation) return [];
     const result = parsedResult(results.get(call.id));

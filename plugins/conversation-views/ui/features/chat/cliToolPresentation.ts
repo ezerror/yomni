@@ -23,6 +23,7 @@ export function cliMcpLabel(call: ToolCall): string | undefined {
 export function cliToolPresentation(
   name: string,
   zh: boolean,
+  activity?: ToolCall["cliActivity"],
 ):
   | {
       label: string;
@@ -30,6 +31,7 @@ export function cliToolPresentation(
     }
   | undefined {
   if (!name.startsWith("cli.")) return;
+  if (activity?.kind === "file-read") return { label: zh ? "读取文件" : "Read file", icon: "file" };
   const tool = name.slice(4);
   if (isNativeCommandTool(name))
     return { label: zh ? "运行命令" : "Run command", icon: "terminal" };

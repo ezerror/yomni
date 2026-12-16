@@ -1,4 +1,4 @@
-import type { ToolCall } from "@yomni/contracts";
+import type { ChatMessage, ToolCall } from "@yomni/contracts";
 import type { AgentFileChangeData } from "@yomni/ui";
 import { lineDiff, unifiedLineDiff } from "@yomni/ui/line-diff";
 
@@ -55,6 +55,17 @@ export function codexFileChanges(call: ToolCall): AgentFileChangeData[] {
         fileChange(change, path),
       )
     : [];
+}
+
+/** Native results can supply a patch only after a tool finishes. */
+export function nativeFileChanges(call: ToolCall, result?: ChatMessage): AgentFileChangeData[] {
+  if (call.name === "cli.fileChange") return codexFileChanges(call);
+  if (result?.role !== "tool" || result.toolCallId !== call.id || result.outcome !== "completed") return [];
+  const change = result.toolFileChange;
+  if (!change || typeof change.path !== "string" || !change.path.trim()) return [];
+  if ("patch" in change) return typeof change.patch === "string" && change.patch
+    ? [{ path: change.path, patch: change.patch }] : [];
+  return typeof change.after === "string" ? [{ path: change.path, before: "", after: change.after }] : [];
 }
 
 export function codexFileChangeStats(files: readonly AgentFileChangeData[]) {

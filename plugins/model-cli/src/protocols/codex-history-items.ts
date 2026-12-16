@@ -1,5 +1,6 @@
 import { openTranscript } from "../transcript-range";
 import { externalToolCallIdentity, type ChatMessage } from "@yomni/contracts";
+import { recordedCommand } from "./codex-command-presentation";
 import { codexTool } from "./tool-events";
 import { CodexCollaboration, combineCollabCall, rolloutCollaboration } from "./codex-collaboration";
 import { CodexTextLog } from "./codex-text-log";
@@ -31,7 +32,8 @@ function itemMessages(item: Json, createdAt: string, collaboration?: CodexCollab
     const message = textMessage(item, createdAt);
     return message ? [message] : [];
   }
-  const tool = codexTool("item/completed", { item }, collaboration);
+  const shown = item.type === "commandExecution" ? recordedCommand(item) : item;
+  const tool = codexTool("item/completed", { item: shown }, collaboration);
   if (!tool) return [];
   const id = `codex-${item.id}`;
   const call = externalToolCallIdentity("codex", tool);
@@ -65,9 +67,11 @@ function retainTurnDuration(messages: ChatMessage[], duration: unknown) {
 }
 
 function addInterruption(messages: ChatMessage[], turnId: string, createdAt: string) {
-  const user = messages.find((message) => message.role === "user");
-  if (user) messages.push({ id: `codex-interrupted-${turnId}`, role: "assistant", content: "", createdAt,
-    runInterruption: { status: "interrupted", startMessageId: user.id },
+  // A resumed command may have no UserMessage on disk. Keep its stop
+  // with the actual first item, never a previous user turn or a fake prompt.
+  const anchor = messages.find((message) => message.role === "user") ?? messages[0];
+  if (anchor) messages.push({ id: `codex-interrupted-${turnId}`, role: "assistant", content: "", createdAt,
+    runInterruption: { status: "interrupted", startMessageId: anchor.id },
   });
 }
 
@@ -87,8 +91,7 @@ function rolloutItem(item: Json, interrupted: boolean): Json {
   const status = interrupted && ["in_progress", "inProgress"].includes(item.status) ? "interrupted" : item.status;
   if (type === "commandExecution") {
     const duration = item.duration;
-    return { ...item, type, status, command: Array.isArray(item.command) ? item.command.join(" ") : item.command,
-      commandActions: item.commandActions ?? item.parsed_cmd?.map((action: Json) => ({ command: action.cmd })),
+    return { ...item, type, status,
       aggregatedOutput: item.aggregatedOutput ?? item.aggregated_output,
       exitCode: item.exitCode ?? item.exit_code,
       durationMs: item.durationMs ?? (duration && duration.secs * 1000 + Math.floor(duration.nanos / 1e6)),
@@ -179,6 +182,8 @@ export async function readCodexTranscript(
         turns.set(id, merged);
         continue;
       }
+      if (source.interrupted?.has(id) && messages.length && !messages.some(m => m.runInterruption))
+        addInterruption(messages, id, messages.at(-1)!.createdAt);
       // A segment can reuse local message and turn IDs. Keep native keys for
       // the newest occurrence so terminal lookups still find the right turn.
       const key = source.end && latestOwner.has(id) && latestOwner.get(id) !== source.id ? source.id + ":" + id : id;
@@ -335,7 +340,10 @@ async function readSegment(source: RolloutSource, signal: AbortSignal) {
       retainTurnDuration(messages, turn.durationMs);
       if (turn.interrupted) {
         (source.interrupted ??= new Set()).add(id);
-        if (messages.length) addInterruption(messages, id, messages.at(-1)!.createdAt);
+        // A fork can supply just the closing command. Wait for the parent
+        // segment before choosing an anchor for that turn.
+        if (messages.length && (!source.base || messages.some(m => m.role === "user")))
+          addInterruption(messages, id, messages.at(-1)!.createdAt);
       }
       result.set(id, messages);
     }
@@ -385,7 +393,11 @@ export function mergeCodexTools(existing: readonly ChatMessage[], saved: readonl
     const calls = message.toolCalls?.map(call => {
       const prior = savedCalls.get(call.id);
       if (!prior) return call;
-      const activity = !call.cliActivity && prior.cliActivity;
+      const activity = !call.cliActivity && prior.cliActivity &&
+        (prior.cliActivity.kind !== "file-read" || (matchingText && prior.name === call.name &&
+          (prior.input as Json | undefined)?.command === (call.input as Json | undefined)?.command &&
+          (prior.input as Json | undefined)?.cwd === (call.input as Json | undefined)?.cwd))
+        ? prior.cliActivity : undefined;
       const changes = (prior.input as Json | undefined)?.changes;
       const restore = matchingText && call.name === "cli.fileChange" && prior.name === call.name &&
         restoreChanges((call.input as Json | undefined)?.changes, changes);

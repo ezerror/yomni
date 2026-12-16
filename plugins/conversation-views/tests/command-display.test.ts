@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import type { ChatMessage } from "@yomni/contracts";
+import { cliToolPresentation } from "../ui/features/chat/cliToolPresentation";
 import { compactCommandPreview, displayCodexCommand, nativeCommandDetails } from "../ui/features/chat/commandDisplay";
 
 it("shortens the CLI activity preview while preserving the complete launch command in details", () => {
@@ -118,4 +119,15 @@ it.each([
 
 it("keeps plugin results out of the native console path", () => {
   expect(nativeCommandDetails({ ...bash, name: "terminal_execute" })).toBeUndefined();
+});
+
+it("labels a provider-confirmed read by its path while retaining full command details", () => {
+  const path = "D:/repo/文档/source.txt";
+  const activity = { kind: "file-read", path } as const;
+  const call = { id: "read", name: "cli.commandExecution", input: { command: "cat source.txt" }, cliActivity: activity };
+  expect(compactCommandPreview(call)).toBe(path);
+  expect(nativeCommandDetails(call)?.command).toBe("cat source.txt");
+  expect(cliToolPresentation(call.name, true, activity)).toEqual({ label: "读取文件", icon: "file" });
+  expect(cliToolPresentation(call.name, false, activity)).toEqual({ label: "Read file", icon: "file" });
+  expect(cliToolPresentation(call.name, false)).toEqual({ label: "Run command", icon: "terminal" });
 });

@@ -3,6 +3,8 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { expect, it } from "vitest";
 import type { AgentEvent, ModelRequest } from "@yomni/contracts";
+import { piHistoryMessages } from "../../src/pi/history-adoption";
+import { historyKey, toNative } from "../../src/pi/native-messages";
 import { NativePiRuntime } from "../../src/pi/native-runtime";
 import { PiPackageStore } from "../../src/pi/package-store";
 
@@ -198,4 +200,77 @@ it("reconciles partial text, ignores tool arguments and leaves Yomni bridge outp
       end("duplicate", "yomni"),
     ]),
   ).toEqual({ text: "native", thinking: "" });
+});
+
+const patch = "--- src/a.ts\n+++ src/a.ts\n@@ -2,1 +2,1 @@\n-a\n+b\n";
+
+it("pairs out-of-order Pi edit and write changes without altering tool calls or native history", async () => {
+  const first = { toolCallId: "edit-1", toolName: "edit" };
+  const second = { toolCallId: "write-2", toolName: "write" };
+  const edit = { path: "src/a.ts", edits: [{ oldText: "a", newText: "b" }] };
+  const write = { path: "src/b.ts", content: "one\ntwo" };
+  const calls = [first, second].map((item, i) => ({
+    type: "toolCall", id: item.toolCallId, name: item.toolName, arguments: i ? write : edit,
+  }));
+  const done = (tool: typeof first, text: string) => ({
+    type: "message_end", message: { role: "toolResult", ...tool, content: [{ type: "text", text }] },
+  });
+  const events: AgentEvent[] = [];
+  await replay([
+    start, end(calls),
+    { type: "tool_execution_start", ...first, args: edit },
+    { type: "tool_execution_start", ...second, args: write },
+    { type: "tool_execution_end", ...first, result: { details: { patch } } },
+    { type: "tool_execution_end", ...second, result: { content: [] } },
+    done(second, "Wrote"), done(first, "Edited"), start, end("done"),
+  ], events);
+  const edits = events.flatMap(e => e.type === "tool-finished" ? [e.message] : []);
+  expect(edits).toMatchObject([
+    { toolCallId: second.toolCallId, content: "Wrote", toolFileChange: { path: write.path, after: write.content } },
+    { toolCallId: first.toolCallId, content: "Edited", toolFileChange: { path: edit.path, patch } },
+  ]);
+  const saved = events.flatMap(e => e.type === "messages" ? [...e.messages] : []);
+  expect(saved).toHaveLength(3);
+  expect(saved[0]?.toolCalls?.map(t => t.input)).toEqual([edit, write]);
+  expect(saved.slice(1)).toEqual([edits[1], edits[0]]);
+  const reopened = piHistoryMessages(saved.map((m, i) => ({
+    id: String(i), parentId: i ? String(i - 1) : null, type: "message",
+    message: toNative(m, i === 1 ? "edit" : "write"),
+  })));
+  expect(reopened.map(m => m.toolFileChange)).toEqual(saved.map(m => m.toolFileChange));
+  expect(historyKey(saved)).toBe(historyKey(reopened));
+});
+
+it.each([
+  ["line cap", "a\n".repeat(16 * 1024), true],
+  ["excess lines", "a\n".repeat(16 * 1024 + 1), false],
+  ["character cap", "a".repeat(64 * 1024), true],
+  ["excess characters", "a".repeat(64 * 1024 + 1), false],
+  ["empty file", "", true],
+] as const)("bounds Pi history write previews at %s", (_scenario, content, shown) => {
+  const path = "a file.txt";
+  const result = piHistoryMessages([
+    { id: "a", parentId: null, type: "message", message: { role: "assistant", content: [
+      { type: "toolCall", name: "write", id: "a", arguments: {path, content} },
+    ] } },
+    { id: "b", parentId: "a", type: "message", message: {
+      role: "toolResult", toolCallId: "a", toolName: "write", content: "written",
+    } },
+  ])[1]!;
+  expect(result.content).toBe("written");
+  expect(result.toolFileChange).toEqual(shown ? { path, after: content } : undefined);
+});
+
+it("never gives failed, mismatched or missing Pi results a file change", () => {
+  const assistant = { role: "assistant", content: [
+    { type: "toolCall", id: "x", name: "edit", arguments: { path: "a.ts" } },
+  ] };
+  const tool = { role: "toolResult", toolCallId: "x", toolName: "edit", content: "report", details: { patch } };
+  const results = piHistoryMessages([
+    assistant, { ...tool, isError: true }, tool,
+    assistant, { ...tool, toolName: "write" },
+    assistant, { ...tool, details: {diff: "plain"} },
+    assistant, { role: "user", content: "next" }, tool,
+  ].map((message,i) => ({ type: "message", id: String(i), parentId: null, message })));
+  expect(results.every(m => !m.toolFileChange)).toBe(true);
 });

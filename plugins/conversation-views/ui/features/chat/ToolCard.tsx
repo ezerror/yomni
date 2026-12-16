@@ -23,7 +23,7 @@ import { ToolIcon } from "./ToolIcon";
 import { ToolOutput } from "./ToolOutput";
 import { compactCommandPreview, nativeCommandDetails } from "./commandDisplay";
 import { cliMcpLabel } from "./cliToolPresentation";
-import { codexFileChanges, codexFileChangeStats } from "./codex-file-changes";
+import { nativeFileChanges, codexFileChangeStats } from "./codex-file-changes";
 import { isLocalImage, MarkdownImage } from "./MarkdownImage";
 import type { ConversationFindMatch } from "./conversation-find-documents";
 import { ToolSetupAction } from "./ToolSetupAction";
@@ -79,7 +79,7 @@ export function ToolCard({
   if (web) return <NativeWebResult call={call} action={web} output={parsedResult(message)} open={open} onToggle={onToggle} zh={zh} />;
   const presentation = definition?.presentation;
   const nativeCommand = nativeCommandDetails(call, message);
-  const nativeFiles = codexFileChanges(call);
+  const nativeFiles = nativeFileChanges(call, state === "done" ? message : undefined);
   const command = nativeCommand?.command;
   const kind = nativeCommand ? "terminal" : nativeFiles.length === 1 ? "edit" : presentation?.kind;
   const output = nativeCommand ? nativeCommand.output : parsedResult(message);

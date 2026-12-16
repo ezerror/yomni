@@ -1,14 +1,19 @@
 import { mkdir, realpath } from "node:fs/promises";
 import { relative } from "node:path";
 import { recordMessages } from "@yomni/plugin-sdk/conversation-records";
+import { PiFileChanges } from "./file-changes";
 import { fromNative, historyKey } from "./native-messages";
 import { PiSessionFile, piConversationDirectory, readPiChatBinding, savePiChatBinding } from "./session-file";
 
 export function piHistoryMessages(entries: ReturnType<PiSessionFile["branch"]>) {
+  const changes = new PiFileChanges();
   return entries.flatMap((entry) => {
     const message = entry.message;
     if (entry.type !== "message" || !["user", "assistant", "toolResult"].includes(message?.role)) return [];
-    return [{ ...fromNative(message), id: `pi-${entry.id}` }];
+    const item = { ...fromNative(message), id: `pi-${entry.id}` };
+    if (item.role === "tool") return [changes.result(item, message)];
+    changes.begin(item.toolCalls);
+    return [item];
   });
 }
 

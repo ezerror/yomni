@@ -8,6 +8,7 @@ export const regressionFiles = [
   "cli-ownership", "codex-inspection", "codex-rewind", "codex-runtime", "model-listings", "unsent-recovery",
   "codex-handoff-rollout", "codex-question-order",
   "cursor-history", "pi/receipts",
+  "pi/native-blocks", "codex-recorded-reopen", "codex-history-items", "codex-rollout-interruptions",
   "acp-runtime", "vendor-acp", "acp-folder-context",
   "codex-shutdown", "codex-backlog",
   "history-adoption", "history-writers", "thread-binding",
@@ -75,8 +76,8 @@ export function regressionEvidence(regression, catalog, desktop) {
   const runs = "runs/tests/run-storage-reconciliation.test.ts";
   const retry = "runs/tests/run-queue-continuation.test.ts";
   const pi = "tests/pi/receipts.test.ts";
-  function recovery(id, implementation, note, checks) {
-    assert(ids.has(id) && !evidence.has(id), "Missing or duplicate admission " + id);
+  function combined(id, implementation, note, checks) {
+    assert(ids.has(id) && !evidence.has(id), "Missing or duplicate combined check " + id);
     const matched = checks.flatMap(([suite, rule, count]) => {
       const names = regression.tests.get(suite)?.filter(name => rule.test(name));
       assert.equal(names?.length, count, suite + " " + rule);
@@ -87,18 +88,64 @@ export function regressionEvidence(regression, catalog, desktop) {
   const mixedAdmissions = [workflow, /^recovers only unstarted queued admissions/, 1];
   const lostReceipt = [runs, /^does not acknowledge a lost send with the next identical queued message/, 1];
   const blocked = [retry, /keeps an unstarted recovered message at the queue head until explicit retry/, 1];
-  recovery("4b150016f0c3467d", "plugins/conversation-workflow/src/conversation-workflow.ts",
+  combined("4b150016f0c3467d", "plugins/conversation-workflow/src/conversation-workflow.ts",
     "同一资料目录两次重开，未启动的原队列项连同模型、强度仅可手动重试，已交出项为中断且不回队，迟到的恢复不会改变新任务。另验同文发送回执。", [
       mixedAdmissions, lostReceipt, blocked, [pi, /^preserves uncertainty after an actual prompt/, 1],
     ]);
-  recovery("53c47c4cc662f54b", "plugins/conversation-workflow/src/queued-start.ts",
+  combined("53c47c4cc662f54b", "plugins/conversation-workflow/src/queued-start.ts",
     "原队列位置、附件和选择在重开、显式核对、恢复写入中断后保留。仅未运行项可重试，交接后丢回复不再入队或发往进程。", [
       mixedAdmissions, [workflow, /^restores a durably started queued input before execution on /, 3],
       blocked, [pi, /^refuses a failed .* write without leaking/, 2],
     ]);
-  recovery("5119d70d2c53184c", "plugins/model-cli/src/pi/native-runtime.ts",
+  combined("5119d70d2c53184c", "plugins/model-cli/src/pi/native-runtime.ts",
     "Pi 的 /compact 发出后进程断开，保存状态未被失败结果覆盖，回到原会话或尝试再次发送前仍需核对。工作流重开两次也不补造回复。", [
       mixedAdmissions, [pi, /^leaves a command with a lost reply uncertain/, 1],
+    ]);
+  // Native history can only be marked complete when both the persistence and
+  // the rendering contracts pass. Keep recorded input under the pinned Orca root.
+  const blocks = "tests/pi/native-blocks.test.ts";
+  const recorded = "tests/codex-recorded-reopen.test.ts";
+  const imported = "tests/codex-history-items.test.ts";
+  const halted = "tests/codex-rollout-interruptions.test.ts";
+  const patches = "conversation-views/tests/orca-codex-file-change.test.tsx";
+  const codexHistoryFile = "plugins/model-cli/src/protocols/codex-history-items.ts";
+  const toolCard = "plugins/conversation-views/ui/features/chat/ToolCard.tsx";
+  combined("4b9a4ce48cf3f7aa", "plugins/model-cli/src/pi/file-changes.ts",
+    "Pi 编辑和写入以调用编号配对，在实时事件及重开历史均只展示一次成功变更。失败、错配和大文件回退。校验卡片和搜索。", [
+      [blocks, /^pairs out-of-order Pi edit/, 1], [blocks, /^bounds Pi history write previews/, 5],
+      [blocks, /^never gives failed, mismatched/, 1], [blocks, /^keeps a single Pi .* tool result/, 2],
+      ["conversation-views/tests/compact-tool-card.test.tsx", /^shows the matching completed native/, 1],
+      ["conversation-views/tests/conversation-find.test.ts", /^indexes a completed native/, 2],
+    ]);
+  combined("b6851fa3a9c5ccda", "plugins/model-cli/src/protocols/codex-command-presentation.ts",
+    "Codex 命令参数保留单词边界与引号，遮蔽敏感参数。只有明确的单个已解析读取才采用文件路径，其余保留命令语义。", [
+      [imported, /^keeps one parsed Codex read/, 6], [imported, /^keeps a Codex command instead of guessing/, 7],
+      [imported, /^preserves argv boundaries and masks/, 1],
+    ]);
+  combined("a4a7b79added5885", codexHistoryFile,
+    "Orca 录制补丁的两次修订与已解析读取，经过会话写入、关闭重开、读取路径与完整命令展示复验。", [
+      [recorded, /^reopens both recorded Codex patch/, 1],
+      ["conversation-views/tests/command-display.test.ts", /^labels a provider-confirmed read/, 1],
+    ]);
+  combined("b77167fbf96022d7", codexHistoryFile,
+    "Orca a、b、r24 三组原始执行录制实际重开。未附用户消息的中断轮次有独立起点，前一轮不受影响，失败次数与各行相符。", [
+      [recorded, /^reopens recorded Codex /, 3],
+      ["conversation-views/tests/process-projection.test.ts", /^anchors an interrupted command-only/, 1],
+      ["conversation-views/tests/process-tool-state.test.ts", /^counts distinct failed calls/, 1],
+    ]);
+  combined("4f6c32713bf1f35f", codexHistoryFile,
+    "继承的用户消息仍在原位。重开分叉只计新片段的中断事实，保留真实失败原因。", [
+      [recorded, /^reopens a fork at the inherited/, 1], [halted, /^marks the first confirmed interruption/, 3],
+      [halted, /^keeps the reported failure for/, 9],
+    ]);
+  combined("a71905d3efcfee69", toolCard,
+    "包含制表、换行和首尾空格的路径经持久化、重开及视图验证。保留原文，不用歧义路径推测补丁标题。", [
+      [recorded, /^does not infer a patch header/, 4], [patches, /^ORCA Codex patch preserves a path/, 4],
+    ]);
+  combined("1bce0ebcd6cefaf9", toolCard,
+    "多文件补丁截断时保持单条原文。重开后凭稳定的结果编号逐页取回完整 Unicode 正文并逐字比对，另验结构化补丁不丢文件。", [
+      [recorded, /^keeps the stable full-output/, 1], [imported, /^repairs an imported large patch/, 1],
+      [patches, /^keeps a clipped raw patch/, 1], [patches, /^ORCA Codex patch preserves every file in a large/, 1],
     ]);
   // Check native adoption, process ownership and recovery across independent readers.
   link("0f06d0571ed6a7ee", "history-adoption", [

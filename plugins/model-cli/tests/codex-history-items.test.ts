@@ -339,3 +339,72 @@ it.each([[false, false], [true, false], [false, true], [true, true]] as const)(
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+it.each([
+  ["file:///C:/workspace/src", "D:\\tmp\\test.rs", "D:/tmp/test.rs"],
+  ["file:///C:/workspace/src", "..\\tests/file.rs", "C:/workspace/tests/file.rs"],
+  ["file:///workspace", "literal\\name", "/workspace/literal\\name"],
+  ["D:\\repo\\src", "..\\中文\\a.txt", "D:/repo/中文/a.txt"],
+  ["file:///repo%20name/src", "../test", "/repo name/test"],
+  ["file://host/share/folder", "lib/a.ts", "//host/share/folder/lib/a.ts"],
+])("keeps one parsed Codex read and its original command across a record round trip %#", async (cwd, path, expected) => {
+  const history = await fixture([
+    item("CommandExecution", "load", {
+      command: ["cat", path], cwd, parsed_cmd: [{ type: "read", cmd: "cat " + path, path }],
+      status: "completed", exit_code: 0, aggregated_output: "contents\n",
+    }),
+  ]);
+  const restored = restoreRecordMessages(recordMessages(history.get(turnId)!));
+  expect(restored[0]?.toolCalls?.[0]).toMatchObject({
+    name: "cli.commandExecution", id: "codex:load",
+    input: { displayCommand: "cat " + path },
+    cliActivity: { kind: "file-read", path: expected },
+  });
+  expect(restored[1]).toMatchObject({ content: "contents\n", outcome: "completed", toolCallId: "codex:load" });
+});
+
+it.each([
+  ["ambiguous drive", "C:/repo", [{ type: "read", path: "D:other" }]],
+  ["invalid path", "/project", [{ type: "read", path: "x\0y" }]],
+  ["multiple actions", "/project", [{ type: "read", path: "file" }, { type: "unknown" }]],
+  ["no working directory", undefined, [{ type: "read", path: "file" }]],
+  ["invalid action list", "/project", {}],
+  ["unclassified", "/project", [{ type: "unknown", cmd: "cat file" }]],
+  ["non-local URL", "https://example.test", [{type: "read",path:"file"}]],
+])("keeps a Codex command instead of guessing a file for %s", async (_case, cwd, parsed_cmd) => {
+  const history = await fixture([item("CommandExecution", "load", {
+    command: ["cat", "file"], cwd, parsed_cmd, status: "completed",
+  })]);
+  const call = history.get(turnId)?.[0]?.toolCalls?.[0];
+  expect(call?.name).toBe("cli.commandExecution");
+  expect(call?.cliActivity).toBeUndefined();
+});
+
+it("preserves argv boundaries and masks credential-shaped data across Codex history inputs", async () => {
+  const argv = [
+    [], [""], ["a'b"], ["a\\b"], ["é"], ["^^"], ["a\0b"], ["Bearer abcdefghijklmnop"],
+    ["éBearer abcdefghijklmnop"], ["sk-abcdefghijklmnopqrst"], ["AKIAABCDEFGHIJKLMNOP"],
+    ["token=abcdefgh"], ["token\u0085=abcdefgh"], ["Bearer\u00a0abcdefghijklmnop"],
+    ["printf", "one two", "three"], ["Bearer", "abcdefghijklmnop"],
+    ["abc^a", "a'b^c", "ab^cd^ef", "x$y'z"],
+  ];
+  const history = await fixture([
+    ...argv.map((command, i) => item("CommandExecution", "exec" + i, { command, status: "completed" })),
+    item("SubAgentActivity", "opaque"), item("Extension", "extension", { kind: "clock.sleep" }),
+  ]);
+  const calls = history.get(turnId)!.flatMap(message => message.toolCalls ?? []);
+  expect(calls.map(c => (c.input as {command: string}).command)).toEqual([
+    "", "''", "\"a'b\"", "\"a\\\\b\"", "'é'", "'^''^'", "<command included NUL byte>",
+    "'Bearer [REDACTED_SECRET]'", "'éBearer abcdefghijklmnop'", "[REDACTED_SECRET]", "[REDACTED_SECRET]",
+    "'token=[REDACTED_SECRET]'", "'token\u0085=[REDACTED_SECRET]'", "'Bearer\u00a0abcdefghijklmnop'",
+    "printf 'one two' three", "Bearer [REDACTED_SECRET]",
+    "abc'^a' \"a'b\"'^c' ab'^cd''^ef' 'x$y'\"'z\"",
+  ]);
+  const [rpc] = codexTurnMessages({ id: turnId, status: "completed", items: [{
+    type: "commandExecution", id: "p", command: "echo password=abcdefgh", status: "completed",
+    commandActions: [{type: "unknown", command: "echo Bearer abcdefghijklmnop"}],
+  }] });
+  expect(rpc?.toolCalls?.[0]?.input).toEqual({
+    command: "echo password=[REDACTED_SECRET]", displayCommand: "echo Bearer [REDACTED_SECRET]",
+  });
+});

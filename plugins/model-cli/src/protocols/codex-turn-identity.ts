@@ -16,7 +16,7 @@ export class CodexTurnIdentity {
   }
 
   append(turnId: string, rows: readonly ChatMessage[]): ChatMessage[] {
-    const users = new Map<string, string>();
+    const anchors = new Map<string, string>();
     const calls = new Map<string, string>();
     const claim = (used: Set<string>, source: string) => {
       let id = source;
@@ -31,7 +31,7 @@ export class CodexTurnIdentity {
     };
     return rows.map((row) => {
       const id = claim(this.messages, row.id);
-      if (row.role === "user") users.set(row.id, id);
+      if (!row.runInterruption) anchors.set(row.id, id);
       const toolCalls = row.toolCalls?.map((call) => {
         const id = claim(this.calls, call.id);
         calls.set(call.id, id);
@@ -40,7 +40,7 @@ export class CodexTurnIdentity {
       const result = row.toolCallId && calls.get(row.toolCallId);
       const start =
         row.runInterruption?.startMessageId &&
-        users.get(row.runInterruption.startMessageId);
+        anchors.get(row.runInterruption.startMessageId);
       if (
         id === row.id &&
         (!start || start === row.runInterruption?.startMessageId) &&
