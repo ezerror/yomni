@@ -77,6 +77,15 @@ export function regressionEvidence(regression, catalog, desktop) {
   link("64787ff798cae323", "codex-inspection", [
     [/^classifies apiKey /, 2], [/^classifies chatgpt .*error sending request/, 1],
   ], adapter, "已测普通网络错误与 API Key 账号，不含 Orca 结构化 failureKind 或跨厂商分发", true);
+  const familyProjection = [/^projects a saved variant into its listed family without splitting a single model$/, 1];
+  link("efe542ec55d916ed", "antigravity", [
+    familyProjection, [/^sends the saved level and a manual override across a real ACP reload with no earlier prompt$/, 1],
+  ], "protocols/antigravity-acp", "映射组合型号到已列出的模型和三档，保留手选档位。隔离 ACP 新会话与续接分别收到 high、low，两条提问各投递一次");
+  link("78092dac4014e6a9", "antigravity", [familyProjection], "protocols/antigravity-acp",
+    "单独列出的型号及未知旧型号均保留原值和菜单行。Yomni 禁止向未启用的未知型号发送，未覆盖上游直接发送的行为", true);
+  link("bdbb7396d9044ec8", "antigravity", [
+    [/^keeps a live family and its saved source distinct when the ACP menu also offers other levels$/, 1],
+  ], "protocols/antigravity-acp", "仅有独立型号与档位的活动菜单也使用旧选择的 high，覆盖实时默认 medium，不改写原记录。按读写行为验收，不要求 Orca 的来源字段");
   link("27de5249e34dc36d", "antigravity", [
     [/^identifies quota exhaustion/, 2], [/^keeps a successful answer quoting the quota/, 1],
     [/^does not present .*RESOURCE_EXHAUSTED \(code 429\)/, 1],
