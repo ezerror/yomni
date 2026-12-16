@@ -1,6 +1,7 @@
 import { open, lstat, realpath, unlink } from "node:fs/promises";
 import { basename, dirname, isAbsolute, posix, relative, sep, win32 } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { abortable } from "@yomni/plugin-sdk";
 import type {
   AgentSessionHistoryAction, AgentSessionHistoryDetails, AgentSessionHistoryEntry,
   AgentSessionHistoryPage, AgentSessionHistoryQuery,
@@ -138,6 +139,44 @@ function historyDestination(record: HistoryRecord, context?: HistoryContext) {
     return workspace;
 }
 
+async function recordFingerprint(path: string, record: HistoryRecord) {
+  const kimi = record.kimiFiles;
+  const current = await historyFingerprint(path, kimi?.wire ?? historyCompanion(record.entry.agent, path),
+    kimi ? await kimiIndexVersion(kimi.index) : undefined);
+  return current?.fingerprint;
+}
+
+// The scanner streams previews before it finishes. Keep its cache writes and
+// eviction request private until the corresponding rows can be indexed.
+function stageHistoryScan(cache: HistoryFileCache) {
+  const writes = new Map<string, { fingerprint: string; records: HistoryRecord[] }>();
+  let prune: (() => void) | undefined;
+  const staged: HistoryFileCache = {
+    read: path => writes.get(path) ?? cache.read(path),
+    write: (path, fingerprint, records) => writes.set(path, { fingerprint, records }),
+    prune: (paths, agents) => { prune = () => cache.prune(paths, agents); },
+  };
+  async function commit(signal: AbortSignal) {
+    const stale = new Set<string>();
+    const pending = [...writes];
+    for (let i = 0; i < pending.length; i += 8) {
+      signal.throwIfAborted();
+      await Promise.all(pending.slice(i, i + 8).map(async ([path, { fingerprint, records }]) => {
+        const record = records[0];
+        if (!record) return;
+        const current = await recordFingerprint(path, record).catch(() => undefined);
+        if (current !== fingerprint) stale.add(path);
+      }));
+    }
+    signal.throwIfAborted();
+    for (const [path, { fingerprint, records }] of writes)
+      if (!stale.has(path)) cache.write(path, fingerprint, records);
+    if (!stale.size) prune?.();
+    return stale;
+  }
+  return { staged, commit };
+}
+
 export class SessionHistory {
   private readonly files = new Map<string, { fingerprint: string; records: HistoryRecord[] }>();
   private readonly records = new Map<string, HistoryRecord>();
@@ -239,8 +278,13 @@ export class SessionHistory {
       const preview = new Map<string, HistoryRecord>();
       let lastUpdate = -Infinity;
       let previewChanged = false;
-      const result = await this.scan(context.signal, undefined, undefined, selected, this.cache, (records) => {
+      const { staged, commit } = stageHistoryScan(this.cache);
+      let scanning = true;
+      const publish = (records: readonly HistoryRecord[]) => {
+        if (!scanning || context.signal.aborted) return;
         for (const record of records) {
+          // Keep previously indexed agents on a single generation throughout refresh.
+          if (this.loaded.has(record.entry.agent)) continue;
           const key = record.entry.key;
           const previous = preview.get(key);
           if (previous && previous.entry.updatedAt >= record.entry.updatedAt) continue;
@@ -253,12 +297,25 @@ export class SessionHistory {
           lastUpdate = now;
           this.onChanged?.();
         }
-      });
-      context.signal.throwIfAborted();
-      if (this.ownedChats) {
-        try { result.records.push(...await this.ownedChats(context.signal, selected)); }
-        catch { context.signal.throwIfAborted(); result.partial = true; }
+      };
+      let result;
+      try {
+        result = await this.scan(context.signal, undefined, undefined, selected, staged, publish);
         context.signal.throwIfAborted();
+        if (this.ownedChats) {
+          try { result.records.push(...await this.ownedChats(context.signal, selected)); }
+          catch { context.signal.throwIfAborted(); result.partial = true; }
+        }
+        const stale = await commit(context.signal);
+        if (stale.size) {
+          result.partial = true;
+          result.records = result.records.filter(record => record.ownedChat || !stale.has(record.path));
+        }
+      } catch (error) {
+        for (const key of preview.keys()) this.records.delete(key);
+        throw error;
+      } finally {
+        scanning = false;
       }
       // Keep the other agents available to already-open panels.
       const replacement = new Map<string, HistoryRecord>();
@@ -427,6 +484,14 @@ export class SessionHistory {
   async perform(key: string, action: AgentSessionHistoryAction, context: HistoryContext): Promise<HistoryActionResult> {
     context.signal.throwIfAborted();
     let record = this.record(key);
+    // Previews are searchable immediately, but cannot start a session or
+    // export a path until the scan has validated and selected its final rows.
+    if (!this.loaded.has(record.entry.agent)) {
+      const scan = [...this.scans].find(([agents]) => agents.split(",").includes(record.entry.agent));
+      if (!scan) throw new Error("Transcript changed. Refresh history.");
+      await abortable(scan[1], context.signal);
+      record = this.record(key);
+    }
     if (action !== "copy-id") await this.checkDirectory(record);
     if (action === "delete") {
       if (!this.canDelete(record)) throw new Error("This session action is unavailable");
@@ -445,10 +510,7 @@ export class SessionHistory {
       const changed = async () => {
         const cached = this.files.get(candidate);
         if (!cached) return false;
-        const kimi = record.kimiFiles;
-        const current = await historyFingerprint(candidate, kimi?.wire ?? historyCompanion(record.entry.agent, candidate),
-          kimi ? await kimiIndexVersion(kimi.index) : undefined);
-        return current?.fingerprint !== cached.fingerprint;
+        return await recordFingerprint(candidate, record) !== cached.fingerprint;
       };
       if (candidate !== record.path || await changed()) {
         // An unchanged path can now contain a different conversation.
