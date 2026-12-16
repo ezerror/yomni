@@ -39,6 +39,10 @@ export function verifyDelivery(test, report) {
     "Missing, repeated or unexpected terminal startup stages " + test.id);
   const order = ["anchor", "interrupt", "edited", "terminal", "reopened"];
   assert.deepEqual(report.deliveries.map(d => d.stage), order, "Missing or repeated request");
+  if (test.id === "deadline") {
+    assert.deepEqual(report.deliveries.map(d => d.images), [1, 0, 0, 0, 0]);
+    assert.deepEqual(report.deliveries.map(d => d.skills), [1, 0, 0, 0, 0]);
+  }
   for (const [index, entry] of report.deliveries.entries()) {
     const sent = order.slice(0, index + 1);
     assert.deepEqual(entry.history, sent.filter(stage => stage !== "interrupt" || entry.stage === stage));
@@ -87,8 +91,8 @@ export async function deliveryEvidence(catalog, launch) {
     "已交给宿主但未获得回执时按 Esc，保留等待状态，断开后只标记原提交未确认，核对已完成的上一轮未受影响。", "ChatWorkspace.tsx");
   link("3b2eb956f4c48468", 118, "passed", ["refusal"],
     "真实运行服务在模型调用前明确拒绝，立即或在 30 秒后拒绝均只归还原草稿，取消未确认提示，模型收到零次。模拟模型下线触发同类拒绝。");
-  link("7881edfe4528a412", 226, "partial", ["deadline"],
-    "30 秒后释放输入，待回执时保留原消息，精确运行记录迟到恢复且不覆盖后续草稿。补测回执与新发送竞争见 run-start-receipt.test.ts，未实测带图片与技能的交付。");
+  link("7881edfe4528a412", 226, "passed", ["deadline", "late"],
+    "图片和技能随本次输入保留，30 秒后仍能预览、写新草稿，模型只收一次。迟到记录、回复与后一提交交错见 run-start-receipt.test.ts。附件按 Yomni 本地引用传递，不涉及 SSH。");
   link("f718a35f7b996534", 150, "passed", ["restore", "clear"],
     "准备中取消后注入草稿写入异常，界面保留原文并提示，ZIP 记录一次失败，下一条可正常发送。", "ChatWorkspace.tsx");
   link("58c8b12d066258fc", 168, "passed", ["prepare"],

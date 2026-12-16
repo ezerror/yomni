@@ -17,9 +17,24 @@ function sample(test) {
       { stage: "edited", history: ["anchor", "edited"] },
       { stage: "terminal", history: ["anchor", "edited", "terminal"] },
       { stage: "reopened", history: ["anchor", "edited", "terminal", "reopened"] },
-    ],
+    ].map((entry, index) => test.id === "deadline"
+      ? { ...entry, images: Number(index === 0), skills: Number(index === 0) }
+      : entry),
   };
 }
+
+test("rejects losing an attachment or skill and leaking them into later turns", () => {
+  const scenario = deliveryCases.find(c => c.id === "deadline");
+  verifyDelivery(scenario, sample(scenario));
+  for (const key of ["images", "skills"]) {
+    for (const [index, count] of [[0, 0], [0, 2], [1, 1], [4, 1]]) {
+      const report = sample(scenario);
+      report.deliveries[index][key] = count;
+      assert.throws(() => verifyDelivery(scenario, report));
+    }
+  }
+});
+
 test("delivery evidence requires the matching fault, a real terminal and exact histories", () => {
   const fresh = deliveryCases.find(c => c.id === "late-new");
   const report = sample(fresh);

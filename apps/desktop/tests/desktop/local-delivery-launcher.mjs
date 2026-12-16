@@ -85,6 +85,13 @@ ipcMain.handle = (channel, handler) =>
     app.testSubmissionId = call.input.args[0].submissionId;
     app.testSessionId = call.input.args[0].sessionId;
     if (app.testRunScenario === "deadline") {
+      const input = call.input.args[0];
+      app.testPendingContext = {
+        attachments: input.attachmentIds?.length,
+        skill: input.content.includes("skill=fixture.review"),
+        model: input.selection?.model,
+        effort: input.selection?.reasoningEffort,
+      };
       receipt.phase = "in-flight";
       await once(app, "test:forward-start", { signal: AbortSignal.timeout(60000) });
     }

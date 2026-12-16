@@ -166,7 +166,11 @@ const server = createServer(async (request, response) => {
       response.writeHead(400).end();
       return;
     }
-    deliveries.push({ stage, history, model: body.model });
+    const evidence = delivery === "deadline" ? {
+      images: (last.match(/"type":"input_image"/g) ?? []).length,
+      skills: (last.match(/skill=fixture\.review/g) ?? []).length,
+    } : {};
+    deliveries.push({ stage, history, model: body.model, ...evidence });
     console.log("local model", stage, history.join(","));
     if (stage === "interrupt") {
       response.once("close", () => {

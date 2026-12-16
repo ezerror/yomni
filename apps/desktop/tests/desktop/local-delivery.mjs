@@ -36,6 +36,49 @@ async function replaceWindow(app, page) {
   return next;
 }
 
+// Use the same draft owner and paste path as the composer. No clipboard
+// access, filesystem image or external skill invocation is required.
+async function addDeliveryContext(page, editor, prompt) {
+  await expect.poll(() => page.evaluate((prompt) => {
+    const links = globalThis.__yomniTrustedRenderer?.composerDraftLinks;
+    const key = Object.keys(localStorage).find(key => key.startsWith("yomni.composer.draft.v1:") &&
+      JSON.parse(localStorage.getItem(key)).input === prompt);
+    if (!key) return false;
+    for (const link of links?.values() ?? []) {
+      const owner = link.current;
+      if (owner?.readComposerDraft(key).input === prompt)
+        return owner.updateComposerDraft(key, {
+          input: prompt + " \uFFFC",
+          skill: { id: "fixture.review", name: "review" },
+        });
+    }
+    return false;
+  }, prompt)).toBe(true);
+  await expect(editor().locator('[data-composer-skill="fixture.review"]')).toBeVisible();
+  await editor().evaluate(async element => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 48;
+    canvas.height = 32;
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#345da4";
+    ctx.fillRect(0, 0, 48, 32);
+    const image = await new Promise(resolve => canvas.toBlob(resolve, "image/png"));
+    const clipboardData = new DataTransfer();
+    clipboardData.items.add(new File([image], "receipt-image.png", { type: image.type }));
+    element.dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }));
+  });
+  await expect(page.locator(".composer .attachment-chip-image img")).toBeVisible();
+}
+
+async function checkDeliveryContext(page, prompt) {
+  const row = page.locator("article.message-row").filter({ hasText: prompt });
+  const thumbnail = row.locator(".message-attachment-images img");
+  await expect(thumbnail).toHaveCount(1);
+  await expect(thumbnail).toBeVisible();
+  await expect.poll(() => thumbnail.evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
+  await expect(page.locator(".composer .attachment-chip-image, .composer [data-composer-skill]")).toHaveCount(0);
+}
+
 export async function verifyStartDelivery({
   app,
   page,
@@ -138,6 +181,7 @@ export async function verifyStartDelivery({
     assert.equal(await app.evaluate(({ app }) => app.testRefusals), 2);
   }
   await editor().fill(prompt);
+  if (action === "deadline") await addDeliveryContext(page, editor, prompt);
   await page.locator(".composer .send-button:visible").last().dblclick();
   const readInput = () => editor().evaluate((element) =>
     element instanceof HTMLTextAreaElement ? element.value : element.innerText.trim());
@@ -146,6 +190,11 @@ export async function verifyStartDelivery({
     await expect.poll(() => receipt(app)).toEqual({ count: 1, phase: "in-flight" });
     await expect(page.getByText(/Couldn’t confirm delivery/).first()).toBeVisible({ timeout: 39000 });
     await checkOne(prompt);
+    await checkDeliveryContext(page, prompt);
+    const pending = await app.evaluate(({ app }) => app.testPendingContext);
+    assert.equal(pending.attachments, 1);
+    assert.equal(pending.skill, true);
+    assert.ok(pending.model && pending.effort);
     await expect.poll(readInput).toBe("");
     await editor().fill(draft);
     await expect(page.locator(".composer .send-button:visible").last()).toBeEnabled();
@@ -185,6 +234,9 @@ export async function verifyStartDelivery({
     .toMatchObject({ submissionId: id, status: "completed" });
   if (action === "deadline") {
     await expect.poll(readInput).toBe(draft);
+    await checkDeliveryContext(page, prompt);
+    assert.equal(deliveries[0].images, 1);
+    assert.equal(deliveries[0].skills, 1);
     await expect(page.getByText(/Couldn’t confirm delivery/)).toHaveCount(0);
   }
   if (action !== "early") await shot("receipt-held");
