@@ -7,6 +7,7 @@ export const regressionFiles = [
   "acp-reopen", "acp-vendor-tools", "antigravity", "claude-dispatch", "claude-edit",
   "cli-ownership", "codex-inspection", "codex-rewind", "codex-runtime", "model-listings", "unsent-recovery",
   "codex-handoff-rollout", "codex-question-order",
+  "claude-stream-boundary",
   "codex-background-commands",
   "cli-run-failure", "model-cli-owner",
   "cursor-history", "pi/receipts",
@@ -479,6 +480,11 @@ export function regressionEvidence(regression, catalog, desktop) {
     [/^reports an unavailable model once/, 2],
     [/^keeps unknown startup refusals/, 5],
   ], "cli-run-failure", "嵌套的故障描述只产生一次标准模型提示，启动拒绝不泄露参数或服务端报文。未逐字展示厂商的说明", true);
+  // Follow the active Claude transcript branch using its message and block identity.
+  link("37087aaacaf2c925", "claude-stream-boundary", [
+    [/^uses the exact Claude transcript block/, 4],
+    [/^declines to infer a Claude checkpoint/, 14],
+  ], "protocols/claude-reply-boundary", "Claude 流式分段回复按输入 UUID 和活跃分支核对新版块号、旧版顺序、稀疏块号及块标识，实跑后续编辑分叉；分支不符或记录不完整不猜位置。");
   const historyService = "session-history-service";
   link("ad7746c3d71bbdac", "history-refresh", [
     [/^exposes all three old messages or all seven replacements/, 1],

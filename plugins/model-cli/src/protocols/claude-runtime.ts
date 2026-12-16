@@ -7,7 +7,8 @@ import { ClaudeDispatch } from "./claude-dispatch";
 import { ClaudeChildActivity } from "./claude-child-activity";
 import type { NativeThreadLease } from "../cli-ownership";
 import { claudeContextBudget } from "./claude-reply-model";
-import { claudeEditBase, claudeEntryId, claudeReplacement } from "./claude-edit";
+import { claudeEditBase, claudeReplacement } from "./claude-edit";
+import { ClaudeReplyBoundary } from "./claude-reply-boundary";
 import { ClaudeStartup, MissingClaudeSession, claudeChildFrame } from "./claude-startup";
 import { claudeToolWait } from "./claude-tool-wait";
 import { ClaudeUsageLimits } from "./claude-usage-limits";
@@ -188,7 +189,7 @@ export class ClaudeRuntime implements AgentRuntime {
       !!hostTools && !!name?.startsWith(claudeHostToolPrefix);
     const streamed = { text: "", thinking: "" };
     const children = new ClaudeChildActivity();
-    let entryId: string | undefined;
+    const boundary = new ClaudeReplyBoundary(threadId);
     const checkpoint = {
       ...(nativeRoot && { nativeRoot }),
       threadId,
@@ -309,6 +310,7 @@ export class ClaudeRuntime implements AgentRuntime {
         }
         if (message.type === "stream_event") {
           const stream = message.event;
+          if (!child) boundary.observeStream(message.session_id, stream);
           if (
             stream?.type === "content_block_start" &&
             stream.content_block?.type === "tool_use" &&
@@ -344,7 +346,7 @@ export class ClaudeRuntime implements AgentRuntime {
             yield* children.observe(message);
             continue;
           }
-          entryId = message.session_id === threadId ? claudeEntryId(message.uuid) : undefined;
+          boundary.assistant(message);
           const model = typeof message.message?.model === "string" ? message.message.model.trim() : "";
           const usage = claudeUsage(message.message?.usage);
           if (model !== "<synthetic>" && (model || usage)) {
@@ -403,10 +405,13 @@ export class ClaudeRuntime implements AgentRuntime {
           }
           if (binding && (fork || message.session_id !== undefined) && message.session_id !== threadId)
             throw new Error("Claude returned a different session while resuming.");
+          const entryId = message.session_id === threadId
+            ? await boundary.resolve(nativeRoot ?? this.ports.apiRoute?.home, request.workspacePath, dispatch.uuid)
+            : undefined;
           await this.ports.save(request.sessionId, {
             ...checkpoint,
             threadId: message.session_id ?? threadId,
-            ...(entryId && message.session_id === threadId ? { claudeEntryId: entryId } : {}),
+            ...(entryId && { claudeEntryId: entryId }),
           });
           // A consumer may stop reading at the next yield. Commit first.
           yield* children.finishAll();

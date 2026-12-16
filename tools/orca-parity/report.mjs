@@ -5,6 +5,8 @@ import { bindImports, csvLine, sha256 } from "./catalog.mjs";
 // A partial finding stays partial by default. Supersede only a reviewed
 // declaration with its exact prior evidence, after the named lane has passed.
 const promotions = new Map([
+  // Follow the active Claude transcript branch using its message and block identity.
+  ["37087aaacaf2c925", ["plugin", "9c570a4c1aa1cead7da3b1974da6c3f35aac4abffbf3697b192dee2eea779657"]],
   // Combine CLI callback routing and the conversation activity provider's approval precedence.
   ["995c19c3d1cec489", ["plugin", "fe0789c272e4f559b5e31de70a7e6702a738950e78ff50c48a1177df1d2fd4b2"]],
   // Confirm owned command cleanup separately from the private server and pipe lifecycle.
