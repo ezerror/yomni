@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
 import { createFrontendServiceHandle } from "@yomni/plugin-sdk/frontend-services";
-import { yomni } from "@yomni/plugin-sdk";
 import { Menu } from "@yomni/ui/menu";
 import { Tooltip } from "@yomni/ui/tooltip";
 import { domainProjectId } from "../../app/project-scope";
@@ -15,6 +14,7 @@ interface Offer {
 
 export function useResumeOffer(
   project: string, sessionId: string | undefined, runId: string | undefined, pending: boolean,
+  notify: (text: string) => Promise<void>,
 ) {
   const { services } = useApplicationPlatform();
   const { t } = useTranslation("core");
@@ -69,10 +69,10 @@ export function useResumeOffer(
       setObserved(previous => previous?.target === target
         ? { target, offer: { ...offer, state: "hidden" } } : previous);
       if (result.unconfirmed)
-        void yomni.toast.show({ level: "warning", text: t("conversation.resumeDismissUnconfirmed") }).catch(() => {});
+        void notify(t("conversation.resumeDismissUnconfirmed"));
     } catch {
       setGeneration(value => value + 1);
-      void yomni.toast.show({ level: "warning", text: t("conversation.resumeDismissFailed") }).catch(() => {});
+      void notify(t("conversation.resumeDismissFailed"));
     } finally {
       setSaving(current => current === target ? undefined : current);
     }

@@ -16,7 +16,9 @@ import { PluginComposerSlot, PluginComposerDockSlot } from "./features/plugin-ui
 import "./features/chat/composer.css";
 
 /** One data-owning controller is shared by this window/account's mounted input views. */
-export default function ComposerView(props: ChatComposerProps) {
+export default function ComposerView(props: ChatComposerProps & {
+  api: { command: { execute(id: string, input: unknown): Promise<unknown> } };
+}) {
   const platform = useApplicationPlatform();
   const services = useApplicationServices();
   const accountKey = props.accountKey ?? "";
@@ -59,7 +61,17 @@ export default function ComposerView(props: ChatComposerProps) {
     <>
       <PluginComposerSlot selection={props.selection} disabled={props.running || pending} />
       {props.showPluginSurfaces !== false && <PluginBeforeComposerSlot workMode={props.workMode} />}
-      <ChatComposer {...props} pending={pending} />
+      <ChatComposer
+        {...props}
+        pending={pending}
+        onResumeNotice={async text => {
+          try {
+            await props.api.command.execute("yomni.toast.show", { level: "warning", text });
+          } catch (cause) {
+            await services.diagnostics.failure("conversation.resume.notice", cause, 1, props.sessionId);
+          }
+        }}
+      />
       {props.showPluginSurfaces !== false && <PluginComposerDockSlot />}
     </>
   );

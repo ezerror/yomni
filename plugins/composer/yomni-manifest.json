@@ -601,6 +601,12 @@
       ]
     },
     "consumes": {
+      "commands": [
+        {
+          "id": "yomni.toast.show",
+          "reason": "Report when a dismissed continuation may still be active or the prompt could not be hidden"
+        }
+      ],
       "access": [
         {
           "id": "yomni.ui-frames.snapshot",
@@ -718,7 +724,7 @@
             },
             "props": {}
           },
-          "commands": []
+          "commands": ["yomni.toast.show"]
         }
       ]
     }

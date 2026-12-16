@@ -231,6 +231,7 @@ export function ChatComposer({
   pending,
   onSend,
   onResume,
+  onResumeNotice,
   onScheduleMessage,
   onSideChat,
   onCommandMessage,
@@ -241,7 +242,7 @@ export function ChatComposer({
   onCancel,
   onEscape,
   onSettings,
-}: Props): React.JSX.Element {
+}: Props & { onResumeNotice(text: string): Promise<void> }): React.JSX.Element {
   const platform = useApplicationPlatform();
   const { services, scopedComposer, scopedPlugins, observePluginChanges } =
     useComposerServices();
@@ -861,7 +862,7 @@ export function ChatComposer({
     }
   }
   const hasDraft = !!(input.replace(/\uFFF9[^\uFFFB]*\uFFFB/g, "").trim() || attachments.length || ordinary.length || skill);
-  const offer = useResumeOffer(projectId, sessionId, onResume ? runKey : undefined, pending);
+  const offer = useResumeOffer(projectId, sessionId, onResume ? runKey : undefined, pending, onResumeNotice);
   const resume = !running && executionMode !== "goal" && !hasDraft && !inline.length && offer.visible
     ? onResume : undefined;
   const submitLabel = t(
