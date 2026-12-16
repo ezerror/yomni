@@ -2527,15 +2527,16 @@ export class ConversationWorkflow implements ConversationWorkflowOperations {
       await this.recoverPrepared(id);
       const current = await this.get(id);
       if (!current) return;
+      const next = commitToolExecution(current, messages);
       if (
-        !current.toolExecution &&
+        next === current &&
         messages.every((message) =>
           current.messages.some((existing) => existing.id === message.id),
         )
       )
         return;
       await this.commitRunOutput({
-        ...commitToolExecution(current, messages),
+        ...next,
         messages: [
           ...current.messages,
           ...messages.filter(
@@ -2547,7 +2548,7 @@ export class ConversationWorkflow implements ConversationWorkflowOperations {
           (item) => !messages.some((message) => message.id === item.id),
         ),
         updatedAt: new Date().toISOString(),
-        ...(current.run
+        ...(current.run && !next.toolExecution
           ? {
               run: {
                 ...current.run,

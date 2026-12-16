@@ -653,6 +653,98 @@ it("keeps tool checkpoints in run-state and commits a complete tool turn exactly
   ).toBe("opaque-call");
 });
 
+async function waitingTool() {
+  const client = await harness();
+  const draft = await client.workflow.create(undefined);
+  const executing = run();
+  const sourceRunId = executing.runId;
+  const assistant: ChatMessage = {
+    ...message("question", "assistant", ""),
+    sourceRunId,
+    toolCalls: [{ id: "ask", name: "ask_user_question", input: {}, executionOrigin: "yomni-plugin" }],
+  };
+  const answer: ChatMessage = {
+    ...message("answer", "tool", "First choice"), toolCallId: "ask", sourceRunId,
+  };
+  await client.workflow.beginRun(draft.id, undefined, message("input"), executing);
+  await client.workflow.saveToolExecution(draft.id, sourceRunId, { type: "prepared", assistant });
+  await client.workflow.saveToolExecution(draft.id, sourceRunId, { type: "dispatched", callId: "ask" });
+  const note: ChatMessage = {
+    ...message(sourceRunId + ":activity:progress", "assistant", "Still checking"),
+    sourceRunId, phase: "commentary", activityOrder: 1,
+  };
+  const call = { id: sourceRunId + ":edit", name: "cli.fileChange", input: { changes: [] } };
+  const edit: ChatMessage = {
+    ...message(call.id + ":call", "assistant", ""), sourceRunId, toolCalls: [call],
+  };
+  const result: ChatMessage = {
+    ...message(call.id + ":result", "tool", "Applied"), sourceRunId, toolCallId: call.id,
+  };
+  return { client, id: draft.id, sourceRunId, assistant, answer, note, edit, result, call };
+}
+
+it("commits native progress and a completed file change while a plugin question is still waiting", async () => {
+  const { client, id, sourceRunId, assistant, answer, note, edit, result } = await waitingTool();
+  const before = (await client.runs.get(id))!.data.toolExecution;
+  await client.workflow.appendToolTurn(id, [edit, result]);
+  await client.workflow.appendToolTurn(id, [note]);
+  const stored = (await client.runs.get(id))!;
+  expect(stored.data.toolExecution).toEqual(before);
+  expect(stored.data.run?.phase).toBe("tool");
+  // A lost reply can cause persistence to retry the already committed pair.
+  await client.workflow.appendToolTurn(id, [edit, result]);
+  expect((await client.runs.get(id))!.revision).toBe(stored.revision);
+  await expect(client.workflow.appendToolTurn(id, [edit, { ...result, content: "Different" }])).rejects.toThrow();
+  await client.workflow.saveToolExecution(id, sourceRunId, { type: "result", message: answer });
+  await client.workflow.appendToolTurn(id, [assistant, answer]);
+  await client.workflow.finishRun(id, undefined, sourceRunId, "completed", message("final", "assistant"));
+  await client.runtime.close();
+  const reopened = await harness(client.root);
+  const current = await reopened.workflow.get(id);
+  expect(current?.toolExecution).toBeUndefined();
+  expect(current?.run?.status).toBe("completed");
+  expect(current?.messages.map(m => m.id)).toEqual([
+    "input", edit.id, result.id, note.id, assistant.id, answer.id, "final",
+  ]);
+});
+
+it("preserves a saved native result across interruption without replaying the outstanding question", async () => {
+  const { client, id, assistant, edit, result } = await waitingTool();
+  await client.workflow.appendToolTurn(id, [edit, result]);
+  await client.runtime.close();
+  const reopened = await harness(client.root);
+  const interrupted = await reopened.workflow.get(id);
+  expect(interrupted?.run?.status).toBe("interrupted");
+  expect(interrupted?.toolExecution?.assistant.id).toBe(assistant.id);
+  await reopened.workflow.recoverToolExecution(id, undefined);
+  await reopened.workflow.recoverToolExecution(id, undefined);
+  const current = await reopened.workflow.get(id);
+  expect(current?.toolExecution).toBeUndefined();
+  expect(current?.messages.slice(0, 4).map(m => m.id)).toEqual(["input", edit.id, result.id, assistant.id]);
+  expect(current?.messages.filter(m => m.toolCallId === "ask")).toEqual([
+    expect.objectContaining({ content: expect.stringContaining("EXECUTION_UNKNOWN") }),
+  ]);
+  expect(current?.messages.filter(m => m.toolCallId === result.toolCallId)).toHaveLength(1);
+});
+
+it("does not confuse a partial, foreign or overlapping tool round with independent native output", async () => {
+  const { client, id, edit, result, note, assistant, answer, call } = await waitingTool();
+  const before = (await client.runs.get(id))!;
+  const other = randomUUID() as RunId;
+  const bad: ChatMessage[][] = [
+    [note, result], [edit], [result], [answer], [assistant, answer],
+    [{ ...note, id: assistant.id }], [{ ...note, sourceRunId: other }],
+    [{ ...note, toolCalls: assistant.toolCalls }], [{ ...message(note.id, "assistant"), sourceRunId: note.sourceRunId! }],
+    [{ ...edit, sourceRunId: other }, result], [edit, { ...result, sourceRunId: other }],
+    [edit, { ...result, toolCallId: "ask" }], [edit, { ...result, id: assistant.id }],
+    [{ ...edit, toolCalls: [{ ...call, id: "ask" }] }, answer],
+    [{ ...edit, toolCalls: [{ ...call, executionOrigin: "yomni-plugin" }] }, result],
+  ];
+  for (const messages of bad) await expect(client.workflow.appendToolTurn(id, messages)).rejects.toThrow();
+  expect(await client.runs.get(id)).toEqual(before);
+  expect((await client.records.get({ id }))?.messages.map(m => m.id)).toEqual(["input"]);
+});
+
 it("attributes a staged workspace input without replacing its completed progress", async () => {
   const { workflow } = await harness();
   const draft = await workflow.create(undefined);

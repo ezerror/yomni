@@ -64,13 +64,51 @@ export function updateToolExecution(
   return { ...current, toolExecution: checkpoint };
 }
 
+// A CLI can finish native work or post progress while an independent
+// plugin tool is waiting for input. These rows have no checkpoint of their
+// own. Only accept the complete, run-scoped shapes emitted by the projectors.
+function independentRunOutput(
+  current: Conversation,
+  checkpoint: ToolExecutionCheckpoint,
+  messages: readonly ChatMessage[],
+): boolean {
+  const { runId, assistant, results } = checkpoint;
+  const [head, result] = messages;
+  if (
+    current.run?.runId !== runId ||
+    head?.role !== "assistant" ||
+    messages.some(message =>
+      message.sourceRunId !== runId || message.id === assistant.id ||
+      results.some(saved => saved.id === message.id),
+    )
+  ) return false;
+  if (messages.length === 1) {
+    if (head.phase !== "commentary" || head.toolCalls?.length || head.toolCallId ||
+        !head.id.startsWith(runId + ":activity:")) return false;
+  } else {
+    const call = head.toolCalls?.[0];
+    if (
+      messages.length !== 2 || head.toolCalls?.length !== 1 || !call ||
+      !call.id.startsWith(runId + ":") || !call.name.startsWith("cli.") ||
+      call.executionOrigin === "yomni-plugin" || head.toolCallId ||
+      head.id !== call.id + ":call" || result?.id !== call.id + ":result" ||
+      result.role !== "tool" || result.toolCallId !== call.id || result.toolCalls?.length ||
+      assistant.toolCalls?.some(pending => pending.id === call.id)
+    ) return false;
+  }
+  // A replay is safe only when the whole group matches the durable rows.
+  const existing = messages.map(message => current.messages.find(row => row.id === message.id));
+  return !existing.some(Boolean) ||
+    existing.every((row, index) => samePersistedMessage(row, messages[index]));
+}
+
 /** Validate a complete tool group before staging checkpoint removal. */
 export function commitToolExecution(
   current: Conversation,
   messages: readonly ChatMessage[],
 ): Conversation {
   const checkpoint = current.toolExecution;
-  if (!checkpoint) return current;
+  if (!checkpoint || independentRunOutput(current, checkpoint, messages)) return current;
   const expected = orderedResults(checkpoint);
   if (
     messages.length !== expected.length + 1 ||
