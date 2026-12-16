@@ -20,17 +20,33 @@ const original = [
 const success = { implementation: "plugins/model-cli/src/opencode-transcript.ts",
   status: "passed", note: "page and omission checked", source: "protocol" };
 
-function fixture(patch = {}, direct = success, plugin) {
+function fixture(patch = {}, direct = success, plugin, functional) {
   const fields = original.slice();
   for (const [i, value] of Object.entries(patch)) fields[i] = value;
   const [module, status, id, group, title, file, line, flags, , implementation, note, hash] = fields;
   const row = { fields, module, status, id, group, title, file, line, flags, implementation, note, hash };
   const catalog = { source: "header\r\n" + csvLine(fields) + "\r\n", rows: [row],
     suites: [{ file, cases: [row], imports: [] }] };
-  const report = buildReport(catalog, new Map(), [], new Map(), new Map([[id, direct]]),
+  const report = buildReport(catalog, new Map(), [], functional ? new Map([[id, functional]]) : new Map(), new Map([[id, direct]]),
     plugin ? new Map([[id, plugin]]) : new Map());
   return { catalog, ...report };
 }
+
+test("a dedicated session check can complete an older request-only observation but never hide a failure", () => {
+  const review = [
+    "模型与会话", "部分验证", "a3bf317d8f00d37b", "runCodexHookTrustGrantSession",
+    "kills a hung server at the session deadline", "src/main/codex/app-server/codex-app-server-client.test.ts",
+    "254", "concurrent", "2", "plugins/model-cli/src/adapters/codex-terminal-server.ts",
+    "T218–T220。挂起请求到期后显式关闭，终端初始化取消确认进程退出。未复用原仓 hooks 授信流程。",
+    "ed3ed3a00225644ede49527dad270e230b1885a16fdcec3ae4aafa37e318a729",
+  ];
+  const run = status => fixture(review, null, { ...success, source: "plugin", note: "session reaped" },
+    { status, source: "functional", note: "request timeout" });
+  const { proposals, catalog } = run("partial");
+  assert.equal(proposals.get(review[2]).status, "行为用例通过");
+  assert(updatedCsv(catalog, proposals).includes("session reaped"));
+  assert.equal(run("failed").proposals.size, 0);
+});
 
 test("a reviewed exact protocol rerun supersedes one partial result and preserves the earlier evidence", () => {
   const { catalog, rows, proposals, summary } = fixture();

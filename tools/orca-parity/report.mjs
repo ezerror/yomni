@@ -5,6 +5,9 @@ import { bindImports, csvLine, sha256 } from "./catalog.mjs";
 // A partial finding stays partial by default. Supersede only a reviewed
 // declaration with its exact prior evidence, after the named lane has passed.
 const promotions = new Map([
+  // Transport behavior, including a dedicated app-server session deadline.
+  ["c31c66566b58e0e4", ["plugin", "877265e9207d072d79f560660f98afe656c9aebc141cf4f97899214eb98d1476"]],
+  ["a3bf317d8f00d37b", ["plugin", "dcedfe9e66fa8829fdc4e641d4e81871ac03be79de8360fd763fada11cbf76f8"]],
   // OpenCode SQLite pages, omissions and per-session activity.
   ["5b5ada9e0e2a7b2e", ["protocol", "5e57eb0a5be937336957da39c3bb4e76e48659614cdf4308729dfa425d421bdd"]],
   ["fad9b3cc2b98ef55", ["protocol", "905ece9be28492eff1302da03f2879b2706ecb157030e67b50872f3db8eedf00"]],
@@ -84,7 +87,7 @@ export function buildReport(catalog, candidates, targets, functional, protocol, 
     const entries = suite.cases.map(row => {
       const hits = candidates.get(row.id) ?? [];
       const local = plugin.get(row.id);
-      const result = functional.get(row.id) ?? local;
+      const result = approvedUpgrade(row, local) ? local : functional.get(row.id) ?? local;
       const direct = protocol.get(row.id);
       const evidence = [functional.get(row.id), local, direct].filter(Boolean);
       const failed = evidence.some(item => item.status === "failed");

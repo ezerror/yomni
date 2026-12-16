@@ -7,6 +7,7 @@ export const regressionFiles = [
   "acp-reopen", "acp-vendor-tools", "antigravity", "claude-dispatch", "claude-edit",
   "cli-ownership", "codex-inspection", "codex-rewind", "codex-runtime", "model-listings", "unsent-recovery",
   "cli-transport", "codex-children", "codex-thread-ownership", "opencode-history", "transcript-range",
+  "codex-catalog",
 ].map(name => "tests/" + name + ".test.ts");
 
 export function verifyRegression(report, cwd) {
@@ -101,5 +102,9 @@ const opening = "protocols/codex-runtime";
       "在 POSIX 临时目录验证无写端管道及其链接，读取立即失败");
   }
 
+  link("c31c66566b58e0e4", "cli-transport", [[/^decodes a multibyte path across separate JSONL writes$/, 1]],
+    pipe, "从子进程分块读到多字节钩子路径，跨字节边界还原完整 JSONL。仅对照传输语义，Orca 的钩子授权功能不在范围内");
+  link("a3bf317d8f00d37b", "codex-catalog", [[/^reaps the dedicated Codex model probe at its session deadline/, 2]],
+    adapter, "专用 app-server 初始化或列表卡住，整个探测会话到期即终止，返回前核对真实 PID。普通请求超时不结束同进程的其他请求");
   return evidence;
 }

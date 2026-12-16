@@ -6,6 +6,7 @@ import { bindImports, exportsOf, git, importsOf, syntax } from "./catalog.mjs";
 // Only these reviewed upstream test files may run automatically. The
 // implementation path is inferred, and a missing/ambiguous export is fatal.
 export const approved = [
+  "src/main/native-chat/agent-model-catalog/agent-model-catalog-input-stamp.test.ts",
   "src/shared/agent-session/view/messages/agent-message-preview-line.test.ts",
   "src/main/acp/launch/acp-windows-install-directories.test.ts",
   "src/main/acp/acp-dialects/grok-requests.test.ts",
