@@ -82,6 +82,7 @@ const workspaces = [
     "tests/command-display.test.ts", "tests/process-projection.test.ts", "tests/process-tool-state.test.ts",
   ]],
   ["conversation-workflow", ["tests/workflow.test.ts"]],
+  ["terminal", ["tests/readonly-shell-command.test.ts"]],
   ["runs", [
     "tests/run-storage-reconciliation.test.ts", "tests/run-queue-continuation.test.ts",
     "tests/run-submissions.test.ts", "tests/conversation-input.test.ts",

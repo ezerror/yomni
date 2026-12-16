@@ -18,7 +18,7 @@ export const regressionFiles = [
   "codex-lineage", "history-refresh", "codex-compressed-history",
   "cli-transport", "codex-children", "codex-thread-ownership", "opencode-history", "transcript-range",
   "codex-catalog", "cli-argument-delivery",
-  "codex-concurrent-recovery", "codex-turn-identity", "session-history-page",
+  "codex-concurrent-recovery", "codex-turn-identity", "session-history-page", "session-history-panel",
   ...(process.platform === "win32" ? ["windows-cli-shims"] : []),
 ].map(name => "tests/" + name + ".test.ts");
 
@@ -96,6 +96,12 @@ export function regressionEvidence(regression, catalog, desktop) {
       ["tests/codex-history-items.test.ts", /^identifies TERMINAL_WORKSPACE before launching/, 1],
       ["tests/thread-binding.test.ts", /^does not weaken a malformed native location/, 2],
     ]);
+  combined("83ef876e6ceefddd", "plugins/terminal/src/workspace-effects.ts",
+    "终端工具对可能写入、参数不明的命令保留变更快照，正常读取跳过快照。中断后保留已完成的原生文件变更，不重放未完成的工具。快照与重放分别判断，未实现 Orca 覆盖全部原生工具的单一分类器。", [
+      ["terminal/tests/readonly-shell-command.test.ts", /^keeps change tracking for ambiguous terminal writes/, 1],
+      ["terminal/tests/readonly-shell-command.test.ts", /^leaves change tracking enabled for malformed/, 1],
+      [workflow, /^preserves a saved native result across interruption/, 1],
+    ], true);
   const offers = "runs/tests/run-continuations.test.ts";
   const offerStore = "plugins/runs/src/continuation-offers.ts";
   const nextOffer = [offers, /^keeps a newer interruption behind a reservation/, 3];
