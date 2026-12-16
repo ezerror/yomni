@@ -6,6 +6,26 @@ export const CONVERSATION_RUNS_CONTRACT = {
   apiVersion: 1,
 } as const;
 export const CONVERSATION_INPUT_BUSY = "CONVERSATION_INPUT_BUSY";
+/** Public, path-free fallbacks for run.failed and persisted run errors. */
+export const RUN_SAVE_MESSAGES = {
+  busy: "A file needed to save the task is in use. Wait a moment, then reopen the conversation and check the last reply before sending again.",
+  full: "There is not enough space to save the task. Free up disk space, then reopen the conversation and check the last reply.",
+  failed: "The task stopped because its state could not be saved. Check storage, then reopen the conversation and check the last reply.",
+} as const;
+
+export function runSaveIssue(
+  message: string | undefined,
+): keyof typeof RUN_SAVE_MESSAGES | undefined {
+  if (message === RUN_SAVE_MESSAGES.busy) return "busy";
+  if (message === RUN_SAVE_MESSAGES.full) return "full";
+  if (
+    message === RUN_SAVE_MESSAGES.failed ||
+    // Older releases persisted the Chinese fallback in every language.
+    message === "任务状态保存失败；已停止执行。请检查存储，重新打开对话后确认恢复状态。"
+  )
+    return "failed";
+}
+
 export const CONVERSATION_INTERACTIONS_CONTRACT = {
   contract: "yomni.conversations.interactions",
   apiVersion: 1,

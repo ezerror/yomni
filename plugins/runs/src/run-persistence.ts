@@ -1,4 +1,8 @@
-import { diagnosticError, type DiagnosticEvent } from "@yomni/contracts";
+import {
+  diagnosticError,
+  RUN_SAVE_MESSAGES,
+  type DiagnosticEvent,
+} from "@yomni/contracts";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { setTimeout as delay } from "node:timers/promises";
 
@@ -95,12 +99,20 @@ function classify(error: unknown) {
   return { code, frames, retry };
 }
 
-export const RUN_SAVE_FAILED =
-  "任务状态保存失败；已停止执行。请检查存储，重新打开对话后确认恢复状态。";
+export function runSaveMessage(error: unknown) {
+  try {
+    const { code } = classify(error);
+    if (code === "EBUSY") return RUN_SAVE_MESSAGES.busy;
+    if (code === "ENOSPC") return RUN_SAVE_MESSAGES.full;
+  } catch {
+    // Reporting a failed save must tolerate an unreadable error object.
+  }
+  return RUN_SAVE_MESSAGES.failed;
+}
 
 export class RunStepPersistenceError extends Error {
   constructor(cause: unknown) {
-    super(RUN_SAVE_FAILED, { cause });
+    super(runSaveMessage(cause), { cause });
     this.name = "RunStepPersistenceError";
   }
 }

@@ -1,4 +1,5 @@
 import { expect, it, vi } from "vitest";
+import { RUN_SAVE_MESSAGES } from "@yomni/contracts";
 import { ToolExecutor, ToolRegistry } from "@yomni/tool-runtime";
 import type {
   ChatMessage,
@@ -246,7 +247,7 @@ it("reconciles a stopped run after storage recovers without disturbing another l
       (event) =>
         event.sessionId === firstId &&
         event.type === "run.failed" &&
-        event.message.includes("状态保存失败"),
+        event.message === RUN_SAVE_MESSAGES.failed,
     ),
   );
   expect((await conversations.get(firstId))?.run?.status).toBe("running");

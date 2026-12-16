@@ -1,5 +1,6 @@
 import { modelOwnerFixture } from "../../../tools/test-fixtures/model-owner";
 import { describe, expect, it, vi } from "vitest";
+import { RUN_SAVE_MESSAGES } from "@yomni/contracts";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -610,14 +611,14 @@ describe("RunService", () => {
     await waitFor(() =>
       events.some(
         (event) =>
-          event.type === "run.failed" && event.message.includes("状态保存失败"),
+          event.type === "run.failed" && event.message === RUN_SAVE_MESSAGES.failed,
       ),
     );
     expect(await service.list()).toMatchObject([
       {
         sessionId,
         status: "failed",
-        error: expect.stringContaining("状态保存失败"),
+        error: RUN_SAVE_MESSAGES.failed,
       },
     ]);
   });

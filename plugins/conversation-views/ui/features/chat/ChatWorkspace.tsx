@@ -95,7 +95,7 @@ import type {
   ModelProfile,
   ModelSelection,
 } from "@yomni/contracts";
-import { localizeMetadata, unwrapHostResult } from "@yomni/contracts";
+import { localizeMetadata, runSaveIssue, unwrapHostResult } from "@yomni/contracts";
 import { modelEfforts } from "@yomni/model-catalog";
 import {
   ChatComposer,
@@ -1290,9 +1290,12 @@ export function ChatWorkspace({
     conversation?.run?.status === "interrupted" ? "" : stream.error
   );
   const connectionError = modelRunError(runError);
-  const displayedRunError = connectionError
-    ? t(`conversation.modelError.${connectionError}`)
-    : runError;
+  const saveIssue = runSaveIssue(runError);
+  const displayedRunError = saveIssue
+    ? t(`conversation.saveError.${saveIssue}`, { defaultValue: runError })
+    : connectionError
+      ? t(`conversation.modelError.${connectionError}`)
+      : runError;
   const running = Boolean(stream.runId);
   const localSend = useRef<SentDraft>(undefined);
   const sentDraft = !conversation && firstSend ? firstSend : localSend;

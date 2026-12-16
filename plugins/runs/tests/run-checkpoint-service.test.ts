@@ -1,10 +1,16 @@
 import { describe, expect, it, vi } from "vitest";
+import { RUN_SAVE_MESSAGES, runSaveIssue } from "@yomni/contracts";
 import type { ChatMessage, RunId, SessionId } from "@yomni/contracts";
 import {
   RunCheckpointService,
   TerminalPersistenceError,
 } from "../src/run-checkpoint-service";
-import { RunPersistence, type RunDiagnostics } from "../src/run-persistence";
+import {
+  RunPersistence,
+  RunStepPersistenceError,
+  runSaveMessage,
+  type RunDiagnostics,
+} from "../src/run-persistence";
 
 const sessionId = "session" as SessionId;
 const runId = "run" as RunId;
@@ -22,6 +28,38 @@ function harness(record?: RunDiagnostics) {
     conversations,
   };
 }
+
+describe("Task save guidance", () => {
+  it.each([
+    ["EBUSY", "busy"],
+    ["ENOSPC", "full"],
+    ["EIO", "failed"],
+    ["CORRUPT", "failed"],
+  ] as const)("maps %s without exposing storage details", (code, reason) => {
+    const failure = Object.assign(new Error("private record path"), { code });
+    const wrapped = Object.assign(
+      new Error("private provider", { cause: failure }),
+      {
+        code: "STORAGE_FAILED",
+      },
+    );
+    const message = runSaveMessage(new TerminalPersistenceError(wrapped));
+    expect(message).toBe(RUN_SAVE_MESSAGES[reason]);
+    expect(runSaveIssue(message)).toBe(reason);
+    expect(new RunStepPersistenceError(wrapped).message).toBe(message);
+    expect(message).not.toContain("private");
+  });
+
+  it("recognizes legacy saves without guessing from arbitrary error text", () => {
+    expect(
+      runSaveIssue(
+        "任务状态保存失败；已停止执行。请检查存储，重新打开对话后确认恢复状态。",
+      ),
+    ).toBe("failed");
+    expect(runSaveIssue("file name with EBUSY")).toBeUndefined();
+    expect(runSaveMessage(new Error("ENOSPC"))).toBe(RUN_SAVE_MESSAGES.failed);
+  });
+});
 
 describe("RunCheckpointService", () => {
   it.each(["ENOSPC", "CONFLICT", "EACCES", "CORRUPT"])(

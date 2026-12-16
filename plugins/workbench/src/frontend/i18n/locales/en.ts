@@ -1,3 +1,4 @@
+import { RUN_SAVE_MESSAGES } from "@yomni/contracts";
 import type { zhCN } from "./zh-CN";
 
 export const en: Record<keyof typeof zhCN, string> &
@@ -978,6 +979,9 @@ export const en: Record<keyof typeof zhCN, string> &
   "conversation.thinking": "Thinking",
   "conversation.noModel": "Add a model profile in Settings first",
   "conversation.error": "Run failed",
+  "conversation.saveError.busy": RUN_SAVE_MESSAGES.busy,
+  "conversation.saveError.full": RUN_SAVE_MESSAGES.full,
+  "conversation.saveError.failed": RUN_SAVE_MESSAGES.failed,
   "conversation.modelError.MODEL_CONNECTION_AUTH":
     "The model service denied access. Check the API key and permissions in Models settings.",
   "conversation.modelError.MODEL_CONNECTION_BALANCE":

@@ -10,6 +10,7 @@ import { _electron as electron, expect as baseExpect } from "@playwright/test";
 import { parse, stringify } from "yaml";
 import { prepareBundledPlugins } from "../../../../tools/bundled-plugins.mjs";
 import { nativeContributionCall, workbenchPage } from "./native-services.mjs";
+import { resizeNativeWorkbench } from "./native-window.mjs";
 import { sendResponses } from "./local-responses-fixture.mjs";
 import {
   blockConversationAppend,
@@ -49,7 +50,8 @@ config.profiles.default.plugins["yomni.user-accounts"].enabled = false;
 await writeFile(configPath, stringify(config));
 
 const fixtureKey = "test-only-yomni-local";
-const heldStore = process.argv.includes("--held-store");
+const zhStore = process.argv.includes("--zh-store");
+const heldStore = zhStore || process.argv.includes("--held-store");
 const busyStore = heldStore || process.argv.includes("--busy-store");
 let firstFailure;
 let saveRecovery;
@@ -273,7 +275,7 @@ const send = async (stage) => {
       page.getByText(reply(stage), { exact: true }).last(),
     ).toBeVisible();
 };
-async function launch() {
+async function launch(zh = false) {
   app = await electron.launch({
     args: ["--disable-gpu", join(host, "tests/desktop/bootstrap.mjs")],
     cwd: workspace,
@@ -285,7 +287,10 @@ async function launch() {
   page.setDefaultTimeout(12000);
   page.on("pageerror", (err) => notes.push(err.name));
   await editor().waitFor({ state: "visible", timeout: 30000 });
-  await page.evaluate(() => localStorage.setItem("yomni.locale", "en"));
+  await page.evaluate(
+    (zh) => localStorage.setItem("yomni.locale", zh ? "zh-CN" : "en"),
+    zh,
+  );
   await page.reload();
   await expect(editor()).toBeEditable();
 }
@@ -469,9 +474,17 @@ try {
   await shot("returned");
   phase = "restart";
   await quit();
-  await launch();
+  await launch(zhStore);
   await activate();
   await verifyTerminal();
+  if (heldStore) {
+    await call("appearance", "setMode", { mode: zhStore ? "dark" : "light" });
+    await expect(page.locator("html")).toHaveAttribute(
+      "data-theme",
+      zhStore ? "dark" : "light",
+    );
+    if (zhStore) await resizeNativeWorkbench(app, page, 920, 660);
+  }
   await send("reopened");
   await shot("reopened");
   if (busyStore) {
@@ -483,11 +496,20 @@ try {
     if (heldStore) {
       await expect(
         page
-          .getByText(/任务状态保存失败|check storage|could not save.*task/i)
+          .getByText(
+            zhStore
+              ? /保存任务所需的文件正被占用/
+              : /A file needed to save the task is in use/,
+          )
           .last(),
       ).toBeVisible();
       await expect(page.locator("body")).not.toContainText(
         /ConversationRecordError|Error invoking remote method|RemoteHostError/,
+      );
+      await expect(page.locator("body")).not.toContainText(
+        zhStore
+          ? /A file needed to save the task/
+          : /任务状态保存失败|文件正被占用/,
       );
       await shot("storage-busy");
     } else {
@@ -606,6 +628,7 @@ try {
     stopTerminal,
     busyStore,
     heldStore,
+    zhStore,
     firstFailure,
     saveRecovery,
     terminalAborted,

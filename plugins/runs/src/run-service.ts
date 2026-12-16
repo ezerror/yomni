@@ -36,7 +36,7 @@ import {
 import {
   RunPersistence,
   RunStepPersistenceError,
-  RUN_SAVE_FAILED,
+  runSaveMessage,
   type RunDiagnostics,
 } from "./run-persistence";
 import { RunTerminalCommitter } from "./run-terminal-committer";
@@ -1515,7 +1515,7 @@ export class RunService {
       type: "run.failed",
       sessionId,
       runId,
-      message: pending ? RUN_SAVE_FAILED : "Run failed",
+      message: pending ? runSaveMessage(error.cause) : "Run failed",
     });
   }
 

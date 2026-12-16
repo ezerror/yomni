@@ -926,6 +926,12 @@ export const zhCN = {
   "conversation.thinking": "正在思考",
   "conversation.noModel": "请先在设置中添加模型配置",
   "conversation.error": "运行失败",
+  "conversation.saveError.busy":
+    "保存任务所需的文件正被占用。请稍后重新打开对话，确认最后一条回复后再发送。",
+  "conversation.saveError.full":
+    "磁盘空间不足，无法保存任务。请释放空间，重新打开对话后检查最后一条回复。",
+  "conversation.saveError.failed":
+    "任务状态保存失败，已停止执行。请检查存储，重新打开对话后检查最后一条回复。",
   "conversation.modelError.MODEL_CONNECTION_AUTH":
     "模型服务拒绝了访问。请在模型设置中检查 API 密钥和权限。",
   "conversation.modelError.MODEL_CONNECTION_BALANCE":
