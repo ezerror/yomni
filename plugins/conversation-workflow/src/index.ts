@@ -75,6 +75,20 @@ export const activate: PluginModule["activate"] = async (host) => {
       journalWrite: scoped(handles.journalWrite!),
     }),
     cleanup,
+    canReplaceInput: async (sessionId, projectId, input) => {
+      const scope = {
+        signal: scopes.getStore()?.signal ?? host.signal,
+        sessionId,
+        ...(projectId ? { projectId } : {}),
+      };
+      const handle =
+        host.services?.modelCliCatalog ??
+        (await host.selectService?.("modelCliCatalog", undefined, scope));
+      if (!handle) throw new Error("Enable an agent provider and try again.");
+      const result = await scoped(handle).call("canReplaceInput", input, scope);
+      if (typeof result !== "boolean") throw new Error("Cannot check the agent session.");
+      return result;
+    },
     resolveLaunchApproval: async (agentId, projectId) => {
       const scope = {
         signal: scopes.getStore()?.signal ?? host.signal,

@@ -1,4 +1,6 @@
 import type {
+  ConversationMessageReplacement,
+  ConversationReplacementBlock,
   ConversationWorkflowSnapshot as Conversation,
   ConversationWorkflowSummary as ConversationSummary,
   ConversationWorkflowRun as RunSnapshot,
@@ -80,6 +82,11 @@ export interface ConversationWorkflowPorts {
   readonly runs: RunStateClient;
   readonly attachments?: WorkflowAttachments;
   readonly cleanup: WorkflowCleanupStore;
+  readonly canReplaceInput?: (
+    sessionId: SessionId,
+    projectId: string | undefined,
+    input: import("@yomni/contracts/model-cli").ModelCliReplacementCheck,
+  ) => Promise<boolean>;
   readonly resolveLaunchApproval?: (
     agentId: string,
     projectId: string | undefined,
@@ -902,8 +909,8 @@ export class ConversationWorkflow implements ConversationWorkflowOperations {
     projectId: string | undefined,
     messageId: string,
     revision: string,
-    replacement?: { readonly content: string; readonly attachmentIds: readonly string[] },
-  ): Promise<void> {
+    replacement?: ConversationMessageReplacement,
+  ): Promise<void | ConversationReplacementBlock> {
     return this.serialize(id, async () => {
       const stored = await this.get(id);
       if (!stored || stored.projectId !== projectId)
@@ -943,6 +950,20 @@ export class ConversationWorkflow implements ConversationWorkflowOperations {
       if (replacement && (replacedMessage?.id !== messageId || typeof replacement.content !== "string" ||
         !Array.isArray(replacement.attachmentIds) || replacement.attachmentIds.some((id) => typeof id !== "string")))
         throw new Error("Choose the latest saved user message to edit");
+      const messages = current.messages.filter((message) => !removed.has(message.id));
+      if (replacement?.cliProfileId !== undefined) {
+        let allowed: boolean | undefined;
+        try {
+          allowed = await this.ports.canReplaceInput?.(id, projectId, {
+            profileId: replacement.cliProfileId,
+            retainedMessageIds: messages.map((message) => message.id),
+          });
+        } catch {
+          return { blocked: "unavailable" } as const;
+        }
+        if (allowed !== true)
+          return { blocked: allowed === false ? "linked" : "unavailable" } as const;
+      }
       const {
         contextCheckpoint: _checkpoint,
         run: _run,
@@ -959,9 +980,7 @@ export class ConversationWorkflow implements ConversationWorkflowOperations {
               },
             }
           : {}),
-        messages: current.messages.filter(
-          (message) => !removed.has(message.id),
-        ),
+        messages,
         bookmarkedMessageIds: (current.bookmarkedMessageIds ?? []).filter(
           (id) => !removed.has(id),
         ),

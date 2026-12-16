@@ -47,7 +47,7 @@ import { codexApproval } from "./adapters/codex-permissions";
 import { ConnectionService } from "./connection-service";
 import { ConnectionStore } from "./connection-store";
 import { CliProcessScope } from "./transport/process-scope";
-import { cliResetInput, cliUpgradeInput, connectionInput, discoveryInput, identifier, runInput } from "./schemas";
+import { cliResetInput, cliUpgradeInput, connectionInput, discoveryInput, identifier, replacementCheckInput, runInput } from "./schemas";
 import { apiHarnessProtocols, apiHarnessRuntimeId, type ApiHarnessId } from "./api-harness";
 import type { ModelWorkerTransportLease } from "@yomni/contracts/model-background-transport";
 import { HostToolGateway } from "./protocols/host-tool-gateway";
@@ -861,6 +861,15 @@ export class ModelCliOwner {
           await this.syncLaunchModels(true, true);
         }
         return this.launcher.catalog();
+      }
+      if (method === "canReplaceInput") {
+        const { profileId, retainedMessageIds } = replacementCheckInput.parse(raw);
+        const session = identifier.parse(context.sessionId);
+        // Imported sessions and terminal handoffs pin a local chat checkpoint.
+        // Removing it would make the next native turn impossible to resume.
+        const binding = await this.store.loadConversationBinding(profileId, session, context.projectId);
+        return !binding?.requireSameThread ||
+          (!binding.pending && retainedMessageIds.includes(binding.lastMessageId));
       }
       if (method === "resolveLaunch")
         return this.launcher.resolve(resolveAgentLaunchInput.parse(raw), {

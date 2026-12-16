@@ -1,5 +1,21 @@
 import { RemoteHostError } from "@yomni/contracts";
 
+export class MessageChangeError extends Error {
+  constructor(readonly key: string) {
+    super(key);
+  }
+}
+
+export function messageChangeErrorKey(cause: unknown): string {
+  if (cause instanceof MessageChangeError) return cause.key;
+  const key = messageDeletionErrorKey(cause);
+  if (key === "conversation.deleteHistoryChanged")
+    return "conversation.editHistoryChanged";
+  if (key === "conversation.deleteToolBoundary")
+    return "conversation.editToolBoundary";
+  return key === "conversation.deleteFailed" ? "conversation.editFailed" : key;
+}
+
 /** Expected deletion failures cross IPC by code/source, independent of message text. */
 export function messageDeletionErrorKey(cause: unknown): string {
   if (cause instanceof RemoteHostError) {

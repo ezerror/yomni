@@ -1,5 +1,9 @@
 import { z } from "zod";
 export const identifier = z.string().uuid();
+export const replacementCheckInput = z.object({
+  profileId: identifier,
+  retainedMessageIds: z.array(z.string().min(1)),
+}).strict();
 export const cliUpgradeInput = z
   .object({
     id: identifier,

@@ -63,6 +63,7 @@ async function harness(
   finalize?: (workflow: ConversationWorkflowClient) => Promise<void>,
   withQueuedAttachment = false,
   resolveLaunch?: (agentId: string) => unknown,
+  canReplace?: (input: unknown, projectId?: string, sessionId?: string) => unknown,
 ) {
   root ||= await directory();
   const runtime = new PluginRuntime(
@@ -87,7 +88,7 @@ async function harness(
         version: "1.0.0",
         apiVersion: 1,
         main: "embedded",
-        permissions: [permission.id],
+        permissions: [permission.id, "yomni.conversations.read"],
         contributions: ["permissions", "services"],
         declarations: { provides: { permissions: [permission] } },
         provides: { [service]: MODEL_CLI_CATALOG_CONTRACT },
@@ -99,6 +100,10 @@ async function harness(
             [service]: {
               ...MODEL_CLI_CATALOG_CONTRACT,
               methods: {
+                canReplaceInput: {
+                  requiredPermissions: [permission.id, "yomni.conversations.read"],
+                  call: (input, context) => canReplace?.(input, context.projectId, context.sessionId),
+                },
                 resolveLaunch: {
                   requiredPermissions: [permission.id],
                   call: (input) => resolveLaunch((input as { agentId: string }).agentId),
@@ -274,6 +279,59 @@ const run = (): RunLifecycle => ({
   phase: "model",
   startedAt: new Date().toISOString(),
   updatedAt: new Date().toISOString(),
+});
+
+it.each(["linked", "offline", "invalid", "missing"] as const)(
+  "keeps the original turn and revision when a native edit check is %s",
+  async (scenario) => {
+    const check = vi.fn(() => {
+      if (scenario === "offline") throw new Error("fixture unavailable");
+      if (scenario === "invalid") return { allowed: true };
+      return false;
+    });
+    const { workflow, records, root, runtime } = scenario === "missing"
+      ? await harness()
+      : await harness("", undefined, false, () => undefined, check);
+    const { id } = await workflow.create("project");
+    await workflow.appendMessage(id, message("earlier"));
+    const original = run();
+    await workflow.beginRun(id, "project", message("original-user"), original);
+    await workflow.finishRun(id, "project", original.runId, "completed", message("saved-reply", "assistant"));
+    const preview = await workflow.previewMessageDeletion(id, "project", "original-user");
+    const before = await records.get({ id });
+    const profileId = randomUUID();
+    const outcome = await workflow.deleteMessageTurn(id, "project", "original-user", preview.revision, {
+      content: "private proposal",
+      attachmentIds: [],
+      cliProfileId: profileId,
+    });
+    expect(outcome).toEqual({ blocked: scenario === "linked" ? "linked" : "unavailable" });
+    if (scenario !== "missing")
+      expect(check).toHaveBeenCalledExactlyOnceWith(
+        { profileId, retainedMessageIds: ["earlier"] }, "project", id,
+      );
+    expect(await records.get({ id })).toEqual(before);
+    await runtime.close();
+    const reopened = await harness(root);
+    expect(await reopened.records.get({ id })).toEqual(before);
+    // A deliberate user deletion still has its original meaning.
+    await reopened.workflow.deleteMessageTurn(id, "project", "original-user", preview.revision);
+    expect((await reopened.workflow.get(id))?.messages.map(({ id }) => id)).toEqual(["earlier"]);
+  },
+);
+
+it("checks the selected native profile after revision validation, then allows an editable turn", async () => {
+  const check = vi.fn(() => true);
+  const { workflow } = await harness("", undefined, false, () => undefined, check);
+  const { id } = await workflow.create(undefined);
+  await workflow.appendMessage(id, message("latest"));
+  const { revision } = await workflow.previewMessageDeletion(id, undefined, "latest");
+  const replacement = { content: "new", attachmentIds: [], cliProfileId: randomUUID() };
+  await expect(workflow.deleteMessageTurn(id, undefined, "latest", "stale", replacement)).rejects.toThrow();
+  expect(check).not.toHaveBeenCalled();
+  await workflow.deleteMessageTurn(id, undefined, "latest", revision, replacement);
+  expect(check).toHaveBeenCalledTimes(1);
+  expect((await workflow.get(id))?.messages).toEqual([]);
 });
 
 it("notifies lists and preserves the preferred first-turn title across restart", async () => {

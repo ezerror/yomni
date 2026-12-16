@@ -184,6 +184,17 @@ export type ToolExecutionUpdate =
   | { readonly type: "dispatched"; readonly callId: string }
   | { readonly type: "result"; readonly message: ChatMessage };
 
+export interface ConversationMessageReplacement {
+  readonly content: string;
+  readonly attachmentIds: readonly string[];
+  /** Check the selected native session before removing the current turn. */
+  readonly cliProfileId?: string;
+}
+
+export interface ConversationReplacementBlock {
+  readonly blocked: "linked" | "unavailable";
+}
+
 export interface ConversationWorkflowOperations {
   /** Seal this run's admission while retaining already queued input for a later turn. */
   closeInput(id: SessionId, runId: RunId): Promise<void>;
@@ -226,8 +237,8 @@ export interface ConversationWorkflowOperations {
     projectId: string | undefined,
     messageId: string,
     revision: string,
-    replacement?: { readonly content: string; readonly attachmentIds: readonly string[] },
-  ): Promise<void>;
+    replacement?: ConversationMessageReplacement,
+  ): Promise<void | ConversationReplacementBlock>;
   retractCancelledInput(
     id: SessionId,
     projectId: string | undefined,

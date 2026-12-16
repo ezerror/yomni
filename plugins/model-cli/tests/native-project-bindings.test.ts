@@ -3,6 +3,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import type { ModelRequest } from "@yomni/contracts";
+import { randomUUID } from "node:crypto";
+import type { PluginContext, ServiceCallContext } from "@yomni/contracts/plugin";
+import { ModelCliOwner } from "../src/owner";
 import type { ConnectionAdapter, RuntimePorts } from "../src/adapter";
 import { ConnectionService } from "../src/connection-service";
 import { ConnectionStore } from "../src/connection-store";
@@ -35,6 +38,41 @@ async function setup(adapterId:string) {
 const session = "chat" as ModelRequest["sessionId"];
 const original = {threadId:"imported",lastMessageId:"old",requireSameThread:true as const};
 const pending = {...original,pending:true,lastMessageId:"new",runId:"run"};
+
+it.each(["codex", "claude", "grok"])(
+  "checks the original %s checkpoint only for its connection, chat and project",
+  async (adapterId) => {
+    const { store, id } = await setup(adapterId);
+    const sessionId = randomUUID();
+    const signal = new AbortController().signal;
+    const owner = new ModelCliOwner({
+      storagePath: root, pluginId: "yomni.model-cli", signal,
+    } as unknown as PluginContext);
+    const context = { signal, sessionId, projectId: "p", caller: "example.workflow" };
+    const check = (retainedMessageIds: string[], overrides = {}, profileId = id) =>
+      owner.catalog("canReplaceInput", { profileId, retainedMessageIds },
+        { ...context, ...overrides } as ServiceCallContext);
+    try {
+      expect(await check([])).toBe(true);
+      await store.saveConversationBinding(id, sessionId, "p", original);
+      expect(await check(["other"])).toBe(false);
+      expect(await check(["old"])).toBe(true);
+      expect(await check([], { sessionId: randomUUID() })).toBe(true);
+      expect(await check([], { projectId: "other" })).toBe(true);
+      expect(await check([], {}, randomUUID())).toBe(true);
+      await expect(check([], { sessionId: undefined })).rejects.toThrow();
+      await store.saveConversationBinding(id, sessionId, "p", pending);
+      expect(await check(["old", "new"])).toBe(false);
+      expect(await store.loadConversationBinding(id, sessionId, "p")).toEqual(pending);
+      await store.saveConversationBinding(id, sessionId, "p", {
+        threadId: "editable", lastMessageId: "new",
+      });
+      expect(await check([])).toBe(true);
+    } finally {
+      await owner.close();
+    }
+  },
+);
 
 it("does not pick a legacy Codex binding by directory order when two roots share a thread id",async()=>{
   const {store,id}=await setup("codex");

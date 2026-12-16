@@ -27,6 +27,12 @@ export const MODEL_CLI_CATALOG_CONTRACT = {
   contract: "yomni.models.cli-catalog",
   apiVersion: 1,
 } as const;
+/** canReplaceInput checks the scoped chat without receiving message content. */
+export interface ModelCliReplacementCheck {
+  readonly profileId: string;
+  readonly retainedMessageIds: readonly string[];
+}
+
 export const AGENT_SESSION_HISTORY_CONTRACT = {
   contract: "yomni.agent.session-history",
   apiVersion: 1,

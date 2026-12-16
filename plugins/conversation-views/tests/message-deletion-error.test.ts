@@ -1,6 +1,41 @@
 import { expect, it } from "vitest";
-import { messageDeletionErrorKey } from "../ui/features/chat/message-deletion-error";
+import {
+  MessageChangeError,
+  messageChangeErrorKey,
+  messageDeletionErrorKey,
+} from "../ui/features/chat/message-deletion-error";
 import { RemoteHostError } from "@yomni/contracts";
+
+it("shows local edit guidance while keeping remote errors out of the message", () => {
+  expect(
+    messageChangeErrorKey(new MessageChangeError("conversation.editLinked")),
+  ).toBe("conversation.editLinked");
+  expect(
+    messageChangeErrorKey(
+      new RemoteHostError(
+        "CONFLICT",
+        "message-deletion-revision",
+        "fixture",
+        true,
+      ),
+    ),
+  ).toBe("conversation.editHistoryChanged");
+  expect(
+    messageChangeErrorKey(
+      new RemoteHostError(
+        "INVALID_STATE",
+        "message-deletion-tools",
+        "fixture",
+        false,
+      ),
+    ),
+  ).toBe("conversation.editToolBoundary");
+  expect(
+    messageChangeErrorKey(
+      new RemoteHostError("STORAGE_FAILED", "records", "private text", false),
+    ),
+  ).toBe("conversation.editFailed");
+});
 
 it("maps typed run conflicts without parsing their message", () => {
   expect(

@@ -225,13 +225,15 @@ export const activate: PluginModule["activate"] = async (host) => {
           },
         },
         methods: Object.fromEntries(
-          ["adapters", "discover", "list", "profiles", "modelOptions", "checkVersion", "launchCatalog", "resolveLaunch", "resolveTerminalLaunch"].map(
+          ["adapters", "discover", "list", "profiles", "modelOptions", "checkVersion", "launchCatalog", "resolveLaunch", "resolveTerminalLaunch", "canReplaceInput"].map(
             (method) => [
               method,
               {
                 requiredPermissions: method === "resolveTerminalLaunch"
                   ? ["yomni.model-cli.read", "yomni.process.spawn"]
-                  : ["yomni.model-cli.read"],
+                  : method === "canReplaceInput"
+                    ? ["yomni.model-cli.read", "yomni.conversations.read"]
+                    : ["yomni.model-cli.read"],
                 call: (
                   input: unknown,
                   context: import("@yomni/contracts/plugin").ServiceCallContext,

@@ -62,6 +62,11 @@ let firstFailure;
 let saveRecovery;
 const first = process.argv.includes("--first");
 const reopenBeforeEdit = process.argv.includes("--reopen-before-edit");
+const pinnedEdit = process.argv.includes("--pinned-edit");
+const pinnedRestart = process.argv.includes("--pinned-restart");
+const draftText = process.argv.includes("--keep-draft")
+  ? "Unsent follow-up 草稿"
+  : "";
 const stopTerminal = process.argv.includes("--stop-terminal");
 const busy = stopTerminal || process.argv.includes("--busy");
 let terminalAborted = false;
@@ -255,6 +260,17 @@ const call = (alias, method, input) =>
 const workflow = (method, ...args) => call("workflowWrite", method, { args });
 const editor = () =>
   page.locator(".composer :is(textarea,.composer-rich-input):visible").last();
+const checkDraft = async () => {
+  await expect
+    .poll(() =>
+      editor().evaluate((element) =>
+        element instanceof HTMLTextAreaElement
+          ? element.value
+          : element.innerText.trim(),
+      ),
+    )
+    .toBe(draftText);
+};
 const button = (name) =>
   page
     .getByRole("button", { name, exact: true })
@@ -383,6 +399,8 @@ try {
     await launch();
     await activate();
   }
+  if (draftText) await editor().fill(draftText);
+  await checkDraft();
   const last = page.getByText(prompt("interrupt"), { exact: true }).last();
   await last.hover();
   await shot("stopped");
@@ -397,6 +415,7 @@ try {
   await expect(last).not.toBeVisible();
   await expect(button("Stop")).not.toBeVisible();
   await shot("edited");
+  await checkDraft();
   phase = "continue in terminal";
   await button("Continue in Terminal").click();
   const terminal = page.locator(".xterm:visible");
@@ -477,9 +496,41 @@ try {
   };
   await verifyTerminal();
   await shot("returned");
+  const verifyPinnedEdit = async (zh) => {
+    phase = "edit synced native input";
+    const count = deliveries.length;
+    const notice = page.getByRole("alert").filter({
+      hasText: zh ? "原记录已保留" : "Your history is unchanged",
+    });
+    await page.getByText(prompt("terminal"), { exact: true }).last().hover();
+    await button(zh ? "编辑消息" : "Edit message").click();
+    const inline = page.locator(".message-inline-edit");
+    const draft = inline.locator("textarea");
+    await draft.fill(prompt("proposal"));
+    await inline.locator(".message-inline-edit-send").click();
+    await expect(notice).toBeVisible();
+    await expect(draft).toHaveValue(prompt("proposal"));
+    await expect(notice).not.toContainText(/RemoteHostError|Error:|IPC/);
+    await shot(zh ? "pinned-edit-zh" : "pinned-edit");
+    await draft.press("Escape");
+    await expect(notice).toHaveCount(0);
+    await expect(inline).toHaveCount(0);
+    await checkDraft();
+    await verifyTerminal();
+    if (!stopTerminal) {
+      phase = "regenerate synced native reply";
+      await page.getByText(reply("terminal"), { exact: true }).last().hover();
+      await button(zh ? "重新生成" : "Regenerate reply").click();
+      await expect(notice).toBeVisible();
+      await verifyTerminal();
+      await shot(zh ? "pinned-reply-zh" : "pinned-reply");
+    }
+    assert.equal(deliveries.length, count);
+  };
+  if (pinnedEdit) await verifyPinnedEdit(false);
   phase = "restart";
   await quit();
-  await launch(zhStore);
+  await launch(zhStore || pinnedRestart);
   await activate();
   await verifyTerminal();
   if (heldStore) {
@@ -489,6 +540,16 @@ try {
       zhStore ? "dark" : "light",
     );
     if (zhStore) await resizeNativeWorkbench(app, page, 920, 660);
+  }
+  if (pinnedRestart) {
+    await call("appearance", "setMode", { mode: "dark" });
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    await resizeNativeWorkbench(app, page, 920, 660);
+    await verifyPinnedEdit(true);
+    await quit();
+    await launch();
+    await activate();
+    await verifyTerminal();
   }
   await send("reopened");
   await shot("reopened");
@@ -650,6 +711,9 @@ try {
     phase,
     first,
     reopenBeforeEdit,
+    pinnedEdit,
+    pinnedRestart,
+    keepDraft: Boolean(draftText),
     busy,
     stopTerminal,
     busyStore,

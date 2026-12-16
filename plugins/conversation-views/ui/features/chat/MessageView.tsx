@@ -35,6 +35,7 @@ import { AttachmentThumbnail, CodeReviewAnnotations, usePluginUi } from "@yomni/
 import { AttachmentImagePreview } from "@yomni/ui-runtime";
 import { SubagentReport } from "./SubagentReport";
 import { displayMessageContent } from "@yomni/plugin-sdk/conversation-content";
+import { messageChangeErrorKey } from "./message-deletion-error";
 import { sentSkillParts } from "./sent-skill-content";
 import type { ConversationFindMatch } from "./conversation-find-documents";
 import { MessageLinkContext } from "./message-link-context";
@@ -171,6 +172,10 @@ export const MessageView = memo(function MessageView({
   const [editText, setEditText] = useState("");
   const [editBusy, setEditBusy] = useState(false);
   const [editError, setEditError] = useState("");
+  const closeEditor = () => {
+    setEditError("");
+    setEditing(false);
+  };
   const [previewImage, setPreviewImage] = useState<
     import("@yomni/contracts").Attachment | null
   >(null);
@@ -302,14 +307,14 @@ export const MessageView = memo(function MessageView({
                 disabled={editBusy}
                 onChange={(event) => setEditText(event.target.value)}
                 onKeyDown={(event) => {
-                  if (event.key === "Escape") setEditing(false);
+                  if (event.key === "Escape") closeEditor();
                 }}
               />
               <div className="message-inline-edit-actions">
                 <button
                   type="button"
                   disabled={editBusy}
-                  onClick={() => setEditing(false)}
+                  onClick={closeEditor}
                 >
                   {t("queue.cancel")}
                 </button>
@@ -321,12 +326,13 @@ export const MessageView = memo(function MessageView({
                     (!editText.trim() && !message.attachments?.length)
                   }
                   onClick={() => {
+                    setEditError("");
                     setEditBusy(true);
                     void Promise.resolve(
                       onQuote?.({ ...message, content: editText }, "edit"),
                     )
-                      .then(() => setEditing(false))
-                      .catch((cause) => setEditError(String(cause)))
+                      .then(closeEditor)
+                      .catch((cause) => setEditError(messageChangeErrorKey(cause)))
                       .finally(() => setEditBusy(false));
                   }}
                 >
@@ -426,9 +432,10 @@ export const MessageView = memo(function MessageView({
                     aria-label={t("conversation.regenerate")}
                     disabled={editBusy}
                     onClick={() => {
+                      setEditError("");
                       setEditBusy(true);
                       void Promise.resolve(onQuote(message, "regenerate"))
-                        .catch((cause) => setEditError(String(cause)))
+                        .catch((cause) => setEditError(messageChangeErrorKey(cause)))
                         .finally(() => setEditBusy(false));
                     }}
                   >
@@ -441,9 +448,10 @@ export const MessageView = memo(function MessageView({
                     aria-label={t("conversation.branch")}
                     disabled={editBusy}
                     onClick={() => {
+                      setEditError("");
                       setEditBusy(true);
                       void Promise.resolve(onQuote(message, "branch"))
-                        .catch((cause) => setEditError(String(cause)))
+                        .catch((cause) => setEditError(messageChangeErrorKey(cause)))
                         .finally(() => setEditBusy(false));
                     }}
                   >
@@ -457,7 +465,7 @@ export const MessageView = memo(function MessageView({
             )}
           </div>
         )}
-      {editError && <p role="alert">{editError}</p>}
+      {editError && <p role="alert">{t(editError)}</p>}
       {showOutcome && message.outcome && message.outcome !== "completed" && (
         <p className="message-outcome">
           {t(`conversation.${message.outcome}`)}

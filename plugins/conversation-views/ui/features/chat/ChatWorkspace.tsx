@@ -59,6 +59,7 @@ import { workbenchContextReferences } from "./workbench-context-references";
 import { syncWorkbenchDraftReferences } from "./sync-workbench-draft-references";
 import { nativeDetailTurn } from "./native-detail-turn";
 import { modelRunError } from "./model-run-error";
+import { MessageChangeError } from "./message-deletion-error";
 import {
   conversationReadingPosition,
   rememberConversationReadingPosition,
@@ -2252,30 +2253,18 @@ export function ChatWorkspace({
         pendingRef.current ||
         lastUser?.id !== message.id
       )
-        return Promise.reject(new Error(t("conversation.editLastOnly")));
-      if (!modelAvailable(profiles, selection)) {
-        setError(t("queue.chooseModel"));
-        return;
-      }
+        return Promise.reject(new MessageChangeError("conversation.editLastOnly"));
+      if (!modelAvailable(profiles, selection))
+        return Promise.reject(new MessageChangeError("queue.chooseModel"));
       pendingRef.current = true;
       setPending(true);
       return (async () => {
-        updateComposerDraft(
-          composerDraftKey(
-            presentation.contextKey ?? projectId,
-            conversation.id,
-          ),
-          {
-            input: message.content,
-            attachments: message.attachments ?? [],
-          },
-        );
         const preview = await services.conversations.previewMessageDeletion(
           conversation.id,
           domainProjectId(projectId),
           message.id,
         );
-        await services.conversations.deleteMessageTurn(
+        const change = await services.conversations.deleteMessageTurn(
           conversation.id,
           domainProjectId(projectId),
           message.id,
@@ -2283,18 +2272,33 @@ export function ChatWorkspace({
           {
             content: message.content,
             attachmentIds: message.attachments?.map((item) => item.id) ?? [],
+            ...(!statusRemoteWorkspace && selectedProfile?.connection?.kind === "agent"
+              ? { cliProfileId: selectedProfile.connection.instanceId }
+              : {}),
           },
         );
-        await onRefresh();
-        await startWorkbenchConversation(
-          message.content,
-          selection,
-          message.attachments?.map((item) => item.id) ?? [],
-          message.turnAgent?.reference,
-        );
+        if (change?.blocked)
+          throw new MessageChangeError(
+            change.blocked === "linked" ? "conversation.editLinked" : "conversation.editUnavailable",
+          );
+        // Inline edits and regenerations must leave an unrelated composer draft
+        // alone. Recover this input only if launching the replacement failed.
+        try {
+          await onRefresh();
+          await startWorkbenchConversation(
+            message.content,
+            selection,
+            message.attachments?.map((item) => item.id) ?? [],
+            message.turnAgent?.reference,
+          );
+        } catch (cause) {
+          restore({ input: message.content, attachments: message.attachments ?? [] });
+          throw cause;
+        }
       })()
         .catch((cause) => {
-          setError(String(cause));
+          if (!(cause instanceof MessageChangeError))
+            reportOperationError(cause, domainProjectId(projectId));
           throw cause;
         })
         .finally(() => {
