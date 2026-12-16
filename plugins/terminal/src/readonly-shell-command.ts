@@ -89,6 +89,24 @@ function commands(source: string): string[][] | undefined {
       continue;
     }
     if ("<(){}".includes(ch)) return;
+    // A bare glob may expand into option-looking names. Quoted patterns have
+    // already been handled above and cannot introduce new arguments.
+    if (
+      !word &&
+      "*?[".includes(ch) &&
+      [
+        "find",
+        "sed",
+        "sort",
+        "tree",
+        "uniq",
+        "rg",
+        "git",
+        "date",
+        "file",
+      ].includes(words[0] ?? "")
+    )
+      return;
     if (ch === ">") {
       // Only discard output or duplicate an existing descriptor. Exact targets,
       // unlike prefix matching which would also accept /dev/null-other-file.
@@ -120,15 +138,30 @@ function commands(source: string): string[][] | undefined {
   return result;
 }
 
+function outputOption(arg: string): boolean {
+  // Some programs accept shortened long options, including --o= and --out.
+  const name = arg.split("=", 1)[0]!;
+  return name.startsWith("--o") && "--output".startsWith(name);
+}
+
 function readonlyGit(args: string[]): boolean {
-  // Only -C before the subcommand; -c/--config-env can install executable helpers.
-  while (args[0] === "-C" && args.length > 2) args = args.slice(2);
-  const [sub, ...rest] = args;
+  // Skip only literal, non-writing global options. Config overrides and other
+  // unrecognised prefixes retain the snapshot.
+  let i = 0;
+  while (i < args.length) {
+    if (args[i] === "-C" && i + 2 < args.length) i += 2;
+    else if (args[i] === "--no-pager") i++;
+    else break;
+  }
+  const sub = args[i];
+  const rest = args.slice(i + 1);
   if (
-    rest.some((arg) =>
-      /^(?:--output|--ext-diff|--textconv|--exec|--open-files-in-pager)(?:=|$)/.test(
-        arg,
-      ),
+    rest.some(
+      (arg) =>
+        outputOption(arg) ||
+        /^(?:--ext-diff|--textconv|--exec|--open-files-in-pager)(?:=|$)/.test(
+          arg,
+        ),
     )
   )
     return false;
@@ -211,8 +244,9 @@ function readonlyCommand([name, ...args]: string[]): boolean {
   if (
     args.some(
       (arg) =>
-        /^--output(?:=|$)/.test(arg) ||
-        (/^-[^-]*[oO]/.test(arg) && ["sort", "tree"].includes(name)),
+        outputOption(arg) ||
+        (name === "sort" && /^-[^-]*[oO]/.test(arg)) ||
+        (name === "tree" && /^-[^-]*[oOR]/.test(arg)),
     )
   )
     return false;
@@ -237,7 +271,13 @@ function readonlyCommand([name, ...args]: string[]): boolean {
     args.some((arg) => /^--(?:compress-program|files0-from)(?:=|$)/.test(arg))
   )
     return false;
-  if (name === "date" && args.some((arg) => /^-s|^--set(?:=|$)/.test(arg)))
+  // A positional MMDDhhmm[[CC]YY][.ss] sets the clock without a -s flag.
+  if (
+    name === "date" &&
+    args.some((arg) =>
+      /^-s|^--set(?:=|$)|^\d{8}(?:\d{2}){0,2}(?:\.\d{2})?$/.test(arg),
+    )
+  )
     return false;
   if (name === "file" && args.some((arg) => /^-[^-]*C|^--compile$/.test(arg)))
     return false;

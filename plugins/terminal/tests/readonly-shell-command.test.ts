@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import { terminalWorkspaceEffects } from "../src/workspace-effects";
 import { isReadonlyShellCommand } from "../src/readonly-shell-command";
 
 it.each([
@@ -83,3 +84,52 @@ it.each([
     expect(isReadonlyShellCommand(command)).toBe(false);
   },
 );
+
+it("keeps change tracking for ambiguous terminal writes and skips ordinary read pipelines", () => {
+  const effects = (command: unknown) =>
+    terminalWorkspaceEffects("terminal_execute", { command });
+  const changes = [
+    "sort --o=result input",
+    "sort --out result input",
+    "sort -uo result input",
+    "find *",
+    'find . -name x -"delete"',
+    "find . -name '*.log' -{delete,print}",
+    "sed -n 1p *",
+    "sed -n 1p -i input",
+    "tree -H . -L 1 -R",
+    "tree -aR",
+    "date 010100002027",
+    "date -u 01010000.15",
+    "git -C src --no-pager diff --output=out",
+    "git log --out=file",
+    "cat a 2>&1out",
+    "git push",
+    "unrecognized-tool status",
+    undefined,
+  ];
+  expect(changes.filter((command) => !effects(command))).toEqual([]);
+  const reads = [
+    "git log --oneline -5 && rg -n foo src | head",
+    'git -C /repo --no-pager status && cat "a b" && ls *.ts',
+    "git --no-pager -C src diff --stat",
+    "find . -name '*.ts' -print",
+    "sed -n 1p 'file.txt'",
+    "date -u +%Y%m%d",
+    "tree -L 1",
+    "sort -u input",
+  ];
+  expect(reads.filter(effects)).toEqual([]);
+});
+
+it("leaves change tracking enabled for malformed and unknown terminal actions", () => {
+  for (const action of ["start", "send", "stop", "unknown", ["read"], null])
+    expect(terminalWorkspaceEffects("terminal_session", { action })).toBe(true);
+  for (const action of ["read", "list", "logs", "read_log"])
+    expect(terminalWorkspaceEffects("terminal_session", { action })).toBe(
+      false,
+    );
+  expect(terminalWorkspaceEffects("unknown_tool", { action: "read" })).toBe(
+    true,
+  );
+});

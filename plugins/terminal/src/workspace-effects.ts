@@ -16,7 +16,10 @@ export function terminalWorkspaceEffects(id: string, input: unknown): boolean {
       ? (input as Record<string, unknown>)
       : {};
   if (id === "terminal_session")
-    return !["read", "list", "logs", "read_log"].includes(String(value.action));
+    return (
+      typeof value.action !== "string" ||
+      !["read", "list", "logs", "read_log"].includes(value.action)
+    );
   if (id === "terminal_execute") return !isReadonlyShellCommand(value.command);
   return true;
 }
