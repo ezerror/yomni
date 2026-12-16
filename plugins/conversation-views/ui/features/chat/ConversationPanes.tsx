@@ -145,9 +145,14 @@ const ConversationPane = memo(function ConversationPane({
       if (Math.abs(end - viewport.scrollTop) > 1) viewport.scrollTop = end;
     };
     const check = () => {
-      if (disposed) return;
-      const viewport = root?.querySelector<HTMLElement>(".conversation-scroller .messages");
-      if (viewport && root?.querySelector(".composer, [data-composer-unavailable]")) {
+      if (disposed || !root) return;
+      const viewport = root.querySelector<HTMLElement>(".conversation-scroller .messages");
+      const composer = root.querySelector<HTMLElement>(".composer, [data-composer-unavailable]");
+      // Centered empty chats intentionally hide the scroller. Measure the
+      // composer instead and still wait for all controls and the status bar.
+      if (composer && !snapshot.messages.length && composer.closest(".workspace.new-conversation")) {
+        presented = composer.clientHeight > 0;
+      } else if (viewport && composer) {
         alignLatest(viewport);
         if (!presented && viewport.clientHeight > 0 &&
             (!snapshot.messages.length || viewport.querySelector('[data-message-id]:not(.virtual-turn-body[data-rendered="false"] *)'))) {
@@ -161,11 +166,11 @@ const ConversationPane = memo(function ConversationPane({
             view.presentTranscript(snapshot);
           }
         }
-        if (presented && preparationReady.current) {
-          root.dataset.conversationGeometry = "ready";
-          view.settleChat(snapshot);
-          return;
-        }
+      }
+      if (presented && composer && preparationReady.current) {
+        root.dataset.conversationGeometry = "ready";
+        view.settleChat(snapshot);
+        return;
       }
       frame = requestAnimationFrame(check);
     };

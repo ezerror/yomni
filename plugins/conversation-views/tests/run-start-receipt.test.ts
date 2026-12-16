@@ -360,3 +360,55 @@ it("detaches an interrupted continuation when changing chats without looking up 
   expect(list).not.toHaveBeenCalled();
   expect(start).toHaveBeenCalledOnce();
 });
+
+it.each([false, true])("keeps an exact late continuation after the transport closes before activation (timeout %s)", async expired => {
+  vi.useFakeTimers();
+  const { attempt, request, start, list, report } = continuation();
+  try {
+    const first = attempt.result.catch(cause => cause);
+    await vi.advanceTimersByTimeAsync(0);
+    const [{ submissionId }] = start.mock.calls[0] as unknown as [{ submissionId: string }];
+    list.mockResolvedValueOnce([{ ...original, submissionId, status: "starting" }]);
+    if (expired) await vi.advanceTimersByTimeAsync(30_000);
+    request.reject(new Error("reply lost right before run.started"));
+    const result = await first;
+    const error = expired ? await result.late.catch((cause: unknown) => cause) : result;
+    expect(error).toBeInstanceOf(UnconfirmedStart);
+    expect(error.late).toBeInstanceOf(Promise);
+    const accepted = vi.fn();
+    void error.late.then(accepted);
+    attempt.publish(snapshot({ submissionId, runId: "next", status: "starting" }));
+    attempt.publish(snapshot({ submissionId, runId: "other" }, { id: "another" }));
+    attempt.publish(snapshot({ submissionId, runId: "other" }, { projectId: "different" }));
+    attempt.publish(snapshot({ submissionId: "unrelated" }));
+    attempt.publish(snapshot({ submissionId, runId: "prior" }));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(accepted).not.toHaveBeenCalled();
+    attempt.publish(snapshot({ submissionId, runId: "next", status: "completed" }));
+    attempt.publish(snapshot({ submissionId, runId: "next", status: "completed" }));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(accepted).toHaveBeenCalledExactlyOnceWith({ sessionId: target.id, runId: "next" });
+    expect(report.mock.calls.filter(([name]) => name === "late")).toHaveLength(1);
+    expect(vi.getTimerCount()).toBe(0);
+    expect(list).toHaveBeenCalledOnce();
+    expect(start).toHaveBeenCalledOnce();
+  } finally {
+    attempt.detach();
+    vi.useRealTimers();
+  }
+});
+
+it("drops late local observation when leaving the interrupted chat", async () => {
+  const { attempt, request, start, report } = continuation();
+  const first = attempt.result.catch(cause => cause);
+  await Promise.resolve();
+  const [{ submissionId }] = start.mock.calls[0] as unknown as [{ submissionId: string }];
+  request.reject(new Error("closed"));
+  const result = await first;
+  expect(result.late).toBeInstanceOf(Promise);
+  const detached = result.late.catch((cause: unknown) => cause);
+  attempt.detach();
+  attempt.publish(snapshot({ submissionId }));
+  expect(await detached).toBeInstanceOf(UnconfirmedStart);
+  expect(report).not.toHaveBeenCalledWith("late");
+});

@@ -64,6 +64,15 @@ export async function findStartReceipt(
     return { runId: match.runId };
 }
 
+type Published = ReturnType<ConversationViewStore["getSnapshot"]>["active"];
+
+function publishedReceipt(current: Published, target: Target, submissionId: string): Receipt | undefined {
+  const run = current?.run;
+  if (current?.id === target.id && current.projectId === target.projectId &&
+      run?.submissionId === submissionId && run.status !== "starting" &&
+      run.startMessageId && run.runId) return { runId: run.runId };
+}
+
 /** The journal may confirm a send before its IPC response arrives. Keep the
  * first positive acknowledgement even if the user starts another turn. */
 export async function observeRunStart(
@@ -89,19 +98,8 @@ export async function observeRunStart(
     confirm(receipt);
   };
   const observe = () => {
-    const current = view.getSnapshot().active;
-    const run = current?.run;
-    if (
-      !confirmed &&
-      current?.id === target.id &&
-      current.projectId === target.projectId &&
-      run?.submissionId === submissionId &&
-      run.status !== "starting" &&
-      run.startMessageId &&
-      run.runId
-    ) {
-      accept({ runId: run.runId });
-    }
+    const receipt = publishedReceipt(view.getSnapshot().active, target, submissionId);
+    if (receipt) accept(receipt);
   };
   const lookup = () =>
     findStartReceipt(runs, target, submissionId).catch(options.lookupFailed);
@@ -191,6 +189,9 @@ export function beginContinuation(
   const view = createConversationView();
   const controller = new AbortController();
   let overdue = false;
+  // The start reply can disappear while the exact run still says "starting".
+  // Only the current chat may finish this passive, timer-free observation.
+  let awaiting: PromiseWithResolvers<Started> | undefined;
   const request = Promise.resolve().then(() => {
     controller.signal.throwIfAborted();
     return runs.start({
@@ -207,7 +208,10 @@ export function beginContinuation(
       const key = runStartErrorKey(cause);
       if (key === "conversation.startUnconfirmed") {
         report("unconfirmed", cause);
-        return new UnconfirmedStart(warning);
+        awaiting = Promise.withResolvers<Started>();
+        // The caller may already have left the chat when detach rejects it.
+        void awaiting.promise.catch(() => {});
+        return new UnconfirmedStart(warning, awaiting.promise);
       }
       report("refused", cause);
       return new RefusedStart(labels(key));
@@ -218,8 +222,21 @@ export function beginContinuation(
   });
   return {
     submissionId, resumeRunId,
-    publish: (active: Parameters<typeof view.publish>[0]) => view.publish(active, false, false),
-    detach: () => controller.abort(new UnconfirmedStart(warning)),
+    publish(active: Published) {
+      if (controller.signal.aborted) return;
+      view.publish(active, false, false);
+      if (!awaiting) return;
+      const receipt = publishedReceipt(active, target, submissionId);
+      if (!receipt || receipt.runId === resumeRunId) return;
+      awaiting.resolve({ sessionId: target.id, runId: receipt.runId });
+      awaiting = undefined;
+      report("late");
+    },
+    detach() {
+      controller.abort(new UnconfirmedStart(warning));
+      awaiting?.reject(controller.signal.reason);
+      awaiting = undefined;
+    },
     result: confirmSubmittedStart(submitted, warning, () => {
       overdue = true;
       report("timeout");
