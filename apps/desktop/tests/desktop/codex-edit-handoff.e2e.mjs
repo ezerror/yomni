@@ -11,6 +11,11 @@ import { parse, stringify } from "yaml";
 import { prepareBundledPlugins } from "../../../../tools/bundled-plugins.mjs";
 import { nativeContributionCall, workbenchPage } from "./native-services.mjs";
 import { sendResponses } from "./local-responses-fixture.mjs";
+import {
+  blockConversationAppend,
+  persistenceEvents,
+  verifySaveArchive,
+} from "./local-conversation-lock.mjs";
 
 const codex = process.env.YOMNI_E2E_CODEX;
 assert.ok(codex, "Set YOMNI_E2E_CODEX to the local Codex executable.");
@@ -44,6 +49,10 @@ config.profiles.default.plugins["yomni.user-accounts"].enabled = false;
 await writeFile(configPath, stringify(config));
 
 const fixtureKey = "test-only-yomni-local";
+const heldStore = process.argv.includes("--held-store");
+const busyStore = heldStore || process.argv.includes("--busy-store");
+let firstFailure;
+let saveRecovery;
 const first = process.argv.includes("--first");
 const reopenBeforeEdit = process.argv.includes("--reopen-before-edit");
 const stopTerminal = process.argv.includes("--stop-terminal");
@@ -131,8 +140,26 @@ const server = createServer(async (request, response) => {
       await heldReply;
       if (terminalAborted) return;
     }
-    sendResponses(response, body.model, reply(stage), stage);
+    const respond = () =>
+      sendResponses(response, body.model, reply(stage), stage);
+    if (busyStore && stage === "reopened") {
+      firstFailure = await blockConversationAppend(
+        profile,
+        conversation.id,
+        env,
+        respond,
+        heldStore ? 3 : 1,
+      );
+      console.log(
+        "save interrupted",
+        firstFailure.operation,
+        firstFailure.code,
+        firstFailure.attempt,
+      );
+    } else respond();
   } catch (error) {
+    if (busyStore) console.error("fixture failure", error);
+    if (response.headersSent) return;
     refused.push(error.name);
     response.writeHead(400).end();
   }
@@ -241,7 +268,7 @@ const send = async (stage) => {
   await expect
     .poll(() => deliveries.filter((item) => item.stage === stage).length)
     .toBe(1);
-  if (stage !== "interrupt")
+  if (stage !== "interrupt" && !(heldStore && stage === "reopened"))
     await expect(
       page.getByText(reply(stage), { exact: true }).last(),
     ).toBeVisible();
@@ -447,6 +474,50 @@ try {
   await verifyTerminal();
   await send("reopened");
   await shot("reopened");
+  if (busyStore) {
+    phase = "verify save retry";
+    await expect.poll(() => firstFailure?.code).toBe("EBUSY");
+    assert.equal(firstFailure.level, "warn");
+    assert.equal(firstFailure.attempt, 1);
+    assert.ok(firstFailure.trace);
+    if (heldStore) {
+      await expect(
+        page
+          .getByText(/任务状态保存失败|check storage|could not save.*task/i)
+          .last(),
+      ).toBeVisible();
+      await expect(page.locator("body")).not.toContainText(
+        /ConversationRecordError|Error invoking remote method|RemoteHostError/,
+      );
+      await shot("storage-busy");
+    } else {
+      await expect
+        .poll(async () => {
+          const events = await persistenceEvents(profile);
+          saveRecovery = events.find(
+            (event) =>
+              event.operation === firstFailure.operation + ".recovered" &&
+              event.trace === firstFailure.trace,
+          );
+          return saveRecovery?.level;
+        })
+        .toBe("info");
+      assert.ok([2, 3].includes(saveRecovery.attempt));
+    }
+    assert.doesNotMatch(
+      JSON.stringify(await persistenceEvents(profile)),
+      /YOMNI_REOPENED_TEST|Local reopened reply|test-only-yomni-local|\.jsonl/,
+    );
+    await quit();
+    await launch();
+    await activate();
+    await verifyTerminal();
+    for (const text of [prompt("reopened"), reply("reopened")])
+      await expect(page.getByText(text, { exact: true })).toHaveCount(1);
+    await shot("after-retry");
+    phase = "export save diagnostics";
+    await verifySaveArchive(app, page, output, firstFailure, saveRecovery);
+  }
   assert.deepEqual(refused, []);
   assert.deepEqual(notes, []);
   assert.equal(terminalAborted, stopTerminal);
@@ -533,6 +604,10 @@ try {
     reopenBeforeEdit,
     busy,
     stopTerminal,
+    busyStore,
+    heldStore,
+    firstFailure,
+    saveRecovery,
     terminalAborted,
     deliveries,
     titles,

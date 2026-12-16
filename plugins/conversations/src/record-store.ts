@@ -626,14 +626,15 @@ export class ConversationRecordStore {
     event: Logged,
   ): Promise<ConversationRecordSnapshot> {
     const next = this.apply(sessionId, this.entries.get(sessionId), event);
+    const line = `${JSON.stringify(event)}\n`;
+    // An open failure has not appended anything. Keep the previous revision
+    // readable so the coordinator can verify its receipt and retry the same
+    // operation. Once writing starts, a failed append, sync or close is
+    // ambiguous and still requires replay before accepting any more changes.
+    const handle = await open(this.path(sessionId), "a");
     try {
-      await appendFile(
-        this.path(sessionId),
-        `${JSON.stringify(event)}\n`,
-        "utf8",
-      );
-      const handle = await open(this.path(sessionId), "r+");
       try {
+        await appendFile(handle, line, "utf8");
         await handle.sync();
       } finally {
         await handle.close();

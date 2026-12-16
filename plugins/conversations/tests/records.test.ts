@@ -2,6 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { randomUUID } from "node:crypto";
 import {
   mkdtemp,
+  open,
   readFile,
   readdir,
   rm,
@@ -24,7 +25,11 @@ import { ConversationRecordStore, commitInput } from "../src/record-store";
 
 vi.mock("node:fs/promises", async (importOriginal) => {
   const actual = await importOriginal<typeof import("node:fs/promises")>();
-  return { ...actual, appendFile: vi.fn(actual.appendFile) };
+  return {
+    ...actual,
+    appendFile: vi.fn(actual.appendFile),
+    open: vi.fn(actual.open),
+  };
 });
 
 const directories: string[] = [];
@@ -199,6 +204,65 @@ it("serializes compare-and-swap commits and publishes only the winning durable c
     }),
   ).rejects.toMatchObject({ code: "CONFLICT" });
   expect((await records.get(first.id))?.revision).toBe(2);
+});
+
+it("keeps the last durable revision available when the append could not open the file", async () => {
+  const root = await directory();
+  const records = await store(root);
+  const session = await records.create({});
+  const changes: number[] = [];
+  records.subscribe((event) => changes.push(event.cursor));
+  const commit = {
+    id: session.id,
+    expectedRevision: session.revision,
+    operationId: randomUUID(),
+    appendMessages: [message("answer")],
+  };
+  const busy = Object.assign(new Error("File locked"), {
+    code: "EBUSY",
+    syscall: "open",
+  });
+  vi.mocked(open).mockRejectedValueOnce(busy);
+  await expect(records.commit(commit)).rejects.toBe(busy);
+  expect(changes).toEqual([]);
+  expect(await records.get(session.id)).toEqual(session);
+  expect(await records.list()).toHaveLength(1);
+  expect(await records.operation(session.id, commit.operationId)).toBeNull();
+  await records.commit(commit);
+  await records.commit(commit);
+  expect(changes).toEqual([2]);
+  await records.close();
+  expect((await (await store(root)).get(session.id))?.messages).toEqual(
+    commit.appendMessages,
+  );
+});
+
+it("requires recovery if a failed write may already have appended a complete frame", async () => {
+  const root = await directory();
+  const records = await store(root);
+  const session = await records.create({});
+  const commit = {
+    id: session.id,
+    expectedRevision: session.revision,
+    operationId: randomUUID(),
+    appendMessages: [message("uncertain")],
+  };
+  const io = Object.assign(new Error("Lost acknowledgement"), { code: "EIO" });
+  const fs = await vi.importActual<typeof import("node:fs/promises")>(
+    "node:fs/promises",
+  );
+  vi.mocked(appendFile).mockImplementationOnce(async (...args) => {
+    await fs.appendFile(...args);
+    throw io;
+  });
+  await expect(records.commit(commit)).rejects.toBe(io);
+  await expect(records.commit(commit)).rejects.toMatchObject({
+    code: "CORRUPT",
+  });
+  await expect(records.close()).rejects.toBeInstanceOf(AggregateError);
+  const reopened = await store(root);
+  expect((await reopened.commit(commit)).messages).toEqual(commit.appendMessages);
+  expect((await reopened.events(session.id)).events).toHaveLength(2);
 });
 
 it("replays an idempotent prepared commit receipt without duplicating content after restart", async () => {
