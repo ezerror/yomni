@@ -1,5 +1,5 @@
 import { setTimeout as delay } from "node:timers/promises";
-import type { AgentRpc } from "../transport/stdio-rpc";
+import { RpcRequestError, type AgentRpc } from "../transport/stdio-rpc";
 import type { ThreadBinding } from "../adapter";
 import { codexThreadId } from "./codex-frame-identity";
 
@@ -27,30 +27,69 @@ export async function verifyCodexResume(
     throw new Error(unconfirmed);
 }
 
-export const writerConflict = (error: unknown): error is Error =>
-  error instanceof Error && /already has an active writer/i.test(error.message);
+export function writerConflict(error: unknown, threadId?: string): error is Error {
+  if (!(error instanceof Error) || !/already has an active writer/i.test(error.message)) return false;
+  if (error instanceof RpcRequestError && error.code !== null && error.code !== -32600) return false;
+  const named = /\bthread\s+(\S+)\s+already has an active writer\b/i.exec(error.message)?.[1];
+  return named === undefined || named === threadId;
+}
 export function writerBusy(threadId: string) {
   return new Error(
     `CODEX_THREAD_BUSY: Codex 线程 ${threadId} 被其他客户端占用；请结束对应 Codex 任务或新建对话。没有重复提交本次请求。`,
   );
 }
 
-/** A fork copies confirmed history, never steals a live writer or replays an uncertain turn. */
+function refused(error: unknown, method: string): error is RpcRequestError {
+  return error instanceof RpcRequestError && error.method === method && error.code === -32600;
+}
+
+function missingUnsavedThread(error: unknown, binding: ThreadBinding) {
+  if (binding.requireSameThread || binding.lastTurnId || binding.pending || !(error instanceof Error)) return false;
+  if (error instanceof RpcRequestError && error.code !== null)
+    return refused(error, "thread/resume") &&
+      error.message.endsWith("no rollout found for thread id " + binding.threadId);
+  // Older clients omit error codes. Only accept the complete legacy response.
+  return /^thread not found$/i.test(error.message);
+}
+
+type Opened = { thread: { id: string; turns?: any[] } };
+
+/** Only a missing unsaved conversation can be rebuilt from visible context. */
 export async function resumeCodexThread(
   rpc: AgentRpc,
   params: Record<string, unknown>,
   binding: ThreadBinding,
   signal: AbortSignal,
-): Promise<{ thread: { id: string; turns?: any[] } }> {
-  try {
-    const resumed = await codexWriterRequest<{ thread: { id: string; turns?: any[] } }>(
-      rpc, "thread/resume", params, signal,
-    );
-    if (resumed?.thread?.id !== binding.threadId)
+): Promise<Opened | undefined> {
+  const resume = async () => {
+    const result = await codexWriterRequest<Opened>(rpc, "thread/resume", params, signal);
+    if (result?.thread?.id !== binding.threadId || codexThreadId(result) !== binding.threadId)
       throw new Error("Codex returned a different thread. Reopen the original conversation before sending.");
-    return resumed;
+    return result;
+  };
+  try {
+    return await resume();
   } catch (error) {
-    if (binding.requireSameThread || !writerConflict(error)) throw error;
+    signal.throwIfAborted();
+    if (refused(error, "thread/resume") &&
+        /\b(?:session|thread)\s+(\S+)\s+is archived\b/i.exec(error.message)?.[1] === binding.threadId) {
+      // A saved archive must never fall through to fresh history, even when
+      // another client restored it first or the second open fails.
+      try {
+        const result = await rpc.request("thread/unarchive", { threadId: binding.threadId });
+        const restored = codexThreadId(result ?? {});
+        if (restored !== undefined && restored !== binding.threadId)
+          throw new Error("Codex restored a different thread.");
+      } catch (cause) {
+        signal.throwIfAborted();
+        if (!refused(cause, "thread/unarchive") ||
+            !cause.message.endsWith("no archived rollout found for thread id " + binding.threadId))
+          throw new Error("Codex could not restore the archive. Reopen the original conversation.", { cause });
+      }
+      return resume();
+    }
+    if (missingUnsavedThread(error, binding)) return;
+    if (binding.requireSameThread || !writerConflict(error, binding.threadId)) throw error;
     signal.throwIfAborted();
     if (binding.pending) throw writerBusy(binding.threadId);
     const lastTurnId = binding.lastTurnId;
@@ -69,7 +108,7 @@ export async function resumeCodexThread(
 export async function codexWriterRequest<T>(
   rpc: AgentRpc,
   method: "thread/resume" | "turn/start",
-  params: unknown,
+  params: Record<string, unknown>,
   signal: AbortSignal,
   retryBusy = true,
   beforeRetry?: () => void,
@@ -82,8 +121,7 @@ export async function codexWriterRequest<T>(
     } catch (error) {
       if (
         !retryBusy || attempt >= 4 ||
-        !(error instanceof Error) ||
-        !/already has an active writer/i.test(error.message)
+        !writerConflict(error, typeof params.threadId === "string" ? params.threadId : undefined)
       )
         throw error;
       beforeRetry?.();

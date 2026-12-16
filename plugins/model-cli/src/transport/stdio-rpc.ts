@@ -4,6 +4,12 @@ import { terminateTree } from "./terminate-tree";
 import { createInterface } from "node:readline";
 
 export type RpcId = number | string | null;
+export class RpcRequestError extends Error {
+  constructor(readonly method: string, readonly code: number | null, message: string) {
+    super(message);
+    this.name = "RpcRequestError";
+  }
+}
 export interface RpcMessage {
   /** Local lifetime of an incoming request, supplied by the ACP peer. */
   requestSignal?: AbortSignal;
@@ -11,7 +17,7 @@ export interface RpcMessage {
   method?: string;
   params?: Record<string, any>;
   result?: any;
-  error?: { message: string };
+  error?: { message: string; code?: number };
 }
 type RpcListener = (message: RpcMessage, bytes?: number) => void;
 export interface AgentRpc {
@@ -38,6 +44,7 @@ export class StdioRpc implements AgentRpc {
   private readonly pending = new Map<
     number,
     {
+      method: string;
       resolve(value: any): void;
       reject(error: Error): void;
       timer: ReturnType<typeof setTimeout>;
@@ -74,7 +81,10 @@ export class StdioRpc implements AgentRpc {
         if (!pending) return;
         this.pending.delete(Number(message.id));
         clearTimeout(pending.timer);
-        if (message.error) pending.reject(new Error(message.error.message));
+        if (message.error) pending.reject(new RpcRequestError(
+          pending.method, typeof message.error.code === "number" ? message.error.code : null,
+          message.error.message,
+        ));
         else pending.resolve(message.result);
       } else {
         const bytes = Buffer.byteLength(line);
@@ -101,7 +111,7 @@ export class StdioRpc implements AgentRpc {
         this.pending.delete(id);
         reject(new Error(`CLI request timed out: ${method}`));
       }, timeoutMs);
-      this.pending.set(id, { resolve, reject, timer });
+      this.pending.set(id, { method, resolve, reject, timer });
       this.send({ id, method, params });
     });
   }

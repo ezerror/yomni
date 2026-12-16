@@ -15,6 +15,7 @@ import { compareGrokTurns } from "./orca-grok-turns.mjs";
 import { compareGrokTasks } from "./orca-grok-tasks.mjs";
 import { compareAcpInstructions } from "./orca-acp-instructions.mjs";
 import { compareCodexChildren } from "./orca-codex-children.mjs";
+import { compareCodexOpening } from "./orca-codex-open.mjs";
 import { comparePiBlocks } from "./orca-pi-blocks.mjs";
 import { comparePiBranches } from "./orca-pi-branches.mjs";
 import { compareCodexJournal } from "./orca-codex-journal.mjs";
@@ -524,6 +525,7 @@ async function replayCatalogs(temp) {
       cursor:await compareCursor(upstream,local),
       vendors:await compareVendorAcp(upstream,local),
       codexChildren:await compareCodexChildren(upstream,local),
+      codexOpening:await compareCodexOpening(upstream,local),
       kimiHistory:await compareKimiHistory(upstream,local,join(temp,"kimi")),
       pairedHistory:await comparePairedHistory(upstream,local,join(temp,"paired")),
       incrementalHistory:await compareIncrementalHistory(upstream,local,join(temp,"incremental")) };

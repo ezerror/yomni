@@ -213,25 +213,11 @@ export class CodexRuntime implements AgentRuntime {
       const resume = edit ? { ...edit.stored, requireSameThread: true as const } : binding;
       if (resume) {
         if (!edit) resuming = resume.threadId;
-        try {
-          thread = await resumeCodexThread(
-            rpc,
-            {
-              ...threadParams,
-              threadId: resume.threadId,
-              excludeTurns: true,
-            },
-            resume,
-            request.signal,
-          );
-        } catch (error) {
-          if (
-            resume.requireSameThread || !(error instanceof Error) ||
-            !/no rollout found|(?:thread|session).*?(?:not found|does not exist)|unknown thread/i.test(
-              error.message,
-            )
-          )
-            throw error;
+        thread = await resumeCodexThread(
+          rpc, { ...threadParams, threadId: resume.threadId, excludeTurns: true },
+          resume, request.signal,
+        );
+        if (!thread) {
           request.signal.throwIfAborted();
           input = harnessTurnInput(request, undefined, historyInputBudget);
           binding = undefined;
@@ -514,7 +500,7 @@ export class CodexRuntime implements AgentRuntime {
         const observed = start.stopHint();
         if (observed) await interruptOnce(observed);
       }
-      if (writerConflict(error)) throw writerBusy(threadId || "未知");
+      if (writerConflict(error, threadId || stored?.threadId)) throw writerBusy(threadId || stored?.threadId || "未知");
       throw error;
     } finally {
       queue.throttle(false);

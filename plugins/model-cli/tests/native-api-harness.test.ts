@@ -18,7 +18,7 @@ for (const adapter of ["claude", "codex"] as const) {
   const scenarios = [
     "send", "stop-edit", "stop-continue", "complete-edit", "prior-stop-edit", "prior-complete-edit",
     ...(adapter === "codex" ? [
-      "prior-rolled-back", "prior-newer", "lost-stop-edit", "prior-lost-complete-edit", "prior-compressed-complete-edit", "prior-compressed-stop-edit",
+      "prior-archived", "prior-rolled-back", "prior-newer", "lost-stop-edit", "prior-lost-complete-edit", "prior-compressed-complete-edit", "prior-compressed-stop-edit",
       "prior-fork-complete-edit", "prior-fork-stop-edit", "native-question", "native-question-cancel", "native-question-stop-edit",
     ] as const
       : ["prior-missing-edit", "auth-error", "rate-limit", "prior-rate-limit"] as const),
@@ -358,6 +358,27 @@ for (const adapter of ["claude", "codex"] as const) {
           await expect(submit()).rejects.toThrow(/history/i);
           expect(inputs).toHaveLength(2);
           expect(await store.loadBinding(profile, session, workspace)).toEqual(checkpoint);
+          return;
+        }
+        if (scenario === "prior-archived") {
+          const { home } = service.apiHome(adapter, executable!, "api", "test-endpoint", model, storage);
+          const threadId = seed![2].threadId;
+          const rpc = new CodexRpc(executable!, home, storage, {
+            home, model, apiKey: "local-test-lease", baseUrl: `http://127.0.0.1:${address.port}/v1`,
+          }, undefined, undefined, true);
+          try {
+            await rpc.initialize();
+            await rpc.request("thread/archive", { threadId });
+            expect((await readdir(join(home, "archived_sessions"))).some(file => file.includes(threadId))).toBe(true);
+          } finally {
+            rpc.close();
+            await rpc.waitForExit();
+          }
+          expect((await submit()).at(-1)?.type).toBe("completed");
+          expect(saved.mock.calls.at(-1)![2].threadId).toBe(threadId);
+          expect(inputs).toHaveLength(2);
+          expect(inputs[1]).toContain("KEPT_CONTEXT");
+          expect(inputs[1]).toContain("Test the native API route");
           return;
         }
         if (scenario === "prior-rolled-back") {
