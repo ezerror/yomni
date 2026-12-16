@@ -1,4 +1,4 @@
-import { open, lstat, realpath, unlink } from "node:fs/promises";
+import { lstat, realpath, unlink } from "node:fs/promises";
 import { basename, dirname, isAbsolute, posix, relative, sep, win32 } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { abortable } from "@yomni/plugin-sdk";
@@ -10,7 +10,7 @@ import { historyAgents, historyCompanion, historyFingerprint, scanSessionHistory
 import { hasNativeTarget, resumeCommand, sessionResume, sessionTerminalFork, type HistoryResume } from "./session-history-resume";
 import { historyDisplayText } from "./session-history-text";
 import { codexRolloutPath, transcriptStream } from "./codex-rollout";
-import { readTranscriptRange, transcriptIdentity, transcriptVersion } from "./transcript-range";
+import { openTranscript, readTranscriptRange, transcriptIdentity, transcriptVersion } from "./transcript-range";
 import { physicalThread } from "./codex-lineage";
 import { kimiIndexVersion } from "./kimi-history";
 
@@ -585,10 +585,10 @@ export class SessionHistory {
       ...(existingChat ? { existingChat } : {}),
     };
     if (action === "reveal-log") return { reveal: resolvedPath };
-    const log = await open(resolvedPath, "r");
+    const { file: log, info } = await openTranscript(resolvedPath);
     try {
       if (resolvedPath.endsWith(".jsonl.zst")) {
-        if (transcriptVersion(await log.stat()) !== transcriptVersion(file))
+        if (transcriptVersion(info) !== transcriptVersion(file))
           throw new Error("Transcript changed. Refresh history.");
         const chunks: Buffer[] = [];
         let size = 0;

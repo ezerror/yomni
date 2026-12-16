@@ -1,4 +1,4 @@
-import { open } from "node:fs/promises";
+import { openTranscript } from "../transcript-range";
 import { externalToolCallIdentity, type ChatMessage } from "@yomni/contracts";
 import { codexTool } from "./tool-events";
 import { CodexCollaboration, combineCollabCall, rolloutCollaboration } from "./codex-collaboration";
@@ -199,14 +199,14 @@ export async function readCodexTranscript(
 
 async function readSegment(source: RolloutSource, signal: AbortSignal) {
   const { path } = source;
-  const file = await open(path).catch((error: NodeJS.ErrnoException) => {
+  const opened = await openTranscript(path).catch((error: NodeJS.ErrnoException) => {
     if (source.end || error.code !== "ENOENT") throw error;
   });
   const result = new Map<string, ChatMessage[]>();
-  if (!file) return result;
+  if (!opened) return result;
+  const { file, info: stat } = opened;
   try {
-    const stat = await file.stat();
-    if (!stat.isFile() || !stat.size) {
+    if (!stat.size) {
       if (source.end) throw new Error("The Codex conversation history is incomplete.");
       return result;
     }

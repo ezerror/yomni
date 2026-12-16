@@ -1,10 +1,10 @@
 import { createHash } from "node:crypto";
-import { lstat, open, readdir, realpath } from "node:fs/promises";
+import { lstat, readdir, realpath } from "node:fs/promises";
 import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { antigravityStep, antigravityWorkspaces } from "./antigravity-history";
 import { snapshotLines, transcriptCursor } from "./transcript-lines";
-import { transcriptVersion } from "./transcript-range";
+import { openTranscript, transcriptVersion } from "./transcript-range";
 import type { AgentSessionHistoryEntry, AgentSessionHistoryMessage } from "@yomni/contracts/model-cli";
 import { agentMessagePreviewLine, clipHistoryText, historyDisplayText } from "./session-history-text";
 import { isCodexInterruptNotice, transcriptStream } from "./codex-rollout";
@@ -148,10 +148,9 @@ type Cursor = ReturnType<typeof transcriptCursor> & { codexBase?: CodexBase };
 
 async function readPairedTranscript(path: string, signal: AbortSignal, agent: "kiro" | "grok", cursor: Cursor) {
   const messages: AgentSessionHistoryMessage[] = [];
-  const file = await open(path);
+  const { file, info } = await openTranscript(path);
   try {
-    const info = await file.stat();
-    if (!info.isFile() || !info.size) return messages;
+    if (!info.size) return messages;
     const stream = file.createReadStream({ autoClose: false, end: info.size - 1, signal });
     try {
       for await (const line of snapshotLines(stream, cursor, signal)) {
@@ -179,10 +178,9 @@ async function readPairedTranscript(path: string, signal: AbortSignal, agent: "k
 }
 
 async function readMetadata(path: string, agent: JsonAgent, root: string, signal: AbortSignal, cursor: Cursor, logPath?: string) {
-  const file = await open(path);
+  const { file, info: stat } = await openTranscript(path);
   try {
-    const stat = await file.stat();
-    if (!stat.isFile() || stat.size > 16 * 1024 * 1024) return;
+    if (stat.size > 16 * 1024 * 1024) return;
     const source = await file.readFile({ encoding: "utf8", signal });
     let row: Json;
     try {
@@ -293,10 +291,9 @@ async function readEntry(
   cursor: Cursor,
   parentId?: string,
 ): Promise<HistoryRecord | undefined> {
-  const file = await open(path);
+  const { file, info: stat } = await openTranscript(path);
   try {
-    const stat = await file.stat();
-    if (!stat.isFile() || !stat.size) return;
+    if (!stat.size) return;
     const stream = transcriptStream(file, path, stat.size, signal);
     const lines = agent === "codex" ? codexIndexLines(stream, signal) : snapshotLines(stream, cursor, signal);
     let id: string | undefined;
@@ -499,11 +496,12 @@ async function readEntry(
 
 async function codexTitles(root: string, signal: AbortSignal, cursor: Cursor) {
   const titles = new Map<string, string>();
-  const file = await open(join(root, "session_index.jsonl")).catch((error: NodeJS.ErrnoException) => {
+  const opened = await openTranscript(join(root, "session_index.jsonl")).catch((error: NodeJS.ErrnoException) => {
     if (error.code === "ENOENT" || error.code === "ENOTDIR") return;
     throw error;
   });
-  if (!file) return titles;
+  if (!opened) return titles;
+  const { file } = opened;
   try {
     const stream = file.createReadStream({ autoClose: false, signal });
     const lines = snapshotLines(stream, cursor, signal);

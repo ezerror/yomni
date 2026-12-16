@@ -88,6 +88,11 @@ const generated = args[0] === "--baseline" ? [] :
   await approvedSuites(fileURLToPath(new URL("../../../", import.meta.url)), root);
 const reference = [
   ...generated,
+  {
+    test: "src/shared/agent-hook-listener/reverse-file-region-scan.test.ts",
+    imports: ["./reverse-file-region-scan"],
+    target: canonical(fileURLToPath(new URL("./orca-transcript-regions.mjs", import.meta.url))),
+  },
   ...(process.platform === "win32" ? [{
     test: shimTest, imports: ["@orca/process-host/windows-cmd-shim-resolution"], target: shimAdapter,
   }] : []),

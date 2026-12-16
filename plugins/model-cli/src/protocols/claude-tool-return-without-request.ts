@@ -81,7 +81,8 @@ export function readClaudeToolReturnWithoutRequest(check: Check): Promise<number
     if (reading || Date.now() >= deadline || !check.stillWanted()) return null;
     reading = true;
     try {
-      const text = await readClaudeTranscriptTailText(check.transcriptPath, 512 * 1024);
+      const text = await readClaudeTranscriptTailText(check.transcriptPath, 512 * 1024, true,
+        () => Date.now() < deadline && check.stillWanted());
       if (!text || Date.now() >= deadline || !check.stillWanted()) return null;
       const at = claudeToolReturnWithoutRequest(text, check.toolIds);
       return at !== null && now - at >= check.quietMs ? at : null;

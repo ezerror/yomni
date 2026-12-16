@@ -1,7 +1,21 @@
-import type { Stats } from "node:fs";
-import type { FileHandle } from "node:fs/promises";
+import { constants, type Stats } from "node:fs";
+import { open, type FileHandle } from "node:fs/promises";
 
 export const transcriptChunkBytes = 256 * 1024;
+
+/** A transcript path can point at a pipe without a writer. Open without
+ * waiting for a peer, then check the same handle we are going to read. */
+export async function openTranscript(path: string) {
+  const file = await open(path, constants.O_RDONLY | (constants.O_NONBLOCK ?? 0));
+  try {
+    const info = await file.stat();
+    if (!info.isFile()) throw new Error("Transcript is unavailable");
+    return { file, info };
+  } catch (error) {
+    await file.close();
+    throw error;
+  }
+}
 
 export function transcriptIdentity(file: Stats) {
   return [file.dev, file.ino, file.birthtimeMs].join(":");
