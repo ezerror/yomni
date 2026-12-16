@@ -13,6 +13,8 @@ import {
   workbenchPage,
 } from "./native-services.mjs";
 import { localAuthFixture } from "./local-auth-fixture.mjs";
+import { localTerminalEnvironment } from "./local-terminal-environment.mjs";
+import { splitIterations, terminalCases } from "./terminal-reconnect-cases.mjs";
 import { windowsShellPath } from "./orca-shell-matrix.mjs";
 
 const host = fileURLToPath(new URL("../..", import.meta.url));
@@ -40,53 +42,11 @@ await mkdir(workspace);
 await writeFile(configPath, stringify(config));
 const plugins =
   process.env.YOMNI_E2E_PLUGINS ?? (await prepareBundledPlugins());
-const env = {
-  ...process.env,
-  YOMNI_DATA_DIR: profile,
-  YOMNI_TEST_DATA: profile,
-  YOMNI_DEFAULT_CONFIG: configPath,
-  YOMNI_PLUGINS_DIR: plugins,
-  YOMNI_TRUSTED_CORE_PLUGINS_DIR: plugins,
-  ELECTRON_RENDERER_URL: "",
-  YOMNI_STARTUP_PROFILE: "1",
-};
-for (const key of [
-  "ELECTRON_RUN_AS_NODE",
-  "YOMNI_CONFIG",
-  "YOMNI_DEV_BRIDGE_DIR",
-  "YOMNI_DEV_BRIDGE_ENABLED",
-])
-  delete env[key];
+const env = await localTerminalEnvironment({ output, profile, plugins, configPath });
+env.YOMNI_STARTUP_PROFILE = "1";
 
 const expect = baseExpect.configure({ timeout: 15_000 });
-assert.ok(
-  [
-    "basic",
-    "split",
-    "split-left",
-    "split-right",
-    "split-unicode",
-    "split-expired",
-    "normal-crash",
-    "split-loop",
-    "screen",
-    "close",
-    "delete",
-    "offline-exit",
-    "crash",
-    "normal",
-    "cycles",
-    "reload",
-    "restart",
-    "hidden",
-    "bad-shell",
-    "bad-shell-zh",
-    "cmd",
-    "git-bash",
-    "logout",
-    "logout-unopened",
-  ].includes(scenario),
-);
+assert.ok(terminalCases.includes(scenario));
 const split = scenario.startsWith("split") && scenario !== "split-loop";
 const pair = scenario === "split";
 const leftOnly = scenario === "split-left";
@@ -466,7 +426,7 @@ try {
         : "$YomniProbe = 641",
   );
   if (scenario === "split-loop") {
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < splitIterations; i++) {
       await menuItem("Split Right", "loop-menu-" + i);
       await expect(terminals()).toHaveCount(2);
       const sibling = await shellPid("SIDE" + i);
@@ -642,7 +602,10 @@ try {
         const screen = await visibleScreen();
         await writeFile(join(output, "offline-screen.txt"), screen);
         assert.equal(screen.match(/OFFLINE-641/g)?.length, 1);
-        assert.match(screen.split("\n")[0], /project> while/);
+        // ConPTY writes input at its original row. Only blank padding
+        // may precede the prompt; no gap or stale row can split it from input.
+        const prompt = screen.split("\n").find(line => line.trim());
+        assert.ok(prompt?.startsWith("PS " + workspace + "> while"), "Misaligned input: " + screen);
         assert.doesNotMatch(screen, /FIRST-/);
         await shot("offline");
       }

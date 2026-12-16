@@ -1,0 +1,28 @@
+// Both single-scenario Electron checks and the batch use this list.
+export const splitIterations = 8;
+export const terminalCases = [
+  "basic",
+  "split",
+  "split-left",
+  "split-right",
+  "split-unicode",
+  "split-expired",
+  "normal-crash",
+  "split-loop",
+  "screen",
+  "close",
+  "delete",
+  "offline-exit",
+  "crash",
+  "normal",
+  "cycles",
+  "reload",
+  "restart",
+  "hidden",
+  "bad-shell",
+  "bad-shell-zh",
+  "cmd",
+  "git-bash",
+  "logout",
+  "logout-unopened",
+];

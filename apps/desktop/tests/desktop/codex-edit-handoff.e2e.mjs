@@ -1091,6 +1091,7 @@ try {
     newChat,
     dismissCheck,
     resumeCheck,
+    checkBars,
     reopenBeforeEdit,
     delivery,
     receiptOperation,

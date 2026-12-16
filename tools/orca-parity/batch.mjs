@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { open, mkdir, mkdtemp, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
-import { join, relative, resolve, sep } from "node:path";
+import { join, relative, resolve } from "node:path";
+import { availableParallelism } from "node:os";
+import { readDesktopReport, runDesktopChecks } from "./desktop.mjs";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { sourceCommit } from "../../apps/desktop/tests/desktop/orca-functional-cases.mjs";
@@ -25,9 +27,9 @@ const repo = fileURLToPath(new URL("../../", import.meta.url));
 const root = values.orca ? resolve(values.orca) : resolve(repo, "../reference-repos/orca");
 const catalogPath = values.catalog ? resolve(values.catalog) : resolve(repo, "../yomni-docs/development/orca-test-catalog.csv");
 const mode = values.run;
-assert(["scan", "generated", "suite", "cli", "functional", "regression", "delivery", "all"].includes(mode), "Unknown --run mode");
+assert(["scan", "generated", "suite", "cli", "functional", "regression", "delivery", "recovery", "terminal", "desktop", "all"].includes(mode), "Unknown --run mode");
 assert.equal(mode === "suite", Boolean(values.suite.length), "Use --run suite with one or more --suite <source path>");
-assert(!values.apply || mode !== "scan" && !values.evidence.length, "--apply requires fresh runs only");
+assert(!values.apply || (mode !== "scan" && mode !== "terminal" && !values.evidence.length), "--apply requires fresh runs only");
 const started = performance.now();
 const catalog = await loadCatalog(catalogPath, root, sourceCommit);
 assert(!catalog.rows.some(r => r.unmatched), "Catalog declaration drift. Reconcile hashes before recording results.");
@@ -93,6 +95,8 @@ if (mode === "regression" || mode === "all") {
     const name = workspace === "model-cli" ? "regression" : workspace;
     const output = join(out, name + ".json");
     await run(name, [join(repo, "node_modules/vitest/vitest.mjs"), "run", ...selected,
+      // Multiple Vitest pools plus the reference suite share this machine.
+      "--maxWorkers=" + (workspace === "model-cli" ? Math.max(1, Math.floor(availableParallelism() / 2)) : 3),
       "--reporter=json", "--outputFile=" + output], cwd, {
       ...process.env, YOMNI_ORCA_CODEX_RECORDINGS: join(root, "src/main/codex/__fixtures__"),
     });
@@ -132,22 +136,45 @@ const [functional, candidates, targets] = await Promise.all([
 ]);
 const protocol = protocolEvidence(catalog, cli, repo);
 const plugin = regression ? regressionEvidence(regression, catalog, desktop) : new Map();
-// Real CLI acceptance needs an explicitly selected local binary. Keep it
-// opt-in so a normal catalog refresh never relies on a machine installation.
-if (mode === "delivery") {
-  assert(process.env.YOMNI_E2E_CODEX && (await stat(process.env.YOMNI_E2E_CODEX)).isFile(),
+// Interactive acceptance is opt-in. Prepare the immutable locked snapshot
+// once; each child still creates its own profile, workspace and local model.
+const interactive = mode === "desktop" || mode === "recovery" || mode === "delivery";
+const desktopChecks = [];
+if (interactive || mode === "terminal") {
+  assert.equal(process.platform, "win32", "Desktop checks require Windows");
+  assert(!process.env.YOMNI_E2E_PLUGINS, "Desktop evidence requires locked plugins");
+  if (interactive) assert(process.env.YOMNI_E2E_CODEX && (await stat(process.env.YOMNI_E2E_CODEX)).isFile(),
     "Set YOMNI_E2E_CODEX to the local Codex executable");
-  assert(!process.env.YOMNI_E2E_PLUGINS, "Delivery evidence requires locked plugins");
-  const checks = await deliveryEvidence(catalog, async (name, args) => {
-    await run(name, args, repo, { ...process.env, YOMNI_E2E_ARTIFACTS: out });
-    const log = await readFile(join(out, name + ".log"), "utf8");
-    const result = JSON.parse(log.trim().split(/\r?\n/).at(-1));
-    const folder = log.split(/\r?\n/).find(line => line.startsWith(out + sep));
-    assert(folder && /^codex-edit-[a-zA-Z0-9]+$/.test(relative(out, folder)), "Missing isolated output");
-    assert.deepEqual(result, JSON.parse(await readFile(join(folder, "report.json"), "utf8")));
-    return result;
+  const { prepareBundledPlugins } = await import("../bundled-plugins.mjs");
+  const plugins = await prepareBundledPlugins();
+  const launch = (name, args) => run(name, args, repo, {
+    ...process.env, YOMNI_E2E_ARTIFACTS: out, YOMNI_E2E_PLUGINS: plugins,
   });
-  for (const [id, check] of checks) plugin.set(id, check);
+  if (mode === "delivery" || mode === "desktop") {
+    const checks = await deliveryEvidence(catalog, async (name, args) => {
+      await launch(name, args);
+      return (await readDesktopReport(out, name, "codex-edit-")).report;
+    });
+    for (const [id, check] of checks) plugin.set(id, check);
+  }
+  if (mode === "recovery" || mode === "desktop") {
+    const reports = await runDesktopChecks("recovery", out, launch);
+    desktopChecks.push(...reports);
+    const id = "ded0c0728a4f5976";
+    const row = catalog.rows.find(r => r.id === id);
+    assert(row?.file === "src/shared/agent-hook-listener/providers/codex/codex-async-questions.test.ts" &&
+      row.line === 10, "Unexpected async question declaration");
+    plugin.set(id, {
+      status: "partial", source: "recovery",
+      implementation: "plugins/conversation-views/ui/features/conversations/useConversationActivity.ts",
+      matched: ["recovery-catalog"],
+      note: "受控 Codex App Server 与真实桌面。三问逐项输入，审批撤回和独立工具结束后仍停在未答问题，原编号仅提交一次。未测 TUI 的 PostToolUse 钩子和跳题。",
+    });
+  }
+  if (mode === "terminal" || mode === "desktop")
+    desktopChecks.push(...await runDesktopChecks("terminal", out, launch));
+  if (desktopChecks.length)
+    await writeFile(join(out, "desktop.json"), JSON.stringify(desktopChecks, null, 2) + "\n");
 }
 const { rows, summary, proposals, backlog } = buildReport(catalog, candidates, targets, functional, protocol, plugin);
 for (const row of rows) row.scope = classify(row);
@@ -162,7 +189,9 @@ const meta = {
   catalogSha256: sha256(catalog.source), mode,
   pluginSuites: regression?.tests.size ?? 0,
   pluginCases: regression?.count ?? 0, hostCases: desktop?.count ?? 0, pluginMappings: plugin.size,
-  deliveryCases: mode === "delivery" ? deliveryCases.length : 0,
+  deliveryCases: mode === "delivery" || mode === "desktop" ? deliveryCases.length : 0,
+  recoveryCases: desktopChecks.filter(item => item.name.startsWith("recovery-")).length,
+  terminalCases: desktopChecks.filter(item => item.name.startsWith("terminal-")).length,
   functional: functional.size, dualCases: cli?.matched ?? 0, dualFiles: cli?.inputs.length ?? 0,
   durationSeconds: Math.round((performance.now() - started) / 100) / 10,
   ...summary, scope: scope.summary,

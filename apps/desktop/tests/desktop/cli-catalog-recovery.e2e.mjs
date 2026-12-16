@@ -292,7 +292,9 @@ try {
   await openRefusal(id, repaired);
   await interactions(repaired);
   assert.deepEqual(errors, []);
-  console.log(JSON.stringify({ passed: true, projection: true, saved: true, repaired: true, diagnostic: true, interactions: true, errors }));
+  const report = { passed: true, projection: true, saved: true, repaired: true, diagnostic: true, interactions: true, errors };
+  await writeFile(join(output, "report.json"), JSON.stringify(report, null, 2));
+  console.log(JSON.stringify(report));
 } catch (e) {
   await shot("failed").catch(() => {});
   if (page) await writeFile(join(output, "controls.txt"), await page.locator("button")

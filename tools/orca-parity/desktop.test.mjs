@@ -1,0 +1,87 @@
+import assert from "node:assert/strict";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+import {
+  checkRecovery, checkTerminal, desktopGroup, readDesktopReport, recoveryCases, terminalCases,
+} from "./desktop.mjs";
+
+test("terminal checks compare process identities across fresh desktop launches", () => {
+  assert.equal(new Set(terminalCases).size, 24);
+  const report = { scenario: "split", passed: true, desktopPids: [4, 7], shellPids: [1, 2, 1, 2] };
+  checkTerminal("split", report);
+  for (const invalid of [
+    { passed: false }, { scenario: "normal" }, { desktopPids: [7, 7] },
+    { desktopPids: [4] }, { shellPids: [] }, { shellPids: [1, 2, 2, 1] },
+    { shellPids: [1, 1, 1, 1] }, { shellPids: [1, 2, 1, 3] },
+  ]) assert.throws(() => checkTerminal("split", { ...report, ...invalid }));
+  const other = (scenario, shellPids) => checkTerminal(scenario, { ...report, scenario, shellPids });
+  other("restart", [1, 1, 3]);
+  other("normal", [1]);
+  const probes = Array.from({ length: 17 }, (_, i) => i % 2 === 0 ? 11 : i + 11);
+  other("split-loop", probes);
+  assert.throws(() => other("split-loop", probes.slice(0, 9)));
+  assert.throws(() => other("split-loop", probes.with(12, 99)));
+  other("split-right", [1, 2, 2]);
+  assert.throws(() => other("restart", [1, 1, 1]));
+  assert.throws(() => other("normal", [1, 1]));
+  assert.throws(() => other("split-right", [1, 2, 1]));
+  assert.throws(() => other("basic", [1, 2]));
+  assert.throws(() => other("unknown", [1, 1]));
+});
+
+test("a continuation, a dismissed offer and an edit are not interchangeable", () => {
+  const steps = ["anchor", "interrupt", "continued", "terminal", "reopened"];
+  const report = {
+    phase: "passed", resumeCheck: true, dismissCheck: false, first: false,
+    interrupted: true, refused: [], notes: [], handoffFailures: [],
+    terminalReadyMs: 100, terminalStages: ["terminal.view.visible"],
+    deliveries: steps.map((stage, i) => ({ stage, history: steps.slice(0, i + 1) })),
+  };
+  checkRecovery("resume", report);
+  for (const bad of [
+    { phase: "preparing" }, { notes: ["error"] }, { refused: ["wrong session"] },
+    { resumeCheck: false }, { dismissCheck: true }, { interrupted: false },
+    { deliveries: report.deliveries.slice(1) }, { terminalStages: [] },
+    { deliveries: report.deliveries.map(row => ({ ...row, history: [] })) },
+  ]) assert.throws(() => checkRecovery("resume", { ...report, ...bad }));
+  assert.throws(() => checkRecovery("hide", report));
+  assert.throws(() => checkRecovery("catalog", { passed: true }));
+  assert.equal(Object.keys(recoveryCases).length, 9);
+});
+
+test("batch evidence must come from the same fresh profile and match its saved report", async t => {
+  const out = await mkdtemp(join(tmpdir(), "yomni-batch-"));
+  t.after(() => rm(out, { recursive: true, force: true }));
+  const folder = await mkdtemp(join(out, "codex-edit-"));
+  const file = join(out, "case.log");
+  const data = JSON.stringify({ phase: "passed" });
+  await writeFile(file, folder + "\n" + data + "\n");
+  await assert.rejects(readDesktopReport(out, "case", "codex-edit-"));
+  await writeFile(join(folder, "report.json"), data);
+  const check = () => readDesktopReport(out, "case", "codex-edit-");
+  assert.equal((await check()).report.phase, "passed");
+  await writeFile(file, folder + "\n{}\n");
+  await assert.rejects(check());
+  await writeFile(file, join(out, "..", "codex-edit-foreign") + "\n" + data);
+  await assert.rejects(check(), /Missing isolated output/);
+});
+
+test("batch profiles stay independent and diagnostics survive a failed sibling", async () => {
+  const seen = new Set();
+  let active = 0;
+  let peak = 0;
+  await assert.rejects(desktopGroup(["a", "b", "c", "d"], async name => {
+    assert(!seen.has(name));
+    seen.add(name);
+    peak = Math.max(peak, ++active);
+    await new Promise(resolve => setImmediate(resolve));
+    active--;
+    if (name === "b") throw new Error("failed profile b");
+    return name;
+  }), /failed profile b/);
+  assert.equal(active, 0);
+  assert.equal(peak, 2);
+  assert.deepEqual([...seen], ["a", "b", "c", "d"]);
+});
