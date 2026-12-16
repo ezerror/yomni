@@ -207,3 +207,32 @@ describe("native harness handoff", () => {
     }
   });
 });
+
+describe("receipt identity on re-open", () => {
+  const first = request([user("delivered")]);
+  const receipt = { threadId:"original", ...harnessTurnInput(first).checkpoint };
+  const reply = { ...user("reply"), role:"assistant" as const, sourceRunId:first.runId };
+  it("does not choose a duplicate receipt as the start of new history", () => {
+    expect(() => harnessTurnInput(request([
+      user("delivered"), reply, user("delivered"), user("new"),
+    ]), receipt)).toThrow(/conflict/);
+  });
+  it("keeps a pending receipt uncertain even when the id matches", () => {
+    expect(() => harnessTurnInput(first, { ...receipt, pending:true })).toThrow(/unconfirmed/);
+  });
+  it("accepts a new user after a restored response", () => {
+    expect(harnessTurnInput(request([user("delivered"),reply,user("next")]), receipt))
+      .toMatchObject({ binding:receipt,text:"next" });
+  });
+  it("keeps an external assistant handoff intact", () => {
+    const result = harnessTurnInput(request([user("delivered"), { ...reply, sourceRunId:"external" as ModelRequest["runId"] }]), receipt);
+    expect(result.text).toContain("reply");
+    expect(result.binding).toBe(receipt);
+  });
+  it("continues on a tool result even in the same run", () => {
+    const result = harnessTurnInput(request([user("delivered"), reply,
+      { ...user("result"), role:"tool", toolCallId:"read", sourceRunId:first.runId },
+    ]), receipt);
+    expect(result.checkpoint.lastMessageId).toBe("result");
+  });
+});

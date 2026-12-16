@@ -183,25 +183,34 @@ export function harnessTurnInput(
     );
   const latest = request.messages.at(-1);
   if (!latest) throw new Error("CLI prompt is empty");
+  // Rebuilding context can change the history digest, but cannot make an
+  // acknowledged input new. An explicit edit has its own message ID.
+  if (stored && latest.id === stored.lastMessageId)
+    throw new Error("This input has already been delivered to the CLI session.");
   const records = request.messages.map(historyRecord);
   const digest = createHash("sha256");
   let prefixHash = "";
   let binding: ThreadBinding | undefined;
   let start = 0;
+  let receiptEnd = 0;
   for (const [index, record] of records.entries()) {
     if (index === records.length - 1) prefixHash = digest.copy().digest("hex");
     digest.update(JSON.stringify(record)).update("\n");
-    if (
-      stored &&
-      record.id === stored.lastMessageId &&
-      (!stored.historyHash ||
-        stored.historyHash === digest.copy().digest("hex"))
-    ) {
-      binding = stored;
-      start = index + 1;
+    if (stored && record.id === stored.lastMessageId) {
+      if (receiptEnd)
+        throw new Error("CLI history contains conflicting receipts. Reopen the chat before retrying.");
+      receiptEnd = index + 1;
+      if (!stored.historyHash || stored.historyHash === digest.copy().digest("hex")) {
+        binding = stored;
+        start = receiptEnd;
+      }
     }
   }
-  if (start === records.length)
+  // A reply restored from the last acknowledged run is evidence, not a
+  // request for the CLI to generate another continuation.
+  const priorRun = stored?.runId;
+  if (priorRun && latest.role === "assistant" &&
+      request.messages.slice(receiptEnd).every(message => message.role !== "user" && message.sourceRunId === priorRun))
     throw new Error(
       "This input has already been delivered to the CLI session.",
     );

@@ -76,7 +76,10 @@ const load = (protocol: Protocol) =>
 const sent = async () =>
   (await readFile(trace, "utf8")).split("\n").filter(Boolean);
 
-async function run(protocol: Protocol, fault: Fault, edit = false) {
+async function run(
+  protocol: Protocol, fault: Fault, edit = false,
+  replay?: (request: ModelRequest) => ModelRequest,
+) {
   const store = new ConnectionStore(root);
   const controller = new AbortController();
   const variable =
@@ -172,7 +175,7 @@ async function run(protocol: Protocol, fault: Fault, edit = false) {
     ],
   };
   const events = [];
-  for await (const event of runtime.run(request)) events.push(event);
+  for await (const event of runtime.run(replay ? replay(request) : request)) events.push(event);
   return events.at(-1)?.type;
 }
 for (const protocol of protocols) {
@@ -355,3 +358,36 @@ it("rejects a new ACP session that returns another owner's native id before send
     expect(await sent()).toHaveLength(1);
   } finally { await a.return?.(); await b.return?.(); }
 });
+
+for (const protocol of protocols) {
+  it.each(["content", "attachment", "compiled", "repeat-id", "reply", "changed-prefix", "trimmed"] as const)(
+    protocol + " does not redeliver an acknowledged input after reopening with changed %s", async change => {
+      expect(await run(protocol, "normal")).toBe("completed");
+      const first = await load(protocol);
+      const replay = run(protocol,"normal",false,request => {
+        const old = request.messages[0]!;
+        const different = { ...old, content:"changed" };
+        const reply = { id:"response",role:"assistant" as const,content:"already answered",createdAt:"",sourceRunId:request.runId };
+        const messages: ModelRequest["messages"] =
+          change === "content" ? [different] :
+          change === "attachment" ? [{ ...old,attachments:[{ id:"other",name:"new.png",size:5,mimeType:"image/png" }] }] :
+          change === "compiled" ? [{ ...different,contextMode:"compiled" }] :
+          change === "repeat-id" ? [old,different] :
+          change === "changed-prefix" ? [different,reply] :
+          change === "trimmed" ? [reply] : [old,reply];
+        return { ...request, messages, runId:"new-run" as ModelRequest["runId"] };
+      });
+      await expect(replay).rejects.toThrow(/delivered|diverged|conflict/);
+      expect(await load(protocol)).toEqual(first);
+      expect(await sent()).toHaveLength(1);
+    });
+
+  it(protocol + " allows a linked replacement with new identity and identical text after restart", async () => {
+    await run(protocol,"normal");
+    expect(await run(protocol,"normal",true, request => ({
+      ...request, messages:request.messages.map(message => ({ ...message, content:"replacement" })),
+    }))).toBe("completed");
+    expect(await sent()).toHaveLength(2);
+    expect(await load(protocol)).toMatchObject({ lastMessageId:"modified" });
+  });
+}
