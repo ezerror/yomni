@@ -649,7 +649,7 @@ export class ModelCliOwner {
     const { recordsQuery: query, recordsWrite: write } = this.host.services ?? {};
     if (record.entry.agent !== "codex" || !query || !write) return id;
     let release: () => void;
-    try { release = this.connections.acquireCodexConversation(id); }
+    try { release = this.connections.acquireCodexConversation(id, projectId); }
     catch { return id; }
     try {
       const records = conversationRecordsClient({ query, write });

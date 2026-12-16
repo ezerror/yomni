@@ -1,5 +1,4 @@
 import { createHash, randomUUID } from "node:crypto";
-import { terminalHandoffError } from "@yomni/contracts";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { writeJson } from "./atomic-json";
@@ -21,7 +20,8 @@ import type {
 import type { RuntimePorts, ConnectionAdapter } from "./adapter";
 import { ConnectionStore } from "./connection-store";
 import { ListingChanged } from "./model-listings";
-import { CodexThreadOwners } from "./codex-thread-ownership";
+import { codexBusy, CodexThreadOwners } from "./codex-thread-ownership";
+import { acquireCliOwner } from "./cli-ownership";
 import { discoverClis, discoveryEnvironment, findCli, withCliVersion } from "./discovery";
 import { createAdapters } from "./adapters/registry";
 import type { ApiCliRoute, ApiHarnessId } from "./api-harness";
@@ -61,6 +61,7 @@ export class ConnectionService {
     adapters?: readonly ConnectionAdapter[],
   ) {
     this.installer = new AgentInstallation(store.root);
+    this.codexThreads = new CodexThreadOwners(store.root);
     store.visibleModels = (row) => this.registry.get(row.adapterId)?.listings?.models(row);
     for (const adapter of adapters ?? createAdapters(store.root, openUrl))
       this.register(adapter);
@@ -530,9 +531,14 @@ export class ConnectionService {
           request.workspacePath !== workspace
         )
           throw new Error("SSH_CLI_WORKSPACE_UNAVAILABLE");
-        const release = connection.adapterId === "codex"
-          ? service.acquireCodexConversation(request.sessionId) : undefined;
+        let release: (() => void) | undefined;
         try {
+          release = connection.adapterId === "codex"
+            ? service.acquireCodexConversation(request.sessionId, sharedSession ? project : undefined)
+            : acquireCliOwner(service.store.root, sharedSession
+              ? ["conversation", project, request.sessionId]
+              : ["binding", id, remoteWorkspace, request.sessionId],
+              () => new Error("Wait for the active CLI turn to finish, then send again."));
           yield* runtime.run(request);
         } finally {
           release?.();
@@ -555,13 +561,19 @@ export class ConnectionService {
     });
     return mode;
   }
-  readonly codexThreads = new CodexThreadOwners();
-  private readonly activeCodexConversations = new Set<string>();
-  acquireCodexConversation(sessionId: string) {
-    if (this.activeCodexConversations.has(sessionId))
-      throw terminalHandoffError("TERMINAL_BUSY", "Finish the active Codex turn or return from Terminal first.");
-    this.activeCodexConversations.add(sessionId);
-    return () => { this.activeCodexConversations.delete(sessionId); };
+  readonly codexThreads: CodexThreadOwners;
+  acquireCodexConversation(sessionId: string, project?: string) {
+    // Terminal and API callers also know the global Codex chat ID. For local
+    // projects reserve the same slot the other adapters use during a switch.
+    const release = acquireCliOwner(this.store.root, ["codex-chat", sessionId], codexBusy);
+    if (!project) return release;
+    try {
+      const shared = acquireCliOwner(this.store.root, ["conversation", project, sessionId], codexBusy);
+      return () => { try { shared(); } finally { release(); } };
+    } catch (error) {
+      release();
+      throw error;
+    }
   }
   close() {
     for (const adapter of this.registry.values()) adapter.close?.();

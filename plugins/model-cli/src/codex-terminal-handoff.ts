@@ -44,7 +44,7 @@ export async function prepareCodexTerminalHandoff(
   const { recordsQuery: query, recordsWrite: write, workspaceContext } = host.services ?? {};
   if (!sessionId || !query || !write || !workspaceContext)
     throw terminalHandoffError("TERMINAL_SESSION", "Reopen this Codex conversation and retry.");
-  const releaseChat = connections.acquireCodexConversation(sessionId);
+  const releaseChat = connections.acquireCodexConversation(sessionId, projectId);
   let lease: CodexThreadLease | undefined;
   const relinquish = () => {
     lease?.close();
