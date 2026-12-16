@@ -8,6 +8,43 @@ import { remoteTransport } from "@yomni/plugin-sdk/workspace-transport";
 import type { WorkspacePty } from "@yomni/plugin-sdk/workspace-transport";
 import * as pty from "node-pty";
 
+// node-pty 1.1 treats literal outer quotes as already quoted when deciding
+// whether to group an argument, then escapes those same quotes. Its Windows
+// string overload accepts a native command line (without the executable).
+function ptyArguments(args: string[]): string[] | string {
+  if (
+    process.platform !== "win32" ||
+    !args.some(
+      (value) =>
+        value.startsWith('"') && value.endsWith('"') && /[ \t]/.test(value),
+    )
+  )
+    return args;
+
+  return args
+    .map((value) => {
+      const grouped = !value || /[ \t]/.test(value);
+      let result = grouped ? '"' : "";
+      let slashes = 0;
+      for (const char of value) {
+        if (char === "\\") {
+          slashes++;
+          continue;
+        }
+        // A literal quote consumes one escape, and each preceding backslash
+        // needs a second backslash only immediately before a quote.
+        result += "\\".repeat(char === '"' ? slashes * 2 + 1 : slashes) + char;
+        slashes = 0;
+      }
+      return (
+        result +
+        "\\".repeat(grouped ? slashes * 2 : slashes) +
+        (grouped ? '"' : "")
+      );
+    })
+    .join(" ");
+}
+
 export interface ProcessStart {
   mode: "pipe" | "pty";
   executable: string;
@@ -116,7 +153,7 @@ export async function startProcess(
           input.cols ?? 100,
           input.rows ?? 30,
         )
-      : pty.spawn(input.executable, input.args ?? [], {
+      : pty.spawn(input.executable, ptyArguments(input.args ?? []), {
           cwd: input.cwd,
           cols: input.cols ?? 100,
           rows: input.rows ?? 30,
