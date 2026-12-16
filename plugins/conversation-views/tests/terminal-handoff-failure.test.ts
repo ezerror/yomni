@@ -12,6 +12,9 @@ it.each([
   "LISTEN",
   "CONNECT",
   "INITIALIZE",
+  "MODEL",
+  "REASONING",
+  "FAST",
 ])(
   "maps %s after the panel IPC bridge has removed the original fields",
   (reason) => {

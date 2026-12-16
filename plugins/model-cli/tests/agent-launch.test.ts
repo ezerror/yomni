@@ -365,7 +365,13 @@ describe("agent launch preferences", () => {
         { ...intent, selection: { ...selection, model: "disabled-model" } },
         scope,
       ),
-    ).rejects.toThrow(/model enabled/);
+    ).rejects.toMatchObject({ code: "TERMINAL_MODEL", message: expect.stringMatching(/model enabled/) });
+    await expect(
+      launcher.resolve({ ...intent, selection: { ...selection, cliReasoning: "low" } }, scope),
+    ).rejects.toMatchObject({ code: "TERMINAL_REASONING" });
+    await expect(
+      launcher.resolve({ ...intent, selection: { ...selection, fastMode: true } }, scope),
+    ).rejects.toMatchObject({ code: "TERMINAL_FAST" });
     const launch = await launcher.resolve(intent, scope);
     if (launch.surface !== "terminal")
       throw new Error("Expected terminal mode");

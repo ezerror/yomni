@@ -22,7 +22,7 @@ it.each([
   },
 );
 
-it.each(["TERMINAL_LISTEN", "TERMINAL_CONNECT", "TERMINAL_INITIALIZE"] as const)(
+it.each(["TERMINAL_LISTEN", "TERMINAL_CONNECT", "TERMINAL_INITIALIZE", "TERMINAL_MODEL", "TERMINAL_REASONING", "TERMINAL_FAST"] as const)(
   "preserves the %s startup stage and only safe underlying fields",
   (code) => {
     const error = Object.assign(new Error("PRIVATE"), { code: "ECONNRESET", syscall: "connect" });
