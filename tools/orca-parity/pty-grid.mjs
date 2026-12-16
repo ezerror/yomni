@@ -14,6 +14,7 @@ const { values } = parseArgs({
     output: { type: "string" },
     samples: { type: "string", default: "0" },
     seed: { type: "string", default: "1" },
+    strict: { type: "boolean", default: false },
   },
 });
 const samples = Number(values.samples);
@@ -68,30 +69,35 @@ function terminal(cols, rows) {
 // The reference trims trailing default-blank rows before its clipped-wide
 // cell comparison. Report those raw differences separately. Accept only a
 // clipped last cell facing a one-column blank, and check every other cell.
-function clippedBlank(diff, expected, actual, cols, rows) {
-  if (diff.stage !== "visible" || diff.actual !== undefined || !diff.expected?.endsWith(CLIPPED)) return false;
-  let clips = 0;
+function trailingClips(diff, expected, actual, cols, rows) {
+  // The first discarded row may be blank, with the actual clipped glyph
+  // further down. Check all rows, including those the reference trimmed.
+  if (diff.stage !== "visible" || diff.actual !== undefined || expected.type !== "alternate") return [];
+  const blank = cellDescriptor(undefined, 0, cols);
+  const clips = [];
   for (let y = 0; y < rows; y++) {
     const a = expected.getLine(expected.baseY + y),
       b = actual.getLine(actual.baseY + y);
-    if (!a || !b) return false;
+    if (!a || !b) return [];
     for (let x = 0; x < cols; x++) {
       const left = cellDescriptor(a, x, cols),
         right = cellDescriptor(b, x, cols);
+      if (y >= diff.row && right !== blank) return [];
       if (left === right) continue;
       const cell = b.getCell(x);
       if (
         left !== CLIPPED ||
         x !== cols - 1 ||
+        y < diff.row ||
         cell?.getWidth() !== 1 ||
         cell.getChars() !== "" ||
-        right !== cellDescriptor(undefined, 0, cols)
+        right !== blank
       )
-        return false;
-      clips++;
+        return [];
+      clips.push(y);
     }
   }
-  return clips > 0;
+  return clips;
 }
 
 function compare(source, replay) {
@@ -124,7 +130,7 @@ function compare(source, replay) {
     return selected;
   };
   mismatch("modes", modes(source), modes(replay));
-  return { diffs, clipped: diffs.length === 1 && clippedBlank(diffs[0], a, b, cols, rows) };
+  return { diffs, clips: diffs.length === 1 ? trailingClips(diffs[0], a, b, cols, rows) : [] };
 }
 
 async function roundTrip(input) {
@@ -158,8 +164,33 @@ async function roundTrip(input) {
     await Promise.all([write(expected, suffix), write(actual, suffix)]);
     const next = compare(expected, actual);
     if (!initial.diffs.length && !next.diffs.length) return { id: input.id, status: "exact" };
-    const status = initial.clipped && !next.diffs.length ? "clipped-blank" : "failed";
-    return { id: input.id, status, initial: initial.diffs, continued: next.diffs, input };
+    const detail = { id: input.id, initial: initial.diffs, continued: next.diffs, input };
+    if (
+      !initial.clips.length ||
+      (next.diffs.length && !next.clips.length) ||
+      next.clips.some((y) => !initial.clips.includes(y))
+    )
+      return { ...detail, status: "failed" };
+    // A clip must not mask any cursor drift, turn into a wrapped line or
+    // survive an overwrite. Compare again before and after leaving the TUI.
+    const checks = [];
+    if (next.clips.length) {
+      const commands = [
+        "\x1b[?6l\x1b[r" + next.clips.map((y) => "\x1b[" + (y + 1) + ";1H\x1b[2KX").join(""),
+        "\x1b[?1049l$ ",
+      ];
+      for (const command of commands) {
+        await Promise.all([write(expected, command), write(actual, command)]);
+        checks.push(compare(expected, actual).diffs);
+      }
+    }
+    return {
+      ...detail,
+      clippedRows: initial.clips,
+      continuedClips: next.clips,
+      overwriteAndReturn: checks,
+      status: checks.some((diffs) => diffs.length) ? "failed" : "clipped-blank",
+    };
   } finally {
     actual?.dispose();
     expected.dispose();
@@ -196,8 +227,11 @@ const summary = {
   total: count,
   exact: results.filter((r) => r.status === "exact").length,
   clippedBlank: results.filter((r) => r.status === "clipped-blank").length,
+  continuedClips: results.filter((r) => r.continuedClips?.length).length,
+  strict: values.strict,
+  passed: results.every((r) => r.status === "exact" || (!values.strict && r.status === "clipped-blank")),
   failed: results.filter((r) => r.status === "failed").length,
 };
 await writeFile(join(dir, "report.json"), JSON.stringify({ summary, results }, null, 2) + "\n", { flag: "wx" });
 console.log(JSON.stringify(summary));
-if (summary.failed) process.exitCode = 1;
+if (!summary.passed) process.exitCode = 1;
