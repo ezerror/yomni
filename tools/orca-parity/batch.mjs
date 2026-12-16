@@ -10,6 +10,8 @@ import { findCandidates } from "./candidates.mjs";
 import { csvLine, git, loadCatalog, readRows, sha256 } from "./catalog.mjs";
 import { readFunctionalEvidence } from "./evidence.mjs";
 import { buildReport, protocolEvidence, updatedCsv } from "./report.mjs";
+import { classify, scopeReport } from "./scope.mjs";
+import { regressionFiles, verifyRegression, regressionEvidence } from "./cli-regression.mjs";
 
 const { values } = parseArgs({ options: {
   orca: { type: "string" }, catalog: { type: "string" }, output: { type: "string" },
@@ -22,7 +24,7 @@ const repo = fileURLToPath(new URL("../../", import.meta.url));
 const root = values.orca ? resolve(values.orca) : resolve(repo, "../reference-repos/orca");
 const catalogPath = values.catalog ? resolve(values.catalog) : resolve(repo, "../yomni-docs/development/orca-test-catalog.csv");
 const mode = values.run;
-assert(["scan", "generated", "suite", "cli", "functional", "all"].includes(mode), "Unknown --run mode");
+assert(["scan", "generated", "suite", "cli", "functional", "regression", "all"].includes(mode), "Unknown --run mode");
 assert.equal(mode === "suite", Boolean(values.suite.length), "Use --run suite with one or more --suite <source path>");
 assert(!values.apply || mode !== "scan" && !values.evidence.length, "--apply requires fresh runs only");
 const started = performance.now();
@@ -35,12 +37,12 @@ const out = values.output ? resolve(values.output) : await mkdtemp(join(artifact
 if (values.output) await mkdir(out);
 console.log("Batch output", out);
 
-async function run(name, args) {
+async function run(name, args, cwd = repo) {
   const path = join(out, name + ".log");
   const log = await open(path, "wx");
   try {
     const child = spawn(process.execPath, args, {
-      cwd: repo, shell: false, windowsHide: true, stdio: ["ignore", log.fd, log.fd],
+      cwd, shell: false, windowsHide: true, stdio: ["ignore", log.fd, log.fd],
     });
     await new Promise((done, reject) => {
       child.on("error", reject);
@@ -58,6 +60,14 @@ async function run(name, args) {
 const jobs = [];
 const files = [...values.evidence];
 let cli;
+let regression;
+if (mode === "regression" || mode === "all") jobs.push(async () => {
+  const cwd = join(repo, "plugins/model-cli");
+  const output = join(out, "regression.json");
+  await run("regression", [join(repo, "node_modules/vitest/vitest.mjs"), "run", ...regressionFiles,
+    "--reporter=json", "--outputFile=" + output], cwd);
+  regression = verifyRegression(JSON.parse(await readFile(output, "utf8")), cwd);
+});
 if (mode === "all" || mode === "functional") {
   const dir = join(out, "functional");
   files.push(join(dir, "functional-report.json"));
@@ -81,7 +91,10 @@ const [functional, candidates, targets] = await Promise.all([
   findCandidates(catalog.rows, repo), productExports(repo),
 ]);
 const protocol = protocolEvidence(catalog, cli, repo);
-const { rows, summary, proposals, backlog } = buildReport(catalog, candidates, targets, functional, protocol);
+const plugin = regression ? regressionEvidence(regression, catalog) : new Map();
+const { rows, summary, proposals, backlog } = buildReport(catalog, candidates, targets, functional, protocol, plugin);
+for (const row of rows) row.scope = classify(row);
+const scope = scopeReport(rows);
 const editable = updatedCsv(catalog, proposals);
 assert.equal(readRows(editable).length, rows.length);
 for (const path of new Set([...proposals.values()].map(p => p.implementation)))
@@ -90,17 +103,20 @@ const meta = {
   orca: catalog.revision, yomni: git(repo, "rev-parse", "HEAD"),
   changedFiles: git(repo, "diff", "--name-only", "HEAD", "--").split("\n").filter(Boolean),
   catalogSha256: sha256(catalog.source), mode,
+  pluginCases: regression?.count ?? 0, pluginMappings: plugin.size,
   functional: functional.size, dualCases: cli?.matched ?? 0, dualFiles: cli?.inputs.length ?? 0,
   durationSeconds: Math.round((performance.now() - started) / 100) / 10,
-  ...summary,
+  ...summary, scope: scope.summary,
 };
 const csv = lines => "\uFEFF" + lines.map(line => csvLine(line.map(v => /^[=+@\-\t\r]/.test(String(v)) ?
   "'" + v : v))).join("\r\n") + "\r\n";
 const review = [["模块", "追踪编号", "已有证据", "本批结论", "Orca 文件", "行", "测试组", "行为",
-  "被测符号", "已验证路径", "候选一", "候选二", "候选三", "证据说明"],
+  "被测符号", "已验证路径", "候选一", "候选二", "候选三", "证据说明", "适用性", "CLI 专项", "筛选依据", "验收状态"],
   ...rows.map(r => [r.module, r.id, r.previous, r.decision, r.file, r.line, r.group, r.title,
     r.symbols.join(" "), r.implementation ?? "", ...[0, 1, 2].map(i => r.candidates[i]?.path ?? ""),
-    r.evidence.flatMap(e => [e.note, ...(e.limitations ?? [])]).join(" / ")])];
+    r.evidence.flatMap(e => [e.note, ...(e.limitations ?? [])]).join(" / ") || r.note,
+    r.scope.category, r.scope.axis ?? "", r.scope.reason, r.scope.result])];
+const byId = new Map(review.slice(1).map(line => [line[1], line]));
 const queue = [["模块", "Orca 文件", "未核验", "有候选", "精确导出映射（待审查）", "平台"],
   ...backlog.map(q => [q.module, q.file, q.remaining, q.withCandidate, q.bindings ? JSON.stringify(q.bindings) : "",
     q.native ? "原生" : "JS/TS"])];
@@ -108,6 +124,7 @@ await Promise.all([
   writeFile(join(out, "summary.json"), JSON.stringify(meta, null, 2) + "\n"),
   writeFile(join(out, "cases.jsonl"), rows.map(r => JSON.stringify(r)).join("\n") + "\n"),
   writeFile(join(out, "review.csv"), csv(review)), writeFile(join(out, "queue.csv"), csv(queue)),
+  writeFile(join(out, "cli-queue.csv"), csv([review[0], ...scope.queue.map(r => byId.get(r.id))])),
   writeFile(join(out, "catalog.next.csv"), editable),
 ]);
 if (rows.some(r => r.decision === "本批失败")) throw new Error("Failures recorded. Original catalog unchanged.");

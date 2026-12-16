@@ -46,7 +46,7 @@ export function protocolEvidence(catalog, report, repoRoot) {
 }
 
 const counts = items => Object.fromEntries([...Map.groupBy(items, value => value)].map(([k, v]) => [k, v.length]));
-export function buildReport(catalog, candidates, targets, functional, protocol) {
+export function buildReport(catalog, candidates, targets, functional, protocol, plugin = new Map()) {
   const proposals = new Map();
   const queues = catalog.suites.map(suite => {
     const exact = bindImports(suite.imports, targets);
@@ -56,12 +56,13 @@ export function buildReport(catalog, candidates, targets, functional, protocol) 
       candidates.get(row.id)?.some(hit => hit.path === path))) ? exact : undefined;
     const entries = suite.cases.map(row => {
       const hits = candidates.get(row.id) ?? [];
-      const result = functional.get(row.id);
+      const local = plugin.get(row.id);
+      const result = functional.get(row.id) ?? local;
       const direct = protocol.get(row.id);
-      const evidence = [result, direct].filter(Boolean);
+      const evidence = [functional.get(row.id), local, direct].filter(Boolean);
       const failed = evidence.some(item => item.status === "failed");
       const reviewed = row.status !== "待核验";
-      const implementation = direct?.implementation ??
+      const implementation = direct?.implementation ?? result?.implementation ??
         implementations.get(row.file.split("/").at(-1).replace(/\.test\.ts$/, ""));
       // Previously recorded limitations or failures always survive a rerun.
       if (!reviewed && !failed && !row.unmatched && implementation && evidence.length) {
@@ -74,7 +75,7 @@ export function buildReport(catalog, candidates, targets, functional, protocol) 
           hits.length ? "候选实现待核验" : "未找到可靠候选");
       return { id: row.id, module: row.module, file: row.file, line: row.line, group: row.group, title: row.title,
         hash: row.hash, flags: row.flags, symbols: row.symbols, previous: row.status, decision, evidence,
-        implementation: row.implementation || proposals.get(row.id)?.implementation, candidates: hits };
+        implementation: row.implementation || proposals.get(row.id)?.implementation, note: row.note, candidates: hits };
     });
     const unresolved = entries.filter(e => e.previous === "待核验" && !proposals.has(e.id));
     return { file: suite.file, module: entries[0].module, bindings, exact, native: suite.native,

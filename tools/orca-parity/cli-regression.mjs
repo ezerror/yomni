@@ -1,0 +1,73 @@
+import assert from "node:assert/strict";
+import { resolve } from "node:path";
+
+// These run under the plugin's own Vitest config. Keep Yomni's regression
+// counts separate from the upstream declarations they exercise.
+export const regressionFiles = [
+  "acp-reopen", "acp-vendor-tools", "antigravity", "claude-dispatch", "claude-edit",
+  "cli-ownership", "codex-inspection", "codex-rewind", "codex-runtime", "model-listings", "unsent-recovery",
+].map(name => "tests/" + name + ".test.ts");
+
+export function verifyRegression(report, cwd) {
+  assert(report.success && !report.numPendingTests && !report.numFailedTests, "Regression incomplete");
+  const files = new Map(report.testResults.map(s => [resolve(s.name), s]));
+  assert.equal(files.size, regressionFiles.length);
+  const tests = new Map();
+  for (const file of regressionFiles) {
+    const suite = files.get(resolve(cwd, file));
+    assert(suite?.status === "passed" && suite.assertionResults.length, "Missing suite " + file);
+    const names = suite.assertionResults.map(test => {
+      assert.equal(test.status, "passed", test.fullName);
+      return test.fullName;
+    });
+    tests.set(file, names);
+  }
+  const count = [...tests.values()].flat().length;
+  assert.equal(report.numTotalTests, count);
+  assert.equal(report.numPassedTests, count);
+  return { count, tests };
+}
+
+// Only credit reviewed behaviors. Equivalent user outcomes can use a
+// different protocol. Preserve the boundary whenever part of a case differs.
+export function regressionEvidence(regression, catalog) {
+  const evidence = new Map();
+  const ids = new Set(catalog.rows.map(r => r.id));
+  function link(id, file, checks, implementation, note, partial = false) {
+    assert(ids.has(id), "Missing Orca declaration " + id);
+    const source = "tests/" + file + ".test.ts";
+    const names = regression.tests.get(source);
+    const matched = checks.map(([pattern, count]) => {
+      const matches = names.filter(name => pattern.test(name));
+      assert.equal(matches.length, count, source + " " + pattern);
+      return matches;
+    }).flat();
+    evidence.set(id, { source: "plugin", status: partial ? "partial" : "passed", implementation:
+      "plugins/model-cli/src/" + implementation + ".ts", note: source + " · " + note, matched });
+  }
+  const adapter = "adapters/codex-adapter";
+  link("2ad085fc6760dcfa", "codex-inspection", [[/^classifies chatgpt .*token_revoked/, 1]],
+    adapter, "额度查询明确报告登录撤销时，订阅状态和账号同时要求重新登录，不展示原始错误");
+  link("b26b308ed8374286", "codex-inspection", [
+    [/^classifies chatgpt .*token_revoked/, 1], [/^classifies chatgpt .*wham\/usage failed: 401/, 1],
+    [/^classifies chatgpt .*invalidated oauth token/, 1],
+  ], adapter, "三种拒绝登录提示均用隔离的 Codex 适配器检查");
+  link("64787ff798cae323", "codex-inspection", [
+    [/^classifies apiKey /, 2], [/^classifies chatgpt .*error sending request/, 1],
+  ], adapter, "已测普通网络错误与 API Key 账号，不含 Orca 结构化 failureKind 或跨厂商分发", true);
+  link("27de5249e34dc36d", "antigravity", [
+    [/^identifies quota exhaustion/, 2], [/^keeps a successful answer quoting the quota/, 1],
+    [/^does not present .*RESOURCE_EXHAUSTED \(code 429\)/, 1],
+  ], "protocols/antigravity-notices", "验证 ACP 失败、通知和正常引用，未重放钩子 fullyIdle 状态变化", true);
+  link("8759016f09fcfc9b", "acp-vendor-tools", [[/^separates kiro tool output from an optional final reply$/, 1]],
+    "protocols/acp-runtime", "Kiro ACP 提示结束有无回复，工具输出均不进入正文，未重放重复 Stop 钩子", true);
+  link("e272c3175c64ba4a", "codex-runtime", [[/interrupts once without replay when the accepted turn loses its /, 3]],
+    "protocols/codex-runtime", "轮次回执写入失败、回执丢失、并发停止，阻止重发。未覆盖 Orca 命令事务重试", true);
+  const listing = (id, pattern, note) => link(id, "model-listings", [[pattern, 1]],
+    "model-listings", "已测 ACP 列表缓存，未测 Orca 的 Codex 工作目录命令解析。" + note, true);
+  listing("60ed780a8c2f1ce9", /^retries a failed discovery at 30 seconds/, "失败后限时重查");
+  listing("121048ac387d83ad", /^holds a temporary probe failure/, "手动刷新跳过等待");
+  listing("249481418f20f161", /^handles manual refresh .*\(fixed\)$/, "在途失败后合并重查并显示新列表");
+  listing("e1808f2ce764db26", /^handles manual refresh .*\(still refused\)$/, "重查仍失败保留限时等待");
+  return evidence;
+}
