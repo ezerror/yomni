@@ -23,6 +23,7 @@
     "test:plugins": "node tools/plugins.mjs test",
     "test:tools": "npm --workspace @yomni/desktop run test:all-tools",
     "orca:batch": "node tools/orca-parity/batch.mjs",
+    "orca:grid": "node tools/orca-parity/pty-grid.mjs",
     "test:orca-tools": "node --test tools/orca-parity/*.test.mjs",
     "dev:bridge": "node tools/dev-session.mjs",
     "release:cnb-login": "cnb login --host cnb.cool",
