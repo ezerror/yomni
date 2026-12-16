@@ -675,3 +675,57 @@ it("keeps an MCP form active behind another call with rewritten input until its 
     expect(f.reply).not.toHaveBeenCalled();
   }finally{f.controller.abort();await f.result;}
 });
+
+for (const [thread, active] of [["main", "p"], ["child", "h"]] as const) {
+  const setup = thread === "main" ? [] : [spawn(), turn()];
+  const finish = thread === "main" ? [parentEnd] : [turn("child", "h", "completed"), parentEnd];
+  it.each([
+    ["old snake case", { turn_id: "past" }],
+    ["nested old turn", { turn: { id: "past" } }],
+    ["disagreeing names", { turn_id: "past", turnId: active }],
+    ["disagreeing nested", { turnId: active, turn: { id: "past" } }],
+    ["malformed alias", { turn_id: 8, turnId: active }],
+  ] as const)("isolates " + thread + " output and approvals from %s", async (_, ids) => {
+    const stale = (m: RpcMessage) => ({
+      ...m, params: { ...m.params, thread_id: thread, threadId: undefined, turnId: undefined, ...ids },
+    });
+    const f = run([...setup, stale(answer(thread, active, "stale text")), stale(approve(thread))]);
+    await f.started;
+    await vi.waitFor(() => expect(f.reject.mock.calls.length + f.reply.mock.calls.length).toBe(1));
+    f.send(answer(thread, active, "current answer"), ...finish);
+    expect(await f.result).toBe("ok");
+    expect(f.hostApproval).not.toHaveBeenCalled();
+    expect(f.reject).toHaveBeenCalledOnce();
+    expect(JSON.stringify(f.events)).not.toContain("stale text");
+    expect(JSON.stringify(f.events)).toContain("current answer");
+  });
+
+  it("ignores a conflicting " + thread + " completion before the real output", async () => {
+    const end = turn(thread, active, "completed");
+    const f = run([...setup, { ...end, params: { ...end.params, turn_id: "past" } }]);
+    await f.started;
+    f.send(answer(thread, active, "current answer"), ...finish);
+    expect(await f.result).toBe("ok");
+    expect(JSON.stringify(f.events)).toContain("current answer");
+  });
+
+  it("keeps a " + thread + " approval when an older turn withdraws the same request id", async () => {
+    const f = run([...setup, approve(thread, active), {
+      method: "serverRequest/resolved", params: { thread_id: thread, turn_id: "past", requestId: 7 },
+    }, { method: "item/agentMessage/delta", params: { threadId: "main", turnId: "p", delta: "barrier" } }]);
+    await f.started;
+    await vi.waitFor(() => expect(JSON.stringify(f.events)).toContain("barrier"));
+    f.send(...finish);
+    expect(await f.result).toBe("ok");
+    expect(f.reply).toHaveBeenCalledWith(7, { decision: "accept" });
+  });
+
+  it("accepts consistent aliases on " + thread + " live output", async () => {
+    const current = answer(thread, active, "valid answer");
+    const f = run(setup);
+    await f.started;
+    f.send({ ...current, params: { ...current.params, turn_id: active, thread_id: thread, turn: { id: active } } }, ...finish);
+    expect(await f.result).toBe("ok");
+    expect(JSON.stringify(f.events)).toContain("valid answer");
+  });
+}

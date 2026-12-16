@@ -158,3 +158,104 @@ it("throttles a real stdio pipe without loss, duplicates or reordering",async()=
     await f.iterator.return?.();
   }
 },15000);
+
+function privatePipe(mode: string) {
+  const fixture = `
+    const mode = process.argv[1];
+    const send = value => process.stdout.write(JSON.stringify(value) + "\\n");
+    const text = (delta, params = {}) => send({method:"item/agentMessage/delta",
+      params:{thread_id:"main", turn_id:"p", delta, ...params}});
+    require("node:readline").createInterface({input:process.stdin}).on("line", line => {
+      const {id, method} = JSON.parse(line);
+      if (method === "thread/start") return send({id,result:{thread:{id:"main"}}});
+      if (method !== "turn/start") return send({id,result:{}});
+      if (mode === "early") send({method:"turn/started",params:{threadId:"main",turn:{id:"p"},turn_id:"other"}});
+      if (mode === "timeout") return;
+      send({id,result:{turn:{id:"p"}, ...(mode === "receipt" ? {turn_id:"other"} : {})}});
+      if (mode === "crash") return process.exit(5);
+      if (mode === "invalid") return process.stdout.write("bad frame\\n");
+      if (mode === "mixed") {
+        text("old", {turn_id:"stale"});
+        text("foreign", {thread_id:"foreign"});
+        text("ambiguous", {turnId:"p",turn_id:"stale"});
+        send({method:"error", params:{threadId:"main",turn_id:"stale",error:{message:"old failure"}}});
+      }
+      text(mode);
+      send({method:"turn/completed", params:{threadId:"main",turn:{id:"p",status:"completed"}}});
+    });
+  `;
+  const rpc = new StdioRpc(process.execPath, ["-e", fixture, mode], false);
+  const raw = rpc.request.bind(rpc);
+  rpc.request = (method, params, timeout) => raw(method, params,
+    method === "turn/start" && mode === "timeout" ? 200 : timeout);
+  const client = chat(rpc);
+  return { ...client, wire: rpc };
+}
+
+it.each(["mixed", "crash", "invalid", "timeout", "early", "receipt"])(
+  "isolates %s on a private pipe from another chat reusing the same IDs", async mode => {
+    const a = privatePipe(mode), b = privatePipe("other chat");
+    try {
+      const [left, right] = await Promise.allSettled([drain(a), drain(b)]);
+      expect(right).toEqual({ status: "fulfilled", value: ["other chat"] });
+      expect(b.saved.at(-1)).toMatchObject({ lastTurnId: "p" });
+      if (mode === "mixed") {
+        expect(left).toEqual({ status: "fulfilled", value: ["mixed"] });
+        expect(a.saved.at(-1)).toMatchObject({ lastTurnId: "p" });
+      } else {
+        expect(left.status).toBe("rejected");
+        expect(a.saved.at(-1)?.pending).toBe(true);
+        if (mode === "crash" || mode === "timeout") {
+          const fresh = privatePipe("fresh");
+          try {
+            expect(await drain(fresh)).toEqual(["fresh"]);
+          } finally {
+            fresh.wire.close();
+            await fresh.wire.waitForExit();
+          }
+        }
+        if (mode === "early" || mode === "receipt") {
+          expect(a.saved.at(-1)?.pendingTurnId).toBeUndefined();
+          expect(left.status === "rejected" && left.reason.message).toMatch(/confirm the turn start/);
+        }
+      }
+    } finally {
+      a.controller.abort();
+      b.controller.abort();
+      a.wire.close();
+      b.wire.close();
+      await Promise.all([a.wire.waitForExit(), b.wire.waitForExit()]);
+    }
+  });
+
+it.each(["before receipt", "paused"])("limits a burst %s to the offending chat", async phase => {
+  const row = delta("burst");
+  const burst = () => { for (let i = 0; i <= 65536; i++) stalled.send(row); };
+  const stalled = chat(undefined, () => { if (phase === "before receipt") burst(); });
+  const other = chat();
+  const failure = drain(stalled).catch(error => error.message);
+  if (phase === "paused") {
+    await stalled.started;
+    burst();
+    expect(stalled.paused()).toBe(true);
+  }
+  await other.started;
+  other.send(delta("healthy"));
+  other.send(end);
+  expect(await drain(other)).toEqual(["healthy"]);
+  expect(await failure).toMatch(/backlog/);
+  expect(stalled.saved.at(-1)?.pending).toBe(true);
+});
+
+it("keeps another ongoing turn alive when stopping a busy chat", async () => {
+  const a = chat(), b = chat();
+  await Promise.all([a.started, b.started]);
+  a.controller.abort();
+  await expect(a.first).rejects.toThrow();
+  expect(a.interrupts).toHaveLength(1);
+  expect(b.interrupts).toEqual([]);
+  expect(b.saved.at(-1)?.pending).toBe(true);
+  b.send(delta("survived"));
+  b.send(end);
+  expect(await drain(b)).toEqual(["survived"]);
+});

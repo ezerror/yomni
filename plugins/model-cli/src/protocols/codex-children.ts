@@ -12,11 +12,6 @@ type Fields = Record<string, any>;
 type Tool = Extract<AgentEvent, { type:"external-tool" }>;
 const text = (value: unknown): value is string => typeof value === "string" && value.length > 0;
 
-export function codexThreadId(params: Fields) {
-  const ids = [params.threadId, params.thread_id, params.thread?.id].filter(text);
-  return new Set(ids).size > 1 ? null : ids[0];
-}
-
 export function codexHelperIds(item: Fields | undefined): string[] {
   if (item?.type === "subAgentActivity" && text(item.agentThreadId)) {
     const path = text(item.agentPath) ? item.agentPath.split("/").filter(Boolean) : [];

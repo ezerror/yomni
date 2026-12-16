@@ -6,7 +6,10 @@ export async function compareCodexChildren(upstream, local) {
   const impl = await local.import("/src/protocols/codex-children.ts");
   const tools = await local.import("/src/protocols/codex-collaboration.ts");
   const aliases = [{ threadId:"a" }, { thread_id:"b" }, { thread:{id:"c"} }, {}, {threadId:1}];
-  for (const p of aliases) assert.equal(impl.codexThreadId(p) ?? null,ref.codexFrameThreadId(p));
+  const identity = await local.import("/src/protocols/codex-frame-identity.ts");
+  for (const p of aliases) assert.equal(identity.codexThreadId(p) ?? null,ref.codexFrameThreadId(p));
+  for (const p of [{turnId:"a"}, {turn:{id:"b"}}, {turnId:"c",turn:{id:"c"}}, {}, {turnId:1}])
+    assert.equal(identity.codexTurnId(p) ?? null,ref.codexTurnId(p));
   const activity = {type:"subAgentActivity",agentThreadId:"one",kind:"started"};
   const call = {type:"collabAgentToolCall",tool:"spawnAgent",receiverThreadIds:["one","two","one","",7]};
   const items = [

@@ -17,7 +17,8 @@ import type { CodexThreadLease } from "../codex-thread-ownership";
 import { CodexTurnActivity } from "./codex-turn-activity";
 import { CodexQuestions } from "./codex-questions";
 import { CodexApprovals } from "./codex-approvals";
-import { CodexChildren, codexThreadId } from "./codex-children";
+import { CodexChildren } from "./codex-children";
+import { codexThreadId, codexTurnId } from "./codex-frame-identity";
 import { CodexBacklog } from "./codex-backlog";
 import { recoverCodexInterruption } from "./codex-interruption";
 import { CodexStart, replayedCodexFrame } from "./codex-start";
@@ -130,11 +131,13 @@ export class CodexRuntime implements AgentRuntime {
       }
       if (starting) start.observe(message, threadId);
       const target = codexThreadId(message.params ?? {});
-      if (target === null) {
-        if (message.id !== undefined) rpc.reject(message.id, "Conflicting Codex thread IDs.");
+      const turn = codexTurnId(message.params ?? {});
+      if (target === null || turn === null) {
+        if (message.id !== undefined) rpc.reject(message.id, "Conflicting Codex thread or turn IDs.");
         return;
       }
-      if (target && !message.params?.threadId) message = {...message,params:{...message.params,threadId:target}};
+      if ((target && !message.params?.threadId) || (turn && !message.params?.turnId))
+        message = { ...message, params: { ...message.params, threadId: target, turnId: turn } };
       if (editThread && message.method === "turn/started" &&
           (!message.params?.threadId || message.params.threadId === editThread))
         editConflict = true;

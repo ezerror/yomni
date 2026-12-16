@@ -1,5 +1,5 @@
 import type { RpcMessage } from "../transport/stdio-rpc";
-import { codexThreadId } from "./codex-children";
+import { codexThreadId, codexTurnId } from "./codex-frame-identity";
 
 export function replayedCodexFrame(message: RpcMessage) {
   const p = message.params;
@@ -43,7 +43,7 @@ export class CodexStart {
       message.id !== undefined ||
       typeof id !== "string" ||
       !id.trim() ||
-      (p.turnId != null && p.turnId !== id) ||
+      codexTurnId(p) !== id ||
       (this.observed && this.observed !== id)
     ) {
       this.ambiguous = true;
@@ -65,6 +65,7 @@ export class CodexStart {
       typeof id !== "string" ||
       !id.trim() ||
       this.ambiguous ||
+      codexTurnId(result ?? {}) !== id ||
       (target !== undefined && target !== threadId) ||
       (this.observed && this.observed !== id)
     )
