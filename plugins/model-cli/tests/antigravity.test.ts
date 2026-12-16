@@ -201,7 +201,27 @@ const chunk = (text: string, sessionId = "stable") => update({
   sessionUpdate:"agent_message_chunk",content:{type:"text",text},
 }, sessionId);
 
+const exhausted = "generating and executing: RESOURCE_EXHAUSTED (code 429): Individual quota reached.";
+
+it("keeps a successful answer quoting the quota message", async () => {
+  const test = await fixture([chunk(exhausted)]);
+  await test.run();
+  expect(test.events).toEqual([{ type: "text-delta", text: exhausted }, { type: "completed" }]);
+  expect(test.diagnostic).not.toHaveBeenCalled();
+});
+
+it.each([exhausted, { message: exhausted }])("identifies quota exhaustion on a failed ACP prompt (%j)", async data => {
+  const test = await fixture([], live, { code: -32001, message: "private-debug", data });
+  await expect(test.run()).rejects.toThrow("MODEL_CONNECTION_RATE_LIMIT");
+  expect(test.saved.map(s => !!s.pending)).toEqual([true]);
+  expect(test.diagnostic).toHaveBeenCalledWith({
+    level: "error", operation: "cli.antigravity.rate-limit", status: 429, code: "MODEL_CONNECTION_RATE_LIMIT",
+  }, "chat");
+  expect(JSON.stringify(test.diagnostic.mock.calls)).not.toContain("private-debug");
+});
+
 it.each([
+  ["⚠ agent executor error: " + exhausted, "rate-limit", "MODEL_CONNECTION_RATE_LIMIT", 429],
   [keyRejected + "\n","auth.key","MODEL_CONNECTION_AUTH",400],
   [keyRejected.replace("API_KEY_INVALID","API_KEY_EXPIRED"),"auth.key","MODEL_CONNECTION_AUTH",400],
   ["⚠ agent executor error: Error 403, Message: Please use API Key, Status: PERMISSION_DENIED","auth","MODEL_CONNECTION_AUTH",403],

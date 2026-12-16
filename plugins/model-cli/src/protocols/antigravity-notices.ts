@@ -17,8 +17,11 @@ function provider(status: number, key = false) {
     status === 429 ? "rate-limit" : "provider", status);
 }
 
+const quotaFailure = /^(?:generating and executing: )?RESOURCE_EXHAUSTED \(code 429\):/;
+
 export function executorFailure(line: string) {
   if (line.length > 16384 || !line.startsWith("⚠ agent executor error: ") || line.includes("\n")) return;
+  if (quotaFailure.test(line.slice("⚠ agent executor error: ".length))) return provider(429);
   const code = /Error ([1-5]\d\d), Message: /.exec(line);
   if (!code) return;
   const start = line.indexOf(", Status: ", code.index + code[0].length);
@@ -53,5 +56,6 @@ export function antigravityRpcFailure(error: unknown, sessionId: string) {
   const match = /^Cloud Code Assist API error \(([45]\d\d)\):/.exec(detail);
   if (match) return provider(Number(match[1]));
   if (error.code === -32000 || detail === "Authentication required") return failure("auth");
+  if (quotaFailure.test(detail)) return provider(429);
   return failure("rpc");
 }

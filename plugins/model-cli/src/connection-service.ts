@@ -176,12 +176,13 @@ export class ConnectionService {
       }
       for (const target of targets) {
         const listings = adapter.listings;
-        if (discover === true || discover === agent.id) listings?.request(target);
-        if (listings && command && !listings.due(target)) continue;
         let info: ConnectionInspection;
         try {
+          const shared = listings && (discover === true || discover === agent.id)
+            ? await listings.manualRefresh(target) : undefined;
+          if (!shared && listings && command && !listings.due(target)) continue;
           if (!this.findAgentExecutable(target.executable, agent.adapterId)) throw new Error("CLI missing");
-          info = await adapter.inspect(target);
+          info = shared ?? await adapter.inspect(target);
         } catch (error) {
           if (error instanceof ListingChanged) continue;
           if (target.launchManaged && !managed) listings?.forget(target.id);
@@ -199,8 +200,7 @@ export class ConnectionService {
   async inspect(id: string) {
     const connection = await this.store.get(id, false);
     const adapter = this.adapter(connection.adapterId);
-    adapter.listings?.request(connection);
-    const result = await adapter.inspect(connection);
+    const result = await adapter.listings?.manualRefresh(connection) ?? await adapter.inspect(connection);
     const { resetOffer: _resetOffer, ...metadata } = result;
     await this.store.saveInspection(connection, metadata);
     const models = adapter.listings?.models(connection);

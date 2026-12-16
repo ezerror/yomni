@@ -79,6 +79,17 @@ export class ModelListings {
     const entry = this.current(scope);
     if (entry && !entry.pending) entry.retryAt = 0;
   }
+  // A person may have fixed the command while discovery was still probing.
+  // Share a success. On failure allow one new probe, never on a retired entry.
+  async manualRefresh(scope: Scope) {
+    const entry = this.current(scope);
+    this.request(scope);
+    if (!entry?.pending) return;
+    const result = await entry.pending.catch(() => undefined);
+    if (this.current(scope) !== entry) throw new ListingChanged();
+    if (!result && !entry.pending) entry.retryAt = 0;
+    return result;
+  }
   models(scope: Scope) {
     return this.current(scope)?.models;
   }

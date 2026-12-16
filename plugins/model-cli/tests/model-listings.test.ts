@@ -101,6 +101,43 @@ it("holds a temporary probe failure only for its own menu and honors forced refr
   await sync();
   expect(await ids()).toEqual(["d", "e", "f"]);
 });
+it.each(["fixed", "still refused", "account changed", "succeeded"])(
+  "handles manual refresh during an in-flight model lookup (%s)", async outcome => {
+    const { sync, list, service, row, ids, adapter } = fixture();
+    await sync();
+    const connection = await row();
+    const started = Promise.withResolvers<void>();
+    const finish = Promise.withResolvers<void>();
+    list.mockImplementationOnce(async () => {
+      started.resolve();
+      await finish.promise;
+      if (outcome === "succeeded") return menu("s1", "s2", "s3");
+      throw new Error("command refused");
+    });
+    const lookup = adapter.inspect(connection).catch(() => undefined);
+    await started.promise;
+    if (outcome === "still refused") list.mockRejectedValueOnce(new Error("still refused"));
+    else list.mockResolvedValue(menu("d", "e", "f"));
+    const next = vi.spyOn(adapter.listings!, "request");
+    const refreshes = [sync(), sync()];
+    try {
+      await vi.waitFor(() => expect(next).toHaveBeenCalledTimes(2));
+      if (outcome === "account changed") await service.invalidateAccount(connection.id);
+    } finally {
+      finish.resolve();
+      await Promise.all([lookup, ...refreshes]);
+    }
+    expect(list).toHaveBeenCalledTimes(["fixed", "still refused"].includes(outcome) ? 3 : 2);
+    if (outcome === "account changed") expect(adapter.listings!.models(connection)).toBeUndefined();
+    else if (outcome === "succeeded") expect(adapter.listings!.models(connection)?.[0]?.id).toBe("s1");
+    else {
+      await sync("local", false);
+      expect(list).toHaveBeenCalledTimes(3);
+      expect(await ids()).toEqual(outcome === "fixed" ? ["d", "e", "f"] : ["a", "b", "c"]);
+    }
+  },
+);
+
 it("does not merge between launch commands or after an account invalidation", async () => {
   const { service, sync, ids, list, row } = fixture();
   await sync();

@@ -18,6 +18,14 @@ import { CodexResetCredits } from "./codex-reset-credits";
 import { npmCliMaintenance } from "../npm-cli-maintenance";
 import { codexAccountHome } from "./codex-launch-environment";
 
+// The local account snapshot can outlive the ChatGPT login. A missing
+// usage endpoint (e.g. an API-key account) is not evidence of sign-out.
+function rejectedUsageLogin(type: unknown, error: unknown) {
+  if (typeof type !== "string" || !/^chatgpt(?:AuthTokens)?$/i.test(type) || !(error instanceof Error))
+    return false;
+  return /\btoken_(?:revoked|expired|invalidated)\b|invalidated oauth token|refresh token (?:has expired|was revoked|was already used)|backend-api\/wham\/usage failed: 401\b/i.test(error.message);
+}
+
 interface CodexModelListItem {
   model: string;
   displayName: string;
@@ -186,9 +194,14 @@ export class CodexAdapter implements ConnectionAdapter {
         )
         .catch(() => undefined);
       const models = await readModels(rpc, settings?.config?.model_reasoning_effort);
-      const quota = await rpc.request("account/rateLimits/read", {}).catch(() => undefined);
-      const status = codexAccountStatus(account, quota);
-      const reset = isRemotePath(workspace) ? undefined : await this.resetCredits.inspect(connection, account, quota);
+      let signedOut = false;
+      const quota = await rpc.request("account/rateLimits/read", {}).catch((error: unknown) => {
+        signedOut = rejectedUsageLogin(account.account?.type, error);
+        return undefined;
+      });
+      if (signedOut) this.resetCredits.invalidate(connection.id);
+      const status = codexAccountStatus(signedOut ? undefined : account, quota);
+      const reset = signedOut || isRemotePath(workspace) ? undefined : await this.resetCredits.inspect(connection, account, quota);
       const result: ConnectionInspection = {
         status: reset?.summary ? { ...status, resetCredits: reset.summary } : status,
         ...(reset?.resetOffer ? { resetOffer: reset.resetOffer } : {}),
@@ -196,11 +209,11 @@ export class CodexAdapter implements ConnectionAdapter {
         models,
         account: {
           state:
-            account.account || !account.requiresOpenaiAuth
+            !signedOut && (account.account || !account.requiresOpenaiAuth)
               ? "connected"
               : "sign-in-required",
           label: account.account?.email ?? account.account?.type ?? "Codex",
-          subscription: !isRemotePath(workspace) && account.account?.type?.toLowerCase().startsWith("chatgpt") === true &&
+          subscription: !signedOut && !isRemotePath(workspace) && account.account?.type?.toLowerCase().startsWith("chatgpt") === true &&
             await hasCodexSubscription(this.subscriptionHome(connection)),
           managed: connection.authentication === "isolated-cli",
         },

@@ -326,10 +326,17 @@ export class CodexRuntime implements AgentRuntime {
       early.drainEarly(route);
       queue.throttle(!request.signal.aborted);
       if (request.signal.aborted) abort();
-      await this.ports.save(request.sessionId, {
-        ...pending,
-        pendingTurnId: turnId,
-      });
+      try {
+        await this.ports.save(request.sessionId, {
+          ...pending,
+          pendingTurnId: turnId,
+        });
+      } catch (error) {
+        // The writer accepted this turn. Stop it before releasing the transport,
+        // but never clear the pending record on an uncertain write.
+        if (!interruption) abort();
+        throw error;
+      }
       await this.ports.imageTask?.progress?.("turn-started", threadId, turnId);
       while (true) {
         request.signal.throwIfAborted();

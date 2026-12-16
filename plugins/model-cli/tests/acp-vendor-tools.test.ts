@@ -41,6 +41,12 @@ async function runVendor(adapterId: string, frames: unknown[] = [], trailing:unk
           }});
           return send({id,result:{protocolVersion:1}});
         }
+        if (${adapterId === "droid"} && (method === "session/new" || method === "session/set_config_option")) {
+          return send({id,result:{sessionId:"current",configOptions:[{
+            type:"select",id:"policy",category:"mode",currentValue:params.value ?? "normal",
+            options:[{value:"normal",name:"Normal"}],
+          }]}});
+        }
         if (method === "session/new") return send({id,result:{sessionId:"current"}});
         if (method === "session/prompt") {
           for (const frame of ${JSON.stringify(frames)}) send(frame);
@@ -216,6 +222,21 @@ it("separates Kimi arguments, output and exit codes without duplicating a result
   expect(tools[6]).toMatchObject({ output: "", commandOutcome: { exitCode: 8 } });
   expect(tools[7]?.output).toBe("missing receipt");
   expect(tools[1]?.output).toBe(uri + "\nnew");
+});
+
+it.each(["kiro", "kimi", "opencode", "droid"])("separates %s tool output from an optional final reply", async id => {
+  const tool = sessionUpdate({
+    sessionUpdate: "tool_call_update", toolCallId: "shell", status: "completed", content: [block("Output: foo")],
+  });
+  const answer = sessionUpdate({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: "Here are the files." } });
+  for (const reply of [false, true]) {
+    const { tools, events } = await runVendor(id, reply ? [tool, answer] : [tool]);
+    expect(tools).toHaveLength(1);
+    expect(tools[0]?.output).toBe("Output: foo");
+    expect(events.filter(e => e.type === "text-delta")).toEqual(
+      reply ? [{ type: "text-delta", text: "Here are the files." }] : [],
+    );
+  }
 });
 
 it("turns Kiro diff URIs into readable file paths and preserves malformed URIs", async () => {

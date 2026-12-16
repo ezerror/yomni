@@ -1258,6 +1258,40 @@ describe("Codex turn delivery and reply ordering", () => {
 });
 
 describe("Codex external runtime", () => {
+  it.each(["write", "acknowledgement", "concurrent Stop"])(
+    "interrupts once without replay when the accepted turn loses its %s",
+    async (fault) => {
+      let rpc = new FixtureRpc();
+      rpc.mode = "wait";
+      const controller = new AbortController();
+      const restoreUnsent = vi.fn();
+      let saved: ThreadBinding | undefined;
+      const runtime = new CodexRuntime({
+        connect: async () => rpc,
+        load: async () => saved,
+        save: async (_, binding) => {
+          if (binding.pendingTurnId) {
+            if (fault === "acknowledgement") saved = binding;
+            if (fault === "concurrent Stop") controller.abort();
+            throw new Error("receipt storage failed");
+          }
+          saved = binding;
+        },
+        restoreUnsent,
+        approve: async () => false,
+      }, selection);
+      await expect(collect(runtime, { ...request, signal: controller.signal })).rejects.toThrow("receipt storage failed");
+      expect(rpc.calls.filter(c => c.method === "turn/interrupt")).toEqual([
+        { method: "turn/interrupt", params: { threadId: "thread-1", turnId: "turn-1" } },
+      ]);
+      expect(saved?.pending).toBe(true);
+      expect(restoreUnsent).not.toHaveBeenCalled();
+      rpc = new FixtureRpc();
+      rpc.turnPage = { data: [{ id: "turn-1", status: "inProgress" }] };
+      await expect(collect(runtime, { ...edited, messages: [edited.messages.at(-1)!] })).rejects.toThrow(/unconfirmed|active|busy/);
+      expect(rpc.calls.some(c => c.method === "turn/start")).toBe(false);
+    },
+  );
   it("stops only the acknowledged turn when Stop races turn/start, then accepts an edit", async () => {
     const rpc = new FixtureRpc();
     const controller = new AbortController();
