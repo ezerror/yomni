@@ -2,7 +2,9 @@ import { mkdtemp, mkdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import type { PluginUiRequest, ToolContext } from "@yomni/contracts";
+import { sessionHistoryPanel, type HistoryPanelView } from "../src/session-history-panel";
 import { scanSessionHistory } from "../src/session-history";
 import { SessionHistory } from "../src/session-history-service";
 import { openCodeTranscriptReader } from "../src/opencode-transcript";
@@ -149,6 +151,135 @@ it("retains all OpenCode messages when a preview splits a UTF-16 pair", async ()
     expect(details.messages[0]!.text).toBe(text);
     expect(details.messages.at(-1)).toEqual({ role: "assistant", text });
   } finally { history.close(); }
+});
+
+it("follows a selected OpenCode WAL gap, pages its replacement and appends once without a manual refresh", async () => {
+  modern();
+  db.exec("DELETE FROM session_message");
+  const insert = db.prepare("INSERT INTO session_message VALUES (?, 'ses-1', ?, 'user', ?, ?, ?)");
+  const write = (n: number) => insert.run("m-" + n, n, JSON.stringify({ text: "message " + n }), n, n);
+  write(1);
+  let scans = 0;
+  const redraw = vi.fn();
+  const background = new AbortController();
+  const history = new SessionHistory((s, _home, _env, agents, cache, notify) => {
+    scans++;
+    return scanSessionHistory(s, home, { XDG_DATA_HOME: data }, agents, cache, notify);
+  }, redraw);
+  const panel = sessionHistoryPanel(history, {
+    background: { signal: background.signal, invalidate: redraw },
+    workspaces: async () => [], openWorkspace: async () => {}, reveal: async () => {},
+    prepareTerminal: async () => { throw new Error("Reading history must not start a terminal"); },
+  });
+  const context = { signal, workspacePath: home, projectId: "p", sessionId: "s" } as ToolContext;
+  const request = { id: panel.id, sessionId: "s", locale: "en", mountId: "main" } as PluginUiRequest;
+  const act = (id: string, value: string) => panel.act!({ id, value }, context, request);
+  const render = async () => (await panel.render(request, context)).data as HistoryPanelView;
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    await history.refresh(context, ["opencode"]);
+    await act("query", JSON.stringify({ scope: "all", agents: ["opencode"] }));
+    const key = (await render()).entries[0]!.key;
+    await act("details", key);
+    const first = (await render()).details!;
+    expect(first.messages.map(m => m.text)).toEqual(["message 1"]);
+    redraw.mockClear();
+    db.exec("BEGIN");
+    for (let n = 2; n <= 2501; n++) write(n);
+    db.exec("COMMIT");
+    const changed = async () => {
+      await vi.advanceTimersByTimeAsync(1500);
+      await vi.waitFor(() => expect(redraw).toHaveBeenCalledOnce());
+      redraw.mockClear();
+      return (await render()).details!;
+    };
+    const latest = await changed();
+    expect(latest.window).toMatchObject({ start: 2493, end: 2501, total: 2501 });
+    expect(latest.window!.version).not.toBe(first.window!.version);
+    expect(latest.messages.map(m => m.text)).toEqual(Array.from({ length: 8 }, (_, i) => "message " + (2494 + i)));
+    const page = (cursor: Record<string, number>) => act("message-page",
+      JSON.stringify({ key, version: latest.window!.version, ...cursor }));
+    await page({ before: latest.window!.start });
+    const older = (await render()).details!;
+    expect(older.window).toMatchObject({ start: 2485, end: 2493, total: 2501 });
+    expect(older.messages.at(-1)?.text).toBe("message 2493");
+    write(2502);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(redraw).not.toHaveBeenCalled();
+    expect((await render()).details?.window).toEqual(older.window);
+    await page({ after: older.window!.end });
+    await render();
+    const appended = await changed();
+    expect(appended.window).toMatchObject({ start: 2494, end: 2502, total: 2502 });
+    expect(appended.messages.map(m => m.text)).toEqual([...latest.messages.slice(1).map(m => m.text), "message 2502"]);
+    expect(history.page({ scope: "all", text: "message 2502" }, context).entries[0]?.key).toBe(key);
+    expect(scans).toBe(1);
+    await act("close-details", "");
+    write(2503);
+    await vi.advanceTimersByTimeAsync(2500);
+    expect(redraw).not.toHaveBeenCalled();
+    expect(vi.getTimerCount()).toBe(0);
+    await act("details", key);
+    await render();
+    expect((await changed()).messages.at(-1)?.text).toBe("message 2503");
+    await panel.unmount!(request, context);
+    expect(vi.getTimerCount()).toBe(0);
+  } finally {
+    background.abort();
+    history.close();
+    vi.useRealTimers();
+  }
+});
+
+it("shares OpenCode tail observers, keeps older pages stable on append and stops at close", async () => {
+  modern();
+  db.exec("DELETE FROM session_message");
+  const insert = db.prepare("INSERT INTO session_message VALUES (?, 'ses-1', ?, 'user', ?, ?, ?)");
+  const write = (n: number) => insert.run("m-" + n, n, JSON.stringify({ text: "m" + n }), n, n);
+  for (let n = 1; n <= 19; n++) write(n);
+  const redraw = vi.fn();
+  const history = new SessionHistory((s, _home, _env, agents, cache, notify) =>
+    scanSessionHistory(s, home, { XDG_DATA_HOME: data }, agents, cache, notify), redraw);
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    await history.refresh({ signal }, ["opencode"]);
+    const key = history.page({ scope: "all" }, { signal }).entries[0]!.key;
+    const version = history.details(key).window.version;
+    const previous = { version, before: 11 };
+    const older = history.details(key, undefined, previous);
+    expect(older.window).toMatchObject({ start: 3, end: 11 });
+    const stopOne = history.followLatest(key)!;
+    const stopTwo = history.followLatest(key)!;
+    expect(vi.getTimerCount()).toBe(1);
+    stopOne();
+    stopOne();
+    redraw.mockClear();
+    db.exec("INSERT INTO session_v2 VALUES ('ses-2',NULL,'elsewhere',1,2,NULL,NULL,NULL)");
+    await vi.advanceTimersByTimeAsync(1200);
+    await vi.waitFor(() => expect(vi.getTimerCount()).toBe(1));
+    expect(redraw).not.toHaveBeenCalled();
+    write(20);
+    await vi.advanceTimersByTimeAsync(1500);
+    await vi.waitFor(() => expect(redraw).toHaveBeenCalledOnce());
+    expect(history.details(key).messages.at(-1)?.text).toBe("m20");
+    expect(history.details(key, undefined, previous).messages).toEqual(older.messages);
+    expect(history.details(key, undefined, { ...previous }).window.end).toBe(20);
+    expect(() => history.promptChunk(key, version, 0)).toThrow();
+    expect(history.page({ scope: "all" }, { signal }).entries).toHaveLength(1);
+    // A rewrite, even at the same session ID, invalidates any saved older positions.
+    db.exec("UPDATE session_message SET data = '{\"text\":\"different\"}' WHERE seq=5");
+    await vi.advanceTimersByTimeAsync(1500);
+    await vi.waitFor(() => expect(redraw).toHaveBeenCalledTimes(2));
+    expect(history.details(key, undefined, previous).window.end).toBe(20);
+    await history.refresh({ signal }, ["opencode"], true);
+    expect(history.page({ scope: "all" }, { signal }).entries).toHaveLength(2);
+    history.close();
+    stopTwo();
+    expect(vi.getTimerCount()).toBe(0);
+  } finally {
+    history.close();
+    vi.useRealTimers();
+  }
 });
 
 it("recovers a 2500-message OpenCode 2 WAL gap and accepts the following append without duplicating history", async () => {

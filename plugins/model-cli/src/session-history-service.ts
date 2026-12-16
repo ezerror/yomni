@@ -1,6 +1,7 @@
 import { lstat, realpath, unlink } from "node:fs/promises";
 import { basename, dirname, isAbsolute, posix, relative, sep, win32 } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { isDeepStrictEqual } from "node:util";
 import { abortable } from "@yomni/plugin-sdk";
 import type {
   AgentSessionHistoryAction, AgentSessionHistoryEntry,
@@ -9,7 +10,7 @@ import type {
 import { historyAgents, historyCompanion, historyFingerprint, scanSessionHistory, type HistoryFileCache, type HistoryFileSnapshot, type HistoryRecord } from "./session-history";
 import { hasNativeTarget, resumeCommand, sessionResume, sessionTerminalFork, type HistoryResume } from "./session-history-resume";
 import { historyDisplayText } from "./session-history-text";
-import { historyMessagePage, originalPromptChunk, type HistoryDetails, type MessageCursor } from "./session-history-page";
+import { historyMessagePage, linkHistoryAppend, originalPromptChunk, type HistoryDetails, type MessageCursor } from "./session-history-page";
 import { codexRolloutPath, transcriptStream } from "./codex-rollout";
 import { openTranscript, readTranscriptRange, transcriptIdentity, transcriptVersion } from "./transcript-range";
 import { physicalThread } from "./codex-lineage";
@@ -198,6 +199,7 @@ export class SessionHistory {
   private readonly files = new Map<string, HistoryFileSnapshot>();
   private readonly records = new Map<string, HistoryRecord>();
   private readonly loaded = new Set<string>();
+  private readonly following = new Map<string, { readers: number; stop(): void }>();
   private readonly scans = new Map<string, {
     state: { started: boolean; force: boolean; signal: AbortSignal };
     pending: Promise<void>;
@@ -244,6 +246,12 @@ export class SessionHistory {
   }
 
   close() {
+    for (const group of this.following.values()) group.stop();
+    this.following.clear();
+    this.closeIndex();
+  }
+
+  private closeIndex() {
     this.index?.close();
     this.index = undefined;
     this.indexRows.clear();
@@ -282,7 +290,7 @@ export class SessionHistory {
       this.writeIndex(changed);
     } catch {
       // Metadata and details still work when the bundled SQLite lacks trigram FTS.
-      this.close();
+      this.closeIndex();
     }
   }
 
@@ -437,6 +445,63 @@ export class SessionHistory {
     const record = this.records.get(key);
     if (!record) throw new Error("Session is no longer indexed");
     return record;
+  }
+
+  /** Only a visible tail is live. Share one reader between views of the same
+   * session. Never advance the fingerprint of the whole database for a single
+   * detail read: handoff and explicit refresh still verify all native rows. */
+  followLatest(key: string): (() => void) | undefined {
+    const source = this.records.get(key);
+    if (!source?.database || source.entry.agent !== "opencode") return;
+    let group = this.following.get(key);
+    if (!group) {
+      const lifetime = new AbortController();
+      const { signal } = lifetime;
+      let timer: ReturnType<typeof setTimeout>;
+      let version = this.files.get(source.path)?.fingerprint;
+      const check = async () => {
+        const current = this.records.get(key);
+        if (signal.aborted || !current || current.path !== source.path ||
+            current.id !== source.id || !current.database) return;
+        const fingerprint = await recordFingerprint(current.path, current);
+        if (!fingerprint || fingerprint === version || signal.aborted) return;
+        const { readHistoryDatabase } = await import("./session-history-database");
+        signal.throwIfAborted();
+        const [next] = readHistoryDatabase("opencode", current.path, signal, current.id);
+        if (await recordFingerprint(current.path, current) !== fingerprint || signal.aborted) return;
+        if (next && next.entry.key !== key) return;
+        version = fingerprint;
+        if (isDeepStrictEqual(current, next)) return;
+        if (next) {
+          linkHistoryAppend(current, next);
+          this.records.set(key, next);
+        } else this.records.delete(key);
+        this.updateIndex(new Set([key]));
+        this.onChanged?.();
+      };
+      const schedule = () => {
+        if (signal.aborted) return;
+        timer = setTimeout(() => {
+          // Keep the last coherent page across WAL rotations or a temporary
+          // database lock. Serialize with scans, handoff and index replacement.
+          void this.enqueue(check).catch(() => {}).finally(schedule);
+        }, 1000);
+        timer.unref?.();
+      };
+      group = { readers: 0, stop() { lifetime.abort(); clearTimeout(timer); } };
+      this.following.set(key, group);
+      schedule();
+    }
+    group.readers++;
+    let closed = false;
+    return () => {
+      if (closed) return;
+      closed = true;
+      if (--group.readers === 0 && this.following.get(key) === group) {
+        this.following.delete(key);
+        group.stop();
+      }
+    };
   }
 
   promptChunk(key: string, version: string, offset: number) {

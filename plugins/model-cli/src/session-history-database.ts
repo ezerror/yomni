@@ -25,14 +25,14 @@ function messageText(value: unknown): string | undefined {
   }
 }
 
-export function readHistoryDatabase(agent: "opencode" | "hermes" | "zcode", path: string, signal: AbortSignal): HistoryRecord[] {
+export function readHistoryDatabase(agent: "opencode" | "hermes" | "zcode", path: string, signal: AbortSignal, sessionId?: string): HistoryRecord[] {
   const db = new DatabaseSync(path, { readOnly: true });
   try {
     db.exec("PRAGMA query_only=ON");
     if (agent === "opencode") {
       // Metadata, part counts and all pages must describe the same WAL snapshot.
       db.exec("BEGIN");
-      try { return readOpenCodeHistory(db, path, signal); }
+      try { return readOpenCodeHistory(db, path, signal, sessionId); }
       finally { db.exec("ROLLBACK"); }
     }
     const hermes = agent === "hermes";

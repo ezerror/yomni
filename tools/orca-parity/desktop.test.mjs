@@ -48,7 +48,14 @@ test("a continuation, a dismissed offer and an edit are not interchangeable", ()
   ]) assert.throws(() => checkRecovery("resume", { ...report, ...bad }));
   assert.throws(() => checkRecovery("hide", report));
   assert.throws(() => checkRecovery("catalog", { passed: true }));
-  assert.equal(Object.keys(recoveryCases).length, 9);
+  assert.equal(Object.keys(recoveryCases).length, 10);
+});
+
+test("history checks require the live append after a 2,500-row gap and the older transcript checks", () => {
+  const result = { passed: true, count: 20, openCodeLive: 2503, copy: true, child: true, locale: "zh-CN" };
+  checkRecovery("history", result);
+  for (const bad of [{ openCodeLive: 2501 }, { openCodeLive: 2502 }, { copy: false }, { child: false }])
+    assert.throws(() => checkRecovery("history", { ...result, ...bad }));
 });
 
 test("batch evidence must come from the same fresh profile and match its saved report", async t => {

@@ -29,7 +29,7 @@ function timestamp(value: unknown) {
   return typeof value === "number" && value > 0 && Number.isFinite(new Date(value).valueOf()) ? value : 0;
 }
 
-export function readOpenCodeHistory(db: DatabaseSync, path: string, signal: AbortSignal) {
+export function readOpenCodeHistory(db: DatabaseSync, path: string, signal: AbortSignal, sessionId?: string) {
   const tables = new Set(db.prepare("SELECT name FROM sqlite_schema WHERE type = 'table'").all().map(r => r.name));
   const records: HistoryRecord[] = [];
   const seen = new Set<string>();
@@ -46,7 +46,10 @@ export function readOpenCodeHistory(db: DatabaseSync, path: string, signal: Abor
     } else if (!tables.has("message") || !tables.has("part")) continue;
     recognized = true;
     const reader = openCodeTranscriptReader(db, modern);
-    for (const row of db.prepare("SELECT * FROM " + table).iterate()) {
+    const rows = sessionId === undefined
+      ? db.prepare("SELECT * FROM " + table).iterate()
+      : db.prepare("SELECT * FROM " + table + " WHERE id=?").iterate(sessionId);
+    for (const row of rows) {
       signal.throwIfAborted();
       const id = text(row.id);
       if (!id || seen.has(id)) continue;

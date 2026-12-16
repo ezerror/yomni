@@ -36,6 +36,22 @@ function versionOf(record: HistoryRecord) {
   return version;
 }
 
+// Reuse a validated older position only within an append-only sequence.
+// A fresh copy request still needs the exact record version. Neither map
+// retains the prior transcript or trusts a version supplied by a new caller.
+const sequences = new WeakMap<HistoryRecord, string>();
+const olderPositions = new WeakMap<MessageCursor, string>();
+const sequence = (record: HistoryRecord) => sequences.get(record) ?? versionOf(record);
+
+export function linkHistoryAppend(previous: HistoryRecord, next: HistoryRecord) {
+  if (previous.entry.key === next.entry.key &&
+      next.messages.length > previous.messages.length &&
+      previous.messages.every((m, i) => {
+        const after = next.messages[i]!;
+        return m.text === after.text && m.role === after.role;
+      })) sequences.set(next, sequence(previous));
+}
+
 function shorten(message: AgentSessionHistoryMessage): Excerpt {
   const prefix = (n: number): Excerpt => ({
     role: message.role,
@@ -61,7 +77,8 @@ export function historyMessagePage(
   const total = record.messages.length;
   // A rescan can replace a file without changing its native session ID.
   // Restart at the current tail rather than splicing different generations.
-  const requested = cursor?.version === version ? cursor : undefined;
+  const requested = cursor && (cursor.version === version ||
+    olderPositions.get(cursor) === sequence(record)) ? cursor : undefined;
   const forward = !!requested && "after" in requested;
   const boundary = requested
     ? "after" in requested
@@ -97,6 +114,8 @@ export function historyMessagePage(
     total,
     version,
   };
+  if (requested && window.end < total)
+    olderPositions.set(requested, sequence(record));
   const original = record.messages.find(
     (message) => message.role === "user",
   )?.text;

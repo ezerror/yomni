@@ -10,6 +10,7 @@ export const recoveryCases = {
   hide: ["--dismiss-resume", startup],
   resume: ["--resume-receipt", startup],
   catalog: [],
+  history: [],
   "handoff-zh": ["--zh-handoff", startup],
   handoff: ["--handoff-checks", startup, "--reopen-before-edit", "--keep-draft"],
   "first-state": ["--busy-state", "--first", "--reopen-before-edit"],
@@ -74,6 +75,12 @@ export function checkTerminal(name, report) {
 }
 
 export function checkRecovery(name, report) {
+  if (name === "history") {
+    assert.deepEqual(report, {
+      passed: true, count: 20, openCodeLive: 2503, copy: true, child: true, locale: "zh-CN",
+    });
+    return;
+  }
   if (name === "catalog") {
     assert.deepEqual(report, {
       passed: true, projection: true, saved: true, repaired: true,
@@ -134,11 +141,12 @@ export async function runDesktopChecks(mode, out, launch) {
   return desktopGroup(names, async id => {
     const name = mode + "-" + id;
     const args = terminal ? ["terminal-reconnect.e2e.mjs", id] :
+      id === "history" ? ["agent-history-pages.e2e.mjs"] :
       id === "catalog" ? ["cli-catalog-recovery.e2e.mjs"] :
       ["codex-edit-handoff.e2e.mjs", ...recoveryCases[id]];
     await launch(name, [desktop + args[0], ...args.slice(1)]);
     const entry = await readDesktopReport(out, name, terminal ? "terminal-reconnect-" :
-      id === "catalog" ? "cli-catalog-recovery-" : "codex-edit-", terminal ? "results.json" : "report.json");
+      id === "history" ? "agent-history-" : id === "catalog" ? "cli-catalog-recovery-" : "codex-edit-", terminal ? "results.json" : "report.json");
     if (terminal) checkTerminal(id, entry.report);
     else checkRecovery(id, entry.report);
     return entry;

@@ -643,7 +643,8 @@ export function regressionEvidence(regression, catalog, desktop) {
     ]);
   link("cc4959b30ff86177", "opencode-history", [
     [/^recovers a 2500-message OpenCode 2 WAL gap/, 1], [/^follows OpenCode cursors/, 4],
-  ], "opencode-history", "隔离 WAL 补齐 2,500 条后再追加，交接前检查每条内容及顺序。使用主动刷新，未验证实时订阅和替换通知", true);
+    [/^follows a selected OpenCode WAL gap/, 1], [/^shares OpenCode tail observers/, 1],
+  ], "session-history-service", "隔离 WAL 在已打开详情补入 2,500 条后自动更新，再追加、分页、原文交接与取消订阅。验证完整顺序及无重复。Yomni 每次展示至多 8 条，Orca 替换上限为 2,400 条。");
   if (process.platform !== "win32") {
     link("64531628a2c89654", "transcript-range", [[/^rejects a writer-less FIFO and its symlink/, 1]], "transcript-range",
       "在 POSIX 临时目录验证无写端管道及其链接，读取立即失败");

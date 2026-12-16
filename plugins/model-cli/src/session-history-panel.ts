@@ -47,6 +47,7 @@ type State = {
   query: AgentSessionHistoryQuery;
   pages: number;
   selected?: string;
+  following?: { key: string; stop(): void };
   selectedSubagent?: string;
   parentPage?: MessageCursor;
   childPage?: MessageCursor;
@@ -73,6 +74,25 @@ export function sessionHistoryPanel(history: SessionHistory, ports: {
   openChat?: (record: HistoryRecord, resume: boolean, context: HistoryContext, modelId?: string) => Promise<string>;
 }): PluginUiRenderer {
   const views = new Map<string, State>();
+  const follow = (state: State, details?: PanelDetails) => {
+    const page = details?.window;
+    const key = ports.background && !ports.background.signal.aborted && page && page.end === page.total
+      ? details?.entry.key : undefined;
+    if (key === state.following?.key) return;
+    state.following?.stop();
+    delete state.following;
+    if (key) {
+      const stop = history.followLatest(key);
+      if (stop) state.following = { key, stop };
+    }
+  };
+  const discard = (key: string) => {
+    views.get(key)?.following?.stop();
+    views.delete(key);
+  };
+  ports.background?.signal.addEventListener("abort", () => {
+    for (const key of views.keys()) discard(key);
+  }, { once: true });
   let token = 0;
   const resolveScope = async (context: HistoryContext): Promise<HistoryContext> => {
     const [workspaces, chatSources] = await Promise.all([ports.workspaces(context), ports.chatSources?.(context.signal)]);
@@ -84,7 +104,7 @@ export function sessionHistoryPanel(history: SessionHistory, ports: {
     const saved = views.get(key);
     if (saved) return saved;
     const state: State = { query: { scope: "workspace" }, pages: 1 };
-    if (views.size >= 64) views.delete(views.keys().next().value!);
+    if (views.size >= 64) discard(views.keys().next().value!);
     views.set(key, state);
     return state;
   };
@@ -110,6 +130,7 @@ export function sessionHistoryPanel(history: SessionHistory, ports: {
         if (state.selected && key === state.selected) state.parentPage = cursor;
         else if (state.selected && key === state.selectedSubagent) state.childPage = cursor;
         else throw new Error("Session is no longer selected");
+        follow(state);
         return;
       }
       if (action.id === "prompt-chunk") {
@@ -128,6 +149,7 @@ export function sessionHistoryPanel(history: SessionHistory, ports: {
       if (action.id === "details") {
         const key = z.string().max(100).parse(action.value);
         history.details(key, context);
+        follow(state);
         state.selected = key;
         delete state.parentPage;
         delete state.childPage;
@@ -138,12 +160,13 @@ export function sessionHistoryPanel(history: SessionHistory, ports: {
         const key = z.string().max(100).parse(action.value);
         if (!history.details(state.selected).subagents.some((item) => item.key === key))
           throw new Error("Subagent session is unavailable");
+        follow(state);
         delete state.childPage;
         if (key === state.selectedSubagent) delete state.selectedSubagent;
         else state.selectedSubagent = key;
         return;
       }
-      if (action.id === "close-details") { delete state.selected; delete state.selectedSubagent; return; }
+      if (action.id === "close-details") { follow(state); delete state.selected; delete state.selectedSubagent; return; }
       if (action.id === "query") {
         const parsed = queryInput.parse(JSON.parse(action.value ?? "{}"));
         state.query = {
@@ -153,6 +176,7 @@ export function sessionHistoryPanel(history: SessionHistory, ports: {
           ...(parsed.sort ? { sort: parsed.sort } : {}),
         };
         state.pages = 1;
+        follow(state);
         delete state.scanFailed;
         delete state.selected;
         delete state.selectedSubagent;
@@ -193,9 +217,9 @@ export function sessionHistoryPanel(history: SessionHistory, ports: {
           ...resolved, projectId: targetProject,
         }, input.action === "handoff" ? input.modelId : undefined), targetProject, input.action !== "handoff");
       else if (result.conversation) throw new Error("Open the original workspace before resuming in chat.");
-      if (input.action === "delete") delete state.selected;
+      if (input.action === "delete") { follow(state); delete state.selected; }
     },
-    unmount(request, context) { views.delete(stateKey(request, context)); },
+    unmount(request, context) { discard(stateKey(request, context)); },
     async render(request, context) {
       const state = stateFor(stateKey(request, context));
       const title = request.locale.startsWith("zh") ? "代理会话历史" : "Agent Session History";
@@ -261,6 +285,8 @@ export function sessionHistoryPanel(history: SessionHistory, ports: {
         context.signal.throwIfAborted();
         data = { entries: [], agents: [], total: 0, partial: false, localWorkspace, failed: true };
       }
+      if (views.get(stateKey(request, context)) === state)
+        follow(state, data.subagent ?? data.details);
       return { title, children: [], data };
     },
   };

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { DatabaseSync } from "node:sqlite";
 import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
@@ -89,6 +90,21 @@ await writeFile(
     .map((item) => JSON.stringify(item))
     .join("\n") + "\n",
 );
+
+env.XDG_DATA_HOME = join(env.HOME, ".local", "share");
+env.YOMNI_AGENT_HISTORY_HOME = env.HOME;
+const dbDir = join(env.XDG_DATA_HOME, "opencode");
+await mkdir(dbDir, { recursive: true });
+const db = new DatabaseSync(join(dbDir, "opencode.db"));
+db.exec(`PRAGMA journal_mode=WAL;
+  CREATE TABLE session_v2(id TEXT PRIMARY KEY, directory TEXT, title TEXT, time_created INTEGER,
+    time_updated INTEGER, parent_id TEXT, time_archived INTEGER, model TEXT);
+  CREATE TABLE session_message(id TEXT PRIMARY KEY, session_id TEXT, seq INTEGER, type TEXT, data TEXT,
+    time_created INTEGER, time_updated INTEGER);`);
+db.prepare("INSERT INTO session_v2 VALUES ('live', ?, 'Live OpenCode selection', 1700000000000, 1700000000010, NULL, NULL, NULL)").run(workspace);
+const insert = db.prepare("INSERT INTO session_message VALUES (?, 'live', ?, 'user', ?, ?, ?)");
+const append = (n) => insert.run("m-" + n, n, JSON.stringify({ text: "message " + n }), n, n);
+append(1);
 
 let app, page, conversation, panel;
 const notes = [];
@@ -237,6 +253,31 @@ try {
   await resizeNativeWorkbench(app, page, 1360, 850);
   await openPanel(false);
   await shot("list");
+  const live = panel.locator(".history-row-toggle").filter({ hasText: "Live OpenCode selection" });
+  await live.click();
+  await expect(panel.locator(".history-prompt p")).toHaveText("message 1");
+  const batch = (start) => Array.from({ length: 8 }, (_, i) => "message " + (start + i));
+  const visible = panel.locator(".history-messages li p");
+  db.exec("BEGIN");
+  for (let n = 2; n <= 2501; n++) append(n);
+  db.exec("COMMIT");
+  await windowLabel("2494–2501 / 2501");
+  await expect(visible).toHaveText(batch(2494));
+  await assertFits();
+  await shot("opencode-replaced");
+  await panelButton("Older messages").click();
+  await windowLabel("2486–2493 / 2501");
+  append(2502);
+  await expect(visible).toHaveText(batch(2486));
+  await panelButton("Newer messages").click();
+  await windowLabel("2495–2502 / 2502");
+  await expect(visible).toHaveText(batch(2495));
+  append(2503);
+  await windowLabel("2496–2503 / 2503");
+  await expect(visible).toHaveText(batch(2496));
+  await assertFits();
+  await shot("opencode-latest");
+  await live.click();
   const main = () =>
     panel
       .locator(".history-row-toggle")
@@ -307,15 +348,16 @@ try {
   await assertFits();
   await shot("zh");
   assert.deepEqual(notes, []);
-  console.log(
-    JSON.stringify({
-      passed: true,
-      count: 20,
-      copy: true,
-      child: true,
-      locale: "zh-CN",
-    }),
-  );
+  const report = {
+    passed: true,
+    count: 20,
+    openCodeLive: 2503,
+    copy: true,
+    child: true,
+    locale: "zh-CN",
+  };
+  await writeFile(join(output, "report.json"), JSON.stringify(report) + "\n");
+  console.log(JSON.stringify(report));
 } catch (err) {
   await shot("failed").catch(() => {});
   console.log(
@@ -343,5 +385,6 @@ try {
     );
   throw err;
 } finally {
+  db.close();
   await quit().catch(() => app?.close().catch(() => {}));
 }
