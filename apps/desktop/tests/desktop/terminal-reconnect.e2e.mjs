@@ -63,11 +63,13 @@ let replacement;
 const strip = () => page.locator(".conversation-tabs");
 const terminals = () => page.locator(".panel-mounted-content .xterm:visible");
 const terminal = () => terminals().last();
-const screenRows = (target) =>
+const screenRows = (target, trim = true) =>
   target
     .locator(".xterm-rows > div")
-    .evaluateAll((rows) =>
-      rows.map((row) => row.textContent.trimEnd()).join("\n"),
+    .evaluateAll(
+      (rows, trim) =>
+        rows.map((row) => trim ? row.textContent.trimEnd() : row.textContent).join("\n"),
+      trim,
     );
 const visibleScreen = () => screenRows(terminal());
 const verifyIdlePrompt = async (target, label) => {
@@ -498,7 +500,8 @@ try {
     await shot("reloaded");
   }
   if (scenario === "screen") {
-    const screen = await visibleScreen();
+    // A space separating arguments can sit in the last cell of a wrapped line.
+    const screen = await screenRows(terminal(), false);
     await writeFile(join(output, "first-screen.txt"), screen);
     assert.match(
       screen.replaceAll("\n", ""),
