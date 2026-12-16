@@ -111,6 +111,7 @@
     "unified": "^11.0.5",
     "vite": "^7.1.4",
     "vitest": "^3.2.4",
+    "ws": "^8.22.0",
     "@types/hast": "^3.0.5",
     "@earendil-works/pi-ai": "^1.1.0",
     "@yomni/model-transport": "0.1.0"

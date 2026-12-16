@@ -25,11 +25,31 @@ module.exports = function start({ mode, marker, model }) {
     return;
   }
   if (endpoint !== "ws://127.0.0.1:0") process.exit(1);
-  if (mode === "no-effort") {
-    require("node:fs").writeFileSync(marker, String(process.pid));
-    process.exit(9);
+  const started = () => require("node:fs").writeFileSync(marker, String(process.pid));
+  if (mode === "no-effort" || mode === "exit-before-listen") {
+    started();
+    process.exit(7);
   }
-  process.env.MODE = mode;
-  process.env.MARK = marker;
-  require("../../../../plugins/model-cli/tests/fixtures/codex-transport.cjs");
+  if (mode !== "rejected" && mode !== "init-closed") process.exit(1);
+  const { WebSocketServer } = require("ws");
+  const server = new WebSocketServer({
+    host: "127.0.0.1", port: 0,
+    verifyClient(_info, done) {
+      if (mode === "rejected") {
+        started();
+        return done(false, 403, "PRIVATE");
+      }
+      done(true);
+    },
+  });
+  server.once("listening", () => {
+    process.stdout.write("listening on: ws://127.0.0.1:" + server.address().port + "\n");
+  });
+  server.once("connection", (client) => {
+    client.once("message", (raw) => {
+      if (JSON.parse(raw).method !== "initialize") process.exit(9);
+      started();
+      client.close();
+    });
+  });
 };
