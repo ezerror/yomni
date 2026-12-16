@@ -57,6 +57,9 @@ test("a green Vitest summary alone cannot award any CLI mappings", () => {
   };
   const regression = verifyRegression(report, ".");
   assert.throws(() => regressionEvidence(regression, { rows: [{ id: "2ad085fc6760dcfa" }] }), /codex-inspection/);
+  regression.tests.set("tests/codex-inspection.test.ts", ["classifies chatgpt login token_revoked"]);
+  const catalog = { rows: [{ id: "2ad085fc6760dcfa" }, { id: "4b150016f0c3467d" }] };
+  assert.throws(() => regressionEvidence(regression, catalog), /conversation-workflow\/tests\/workflow/);
   report.testResults[0].assertionResults[0].status = "pending";
   assert.throws(() => verifyRegression(report, "."), /another case/);
   assert.throws(() => verifyRegression({ ...report, testResults: report.testResults.slice(1) }, "."));

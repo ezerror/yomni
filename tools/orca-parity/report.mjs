@@ -5,6 +5,10 @@ import { bindImports, csvLine, sha256 } from "./catalog.mjs";
 // A partial finding stays partial by default. Supersede only a reviewed
 // declaration with its exact prior evidence, after the named lane has passed.
 const promotions = new Map([
+  // Check native handover and queued input across the workflow, scheduler and Pi.
+  ["4b150016f0c3467d", ["plugin", "fd4f431b5446f9ac296ce147355d1f604eabbf35d4e6f6e2d882a567e29de9e6"]],
+  ["53c47c4cc662f54b", ["plugin", "7c6244f293895cff3485369a09acb1df91deb7f3bb0dbe66dfb4a5b48038ce21"]],
+  ["5119d70d2c53184c", ["plugin", "ac16d15c48f95292d94f0579a994fb995f2b4571bf1a328b8a8d2a18258c767a"]],
   // Guard history adoption, preserve startup refusals and check the lifetime of outstanding actions.
   ["40a1dce87e1825cb", ["plugin", "7feb44716bdfbb457c0b45ceefeeafbb8b80a294d693733351b18cfa0181c39a"]],
   ["54c7c4aff4ff702a", ["plugin", "dd12bc6d6e989ecd05538aa94bf20eca1b305b0da7102d1c0068c137d0319464"]],

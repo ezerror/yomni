@@ -7,7 +7,7 @@ export const regressionFiles = [
   "acp-reopen", "acp-vendor-tools", "antigravity", "claude-dispatch", "claude-edit",
   "cli-ownership", "codex-inspection", "codex-rewind", "codex-runtime", "model-listings", "unsent-recovery",
   "codex-handoff-rollout", "codex-question-order",
-  "cursor-history",
+  "cursor-history", "pi/receipts",
   "acp-runtime", "vendor-acp", "acp-folder-context",
   "codex-shutdown", "codex-backlog",
   "history-adoption", "history-writers", "thread-binding",
@@ -69,6 +69,37 @@ export function regressionEvidence(regression, catalog, desktop) {
   const adapter = "adapters/codex-adapter";
   link("2ad085fc6760dcfa", "codex-inspection", [[/^classifies chatgpt .*token_revoked/, 1]],
     adapter, "额度查询明确报告登录撤销时，订阅状态和账号同时要求重新登录，不展示原始错误");
+  // A restart result needs the queue and durable workflow as well as the CLI.
+  // Match each participating suite in its own workspace's Vitest output.
+  const workflow = "conversation-workflow/tests/workflow.test.ts";
+  const runs = "runs/tests/run-storage-reconciliation.test.ts";
+  const retry = "runs/tests/run-queue-continuation.test.ts";
+  const pi = "tests/pi/receipts.test.ts";
+  function recovery(id, implementation, note, checks) {
+    assert(ids.has(id) && !evidence.has(id), "Missing or duplicate admission " + id);
+    const matched = checks.flatMap(([suite, rule, count]) => {
+      const names = regression.tests.get(suite)?.filter(name => rule.test(name));
+      assert.equal(names?.length, count, suite + " " + rule);
+      return names.map(name => suite + " · " + name);
+    });
+    evidence.set(id, { source: "plugin", status: "passed", implementation, note, matched });
+  }
+  const mixedAdmissions = [workflow, /^recovers only unstarted queued admissions/, 1];
+  const lostReceipt = [runs, /^does not acknowledge a lost send with the next identical queued message/, 1];
+  const blocked = [retry, /keeps an unstarted recovered message at the queue head until explicit retry/, 1];
+  recovery("4b150016f0c3467d", "plugins/conversation-workflow/src/conversation-workflow.ts",
+    "同一资料目录两次重开，未启动的原队列项连同模型、强度仅可手动重试，已交出项为中断且不回队，迟到的恢复不会改变新任务。另验同文发送回执。", [
+      mixedAdmissions, lostReceipt, blocked, [pi, /^preserves uncertainty after an actual prompt/, 1],
+    ]);
+  recovery("53c47c4cc662f54b", "plugins/conversation-workflow/src/queued-start.ts",
+    "原队列位置、附件和选择在重开、显式核对、恢复写入中断后保留。仅未运行项可重试，交接后丢回复不再入队或发往进程。", [
+      mixedAdmissions, [workflow, /^restores a durably started queued input before execution on /, 3],
+      blocked, [pi, /^refuses a failed .* write without leaking/, 2],
+    ]);
+  recovery("5119d70d2c53184c", "plugins/model-cli/src/pi/native-runtime.ts",
+    "Pi 的 /compact 发出后进程断开，保存状态未被失败结果覆盖，回到原会话或尝试再次发送前仍需核对。工作流重开两次也不补造回复。", [
+      mixedAdmissions, [pi, /^leaves a command with a lost reply uncertain/, 1],
+    ]);
   // Check native adoption, process ownership and recovery across independent readers.
   link("0f06d0571ed6a7ee", "history-adoption", [
     [/^never returns a deterministic chat/, 5],

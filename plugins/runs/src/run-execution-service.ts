@@ -489,8 +489,11 @@ export class RunExecutionService {
           const goal = await this.settleGoal(input, runId, goalComplete);
           return () => {
             this.registry.deactivate(runId);
-            void this.continueQueue(input).then(() =>
-              this.continueGoal(input, runId, goal),
+            // A follow-up owns a different turn, even with identical text.
+            // Only the original send may acknowledge its caller's receipt.
+            const { submissionId: _receipt, ...next } = input;
+            void this.continueQueue(next).then(() =>
+              this.continueGoal(next, runId, goal),
             );
           };
         },

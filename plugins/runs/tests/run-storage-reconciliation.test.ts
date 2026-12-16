@@ -740,3 +740,56 @@ it("retains an unstarted run identity when its immediate verification read fails
       .map((message) => message.content),
   ).toEqual(["question", "continue"]);
 });
+
+it("does not acknowledge a lost send with the next identical queued message", async () => {
+  const fixture = await conversationOwner();
+  const events: RunEvent[] = [];
+  let calls = 0;
+  let release!: () => void;
+  const blocked = new Promise<void>((resolve) => { release = resolve; });
+  const service = createRunComponent(
+    fixture.conversations,
+    modelProfiles(),
+    new SessionEventJournal(fixture.runs.journal),
+    (event) => events.push(event),
+    () => ({
+      async *stream() {
+        const turn = ++calls;
+        if (turn === 1) await blocked;
+        yield { type: "text-delta", text: "answer " + turn };
+        yield { type: "completed" };
+      },
+    }),
+  );
+  const send = {
+    sessionId: firstId, projectId: "project", content: "same message",
+    selection: { profileId: "profile", model: "fixture", reasoningEffort: "none" as const },
+  };
+  const submissionId = "082e07df-4174-4a51-80fc-60870857774d";
+  const messageId = "07652ed2-4cfe-48ff-ad10-1914c05fe1ff";
+  try {
+    const initial = await service.start({ ...send, submissionId });
+    await waitFor(() => calls === 1);
+    expect((await fixture.conversations.get(firstId))?.run).toMatchObject({
+      runId: initial.runId, submissionId, status: "running",
+    });
+    await service.enqueue({ ...send, runId: initial.runId, messageId });
+    release();
+    await waitFor(() => events.filter(e => e.type === "run.completed").length === 2);
+    const next = (await fixture.conversations.get(firstId))!;
+    expect(next.run).toMatchObject({ status: "completed", startMessageId: messageId });
+    expect(next.run?.runId).not.toBe(initial.runId);
+    expect(next.run?.submissionId).toBeUndefined();
+    expect((await service.list()).find(r => r.runId === next.run?.runId)?.submissionId).toBeUndefined();
+    expect(calls).toBe(2);
+    expect(next.messages.map(m => m.content)).toEqual([send.content, "answer 1", send.content, "answer 2"]);
+  } finally {
+    release();
+    await service.close();
+  }
+  const reopened = await fixture.reopen();
+  const restored = (await reopened.conversations.get(firstId))!;
+  expect(restored.run?.submissionId).toBeUndefined();
+  expect(restored.run?.startMessageId).toBe(messageId);
+  expect(restored.messages.filter(m => m.id === messageId)).toHaveLength(1);
+});

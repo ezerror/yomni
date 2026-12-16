@@ -1646,3 +1646,50 @@ it("remembers work mode for this conversation only, even after the first send an
   await reopened.update(draft.id, { workMode: "coding" });
   expect((await reopened.get(draft.id))?.workMode).toBe("coding");
 });
+
+it("recovers only unstarted queued admissions while preserving an unconfirmed handover across two reopens", async () => {
+  let client = await harness("", undefined, true);
+  const makeAttempt = async (dispatched: boolean) => {
+    const { id } = await client.workflow.create(undefined);
+    const previous = run();
+    await client.workflow.beginRun(id, undefined, message("first"), previous);
+    const queued = {
+      ...message("same-queue-id", "user", "same text"),
+      queueTiming: "after-turn" as const,
+      queueSelection: { profileId: "codex", model: "saved-model", reasoningEffort: "high" as const },
+    };
+    await client.workflow.queueInput(id, undefined, queued);
+    await client.workflow.finishRun(id, undefined, previous.runId, "completed", message("prior", "assistant"));
+    const claimed = await client.workflow.claimQueuedInput(id, undefined, queued.id);
+    const attempt: RunLifecycle = { ...run(), status: "starting", startMessageId: queued.id };
+    await client.workflow.beginRun(id, undefined, claimed, attempt, queued.id);
+    if (dispatched) await client.workflow.updateRun(id, attempt.runId, { status: "running" });
+    return { id, queued, attempt };
+  };
+  const unsent = await makeAttempt(false);
+  const handed = await makeAttempt(true);
+  for (let restart = 0; restart < 2; restart++) {
+    await client.runtime.close();
+    client = await harness(client.root, undefined, true);
+    const held = await client.workflow.get(unsent.id);
+    expect(held?.pendingInputs).toEqual([
+      expect.objectContaining({ ...unsent.queued, queueFailure: expect.objectContaining({ retryOnly: true }) }),
+    ]);
+    expect(held?.messages.map(m => m.id)).toEqual(["first", "prior"]);
+    expect(held?.run).toMatchObject({ status: "failed", runId: unsent.attempt.runId });
+    const interrupted = await client.workflow.get(handed.id);
+    expect(interrupted?.pendingInputs ?? []).toEqual([]);
+    expect(interrupted?.messages.map(m => m.id)).toEqual(["first", "prior", handed.queued.id]);
+    expect(interrupted?.run).toMatchObject({ status: "interrupted", runId: handed.attempt.runId });
+    await expect(client.workflow.reconcileUnstartedRun(handed.id, undefined, unsent.attempt.runId))
+      .resolves.toBe("conflict");
+    await expect(client.workflow.reconcileUnstartedRun(handed.id, undefined, handed.attempt.runId))
+      .resolves.toBe("terminal");
+    expect((await client.runs.get(handed.id))?.data.queuedStart).toBeUndefined();
+  }
+  const next = run();
+  await client.workflow.beginRun(handed.id, undefined, message("newer"), next);
+  await expect(client.workflow.reconcileUnstartedRun(handed.id, undefined, handed.attempt.runId))
+    .resolves.toBe("conflict");
+  expect((await client.workflow.get(handed.id))?.run).toMatchObject({ runId: next.runId, status: "running" });
+});

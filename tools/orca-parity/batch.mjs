@@ -71,13 +71,22 @@ if (process.platform === "win32" && (mode === "regression" || mode === "all")) {
   await run("pty", ["tools/test-host.mjs", suite, "--reporter=json", "--outputFile=" + output], cwd);
   desktop = verifyRegression(JSON.parse(await readFile(output, "utf8")), cwd, [suite]);
 }
-if (mode === "regression" || mode === "all") jobs.push(async () => {
-  const cwd = join(repo, "plugins/model-cli");
-  const output = join(out, "regression.json");
-  await run("regression", [join(repo, "node_modules/vitest/vitest.mjs"), "run", ...regressionFiles,
-    "--reporter=json", "--outputFile=" + output], cwd);
-  regression = verifyRegression(JSON.parse(await readFile(output, "utf8")), cwd);
-});
+const workspaces = [
+  ["model-cli", regressionFiles],
+  ["conversation-workflow", ["tests/workflow.test.ts"]],
+  ["runs", ["tests/run-storage-reconciliation.test.ts", "tests/run-queue-continuation.test.ts"]],
+];
+const suites = new Map();
+if (mode === "regression" || mode === "all") {
+  for (const [workspace, selected] of workspaces) jobs.push(async () => {
+    const cwd = join(repo, "plugins", workspace);
+    const name = workspace === "model-cli" ? "regression" : workspace;
+    const output = join(out, name + ".json");
+    await run(name, [join(repo, "node_modules/vitest/vitest.mjs"), "run", ...selected,
+      "--reporter=json", "--outputFile=" + output], cwd);
+    suites.set(workspace, verifyRegression(JSON.parse(await readFile(output, "utf8")), cwd, selected));
+  });
+}
 if (mode === "all" || mode === "functional") {
   const dir = join(out, "functional");
   files.push(join(dir, "functional-report.json"));
@@ -96,6 +105,15 @@ if (["generated", "suite", "cli", "all"].includes(mode)) jobs.push(async () => {
 });
 const results = await Promise.allSettled(jobs.map(job => job()));
 for (const result of results) if (result.status === "rejected") throw result.reason;
+if (suites.size) {
+  regression = suites.get("model-cli");
+  assert(regression && suites.size === workspaces.length);
+  for (const [name, suite] of suites) {
+    if (suite === regression) continue;
+    for (const [path, names] of suite.tests) regression.tests.set(name + "/" + path, names);
+    regression.count += suite.count;
+  }
+}
 const [functional, candidates, targets] = await Promise.all([
   readFunctionalEvidence(catalog.rows, repo, files, root),
   findCandidates(catalog.rows, repo), productExports(repo),
@@ -130,6 +148,7 @@ const meta = {
   orca: catalog.revision, yomni: git(repo, "rev-parse", "HEAD"),
   changedFiles: git(repo, "diff", "--name-only", "HEAD", "--").split("\n").filter(Boolean),
   catalogSha256: sha256(catalog.source), mode,
+  pluginSuites: regression?.tests.size ?? 0,
   pluginCases: regression?.count ?? 0, hostCases: desktop?.count ?? 0, pluginMappings: plugin.size,
   deliveryCases: mode === "delivery" ? deliveryCases.length : 0,
   functional: functional.size, dualCases: cli?.matched ?? 0, dualFiles: cli?.inputs.length ?? 0,
