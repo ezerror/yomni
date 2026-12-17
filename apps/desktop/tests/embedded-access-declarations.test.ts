@@ -25,6 +25,9 @@ import type { PluginStatus } from "@yomni/contracts";
 const interaction = readPluginManifest(
   fileURLToPath(new URL("../../../plugins/interaction", import.meta.url)),
 );
+const runs = readPluginManifest(
+  fileURLToPath(new URL("../../../plugins/runs", import.meta.url)),
+);
 
 // Construct declarations without activating providers or opening user data.
 const sources = [
@@ -191,6 +194,9 @@ describe("embedded access declarations", () => {
         ),
       ),
       ...(interaction.declarations?.provides?.access ?? []).map(
+        (definition) => definition.id,
+      ),
+      ...(runs.declarations?.provides?.access ?? []).map(
         (definition) => definition.id,
       ),
     ]);
