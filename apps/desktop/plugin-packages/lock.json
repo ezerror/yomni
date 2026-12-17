@@ -113,17 +113,17 @@
       "id": "yomni.app-shell",
       "version": "1.0.0",
       "directory": "app-shell",
-      "package": "yomni.app-shell-1.0.0-win32-x64-149-97fe2b96da4d.yomni.tgz",
+      "package": "yomni.app-shell-1.0.0-win32-x64-149-bf86f4e20ecb.yomni.tgz",
       "packageName": "@yomni/plugin-workbench",
-      "sha256": "34879d99e8235b0220893499ba48f47766ac5e12aafed3a83fc869155ab8e6e8",
-      "generation": "97fe2b96da4d503c4f66fa5a9a35709f99105615402b66c26c8ba7d93da60df9",
+      "sha256": "2028c8e14dba848af39d1bb21aa53e1f54bdfb7b01b612074a1c143210af8a7a",
+      "generation": "bf86f4e20ecbed02f888f7862a00ad476679aff239356f155f9bea0ebc2c1dbc",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/workbench",
-        "commit": "76e0e8b536f931ce008ea812752bb7d2a1e3e81e",
+        "commit": "00089a65d6d7c0996b813ce2568880daabe5bc16",
         "dirty": false
       }
     },
@@ -239,17 +239,17 @@
       "id": "yomni.composer",
       "version": "1.0.0",
       "directory": "composer",
-      "package": "yomni.composer-1.0.0-win32-x64-149-ce9edab33279.yomni.tgz",
+      "package": "yomni.composer-1.0.0-win32-x64-149-c15f30dd732f.yomni.tgz",
       "packageName": "@yomni/plugin-composer",
-      "sha256": "503070253a7c42ffe519d4ded85301ad7f0dd253702b690f2effb4378b191a78",
-      "generation": "ce9edab332795d3f429c3c04c78cba46cce119d5fce10013ab40324470224447",
+      "sha256": "62d25e6b3e85d1fef2a615548b559a1352f29f6c20dec97581ee3c821f71931d",
+      "generation": "c15f30dd732fb23157f19569d1b799a2eae35bb11bba994d778651744b761276",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/composer",
-        "commit": "76e0e8b536f931ce008ea812752bb7d2a1e3e81e",
+        "commit": "00089a65d6d7c0996b813ce2568880daabe5bc16",
         "dirty": false
       }
     },
