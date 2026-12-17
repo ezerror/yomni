@@ -250,6 +250,7 @@ async function checkImageHistory(png) {
   await expect(resume).toBeVisible();
   await shot("image-actions");
   await resume.click();
+  panel = undefined;
   const pane = page.locator('.conversation-pane[data-conversation-visible="true"]');
   const thumbnail = pane.locator('[data-message-id="codex-upload"] .attachment-thumbnail:visible');
   await expect(thumbnail).toHaveCount(1);
@@ -270,9 +271,16 @@ async function checkImageHistory(png) {
   await expect(viewer.locator("img:visible")).toHaveCount(1);
   await expect.poll(() => viewer.locator("img:visible").evaluate(el => el.naturalWidth)).toBe(288);
   await shot("image-preview");
+  // The focused close control can open the shared tooltip. Escape then
+  // dismisses that layer first, before the native image dialog.
+  const tip = page.locator('[role="tooltip"]');
+  if (await tip.count()) {
+    await page.keyboard.press("Escape");
+    await expect(tip).toHaveCount(0);
+    await expect(viewer).toBeVisible();
+  }
   await page.keyboard.press("Escape");
   await expect(viewer).toHaveCount(0);
-  panel = undefined;
   await page.reload();
   await editor().waitFor({ state: "visible", timeout: 30000 });
   await page.locator('.app-sidebar [data-sidebar-session="' + id + '"]:visible').last().click();
