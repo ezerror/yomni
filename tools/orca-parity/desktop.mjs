@@ -86,7 +86,7 @@ export function checkRecovery(name, report) {
   }
   if (name === "history") {
     assert.deepEqual(report, {
-      passed: true, count: 20, openCodeLive: 2503, imageHistory: true, worktree: true, copy: true, child: true, locale: "zh-CN",
+      passed: true, count: 20, openCodeLive: 2503, imageHistory: true, imageDiagnostics: true, deletedPanes: true, worktree: true, copy: true, child: true, locale: "zh-CN",
     });
     return;
   }

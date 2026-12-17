@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, realpath, rename, unlink, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -11,6 +11,7 @@ import { nativeContributionCall, workbenchPage } from "./native-services.mjs";
 import { localTerminalEnvironment } from "./local-terminal-environment.mjs";
 import { resizeNativeWorkbench } from "./native-window.mjs";
 import { localHistoryChart } from "./local-history-chart.mjs";
+import { readDiagnosticArchive } from "./local-conversation-lock.mjs";
 
 const host = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const artifacts = resolve(
@@ -227,27 +228,40 @@ async function seedImageHistory() {
     authentication: "cli", models: ["fixture"], enabled: true,
   });
   assert.equal(connection.executable, cli);
-  const id = "01a17c7f-6f58-7a73-b87a-a8702ff2da77";
+  await writeImageSession("01a17c7f-6f58-7a73-b87a-a8702ff2da77", "Imported picture", [png]);
+  await writeImageSession(damagedId, damagedTitle, [badImage, png]);
+  return png;
+}
+
+const damagedId = "01a17c7f-6f58-7a73-b87a-a8702ff2da78";
+const damagedTitle = "Partial recovery fixture";
+const badImage = Buffer.from("TEST_PICTURE_PRIVATE").toString("base64");
+
+async function writeImageSession(id, title, images) {
   const rows = [
     { type: "session_meta", payload: { id, cwd: workspace, history_mode: "paginated",
-      thread_source: "user", title: "Imported picture" } },
+      thread_source: "user", title } },
     { type: "event_msg", payload: { type: "task_started", turn_id: "photo" } },
     { type: "event_msg", payload: { type: "item_completed", turn_id: "photo", item: {
-      type: "UserMessage", id: "upload", content: [{ type: "image", image_url: "data:image/png;base64," + png }],
+      type: "UserMessage", id: "upload", content: images.map(data => ({ type: "image", image_url: "data:image/png;base64," + data })),
     } } },
     { type: "event_msg", payload: { type: "turn_aborted", turn_id: "photo", reason: "interrupted" } },
   ];
   await writeFile(join(sessions, "rollout-2026-12-01T10-11-00-" + id + ".jsonl"),
     rows.map((row, ordinal) => JSON.stringify({ ...row, ordinal })).join("\n") + "\n");
-  return png;
+}
+
+async function resumeImageAction(title) {
+  const row = panel.locator(".history-row").filter({ hasText: title });
+  await row.hover();
+  await row.getByRole("button", { name: "会话操作：" + title, exact: true }).click();
+  const resume = panel.getByRole("menuitem", { name: "在聊天中继续", exact: true });
+  await expect(resume).toBeVisible();
+  return resume;
 }
 
 async function checkImageHistory(png) {
-  const row = panel.locator(".history-row").filter({ hasText: "Imported picture" });
-  await row.hover();
-  await row.getByRole("button", { name: /会话操作.*Imported picture/ }).click();
-  const resume = panel.getByRole("menuitem", { name: "在聊天中继续", exact: true });
-  await expect(resume).toBeVisible();
+  const resume = await resumeImageAction("Imported picture");
   await shot("image-actions");
   await resume.click();
   panel = undefined;
@@ -288,8 +302,99 @@ async function checkImageHistory(png) {
   const reopened = await call("workflowQuery", "get", { args: [id] });
   assert.deepEqual(reopened.messages, saved.messages);
   assert.equal(reopened.run, undefined);
-  await workflow("delete", id);
+  // Use the actual sidebar action to delete both the foreground and the
+  // retained session. A removed editor must not keep background views alive.
+  const imported = page.locator('.app-sidebar [data-sidebar-session="' + id + '"]:visible').last();
+  const previous = page.locator('.app-sidebar [data-sidebar-session="' + conversation.id + '"]:visible').last();
+  await imported.click();
+  await previous.click({ modifiers: ["Shift"] });
+  await expect(page.locator(".project-conversations .conversation-row.selected")).toHaveCount(2);
+  await imported.click({ button: "right" });
+  await page.getByRole("menuitem", { name: /^删除/ }).click();
+  const notices = await page.evaluateHandle(() => {
+    const state = { invalid: false };
+    const observer = new MutationObserver(records => {
+      for (const record of records) {
+        const nodes = record.type === "characterData" ? [record.target] : [...record.addedNodes];
+        if (nodes.some(node => /语音输入失败|plugins:ui-request|RemoteHostError/.test(node.textContent ?? ""))) {
+          state.invalid = true;
+        }
+      }
+    });
+    observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+    return () => { observer.disconnect(); return state.invalid; };
+  });
+  await page.getByRole("dialog").last().getByRole("button", { name: /^删除/ }).click();
+  await expect(imported).toHaveCount(0);
+  await expect(previous).toHaveCount(0);
   await expect.poll(async () => (await readdir(folder)).includes(user.attachments[0].id)).toBe(false);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(editor()).toBeEditable();
+  await expect(page.locator('.conversation-pane[data-conversation-id="' + id + '"], ' +
+    '.conversation-pane[data-conversation-id="' + conversation.id + '"]')).toHaveCount(0);
+  await shot("after-delete");
+  assert.equal(await notices.evaluate(stop => stop()), false, "Unexpected voice or IPC error during deletion");
+  await notices.dispose();
+}
+
+// Exercise both native failure stages in one import. Only the disposable
+// profile's empty attachment directory is replaced, never the default profile.
+async function checkImageDiagnostics(png) {
+  await openPanel(true);
+  const resume = await resumeImageAction(damagedTitle);
+  const folder = join(profile, "data/plugins/storage/yomni.content/attachments");
+  const displaced = folder + "-empty";
+  assert.equal(await realpath(folder), join(await realpath(output), "profile/data/plugins/storage/yomni.content/attachments"));
+  assert.deepEqual(await readdir(folder), []);
+  let id;
+  await rename(folder, displaced);
+  try {
+    await writeFile(folder, "test obstacle", { flag: "wx" });
+    await resume.click();
+    panel = undefined;
+    const pane = page.locator('.conversation-pane[data-conversation-visible="true"]');
+    await expect(pane.locator('[data-message-id="codex-upload"]')).toContainText("[Image #1] [Image #2]");
+    id = await pane.getAttribute("data-conversation-id");
+    assert(id && id !== conversation.id);
+    const saved = await call("workflowQuery", "get", { args: [id] });
+    assert.equal(saved.messages.at(-1).runInterruption.startMessageId, "codex-upload");
+    assert.equal(saved.run, undefined);
+    assert(!JSON.stringify(saved.messages).includes(png.slice(0, 60)));
+    await shot("image-unavailable");
+  } finally {
+    assert.equal(await readFile(folder, "utf8"), "test obstacle");
+    await unlink(folder);
+    await rename(displaced, folder);
+  }
+  await page.evaluate(() => localStorage.setItem("yomni.locale", "en-US"));
+  await page.reload();
+  await editor().waitFor({ state: "visible", timeout: 30000 });
+  const { zip, report } = await readDiagnosticArchive(app, page, output);
+  const events = report.timeline.filter(event =>
+    event.source === "yomni.model-cli" && event.operation.startsWith("cli.codex.history.image."));
+  const decode = events.find(event => event.operation.endsWith(".decode"));
+  const upload = events.find(event => event.operation.endsWith(".upload"));
+  assert.equal(decode?.level, "warn");
+  assert.equal(decode.code, "UNSUPPORTED_ATTACHMENT");
+  assert.ok(decode.boot);
+  assert.ok(decode.trace);
+  assert.equal(upload?.level, "warn");
+  assert.equal(upload.trace, decode.trace);
+  assert.equal(upload.boot, decode.boot);
+  assert.equal(upload.code, "ENOTDIR");
+  assert.equal(upload.syscall, "mkdir");
+  const failure = report.timeline.find(event =>
+    event.operation === "service.call" && event.contract === "yomni.attachments.uploads" &&
+    event.method === "uploadMany" && event.level === "error" && event.trace === decode.trace);
+  assert.equal(failure?.code, upload.code);
+  assert.equal(failure.boot, decode.boot);
+  const paths = [profile, workspace].flatMap(path => [path, JSON.stringify(path).slice(1, -1), path.replaceAll("\\", "/")]);
+  const markers = [png.slice(0, 60), badImage, "TEST_PICTURE_PRIVATE", damagedTitle, damagedId, ...paths, id];
+  for (const file of Object.values(zip.files)) {
+    if (file.dir) continue;
+    const text = await file.async("string");
+    for (const marker of markers) assert(!text.includes(marker), "Private image metadata in " + file.name);
+  }
 }
 
 async function checkCopy(text) {
@@ -445,6 +550,10 @@ try {
   );
   await assertFits();
   await checkImageHistory(imageData);
+  conversation = await workflow("create", project.id);
+  await workflow("update", conversation.id, { title: "New history check" });
+  await activate();
+  await checkImageDiagnostics(imageData);
   assert.deepEqual(notes, []);
   const logs = join(profile, "logs");
   for (const file of await readdir(logs)) {
@@ -452,12 +561,17 @@ try {
     const events = (await readFile(join(logs, file), "utf8")).trim().split("\n").filter(Boolean).map((line) => JSON.parse(line));
     assert.deepEqual(events.filter((event) => event.source === "yomni.model-cli" && event.level === "error" &&
       event.contract === "yomni.commands.invocations"), []);
+    assert.deepEqual(events.filter(event => event.level === "error" && (
+      event.contract === "yomni.conversations.workspaces" || event.operation.startsWith("conversation.delete.")
+    )), []);
   }
   const report = {
     passed: true,
     count: 20,
     openCodeLive: 2503,
     imageHistory: true,
+    imageDiagnostics: true,
+    deletedPanes: true,
     worktree: true,
     copy: true,
     child: true,
