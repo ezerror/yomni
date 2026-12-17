@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import type { ModelProfile, ModelSelection, SessionId } from "@yomni/contracts";
 import type { ConversationWorkflowSnapshot } from "@yomni/contracts/conversation-workflow";
 import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
-import { useComposerDrafts } from "@yomni/plugin-sdk/composer-ui";
+import { deleteWithDraft } from "./delete-with-draft";
 import {
   PanelTab,
   PluginUiProvider,
@@ -154,7 +154,6 @@ export function SideConversationPanel({
 export function useSideConversationClose(accountKey: string) {
   const { t } = useTranslation("core");
   const services = useApplicationServices();
-  const drafts = useComposerDrafts(accountKey);
   const [confirmation, setConfirmation] = useState<{
     resolve: (value: boolean) => void;
   }>();
@@ -185,14 +184,21 @@ export function useSideConversationClose(accountKey: string) {
           if (!confirmed) return false;
         }
         await services.runs.cancelSession(id);
-        await services.conversations.delete(id, {
-          owners: [],
-          forgetDerivedData: true,
-        });
-        drafts.removeComposerDraft(conversation.projectId ?? "independent", id);
-        localStorage.removeItem(
-          conversationModelKey(conversation.projectId, id),
+        const diagnose = (operation: string, cause: unknown) => {
+          void services.diagnostics.failure(operation, cause);
+        };
+        await deleteWithDraft(
+          accountKey,
+          conversation.projectId ?? "independent",
+          id,
+          () => services.conversations.delete(id, { owners: [], forgetDerivedData: true }),
+          diagnose,
         );
+        try {
+          localStorage.removeItem(conversationModelKey(conversation.projectId, id));
+        } catch (cause) {
+          diagnose("conversation.delete.model", cause);
+        }
         return true;
       } catch {
         throw new Error(t("sideChat.closeFailed"));

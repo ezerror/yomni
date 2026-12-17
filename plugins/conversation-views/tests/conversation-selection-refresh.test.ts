@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Conversation, SessionId } from "@yomni/contracts";
+import {
+  getComposerDraftController, publishComposerDraftController, type ComposerDraftController,
+} from "@yomni/plugin-sdk/composer-ui";
 
 const state = vi.hoisted(() => ({
   failure: vi.fn(),
@@ -7,6 +10,7 @@ const state = vi.hoisted(() => ({
   slots: [] as any[],
   effects: [] as (() => void)[],
   create: vi.fn(),
+  remove: vi.fn(),
   get: vi.fn(),
   list: vi.fn(),
   catalog: vi.fn(),
@@ -79,7 +83,7 @@ vi.mock("@yomni/plugin-sdk/application-react-context", () => ({
   useApplicationPlatform: () => ({}),
 }));
 vi.mock("../ui/app/conversation-api", () => ({
-  conversationApi: { create: state.create, get: state.get, list: state.list, catalog: state.catalog },
+  conversationApi: { delete: state.remove, create: state.create, get: state.get, list: state.list, catalog: state.catalog },
 }));
 vi.mock("../ui/app/run-api", () => ({ runApi: { start: state.start } }));
 vi.mock("../ui/app/timing", () => ({ recordWorkbenchTiming: async () => {} }));
@@ -99,7 +103,7 @@ vi.mock("@yomni/plugin-sdk/application-clients", async (original) => ({
 vi.mock("@yomni/plugin-sdk/composer-ui", async (original) => ({
   ...(await original<typeof import("@yomni/plugin-sdk/composer-ui")>()),
   // This selection race test consumes only the public draft projection.
-  useComposerDrafts: () => ({
+  useComposerDrafts: (key: string) => getComposerDraftController(key) ?? ({
     moveNewComposerDraft() {},
     removeComposerDraft() {},
     resetNewComposerDraft() {},
@@ -149,6 +153,7 @@ beforeEach(() => {
   state.slots = [];
   state.failure.mockClear();
   state.create.mockReset().mockResolvedValue(row("created"));
+  state.remove.mockReset().mockResolvedValue(undefined);
   state.start.mockReset().mockResolvedValue({ runId: "run" });
   state.get.mockReset().mockImplementation(async (id: string) => row(id));
   state.list.mockReset().mockResolvedValue([]);
@@ -729,4 +734,85 @@ it("unmounts just the deleted preparation without waiting for its renderer", asy
     stop();
     detach();
   }
+});
+
+function mountDraftOwner(account = "account") {
+  const lifetime = new AbortController();
+  let refs = 0;
+  const drafts = {
+    ready: true,
+    signal: lifetime.signal,
+    retain() {
+      lifetime.signal.throwIfAborted();
+      refs++;
+      return () => {
+        if (!--refs) lifetime.abort(new Error("Composer UI disposed"));
+      };
+    },
+    removeComposerDraft: vi.fn(() => lifetime.signal.throwIfAborted()),
+  };
+  publishComposerDraftController(account, drafts as unknown as ComposerDraftController);
+  return { drafts, unmount: drafts.retain() };
+}
+
+it("cleans a batch when the deletion event unmounts the composer before the reply", async () => {
+  const other = mountDraftOwner("other-account");
+  const first = mountDraftOwner();
+  await render().refresh();
+  await render().select(row("one").id);
+  const batch = render();
+  state.remove.mockImplementationOnce(async (id) => {
+    notify(id, undefined, true);
+    first.unmount();
+  });
+  await batch.remove(row("one").id);
+  expect(first.drafts.removeComposerDraft).toHaveBeenCalledWith("mode:mode-b", "one");
+  expect(first.drafts.signal.aborted).toBe(true);
+  const next = mountDraftOwner();
+  await batch.remove(row("two").id, true);
+  expect(next.drafts.removeComposerDraft).toHaveBeenCalledWith("mode:mode-b", "two");
+  expect(state.remove.mock.calls).toEqual([["one", false], ["two", true]]);
+  expect(other.drafts.removeComposerDraft).not.toHaveBeenCalled();
+  expect(state.failure).not.toHaveBeenCalled();
+  next.unmount();
+  other.unmount();
+});
+
+it("keeps a rejected deletion retryable without clearing the draft or leaking the owner", async () => {
+  const { drafts, unmount } = mountDraftOwner();
+  await render().refresh();
+  await render().select(row("chat").id);
+  const blocked = new Error("running");
+  state.remove.mockRejectedValueOnce(blocked);
+  await expect(render().remove(row("chat").id)).rejects.toBe(blocked);
+  expect(drafts.removeComposerDraft).not.toHaveBeenCalled();
+  expect(render().active?.id).toBe("chat");
+  unmount();
+  expect(drafts.signal.aborted).toBe(true);
+});
+
+it("reports a draft cleanup problem separately after a confirmed deletion", async () => {
+  const { drafts, unmount } = mountDraftOwner();
+  await render().refresh();
+  await render().select(row("chat").id);
+  const failure = new Error("storage offline");
+  drafts.removeComposerDraft.mockImplementationOnce(() => { throw failure; });
+  await expect(render().remove(row("chat").id)).resolves.toBeUndefined();
+  expect(render().active).toBeNull();
+  expect(state.failure).toHaveBeenCalledWith("conversation.delete.draft", failure, 1);
+  expect(state.remove).toHaveBeenCalledOnce();
+  unmount();
+});
+
+it("retries a stale transcript after deleting another conversation without repeating the deletion", async () => {
+  await render().refresh();
+  await render().select(row("keep").id);
+  state.get.mockRejectedValue(new Error("offline"));
+  await expect(render().remove(row("gone").id)).resolves.toBeUndefined();
+  expect(render().error).toBe("conversation.refreshFailed");
+  expect(render().active?.id).toBe("keep");
+  state.get.mockResolvedValue(row("keep"));
+  await render().retryRefresh();
+  expect(render().error).toBe("");
+  expect(state.remove).toHaveBeenCalledOnce();
 });

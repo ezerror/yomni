@@ -20,9 +20,8 @@ import {
   useRef,
   useState,
 } from "react";
-import {
-  useComposerDrafts,
-} from "@yomni/plugin-sdk/composer-ui";
+import { useComposerDrafts } from "@yomni/plugin-sdk/composer-ui";
+import { deleteWithDraft } from "./delete-with-draft";
 import { runApi } from "../../app/run-api";
 import type { SendPreparation } from "./send-preparation";
 import { confirmSubmittedStart, observeRunStart, RefusedStart, runStartErrorKey, UnconfirmedStart } from "./run-start-receipt";
@@ -113,11 +112,7 @@ export function useConversations(
     setError(t("conversation.refreshFailed"));
   };
   const drafts = useComposerDrafts(account);
-  const {
-    moveNewComposerDraft,
-    removeComposerDraft,
-    resetNewComposerDraft,
-  } = drafts;
+  const { moveNewComposerDraft, resetNewComposerDraft } = drafts;
   const modeKey = mode?.key;
   const selectionKey = modeKey
     ? `yomni:last-mode-conversation:${JSON.stringify([account, modeKey, projectId])}`
@@ -513,16 +508,21 @@ export function useConversations(
   ): Promise<void> {
     const ownerProjectId =
       items.find((item) => item.id === id)?.projectId ?? projectId;
-    await conversationApi.delete(id, forgetDerivedData);
+    await deleteWithDraft(
+      account,
+      modeKey ? draftScope : ownerProjectId,
+      id,
+      () => conversationApi.delete(id, forgetDerivedData),
+      diagnose,
+    );
     cache.current.delete(id);
-    removeComposerDraft(modeKey ? draftScope : ownerProjectId, id);
     if (activeRef.current?.id === id) {
       selectionVersion.current += 1;
       activeRef.current = null;
       setActive(null);
       setDraftGeneration((value) => value + 1);
     }
-    await refresh();
+    await refresh().catch(reportError);
   }
   async function select(
     id: SessionId,
