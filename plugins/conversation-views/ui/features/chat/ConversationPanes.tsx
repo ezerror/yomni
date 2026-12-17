@@ -32,11 +32,13 @@ export function ConversationPanes({
   projectId,
   accountKey,
   recentIds,
+  canRetain,
 }: {
   view: ConversationViewStore;
   projectId: string;
   accountKey: string;
   recentIds: readonly string[];
+  canRetain(id: string): boolean;
   render(snapshot: ConversationView, retained: boolean): ReactNode;
 }) {
   const [shown, setShown] = useState(view.getSnapshot);
@@ -95,7 +97,7 @@ export function ConversationPanes({
   const pending = staged?.active && staged.active.id !== shown.active?.id ? keep(staged) : undefined;
   const previousInactive = recent.current?.entries.find((entry) =>
     entry.view.active && entry.view.active.id !== primary.view.active?.id &&
-    entry.view.active.id !== pending?.view.active?.id);
+    entry.view.active.id !== pending?.view.active?.id && canRetain(entry.view.active.id));
   const inactive = previousInactive ? keep(previousInactive.view) : undefined;
   const entries = [primary, pending, inactive].filter((entry) => entry !== undefined);
   const panes = new Map(entries.map((entry) => [entry.view.active?.id ?? "", entry]));

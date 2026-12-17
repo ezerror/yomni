@@ -183,6 +183,7 @@ export function useConversations(
   const activeRef = useRef<Conversation | null>(null);
   const adoptedDraft = useRef<SessionId | undefined>(undefined);
   const selectionVersion = useRef(0);
+  const selecting = useRef<{ id: SessionId; version: number } | undefined>(undefined);
   const refreshVersion = useRef(0);
   const projectRef = useRef(projectId);
   projectRef.current = projectId;
@@ -231,6 +232,7 @@ export function useConversations(
     setRestoreTarget(saved ? { key: selectionKey, id: saved as SessionId } : undefined);
     restoration.current = undefined;
     if (saved) {
+      selecting.current = { id: saved as SessionId, version };
       const request = Promise.all([
         conversationApi.get(saved as SessionId),
         prepareConversationMessages(),
@@ -264,6 +266,7 @@ export function useConversations(
         .finally(() => {
           if (!alive || version !== selectionVersion.current) return;
           setRestoring(false);
+          if (selecting.current?.version === version) selecting.current = undefined;
           if (restoration.current === request) restoration.current = undefined;
         });
       restoration.current = request;
@@ -424,6 +427,23 @@ export function useConversations(
       )
         return;
       cache.current.delete(change.sessionId);
+      if (change.deleted) {
+        // Evict the retained editor before its controls request another view.
+        // A catalog read that began earlier must not republish the deleted row.
+        refreshVersion.current += 1;
+        setItems(previous => previous.some(item => item.id === change.sessionId)
+          ? previous.filter(item => item.id !== change.sessionId)
+          : previous);
+        const pending = selecting.current;
+        if (pending?.id === change.sessionId && pending.version === selectionVersion.current) {
+          selectionVersion.current += 1;
+          selecting.current = undefined;
+          restoration.current = undefined;
+          view.cancelPreparation();
+          setRestoreTarget(undefined);
+          setRestoring(false);
+        }
+      }
       changes.set(change.sessionId, change);
       if (openTabRead.current?.id === change.sessionId) openTabRead.current = undefined;
       if (activeRef.current?.id === change.sessionId) {
@@ -546,6 +566,7 @@ export function useConversations(
       // from background runs. A matching settled tab can reuse its snapshot.
       if (scoped && reusable) return true;
     }
+    selecting.current = { id, version };
     const completeSelection = async () => {
       try {
         if (showCached && loaded?.id !== id) {
@@ -614,6 +635,7 @@ export function useConversations(
         setSelectionError(t("conversation.refreshFailed"));
         return false;
       } finally {
+        if (selecting.current?.version === version) selecting.current = undefined;
         if (
           !scoped &&
           version === selectionVersion.current &&

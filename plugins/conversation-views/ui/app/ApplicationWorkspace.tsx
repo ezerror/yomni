@@ -2620,6 +2620,9 @@ function ProjectApp({
                   view={conversations.view}
                   projectId={projectId}
                   accountKey={accountKey}
+                  canRetain={(id) => conversations.items.some((item) =>
+                    item.id === id && !item.deletedAt && item.projectId === domainProjectId(projectId)
+                  )}
                   recentIds={conversations.items.filter((item) =>
                     item.projectId === domainProjectId(projectId) && !item.deletedAt && !item.hidden && !item.archived
                   ).slice(0, 5).map((item) => item.id)}

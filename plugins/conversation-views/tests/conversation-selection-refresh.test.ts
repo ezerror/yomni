@@ -198,6 +198,7 @@ it("loads the workspace once and refreshes only the changed project, preserving 
   expect(workspace().items[0]).toBe(a);
   state.list.mockResolvedValue([]);
   notify("local", undefined, true);
+  expect(ids()).toEqual(["one", "new", "two"]);
   await vi.advanceTimersByTimeAsync(100);
   expect(state.list).toHaveBeenLastCalledWith("independent");
   expect(ids()).toEqual(["one", "new", "two"]);
@@ -659,4 +660,73 @@ it("cancels a deferred retry when switching away from a failed chat", async () =
   expect(state.get).toHaveBeenCalledTimes(2);
   expect(render().active?.id).toBe("second");
   expect(render().error).toBe("");
+});
+
+it("does not restore a deleted pane from a catalog read that started before deletion", async () => {
+  vi.useFakeTimers();
+  const first = { ...row("one"), projectId: "a" };
+  const second = { ...row("two"), projectId: "b" };
+  state.catalog.mockResolvedValue([first, second]);
+  await workspace().refresh();
+  const late = deferred<Conversation[]>();
+  const started = deferred<void>();
+  state.catalog.mockImplementationOnce(() => { started.resolve(); return late.promise; });
+  const refresh = workspace().refresh();
+  await started.promise;
+  notify("one", "a", true);
+  late.resolve([first, second]);
+  await refresh;
+  expect(workspace().items.map(item => item.id)).toEqual(["two"]);
+});
+
+it.each([true, false])("keeps pending selections scoped to the deleted conversation (target removed=%s)", async target => {
+  vi.useFakeTimers();
+  const pending = deferred<boolean>();
+  const prepare = (id: SessionId) => id === "next" ? pending.promise : undefined;
+  const current = () => render("mode-b", undefined, "independent", prepare);
+  await current().select("previous" as SessionId);
+  const selection = current().select("next" as SessionId);
+  notify(target ? "next" : "previous", undefined, true);
+  pending.resolve(true);
+  expect(await selection).toBe(!target);
+  expect(current().active?.id).toBe(target ? "previous" : "next");
+  expect(state.failure).not.toHaveBeenCalled();
+});
+
+it("discards an in-flight restore as soon as that conversation is deleted", async () => {
+  vi.useFakeTimers();
+  const pending = deferred<Conversation>();
+  vi.mocked(localStorage.getItem).mockReturnValue("opening");
+  state.get.mockReturnValueOnce(pending.promise);
+  render();
+  expect(render().restoring).toBe(true);
+  notify("opening", undefined, true);
+  pending.resolve(row("opening"));
+  await vi.advanceTimersByTimeAsync(0);
+  expect(render().active).toBeNull();
+  expect(render().restoring).toBe(false);
+  expect(state.failure).not.toHaveBeenCalled();
+});
+
+it("unmounts just the deleted preparation without waiting for its renderer", async () => {
+  vi.useFakeTimers();
+  await render().select("current" as SessionId);
+  const { view, select } = render();
+  const detach = view.attachSurface();
+  const opened = deferred<void>();
+  const stop = view.subscribeStage(() => {
+    if (view.getStage()?.active?.id === "next") opened.resolve();
+  });
+  try {
+    const selection = select("next" as SessionId, undefined, false, undefined, true);
+    await opened.promise;
+    notify("next", undefined, true);
+    expect(view.getStage()).toBeUndefined();
+    expect(await selection).toBe(false);
+    expect(view.getSnapshot().active?.id).toBe("current");
+    expect(state.failure).not.toHaveBeenCalled();
+  } finally {
+    stop();
+    detach();
+  }
 });
