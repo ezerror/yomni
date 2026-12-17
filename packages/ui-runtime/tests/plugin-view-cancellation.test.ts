@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 vi.mock("../src/page-transition", () => ({ usePagePreparation: vi.fn() }));
+import { usePagePreparation } from "../src/page-transition";
 import { RemoteHostError } from "@yomni/contracts";
 const hooks = vi.hoisted(() => ({
   cursor: 0,
@@ -55,7 +56,7 @@ vi.mock("react", () => ({
   },
 }));
 vi.mock("react-i18next", () => ({
-  useTranslation: () => ({ i18n: { language: "en" } }),
+  useTranslation: () => ({ i18n: { language: "en" }, t: (_key: string, fallback: string) => fallback }),
 }));
 vi.mock("@yomni/plugin-sdk/application-react-context", () => ({
   useApplicationPlatform: () => hooks.platform,
@@ -75,6 +76,7 @@ const flush = async () => {
   for (let i = 0; i < 6; i++) await Promise.resolve();
 };
 beforeEach(() => {
+  hooks.scope.sessionId = "session";
   hooks.values = [];
   hooks.effects.clear();
   hooks.request.mockReset();
@@ -147,4 +149,80 @@ it("finishes cancelled panel actions and commands without creating a failure sta
   expect(await render().executeCommand("fixture.command", {})).toBe(false);
   expect(render()).toMatchObject({ error: "", busy: false, view });
   expect(console.warn).not.toHaveBeenCalled();
+});
+
+it("ends preparation silently for a removed conversation even across a bundle boundary", async () => {
+  hooks.request.mockRejectedValue({
+    name: "RemoteHostError", code: "NOT_FOUND", source: "conversation-workspace",
+    message: "Conversation removed", retryable: false,
+  });
+  render();
+  await flush();
+  expect(render()).toMatchObject({ error: "", view: null, busy: false });
+  expect(usePagePreparation).toHaveBeenLastCalledWith(false);
+  expect(console.warn).not.toHaveBeenCalled();
+});
+
+it("does not hide a provider's missing resource in a valid conversation", async () => {
+  hooks.request.mockRejectedValue(new RemoteHostError("NOT_FOUND", "fixture", "Select the file again.", false));
+  render();
+  await flush();
+  expect(render().error).toBe("Select the file again.");
+  expect(console.warn).toHaveBeenCalledOnce();
+});
+
+it.each(["read", "act", "command"])("keeps raw IPC details out of a %s error", async kind => {
+  const cause = new Error("Error invoking remote method 'plugins:ui-request': private directory");
+  if (kind === "read") hooks.request.mockRejectedValueOnce(cause);
+  else hooks.request.mockResolvedValueOnce({ children: [] });
+  render();
+  await flush();
+  if (kind === "act") {
+    hooks.request.mockRejectedValueOnce(cause);
+    expect(await render().act("refresh")).toBe(false);
+  }
+  if (kind === "command") {
+    hooks.command.mockRejectedValueOnce(cause);
+    expect(await render().executeCommand("retry", {})).toBe(false);
+  }
+  const error = render().error;
+  expect(error).toMatch(/try again|reopen/i);
+  expect(error).not.toMatch(/plugins:ui-request|private|IPC|RemoteHostError/);
+});
+
+it("does not show a deleted conversation's view or command state on the first draw of the next one", async () => {
+  hooks.request.mockResolvedValueOnce({ title: "Old", children: [] });
+  render();
+  await flush();
+  const old = render();
+  expect(old.view?.title).toBe("Old");
+  let fail!: (e: unknown) => void;
+  hooks.command.mockReturnValueOnce(new Promise((_, reject) => { fail = reject; }));
+  const previous = old.executeCommand("edit", {});
+  expect(render().busy).toBe(true);
+  hooks.scope.sessionId = "other";
+  hooks.request.mockResolvedValueOnce({ title: "New", children: [] });
+  expect(render()).toMatchObject({ view: null, error: "", busy: false });
+  await flush();
+  let done!: () => void;
+  hooks.command.mockReturnValueOnce(new Promise<void>(resolve => { done = resolve; }));
+  const current = render().executeCommand("edit", {});
+  expect(hooks.command).toHaveBeenCalledTimes(2);
+  fail(new Error("Late error"));
+  expect(await previous).toBe(false);
+  expect(render()).toMatchObject({ view: { title: "New" }, error: "", busy: true });
+  done();
+  expect(await current).toBe(true);
+});
+
+it("does not carry a failed request into another conversation while its view is loading", async () => {
+  hooks.request.mockRejectedValueOnce(new Error("Fixture failure"));
+  render();
+  await flush();
+  expect(render().error).not.toBe("");
+  hooks.scope.sessionId = "other";
+  hooks.request.mockResolvedValueOnce({ children: [] });
+  expect(render().error).toBe("");
+  await flush();
+  expect(render().view).toEqual({ children: [] });
 });

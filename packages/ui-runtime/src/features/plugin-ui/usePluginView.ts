@@ -15,6 +15,25 @@ function cancelled(cause: unknown): boolean {
   );
 }
 
+// A mounted control can outlive the conversation it was bound to. Keep a
+// provider's own missing file or unavailable service visible to the user.
+function missingConversation(cause: unknown) {
+  return cause !== null && typeof cause === "object" &&
+    "code" in cause && cause.code === "NOT_FOUND" &&
+    "source" in cause && cause.source === "conversation-workspace" &&
+    "retryable" in cause && cause.retryable === false;
+}
+
+function viewError(cause: unknown, fallback: string) {
+  if (cause && typeof cause === "object" &&
+      "name" in cause && cause.name === "RemoteHostError" &&
+      "source" in cause && cause.source !== "plugin-service" &&
+      "message" in cause && typeof cause.message === "string" &&
+      cause.message.trim() && !/RemoteHostError|invoking remote method|\n\s+at\s/.test(cause.message))
+    return cause.message;
+  return fallback;
+}
+
 export function usePluginView(
   id: string,
   tool?: PluginUiRequest["tool"],
@@ -40,20 +59,43 @@ export function usePluginView(
     (!sessionId && !!descriptors.find((item) => item.id === id)?.audioInput) ||
     descriptors.find((item) => item.id === id)?.scope === "project";
   const platform = useApplicationPlatform();
-  const { i18n } = useTranslation();
-  const [view, setView] = useState<PluginUiView | null>(null);
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
+  const { i18n, t } = useTranslation("core");
+  // Scope data on render as well as on completion. Cleanup runs after the
+  // first draw of a new conversation, when old controls must already be gone.
+  const target = JSON.stringify([id, owner, projectId, sessionId, projectComposer, resource, toolCallId]);
+  const [loaded, setLoaded] = useState<{ target: string; view: PluginUiView } | null>(null);
+  const [failure, setFailure] = useState<{ target: string; error: string } | null>(null);
+  const [acting, setActing] = useState<string | undefined>(undefined);
+  const view = loaded?.target === target ? loaded.view : null;
+  const error = failure?.target === target ? failure.error : "";
+  const busy = acting === target;
+  const setView = (value: PluginUiView | null) => setLoaded(value ? { target, view: value } : null);
+  const fail = (cause: unknown) => setFailure({
+    target,
+    error: viewError(cause, t("plugins.viewFailed", "Could not load this control. Reopen the view and try again.")),
+  });
   const [liveTick, setLiveTick] = useState(0);
   const [retryVersion, setRetryVersion] = useState(0);
   const retry = () => setRetryVersion((value) => value + 1);
   const generation = useRef(0);
-  const busyRef = useRef(false);
+  const busyRef = useRef<{ target: string } | null>(null);
+  function beginAction() {
+    if (busyRef.current?.target === target) return;
+    const action = { target };
+    busyRef.current = action;
+    setActing(target);
+    setFailure(null);
+    return () => {
+      if (busyRef.current !== action) return;
+      busyRef.current = null;
+      setActing(undefined);
+    };
+  }
   const toolKey = JSON.stringify(tool);
   const mountRef = useRef<string | undefined>(undefined);
   const available =
     sessionOverride !== undefined || descriptors.some((item) => item.id === id);
-  usePagePreparation(enabled && available && (!!sessionId || projectComposer) && !view && !error);
+  usePagePreparation(enabled && available && (!!sessionId || projectComposer) && !view && failure?.target !== target);
   useEffect(() => {
     if (!enabled || !available || (!sessionId && !projectComposer)) return;
     const mountId = crypto.randomUUID();
@@ -69,7 +111,11 @@ export function usePluginView(
       ...(toolKey ? { tool: JSON.parse(toolKey) } : {}),
     };
     return () => {
-      if (mountRef.current === mountId) mountRef.current = undefined;
+      if (mountRef.current === mountId) {
+        mountRef.current = undefined;
+        busyRef.current = null;
+        setActing(undefined);
+      }
       void platform.ui
         .uiUnmount(domainUiRequest(request, resolveProjectId))
         .catch(() => {});
@@ -100,7 +146,7 @@ export function usePluginView(
   }, [toolCallId, view?.live, liveTick]);
   useEffect(() => {
     const current = ++generation.current;
-    setError("");
+    setFailure(null);
     if (
       !enabled ||
       (!sessionOverride && !descriptors.some((item) => item.id === id)) ||
@@ -130,9 +176,13 @@ export function usePluginView(
       })
       .catch((cause) => {
         if (generation.current === current && !cancelled(cause)) {
-          setError(String(cause));
-          console.warn("Plugin panel request failed", cause);
           setView(null);
+          if (sessionId && missingConversation(cause)) {
+            setFailure({ target, error: "" });
+            return;
+          }
+          fail(cause);
+          console.warn("Plugin panel request failed", cause);
         }
       });
     return () => {
@@ -155,11 +205,9 @@ export function usePluginView(
     enabled,
   ]);
   async function act(action: string, value?: string): Promise<boolean> {
-    if (busyRef.current) return false;
+    const finish = beginAction();
+    if (!finish) return false;
     const current = generation.current;
-    busyRef.current = true;
-    setBusy(true);
-    setError("");
     try {
       const nextView = await platform.ui.uiRequest(
         domainUiRequest(
@@ -181,22 +229,19 @@ export function usePluginView(
       return true;
     } catch (cause) {
       if (generation.current === current && !cancelled(cause))
-        setError(String(cause));
+        fail(cause);
       return false;
     } finally {
-      busyRef.current = false;
-      setBusy(false);
+      finish();
     }
   }
   async function executeCommand(
     command: string,
     input: unknown,
   ): Promise<boolean> {
-    if (busyRef.current) return false;
+    const finish = beginAction();
+    if (!finish) return false;
     const current = generation.current;
-    busyRef.current = true;
-    setBusy(true);
-    setError("");
     try {
       await platform.ui.uiCommand(
         domainUiRequest(
@@ -217,11 +262,10 @@ export function usePluginView(
       return true;
     } catch (cause) {
       if (generation.current === current && !cancelled(cause))
-        setError(String(cause));
+        fail(cause);
       return false;
     } finally {
-      busyRef.current = false;
-      setBusy(false);
+      finish();
     }
   }
   return { view, error, busy, act, retry, executeCommand };

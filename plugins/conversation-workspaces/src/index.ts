@@ -7,6 +7,7 @@ import {
 } from "@yomni/contracts";
 
 import { WorkspaceBindingService } from "./owner";
+import { HostError } from "./workspace-error";
 import type { PluginModule } from "@yomni/contracts";
 import { conversationWorkflowClient } from "@yomni/plugin-sdk/conversation-workflow";
 import { WorkspaceResourceClient } from "@yomni/plugin-sdk/workspace-resources";
@@ -100,8 +101,11 @@ export const activate: PluginModule["activate"] = async (host) => {
         )
       : null;
     if (input.sessionId && !conversation)
-      throw new Error(
+      throw new HostError(
+        "NOT_FOUND",
+        "conversation-workspace",
         "The conversation is unavailable. Refresh and try again.",
+        false,
       );
     if (
       input.projectId &&

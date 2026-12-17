@@ -33,6 +33,7 @@ export const zhCN = {
   "actionBar.editHeader": "编辑会话顶栏",
   "actionBar.moreComposer": "更多输入控件",
   "actionBar.groupControls": "控件",
+  "actionBar.reloadVoice": "重新加载语音输入",
   "actionBar.moreVoice": "更多语音控件",
   "actionBar.groupVoice": "语音",
   "actionBar.moreInline": "更多输入卡片",
@@ -570,6 +571,7 @@ export const zhCN = {
   "tools.failed": "执行失败",
   "tools.running": "执行中 / 等待审批",
   "tools.interrupted": "已中断",
+  "plugins.viewFailed": "无法加载此控件。请重新打开页面后再试。",
   "plugins.loadFailed": "加载失败",
   "plugins.manifestChanged":
     "插件配置已更新，请移除后重新导入，再确认新的权限。",

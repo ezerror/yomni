@@ -69,7 +69,7 @@ vi.mock("react", async (original) => {
   };
 });
 vi.mock("react-i18next", () => ({
-  useTranslation: () => ({ i18n: { language: "en" } }),
+  useTranslation: () => ({ i18n: { language: "en" }, t: (_key: string, fallback: string) => fallback }),
 }));
 vi.mock("@yomni/plugin-sdk/application-react-context", () => ({
   useApplicationPlatform: () => hooks.platform,
@@ -220,9 +220,12 @@ it("preserves real project/session identities and the owner's resolver in nested
 
 it("continues to report a real missing project instead of swallowing NOT_FOUND", async () => {
   vi.spyOn(console, "warn").mockImplementation(() => {});
-  hooks.projectGet.mockRejectedValue(new Error("Project NOT_FOUND"));
+  const missing = new Error("Project NOT_FOUND");
+  hooks.projectGet.mockRejectedValue(missing);
   const result = await mount("deleted-project");
   expect(hooks.projectGet).toHaveBeenCalledWith("deleted-project");
-  expect(result.error).toContain("Project NOT_FOUND");
+  expect(console.warn).toHaveBeenCalledWith("Plugin panel request failed", missing);
+  expect(result.error).toContain("Reopen the view and try again");
+  expect(result.error).not.toContain("Project NOT_FOUND");
   expect(result.view).toBeNull();
 });

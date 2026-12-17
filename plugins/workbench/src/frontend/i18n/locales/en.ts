@@ -39,6 +39,7 @@ export const en: Record<keyof typeof zhCN, string> &
   "actionBar.editHeader": "Edit conversation toolbar",
   "actionBar.moreComposer": "More input controls",
   "actionBar.groupControls": "Controls",
+  "actionBar.reloadVoice": "Reload voice input",
   "actionBar.moreVoice": "More voice controls",
   "actionBar.groupVoice": "Voice",
   "actionBar.moreInline": "More input cards",
@@ -609,6 +610,7 @@ export const en: Record<keyof typeof zhCN, string> &
   "tools.failed": "Failed",
   "tools.running": "Running / awaiting approval",
   "tools.interrupted": "Interrupted",
+  "plugins.viewFailed": "Could not load this control. Reopen the view and try again.",
   "plugins.loadFailed": "Load failed",
   "plugins.manifestChanged":
     "The plugin manifest has changed. Remove and re-import it, then review its updated permissions.",

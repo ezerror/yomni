@@ -54,9 +54,10 @@ export function PluginAudioInput({
     view,
     executeCommand,
     busy,
+    retry: reload,
     error: backendError,
   } = usePluginView(descriptor.id);
-  const { i18n } = useTranslation();
+  const { i18n, t } = useTranslation("core");
   const zh = i18n.language.startsWith("zh");
   const [state, setState] = useState<"idle" | AudioPreview["phase"]>("idle");
   const [preview, setPreview] = useState("");
@@ -315,7 +316,10 @@ export function PluginAudioInput({
     state === "transcribing" ||
     state === "polishing";
   const preparing = busy || data?.preparing;
-  const failure = !pending ? error || backendError || data?.error || "" : "";
+  // A failed background view is not a failed recording. Retrying that
+  // lookup must never open the microphone or download a voice model.
+  const loadFailed = !view && !!backendError;
+  const failure = !pending ? error || data?.error || (!loadFailed && backendError) || "" : "";
   const progress = preparing ? data?.progress : undefined;
   const percent =
     progress?.completed !== undefined && progress.total !== undefined
@@ -338,7 +342,7 @@ export function PluginAudioInput({
           : zh
             ? "正在打开麦克风"
             : "Opening microphone");
-  const label = pending
+  const label = loadFailed ? t("actionBar.reloadVoice", "Reload voice input") : pending
     ? `${phase}${percent === undefined ? "" : ` ${percent}%`}`
     : state === "recording"
       ? zh
@@ -372,7 +376,8 @@ export function PluginAudioInput({
   const retry = () => {
     setError("");
     setDismissedError("");
-    if (ready) void start();
+    if (loadFailed) reload();
+    else if (ready) void start();
     else if (descriptor.audioInput?.prepareCommand)
       void executeCommand(descriptor.audioInput.prepareCommand, {});
   };
@@ -420,12 +425,12 @@ export function PluginAudioInput({
           type="button"
           aria-label={label}
           aria-pressed={state === "recording"}
-          data-failed={!!failure}
+          data-failed={!!failure || loadFailed}
           disabled={
             disabled ||
             !!pending ||
             (!view && !backendError) ||
-            (!ready && !descriptor.audioInput?.prepareCommand)
+            (!ready && !loadFailed && !descriptor.audioInput?.prepareCommand)
           }
           onClick={() => (state === "recording" ? stop.current() : retry())}
         >
@@ -449,7 +454,7 @@ export function PluginAudioInput({
             <Square size={14} fill="currentColor" />
           ) : ready ? (
             <Mic size={18} />
-          ) : failure ? (
+          ) : failure || loadFailed ? (
             <CircleAlert size={18} />
           ) : (
             <Download size={18} />
