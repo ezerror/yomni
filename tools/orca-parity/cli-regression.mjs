@@ -679,8 +679,10 @@ export function regressionEvidence(regression, catalog, desktop) {
     ], "terminal-initial-prompt", "新终端显式 initialPrompt，经实际程序回读 argv。覆盖 Claude 可变参数、已有终止符、选项值、mise 嵌套 Claude 和 Grok、Happy 转发。聊天仍用标准输入");
   }
   if (process.platform === "win32") {
-    link("0bca561c95f2d180", "windows-cli-shims", [[/delivers npm Codex arguments, stdin and the exit code/, 1]],
-      "transport/launch", "npm 入口直接启动 Node，核对参数、标准输入、退出码 17。没有执行 PowerShell 或改变策略", true);
+    link("0bca561c95f2d180", "windows-cli-shims", [
+      [/delivers npm Codex arguments, stdin and the exit code to the Node entrypoint$/, 1],
+      [/discovers npm Codex with a policy-blocked PowerShell shim and delivers the complete input$/, 1],
+    ], "transport/launch", "受限的临时 PowerShell 确认同名脚本被拒绝。插件发现 npm 的 Node 入口，原样传递参数、标准输入和退出码 17。未更改系统或用户策略，未调用 Orca 的 Shell 函数");
     const suite = "tests/process-adapter-argv.test.ts";
     const names = windowsArgvEvidence(desktop);
     for (const [id, note, status] of [

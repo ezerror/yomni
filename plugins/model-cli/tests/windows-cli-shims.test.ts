@@ -1,7 +1,9 @@
+import { execFile } from "node:child_process";
 import { once } from "node:events";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { promisify } from "node:util";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ConnectionService } from "../src/connection-service";
 import { ConnectionStore } from "../src/connection-store";
@@ -58,7 +60,7 @@ describe.runIf(process.platform === "win32")("Windows CLI entrypoints", () => {
     expect(env.NODE_PATH).toBe("C:\\existing");
   });
 
-  it("delivers npm Codex arguments, stdin and the exit code to the Node entrypoint", async () => {
+  async function npmCodex() {
     const bin = join(root, "node_modules", "@openai", "codex", "bin");
     await mkdir(bin, { recursive: true });
     await writeFile(join(bin, "codex.js"), [
@@ -67,14 +69,46 @@ describe.runIf(process.platform === "win32")("Windows CLI entrypoints", () => {
       "process.exitCode = 17;",
     ].join("\n"));
     await writeFile(join(root, "codex.cmd"), '@"node" "%dp0%\\node_modules\\@openai\\codex\\bin\\codex.js" %*');
+    return join(bin, "codex.js");
+  }
+
+  async function verifyDelivery(entry: string, environment: NodeJS.ProcessEnv) {
     const args = ["--no-daemon", "-c", "example.name='pane'", "arg & value", '"fix the login bug"', "a\\\"b", "C:\\a b\\"];
-    const child = spawnCli(join(root, "codex.cmd"), args, { cwd: root, env, replaceEnv: true });
+    const child = spawnCli(entry, args, { cwd: root, env: environment, replaceEnv: true });
     const closed = once(child, "close");
     let body = "";
     child.stdout.setEncoding("utf8").on("data", chunk => { body += chunk; });
     child.stdin.end("from stdin 🐾\n");
     expect((await closed)[0]).toBe(17);
     expect(body).toBe(JSON.stringify(args) + "\nfrom stdin 🐾\n");
+  }
+
+  it("delivers npm Codex arguments, stdin and the exit code to the Node entrypoint", async () => {
+    await npmCodex();
+    await verifyDelivery(join(root, "codex.cmd"), env);
+  });
+
+  it("discovers npm Codex with a policy-blocked PowerShell shim and delivers the complete input", async () => {
+    const entry = await npmCodex();
+    const script = join(root, "codex.ps1");
+    await writeFile(script, "throw 'unexpected PowerShell entrypoint'");
+    // Only the private children see the restrictive policy. Do not modify a
+    // user or machine setting, or let discovery fall back to a desktop CLI.
+    const restricted = {
+      ...env, LOCALAPPDATA: root, APPDATA: root, USERPROFILE: root,
+      PSExecutionPolicyPreference: "Restricted", EXPECTED_SHIM: script,
+    };
+    const shell = join(process.env.SystemRoot!, "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
+    const probe = await promisify(execFile)(shell, ["-NoProfile", "-NonInteractive", "-Command", [
+      "$ErrorActionPreference = 'Stop'",
+      "if ((Get-ExecutionPolicy) -ne 'Restricted') { throw 'policy not effective' }",
+      "if ((Get-Command codex).Source -ne $env:EXPECTED_SHIM) { throw 'wrong shim' }",
+      "try { & $env:EXPECTED_SHIM } catch [System.Management.Automation.PSSecurityException] { 'blocked' }",
+    ].join("\n")], { cwd: root, env: restricted, windowsHide: true });
+    expect(probe.stdout.trim()).toBe("blocked");
+    const found = findCli("codex", "codex", restricted);
+    expect(found.executable).toBe(entry);
+    await verifyDelivery(found.executable!, restricted);
   });
 
   it("preserves pnpm module lookup for a terminal without forwarding the discovery environment", async () => {
