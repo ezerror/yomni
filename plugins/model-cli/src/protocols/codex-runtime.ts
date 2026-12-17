@@ -42,6 +42,7 @@ import { executionModeInstructions } from "../execution-instructions";
 import type { RuntimePorts, ThreadBinding } from "../adapter";
 import { hostToolServerName } from "./host-tool-gateway";
 import { codexApproval, codexSandbox } from "../adapters/codex-permissions";
+import { codexPolicyDifferences } from "./codex-reported-policy";
 export type { ThreadBinding } from "../adapter";
 export interface CodexRuntimePorts extends RuntimePorts {
   isolatedHome?: string;
@@ -262,6 +263,10 @@ export class CodexRuntime implements AgentRuntime {
         throw new Error("Codex returned an invalid thread. Reopen the conversation before sending.");
       threadId = thread.thread.id;
       lease?.claim(threadId);
+      if (this.ports.diagnostic) {
+        const differences = codexPolicyDifferences(newThread ? "start" : "resume", threadParams, thread);
+        for (const event of differences) this.ports.diagnostic(event, request.sessionId);
+      }
       if (resuming && threadId === resuming && binding) children.restore(threadId,thread);
       else resuming = undefined;
       if (!this.ports.imageTask && typeof thread.thread.name === "string" && thread.thread.name.trim())

@@ -49,6 +49,7 @@ class FixtureRpc implements AgentRpc {
   writerConflicts = 0;
   turnPage: unknown;
   missingThread = false;
+  permissionReply: Record<string, unknown> = {};
   emit(event: RpcMessage) {
     for (const listener of this.listeners) listener(event);
   }
@@ -63,7 +64,7 @@ class FixtureRpc implements AgentRpc {
       throw new Error("thread thread-1 already has an active writer");
     if (method === "thread/turns/list") return this.turnPage as T;
     if (method.startsWith("thread/"))
-      return { thread: { id: "thread-1" } } as T;
+      return { thread: { id: "thread-1" }, ...this.permissionReply } as T;
     if (method === "turn/start") {
       if (this.mode === "error")
         this.emit({
@@ -1750,4 +1751,58 @@ it("keeps Codex web targets without inventing search results", () => {
   const open = { type: "findInPage", url: "https://example.org", pattern: "weather" };
   expect(codexTool("item/completed", { item: { ...web, action: open } })?.input)
     .toMatchObject(open);
+});
+
+describe("Codex permission receipts", () => {
+  const privateRoot = "private-root";
+  const workspace = { type: "workspaceWrite", writableRoots: [privateRoot] };
+  it.each([
+    { name: "requested policy", reply: { approvalPolicy: "on-request", approvalsReviewer: "user", sandbox: workspace }, changes: [] },
+    { name: "legacy workspace", reply: { approval_policy: "on-request", approvals_reviewer: "user", sandbox: "workspace-write" }, changes: [] },
+    { name: "read-only", reply: { approval_policy: "on-request", approvals_reviewer: "user", sandbox: { type: "readOnly" } },
+      changes: ["ask.sandbox.workspace-write.read-only"] },
+    { name: "auto review", reply: { approvalPolicy: "on-request", approvalsReviewer: "auto_review", sandbox: workspace },
+      changes: ["auto.reviewer.user.auto-review"] },
+    { name: "unrestricted", reply: { approvalPolicy: "never", approvalsReviewer: "user", sandbox: "danger-full-access" },
+      changes: ["full-access.approval.on-request.never", "full-access.sandbox.workspace-write.danger-full-access"] },
+    { name: "partial", reply: { sandbox: { type: "readOnly" } }, changes: ["sandbox.workspace-write.read-only"] },
+    { name: "unrecognized", reply: { approvalPolicy: privateRoot, approvalsReviewer: privateRoot, sandbox: { type: privateRoot } }, changes: [] },
+    { name: "absent", reply: {}, changes: [] },
+  ])("compares the $name reply without altering the requested policy or repeating a prompt", async ({ reply, changes }) => {
+    const rpc = new FixtureRpc();
+    rpc.permissionReply = reply;
+    const diagnostic = vi.fn();
+    const saved: ThreadBinding[] = [];
+    const runtime = new CodexRuntime({
+      connect: async () => rpc, load: async () => undefined,
+      save: async (_, value) => { saved.push(value); }, approve: async () => false, diagnostic,
+    }, selection);
+    const events = await collect(runtime);
+    expect(diagnostic.mock.calls).toEqual(changes.map(change => [
+      { operation: "cli.codex.policy.start." + change, level: "warn", code: "CONFLICT" }, request.sessionId,
+    ]));
+    expect(rpc.calls.map(c => c.method)).toEqual(["thread/start", "turn/start"]);
+    expect(rpc.calls[0]?.params).toMatchObject({ approvalPolicy: "on-request", approvalsReviewer: "user", sandbox: "workspace-write" });
+    expect(saved.at(-1)?.codexApproval).toBe("on-request");
+    expect(saved.at(-1)?.pending).toBeUndefined();
+    expect(JSON.stringify([saved, events, diagnostic.mock.calls])).not.toContain(privateRoot);
+  });
+
+  it.each([true, false])("reports only the actual thread used on resume (original missing %s)", async missing => {
+    const rpc = new FixtureRpc();
+    rpc.missingThread = missing;
+    rpc.permissionReply = { approvalPolicy: "on-request", approvalsReviewer: "user", sandbox: "workspace-write" };
+    const diagnostic = vi.fn();
+    const stored = { threadId: "thread-1", ...harnessTurnInput(request).checkpoint };
+    const runtime = new CodexRuntime({
+      connect: async () => rpc, load: async () => stored, save: async () => {},
+      approve: async () => false, approvalMode: () => "full", diagnostic,
+    }, selection);
+    await collect(runtime, { ...request, messages: [...request.messages, { ...request.messages[0]!, id: "second", content: "next" }] });
+    const phase = missing ? "start" : "resume";
+    expect(diagnostic).toHaveBeenCalledExactlyOnceWith({
+      operation: "cli.codex.policy." + phase + ".approval.never.on-request", level: "warn", code: "CONFLICT",
+    }, request.sessionId);
+    expect(rpc.calls.filter(call => call.method === "turn/start")).toHaveLength(1);
+  });
 });

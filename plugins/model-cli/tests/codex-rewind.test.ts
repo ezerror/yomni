@@ -35,6 +35,7 @@ function fixture(first = false, interrupted = false) {
   const calls: string[] = [];
   const state = {
     saved: original, calls, abort, request,
+    policy: {} as Record<string, unknown>, diagnostic: vi.fn(),
     turns: first ? [target] : [target, kept],
     thread: { id: "t", status: { type: "idle" }, historyMode: "paginated" },
     revert: "ok", disconnected: false, pageSize: 2, badPage: undefined as unknown,
@@ -47,7 +48,7 @@ function fixture(first = false, interrupted = false) {
     async request<T>(method: string, params: any): Promise<T> {
       calls.push(method);
       if (state.disconnected) throw new Error("disconnected");
-      if (method === "thread/resume" || method === "thread/read") return { thread: state.thread } as T;
+      if (method === "thread/resume" || method === "thread/read") return { thread: state.thread, ...state.policy } as T;
       if (method === "thread/turns/list") {
         if (state.badPage) return state.badPage as T;
         const start = Number(params.cursor);
@@ -82,6 +83,7 @@ function fixture(first = false, interrupted = false) {
       connect: async () => rpc,
       approve: async () => false,
       load: async () => structuredClone(state.saved),
+      diagnostic: state.diagnostic,
       save: async (_, value) => { state.saved = structuredClone(value); state.onSave(value); },
       restoreUnsent: async (_, pending, previous) => {
         expect(state.saved).toEqual(pending);
@@ -189,4 +191,17 @@ it("retains the intent when another writer intervenes before delivery", async ()
   await expect(f.run()).rejects.toThrow(/edited history/);
   expect(f.calls).not.toContain("turn/start");
   expect(f.saved.codexRewind?.beforeTurnId).toBe("target");
+});
+
+it("records a policy discrepancy on interrupted edit without replaying the original turn", async () => {
+  const f = fixture(false, true);
+  f.policy = { sandbox: "read-only", approvalPolicy: "on-request", approvalsReviewer: "user" };
+  await f.run();
+  expect(f.diagnostic).toHaveBeenCalledExactlyOnceWith({
+    operation: "cli.codex.policy.resume.ask.sandbox.workspace-write.read-only",
+    level: "warn", code: "CONFLICT",
+  }, f.request.sessionId);
+  expect(f.calls.filter(method => method === "turn/start")).toHaveLength(1);
+  expect(f.saved.lastMessageId).toBe("new");
+  expect(f.saved.pending).toBeUndefined();
 });
