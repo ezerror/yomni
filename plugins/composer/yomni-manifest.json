@@ -3,6 +3,7 @@
   "category": "system",
   "declarativeUi": true,
   "permissions": [
+    "yomni.diagnostics.record",
     "yomni.composer.read",
     "yomni.composer.write",
     "yomni.storage.read",
@@ -63,6 +64,14 @@
     }
   },
   "consumes": {
+    "diagnostics": {
+      "contract": "yomni.platform.diagnostics",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
     "skills": {
       "contract": "yomni.skills.catalog",
       "apiVersion": 1,
@@ -736,6 +745,7 @@
     "slotContributions"
   ],
   "optionalPermissions": [
+    "yomni.diagnostics.record",
     "yomni.skills.read",
     "yomni.ssh.read",
     "yomni.conversation-workflow.write",

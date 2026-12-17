@@ -224,7 +224,9 @@ it("continues to report a real missing project instead of swallowing NOT_FOUND",
   hooks.projectGet.mockRejectedValue(missing);
   const result = await mount("deleted-project");
   expect(hooks.projectGet).toHaveBeenCalledWith("deleted-project");
-  expect(console.warn).toHaveBeenCalledWith("Plugin panel request failed", missing);
+  expect(console.warn).toHaveBeenCalledWith(
+    "Plugin panel request failed", expect.objectContaining({ operation: "plugin.view.read", code: "Error" }),
+  );
   expect(result.error).toContain("Reopen the view and try again");
   expect(result.error).not.toContain("Project NOT_FOUND");
   expect(result.view).toBeNull();

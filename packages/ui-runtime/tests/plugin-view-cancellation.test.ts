@@ -11,6 +11,7 @@ const hooks = vi.hoisted(() => ({
     { deps: unknown[]; stop?: (() => void) | undefined }
   >(),
   pending: [] as (() => void)[],
+  record: vi.fn(),
   request: vi.fn(),
   command: vi.fn(),
   unmount: vi.fn(),
@@ -58,6 +59,9 @@ vi.mock("react", () => ({
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ i18n: { language: "en" }, t: (_key: string, fallback: string) => fallback }),
 }));
+vi.mock("@yomni/plugin-sdk/application-clients", () => ({
+  useApplicationServices: () => ({ diagnostics: { record: hooks.record } }),
+}));
 vi.mock("@yomni/plugin-sdk/application-react-context", () => ({
   useApplicationPlatform: () => hooks.platform,
 }));
@@ -79,6 +83,7 @@ beforeEach(() => {
   hooks.scope.sessionId = "session";
   hooks.values = [];
   hooks.effects.clear();
+  hooks.record.mockReset().mockResolvedValue(undefined);
   hooks.request.mockReset();
   hooks.command.mockReset();
   hooks.unmount.mockReset().mockResolvedValue(undefined);
@@ -126,7 +131,7 @@ it.each(["CONFLICT", "UNAVAILABLE"])(
     expect(render().error).toContain("Actual provider failure");
     expect(console.warn).toHaveBeenCalledWith(
       "Plugin panel request failed",
-      reason,
+      expect.objectContaining({ operation: "plugin.view.read", code }),
     );
   },
 );
@@ -148,6 +153,7 @@ it("finishes cancelled panel actions and commands without creating a failure sta
   hooks.command.mockRejectedValueOnce(reason);
   expect(await render().executeCommand("fixture.command", {})).toBe(false);
   expect(render()).toMatchObject({ error: "", busy: false, view });
+  expect(hooks.record).not.toHaveBeenCalled();
   expect(console.warn).not.toHaveBeenCalled();
 });
 
@@ -160,6 +166,7 @@ it("ends preparation silently for a removed conversation even across a bundle bo
   await flush();
   expect(render()).toMatchObject({ error: "", view: null, busy: false });
   expect(usePagePreparation).toHaveBeenLastCalledWith(false);
+  expect(hooks.record).not.toHaveBeenCalled();
   expect(console.warn).not.toHaveBeenCalled();
 });
 
@@ -188,6 +195,11 @@ it.each(["read", "act", "command"])("keeps raw IPC details out of a %s error", a
   const error = render().error;
   expect(error).toMatch(/try again|reopen/i);
   expect(error).not.toMatch(/plugins:ui-request|private|IPC|RemoteHostError/);
+  expect(hooks.record).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ operation: "plugin.view." + kind + ".ipc", code: "Error" }), "session",
+  );
+  expect(JSON.stringify(hooks.record.mock.calls[0][0])).not.toMatch(/plugins:ui-request|private|directory|session|fixture/);
+  expect(console.warn).not.toHaveBeenCalledWith(expect.anything(), cause);
 });
 
 it("does not show a deleted conversation's view or command state on the first draw of the next one", async () => {
@@ -210,6 +222,7 @@ it("does not show a deleted conversation's view or command state on the first dr
   expect(hooks.command).toHaveBeenCalledTimes(2);
   fail(new Error("Late error"));
   expect(await previous).toBe(false);
+  expect(hooks.record).not.toHaveBeenCalled();
   expect(render()).toMatchObject({ view: { title: "New" }, error: "", busy: true });
   done();
   expect(await current).toBe(true);
@@ -225,4 +238,41 @@ it("does not carry a failed request into another conversation while its view is 
   expect(render().error).toBe("");
   await flush();
   expect(render().view).toEqual({ children: [] });
+});
+
+it("records one scoped audio failure per retry and never blocks an explicit reload", async () => {
+  const descriptors = hooks.scope.descriptors;
+  hooks.scope.descriptors = [{ ...descriptors[0]!, ...{ audioInput: { contributionId: "voice" } } }];
+  try {
+    const failure = Object.assign(new Error("private folder"), { code: "EACCES", syscall: "open" });
+    hooks.request.mockRejectedValue(failure);
+    hooks.record.mockRejectedValue(new Error("Service unavailable"));
+    render();
+    await flush();
+    expect(hooks.record).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      level: "warn", operation: "plugin.view.audio.read", code: "EACCES", syscall: "open",
+    }), "session");
+    hooks.scope.revisions = { fixture: 1 };
+    render();
+    await flush();
+    expect(hooks.request).toHaveBeenCalledTimes(2);
+    expect(hooks.record).toHaveBeenCalledOnce();
+    render().retry();
+    render();
+    await flush();
+    expect(hooks.record).toHaveBeenCalledTimes(2);
+    hooks.request.mockResolvedValue({ children: [] });
+    render().retry();
+    render();
+    await flush();
+    expect(render()).toMatchObject({ error: "", view: { children: [] } });
+    hooks.request.mockRejectedValue(failure);
+    hooks.scope.revisions = { fixture: 2 };
+    render();
+    await flush();
+    expect(hooks.record).toHaveBeenCalledTimes(3);
+  } finally {
+    hooks.scope.revisions = {};
+    hooks.scope.descriptors = descriptors;
+  }
 });

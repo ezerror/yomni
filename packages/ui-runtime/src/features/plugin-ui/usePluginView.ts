@@ -1,8 +1,9 @@
 import { domainUiRequest } from "../../scope";
 import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
+import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { PluginUiRequest, PluginUiView } from "@yomni/contracts";
+import { diagnosticError, type DiagnosticEvent, type PluginUiRequest, type PluginUiView } from "@yomni/contracts";
 import { usePluginUi } from "./PluginUiProvider";
 import { usePagePreparation } from "../../page-transition";
 
@@ -53,11 +54,13 @@ export function usePluginView(
   } = usePluginUi();
   const projectId = projectOverride ?? currentProjectId;
   const sessionId = sessionOverride ?? currentSessionId;
-  const owner = descriptors.find((item) => item.id === id)?.owner ?? "";
+  const descriptor = descriptors.find((item) => item.id === id);
+  const owner = descriptor?.owner ?? "";
   const projectComposer =
     projectScopeOverride ||
-    (!sessionId && !!descriptors.find((item) => item.id === id)?.audioInput) ||
-    descriptors.find((item) => item.id === id)?.scope === "project";
+    (!sessionId && !!descriptor?.audioInput) ||
+    descriptor?.scope === "project";
+  const { diagnostics } = useApplicationServices();
   const platform = useApplicationPlatform();
   const { i18n, t } = useTranslation("core");
   // Scope data on render as well as on completion. Cleanup runs after the
@@ -70,10 +73,29 @@ export function usePluginView(
   const error = failure?.target === target ? failure.error : "";
   const busy = acting === target;
   const setView = (value: PluginUiView | null) => setLoaded(value ? { target, view: value } : null);
-  const fail = (cause: unknown) => setFailure({
-    target,
-    error: viewError(cause, t("plugins.viewFailed", "Could not load this control. Reopen the view and try again.")),
-  });
+  const lastReadFailure = useRef<string | undefined>(undefined);
+  function fail(phase: "read" | "act" | "command", cause: unknown) {
+    setFailure({
+      target,
+      error: viewError(cause, t("plugins.viewFailed", "Could not load this control. Reopen the view and try again.")),
+    });
+    const ipc = cause && typeof cause === "object" && "message" in cause &&
+      typeof cause.message === "string" && /Error invoking remote method/i.test(cause.message);
+    const event: DiagnosticEvent = {
+      operation: `plugin.view.${descriptor?.audioInput ? "audio." : ""}${phase}${ipc ? ".ipc" : ""}`,
+      level: phase === "read" ? "warn" : "error",
+      ...diagnosticError(cause),
+    };
+    if (phase === "read") {
+      // Revisions may repeatedly reload the same failed control. A new failure,
+      // an explicit retry or an intervening success starts another incident.
+      const signature = JSON.stringify([target, retryVersion, event]);
+      if (lastReadFailure.current === signature) return;
+      lastReadFailure.current = signature;
+      console.warn("Plugin panel request failed", event);
+    }
+    void diagnostics?.record(event, sessionId).catch(() => {});
+  }
   const [liveTick, setLiveTick] = useState(0);
   const [retryVersion, setRetryVersion] = useState(0);
   const retry = () => setRetryVersion((value) => value + 1);
@@ -172,7 +194,9 @@ export function usePluginView(
         ),
       )
       .then((value) => {
-        if (generation.current === current) setView(value);
+        if (generation.current !== current) return;
+        lastReadFailure.current = undefined;
+        setView(value);
       })
       .catch((cause) => {
         if (generation.current === current && !cancelled(cause)) {
@@ -181,8 +205,7 @@ export function usePluginView(
             setFailure({ target, error: "" });
             return;
           }
-          fail(cause);
-          console.warn("Plugin panel request failed", cause);
+          fail("read", cause);
         }
       });
     return () => {
@@ -229,7 +252,7 @@ export function usePluginView(
       return true;
     } catch (cause) {
       if (generation.current === current && !cancelled(cause))
-        fail(cause);
+        fail("act", cause);
       return false;
     } finally {
       finish();
@@ -262,7 +285,7 @@ export function usePluginView(
       return true;
     } catch (cause) {
       if (generation.current === current && !cancelled(cause))
-        fail(cause);
+        fail("command", cause);
       return false;
     } finally {
       finish();
