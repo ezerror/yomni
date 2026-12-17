@@ -70,7 +70,17 @@ test("a continuation, a dismissed offer and an edit are not interchangeable", ()
     const incomplete = handoff.handoffFailures.filter(item => item !== code);
     assert.throws(() => checkRecovery("handoff-zh", { ...handoff, handoffFailures: incomplete }));
   }
-  assert.equal(Object.keys(recoveryCases).length, 11);
+  assert.equal(Object.keys(recoveryCases).length, 12);
+});
+
+test("ACP image checks require one upload, one prompt, persisted references and final cleanup", () => {
+  const report = { passed: true, uploads: 1, prompts: 1, journal: true, reopened: true, removed: true, errors: [] };
+  checkRecovery("images", report);
+  for (const bad of [{ uploads: 2 }, { prompts: 2 }, { journal: false }, { reopened: false }, { removed: false }, { errors: ["load failed"] }])
+    assert.throws(() => checkRecovery("images", { ...report, ...bad }));
+  const job = desktopJobs("recovery").find(entry => entry.name === "recovery-images");
+  assert.equal(job.args[0], "apps/desktop/tests/desktop/acp-tool-images.e2e.mjs");
+  assert.equal(job.prefix, "acp-tool-images-");
 });
 
 test("history checks require the live append after a 2,500-row gap and the older transcript checks", () => {
@@ -119,7 +129,7 @@ test("the complete desktop batch drains all three suites after failures and with
   const out = await mkdtemp(join(tmpdir(), "yomni-drain-"));
   t.after(() => rm(out, { recursive: true, force: true }));
   const entries = desktopJobs("desktop");
-  assert.equal(entries.length, 48);
+  assert.equal(entries.length, 49);
   const seen = new Set();
   await assert.rejects(runDesktopChecks("desktop", out, async (name, args) => {
     assert(!seen.has(name));
@@ -130,7 +140,7 @@ test("the complete desktop batch drains all three suites after failures and with
     const data = JSON.stringify({ passed: true, count: 20, openCodeLive: 2503, worktree: true, copy: true, child: true, locale: "zh-CN" });
     await writeFile(join(out, name + ".log"), dir + "\n" + data);
     await writeFile(join(dir, "report.json"), data);
-  }), error => error instanceof AggregateError && error.errors.length === 47);
+  }), error => error instanceof AggregateError && error.errors.length === entries.length - 1);
   assert.deepEqual([...seen].sort(), entries.map(entry => entry.name).sort());
   const report = JSON.parse(await readFile(join(out, "desktop-failed.json")));
   assert.deepEqual(report.filter(r => r.passed).map(r => r.name), ["recovery-history"]);

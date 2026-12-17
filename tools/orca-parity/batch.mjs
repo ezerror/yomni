@@ -86,7 +86,7 @@ const workspaces = [
   ["runs", [
     "tests/run-storage-reconciliation.test.ts", "tests/run-queue-continuation.test.ts",
     "tests/run-submissions.test.ts", "tests/conversation-input.test.ts",
-    "tests/run-continuations.test.ts",
+    "tests/run-continuations.test.ts", "tests/cli-tool-images.test.ts", "tests/tool-projection.test.ts",
   ]],
 ];
 const suites = new Map();
@@ -156,6 +156,16 @@ if (interactive || mode === "terminal") {
     for (const [id, check] of deliveryEvidence(catalog, desktopChecks)) plugin.set(id, check);
   }
   if (mode === "recovery" || mode === "desktop") {
+    const imageId = "dbef1a5c84dad551";
+    const imageRow = catalog.rows.find(row => row.id === imageId);
+    assert(imageRow?.file === "src/main/acp/timeline/acp-tool-images.test.ts" &&
+      imageRow.line === 59, "Unexpected ACP image declaration");
+    plugin.set(imageId, {
+      status: "passed", source: "recovery",
+      implementation: "plugins/runs/src/cli-tool-images.ts",
+      matched: ["recovery-images"],
+      note: "真实桌面接收本机 ACP 多次通知。无路径图片只写一次，记录和事件保留引用。预览后重启核对同一附件，未重发，删除后回收。使用附件编号，完成通知时落盘。",
+    });
     const id = "ded0c0728a4f5976";
     const row = catalog.rows.find(r => r.id === id);
     assert(row?.file === "src/shared/agent-hook-listener/providers/codex/codex-async-questions.test.ts" &&

@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 // These run under the plugin's own Vitest config. Keep Yomni's regression
 // counts separate from the upstream declarations they exercise.
 export const regressionFiles = [
-  "acp-reopen", "acp-vendor-tools", "antigravity", "claude-dispatch", "claude-edit",
+  "acp-reopen", "acp-tool-images", "acp-vendor-tools", "antigravity", "claude-dispatch", "claude-edit",
   "cli-ownership", "codex-inspection", "codex-rewind", "codex-runtime", "model-listings", "unsent-recovery",
   "codex-handoff-rollout", "codex-question-order",
   "claude-stream-boundary",

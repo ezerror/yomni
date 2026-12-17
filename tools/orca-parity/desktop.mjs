@@ -12,6 +12,7 @@ export const recoveryCases = {
   uncertain: ["--lost-resume", startup],
   resume: ["--resume-receipt", startup],
   catalog: [],
+  images: [],
   history: [],
   "handoff-zh": ["--zh-handoff", startup],
   handoff: ["--handoff-checks", startup, "--reopen-before-edit", "--keep-draft"],
@@ -77,6 +78,12 @@ export function checkTerminal(name, report) {
 }
 
 export function checkRecovery(name, report) {
+  if (name === "images") {
+    assert.deepEqual(report, {
+      passed: true, uploads: 1, prompts: 1, journal: true, reopened: true, removed: true, errors: [],
+    });
+    return;
+  }
   if (name === "history") {
     assert.deepEqual(report, {
       passed: true, count: 20, openCodeLive: 2503, worktree: true, copy: true, child: true, locale: "zh-CN",
@@ -139,14 +146,17 @@ export async function readDesktopReport(out, name, prefix, file = "report.json")
   return { name, folder: child, report };
 }
 
+const recoveryScripts = {
+  history: ["agent-history-pages.e2e.mjs", "agent-history-"],
+  catalog: ["cli-catalog-recovery.e2e.mjs", "cli-catalog-recovery-"],
+  images: ["acp-tool-images.e2e.mjs", "acp-tool-images-"],
+};
+
 export function desktopJobs(mode) {
   const jobs = [];
   if (mode === "recovery" || mode === "desktop") {
     for (const [id, flags] of Object.entries(recoveryCases)) {
-      const script = id === "history" ? "agent-history-pages.e2e.mjs" :
-        id === "catalog" ? "cli-catalog-recovery.e2e.mjs" : "codex-edit-handoff.e2e.mjs";
-      const prefix = id === "history" ? "agent-history-" :
-        id === "catalog" ? "cli-catalog-recovery-" : "codex-edit-";
+      const [script, prefix] = recoveryScripts[id] ?? ["codex-edit-handoff.e2e.mjs", "codex-edit-"];
       jobs.push({ name: "recovery-" + id, args: [desktop + script, ...flags], prefix,
         check: report => checkRecovery(id, report) });
     }

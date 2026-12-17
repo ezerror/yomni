@@ -123,7 +123,8 @@ async function preview(name) {
   await expect(page.getByText("The weekly chart is ready.", { exact: true }).last()).toBeVisible();
   for (const selector of [".yomni-agent-activity-toggle", ".yomni-agent-tool-group-toggle", ".yomni-tool-execution-summary"]) {
     const toggle = page.locator(selector + ":visible").first();
-    if (await toggle.isVisible() && await toggle.getAttribute("aria-expanded") !== "true") await toggle.click();
+    await expect(toggle).toBeVisible();
+    if (await toggle.getAttribute("aria-expanded") !== "true") await toggle.click();
   }
   const image = page.locator(".tool-image:visible");
   await expect(image).toHaveCount(1);
@@ -137,7 +138,7 @@ try {
   const png = await createCli();
   const native = await call("connectionOperations", "save", {
     name: "Local ACP", adapterId: "custom-acp", executable: cli,
-    authentication: "isolated-cli", models: [model], enabled: true,
+    authentication: "cli", models: [model], enabled: true,
   });
   assert.equal(native.executable, cli);
   assert.deepEqual(native.models, [model]);
@@ -183,6 +184,8 @@ try {
   console.log(JSON.stringify(report));
 } catch (error) {
   await shot("failed").catch(() => {});
+  if (page) await writeFile(join(output, "controls.txt"), await page.locator(".conversation-pane button:visible")
+    .evaluateAll(els => els.map(el => [el.className, el.getAttribute("aria-expanded"), el.innerText.slice(0, 64)].join(" ")).join("\n")).catch(() => ""));
   throw error;
 } finally {
   await app?.close();
