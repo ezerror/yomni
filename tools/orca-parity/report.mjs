@@ -143,6 +143,8 @@ function approvedUpgrade(row, evidence) {
 // These adapters only translate the test's I/O and result shape. Point
 // reviewers to the product implementation as well as the recorded binding.
 const productAdapters = new Map([
+  ["plugins/model-cli/src/protocols/codex-reported-policy.ts", ["plugins/model-cli/src/protocols/codex-reported-policy.ts",
+    "只核对原生回执的策略识别，诊断与执行分开。Yomni 的工作区写入和审批配置保持原值"]],
   ["plugins/model-cli/tests/orca-transcript-regions.mjs", ["plugins/model-cli/src/transcript-regions.ts",
     "同步原测通过文件读取适配器驱动同一分块算法，异步用例直接调用产品读取器"]],
   ["plugins/model-cli/tests/orca-opencode-pages.mjs", ["plugins/model-cli/src/opencode-transcript.ts",
@@ -166,11 +168,30 @@ const implementations = new Map([
   ["git-status-porcelain-parser", "plugins/file-manager/src/git-status.ts"],
 ]);
 
+// Vitest expands one declaration into several result names. Pin both the
+// reviewed inputs and the implementation so a partial table never earns credit.
+const parameterized = new Map([
+  ["983396d430bb9590", {
+    file: "src/main/codex/structured/threads/codex-reported-permission-mode.test.ts",
+    hash: "6c29ed4a457a91edca7eed9bf067b25cbee4a77e6e37cf13ca598da2b50fdafa",
+    binding: "plugins/model-cli/src/protocols/codex-reported-policy.ts",
+    values: ["'workspace-write'", "{ type: 'workspaceWrite', writableRoots: [ '/configured' ] }"],
+  }],
+]);
+
+function verifiedExpansion(row, suite, binding, name, counts) {
+  const expansion = parameterized.get(row.id);
+  if (row.flags !== "each" || !expansion || expansion.file !== suite.file ||
+      expansion.hash !== suite.hash || binding !== expansion.binding || !name.endsWith("%o")) return false;
+  return expansion.values.every(value => counts.get(name.slice(0, -2) + value) === 1);
+}
+
 export function protocolEvidence(catalog, report, repoRoot) {
   const evidence = new Map();
   if (!report) return evidence;
   assert(report.matched && report.matched === report.cases.length, "Incomplete protocol run");
-  const cases = new Set(report.cases);
+  const counts = new Map();
+  for (const name of report.cases) counts.set(name, (counts.get(name) ?? 0) + 1);
   const byPath = new Map(catalog.suites.map(s => [s.file, s]));
   for (const input of report.inputs) {
     const suite = byPath.get(input.test);
@@ -185,9 +206,13 @@ export function protocolEvidence(catalog, report, repoRoot) {
     for (const row of suite.cases) {
       // Dynamic titles, conditional cases and repeated names need their own
       // expansion evidence. Never credit the containing file indiscriminately.
-      if (row.unmatched || row.flags || byName.get(key(row)).length !== 1 || !cases.has(key(row))) continue;
+      const name = key(row);
+      if (row.unmatched || byName.get(name).length !== 1) continue;
+      if (row.flags ? !verifiedExpansion(row, suite, binding, name, counts) : counts.get(name) !== 1) continue;
+      const note = row.flags ? "相同原测在两端通过，已逐项核对参数展开、源码摘要和目标绑定"
+        : "同版本原测两端通过，已核对导入路径及完整测试名";
       evidence.set(row.id, { status: "passed", implementation, source: "protocol",
-        note: "同版本原测两端通过，已核对导入路径及完整测试名" + (boundary ? "。" + boundary : "") });
+        note: note + (boundary ? "。" + boundary : "") });
     }
   }
   return evidence;

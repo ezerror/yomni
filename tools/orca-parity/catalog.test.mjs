@@ -75,3 +75,28 @@ test("a generic process export alone cannot put an unrelated plugin into the mig
   assert.equal(result.backlog[0].bindings, undefined);
   assert.equal(result.proposals.size, 0);
 });
+
+test("credits a reviewed parameterized declaration only with every distinct execution on its bound implementation", () => {
+  const path = "src/main/codex/structured/threads/codex-reported-permission-mode.test.ts";
+  const hash = "6c29ed4a457a91edca7eed9bf067b25cbee4a77e6e37cf13ca598da2b50fdafa";
+  const group = "reportedCodexPermissionMode";
+  const title = "names no mode for a writable workspace that asks on request: %o";
+  const row = { id: "983396d430bb9590", group, title, flags: "each" };
+  const target = resolve("plugins/model-cli/src/protocols/codex-reported-policy.ts");
+  const cases = ["'workspace-write'", "{ type: 'workspaceWrite', writableRoots: [ '/configured' ] }"]
+    .map(value => path + "::" + group + " " + title.replace("%o", value));
+  function check(names, binding = target, sha256 = hash) {
+    return protocolEvidence({ suites: [{ file: path, hash: sha256, cases: [row] }] }, {
+      inputs: [{ test: path, sha256 }], matched: names.length, cases: names,
+      bindings: [{ test: path, targets: [binding] }],
+    }, process.cwd());
+  }
+  assert.equal(check(cases).get(row.id)?.implementation, "plugins/model-cli/src/protocols/codex-reported-policy.ts");
+  assert.equal(check(cases.slice(0, 1)).size, 0);
+  assert.equal(check([cases[0], cases[0]]).size, 0);
+  assert.equal(check([...cases, cases[1]]).size, 0);
+  assert.equal(check(cases, resolve("plugins/model-cli/src/unrelated.ts")).size, 0);
+  assert.equal(check(cases, target, "different").size, 0);
+  row.flags = "conditional";
+  assert.equal(check(cases).size, 0);
+});

@@ -89,6 +89,11 @@ const generated = args[0] === "--baseline" ? [] :
 const reference = [
   ...generated,
   {
+    test: "src/main/codex/structured/threads/codex-reported-permission-mode.test.ts",
+    imports: ["./codex-structured-thread-open"],
+    target: protocol("codex-reported-policy"),
+  },
+  {
     test: "src/main/native-chat/transcript-history/opencode/transcript-opencode-sqlite-query.test.ts",
     imports: ["./transcript-opencode-sqlite-query"],
     target: canonical(fileURLToPath(new URL("./orca-opencode-pages.mjs", import.meta.url))),

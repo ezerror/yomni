@@ -128,6 +128,9 @@ async function interactions(connection) {
   await writeFile(cli, fixture
     .replace('model: "fixture"', 'model: "' + restored + '"')
     .replace('displayName: "Fixture"', 'displayName: "' + restored + '"')
+    .replace('result = { thread: { id: "fixture-thread", turns: [] } };',
+      'result = { thread: { id: "fixture-thread", turns: [] }, approvalPolicy: "on-request", ' +
+      'approvalsReviewer: "user", sandbox: { type: "readOnly", writableRoots: ["PRIVATE_POLICY_ROOT"] } };')
     .replace("  if (input.id === 700)", `
   if (input.id === 701) {
     notify("item/agentMessage/delta", { delta:"All answers received" });
@@ -213,7 +216,29 @@ async function interactions(connection) {
   assert.deepEqual(result[0].result.answers, Object.fromEntries(answers.map((answer,i) => ["original-" + i, {answers:[answer]}])));
   assert.equal(recorded.filter(e => e.id === 702 && e.result?.decision === "accept").length, 0);
   await shot("questions-answered");
-  console.log("Questions and approvals verified");
+  const thread = recorded.filter(e => e.method === "thread/start").at(-1);
+  assert.equal(thread.params.approvalPolicy, "on-request");
+  assert.equal(thread.params.approvalsReviewer, "user");
+  assert.equal(thread.params.sandbox, "workspace-write");
+  assert.equal(recorded.filter(e => e.method === "turn/start").length, 1);
+  const policy = join(output, "policy");
+  await mkdir(policy);
+  const { zip, report } = await readDiagnosticArchive(app, page, policy);
+  const warnings = report.timeline.filter(e => e.operation.startsWith("cli.codex.policy."));
+  assert.equal(warnings.length, 1);
+  const [difference] = warnings;
+  assert.equal(difference.operation, "cli.codex.policy.start.ask.sandbox.workspace-write.read-only");
+  assert.equal(difference.source, "yomni.model-cli");
+  assert.equal(difference.level, "warn");
+  assert.equal(difference.code, "CONFLICT");
+  assert.match(difference.trace, /^[a-f0-9]{16}$/);
+  assert(report.timeline.some(e => e.operation === "run.completed" &&
+    e.trace === difference.trace && e.boot === difference.boot));
+  for (const entry of Object.values(zip.files)) {
+    if (entry.dir) continue;
+    assert.doesNotMatch(await entry.async("string"), /PRIVATE_CLI_CANARY|PRIVATE_POLICY_ROOT|Local questions|First choice\?|NOTION_TOKEN/);
+  }
+  console.log("Questions, approvals and policy receipt verified");
 }
 
 async function openRefusal(id, connection) {
@@ -292,7 +317,7 @@ try {
   await openRefusal(id, repaired);
   await interactions(repaired);
   assert.deepEqual(errors, []);
-  const report = { passed: true, projection: true, saved: true, repaired: true, diagnostic: true, interactions: true, errors };
+  const report = { passed: true, projection: true, saved: true, repaired: true, diagnostic: true, policy: true, interactions: true, errors };
   await writeFile(join(output, "report.json"), JSON.stringify(report, null, 2));
   console.log(JSON.stringify(report));
 } catch (e) {

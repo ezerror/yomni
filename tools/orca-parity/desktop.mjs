@@ -93,7 +93,7 @@ export function checkRecovery(name, report) {
   if (name === "catalog") {
     assert.deepEqual(report, {
       passed: true, projection: true, saved: true, repaired: true,
-      diagnostic: true, interactions: true, errors: [],
+      diagnostic: true, policy: true, interactions: true, errors: [],
     });
     return;
   }

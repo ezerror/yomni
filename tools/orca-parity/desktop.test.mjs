@@ -48,6 +48,10 @@ test("a continuation, a dismissed offer and an edit are not interchangeable", ()
   ]) assert.throws(() => checkRecovery("resume", { ...report, ...bad }));
   assert.throws(() => checkRecovery("hide", report));
   assert.throws(() => checkRecovery("catalog", { passed: true }));
+  const catalog = { passed: true, projection: true, saved: true, repaired: true,
+    diagnostic: true, interactions: true, errors: [] };
+  assert.throws(() => checkRecovery("catalog", catalog));
+  checkRecovery("catalog", { ...catalog, policy: true });
   const changed = ["anchor", "interrupt", "edited", "terminal", "reopened"];
   const uncertain = {
     ...report, resumeCheck: false, dismissCheck: true, lostResume: true,
