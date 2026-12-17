@@ -7,6 +7,8 @@ import type {
   RunId,
   SessionId,
   ToolCall,
+  ToolImage,
+  Attachment,
 } from "./domain";
 type ExternalToolEvent = Extract<
   AgentEvent,
@@ -48,6 +50,9 @@ export class CliToolProjection {
       messages: readonly ChatMessage[],
     ) => Promise<void>,
     private readonly publish: (event: RunEvent) => Promise<void>,
+    private readonly storeImages?: (
+      images: readonly ToolImage[],
+    ) => Promise<readonly Attachment[] | undefined>,
   ) {}
   async accept(event: ExternalToolEvent) {
     if (this.finished.has(event.id)) return;
@@ -129,20 +134,22 @@ export class CliToolProjection {
       call.executionOrigin === "codex-native"
     )
       content = restoreCodexCommandOutput(event.output, streamed);
+    // Resolve media before the retryable checkpoint. A lost acknowledgement
+    // must reuse the same attachment IDs as well as the same message IDs.
+    const images = event.status === "completed" ? event.images : undefined;
+    const attachments = images?.length ? await this.storeImages?.(images) : undefined;
     await this.save(event.id, call, {
       content,
       outcome: event.status,
       ...(event.commandOutcome ? { commandOutcome: event.commandOutcome } : {}),
-      ...(event.status === "completed" && event.images
-        ? { images: event.images }
-        : {}),
+      ...(attachments ? { attachments } : images?.length ? { images } : {}),
     });
   }
 
   private async save(
     id: string,
     call: ToolCall,
-    details: Pick<ChatMessage, "content" | "outcome" | "commandOutcome" | "images">,
+    details: Pick<ChatMessage, "content" | "outcome" | "commandOutcome" | "images" | "attachments">,
   ) {
     const createdAt = new Date().toISOString();
     const assistant: ChatMessage = {

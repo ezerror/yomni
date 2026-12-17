@@ -335,6 +335,32 @@ it("cancels a run accepted after the submission call was cancelled without delet
   expect(f.removed).not.toHaveBeenCalled();
 });
 
+it("returns native tool image references once without exporting question attachments or other runs", async () => {
+  const f = await fixture();
+  await f.bridge.submit(f.input, f.context);
+  const createdAt = "2026-10-29T00:00:00Z";
+  const file = { id: "native", name: "image-1.png", mimeType: "image/png", size: 5 };
+  const toolCallId = runId + ":shot";
+  f.stored.conversation = {
+    ...f.stored.conversation,
+    run: { ...f.stored.conversation.run!, status: "completed", startMessageId: "input", endMessageId: "final" },
+    messages: [
+      { id: "input", role: "user", content: "generate", createdAt },
+      { id: "answer", role: "tool", content: "", createdAt, toolCallId: "question", sourceRunId: runId, attachments: [{ ...file, id: "answer" }] },
+      { id: "wrong", role: "tool", content: "", createdAt, sourceRunId: "other" as RunId, toolCallId: "other:shot", attachments: [{ ...file, id: "other" }] },
+      { id: "call", role: "assistant", content: "", createdAt, sourceRunId: runId, toolCalls: [{ id: toolCallId, name: "cli.Screenshot", input: {} }] },
+      { id: "result", role: "tool", content: "", outcome: "completed", createdAt, sourceRunId: runId, toolCallId, attachments: [file] },
+      { id: "legacy", role: "tool", content: "", createdAt, images: [{ mimeType: "image/png", data: Buffer.from("pixel").toString("base64") }] },
+      { id: "final", role: "assistant", content: "done", createdAt },
+    ],
+  };
+  const bytes = Buffer.from("pixel");
+  vi.mocked(f.ports.attachments.bytes).mockResolvedValue({ bytes, mimeType: file.mimeType });
+  const snapshot = await f.bridge.snapshot({ sessionId, runId }, f.context);
+  expect(f.ports.attachments.bytes).toHaveBeenCalledExactlyOnceWith(file.id);
+  expect(snapshot.attachments).toEqual([{ name: file.name, mimeType: file.mimeType, bytes: [...bytes] }]);
+});
+
 it("normalizes extensionless incoming images and returns generated media from only the submitted exact run", async () => {
   const f = await fixture();
   const png = [0x89, 0x50, 0x4e, 0x47, 1, 2];

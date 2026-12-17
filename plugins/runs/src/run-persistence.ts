@@ -21,6 +21,7 @@ type ReplayableWrite =
 type Stage =
   | ReplayableWrite
   | "run.save.reports"
+  | "run.save.turn.image.upload"
   | "run.save.draft"
   | "run.journal.committed"
   | "run.changes.finish"

@@ -117,22 +117,33 @@ async function harness(
   }
   const attachmentOwner = "example.workflow-queued-attachment";
   const attachmentService = `${attachmentOwner}.catalog`;
+  const contentService = `${attachmentOwner}.content`;
+  const contentContract = { contract: "yomni.attachments.content", apiVersion: 1 };
+  const removedAttachments: string[] = [];
   const attachmentContract = { contract: "yomni.attachments.catalog", apiVersion: 1 };
   if (withQueuedAttachment)
     runtime.add({
       manifest: parsePluginManifest({
         id: attachmentOwner, name: "Queued attachment fixture", version: "1.0.0",
         apiVersion: 1, main: "embedded", declarations: {}, contributions: ["services"],
-        provides: { [attachmentService]: attachmentContract },
+        provides: { [attachmentService]: attachmentContract, [contentService]: contentContract },
       }),
       load: async () => ({
         activate: async () => ({
-          services: { [attachmentService]: {
-            ...attachmentContract,
-            methods: { get: { async call(input) {
-              return (input as { id: string }).id === "attachment" ? { id: "attachment" } : null;
-            } } },
-          } },
+          services: {
+            [attachmentService]: {
+              ...attachmentContract,
+              methods: { get: { async call(input) {
+                return (input as { id: string }).id === "attachment" ? { id: "attachment" } : null;
+              } } },
+            },
+            [contentService]: {
+              ...contentContract,
+              methods: { remove: { async call(input) {
+                removedAttachments.push(...(input as { ids: string[] }).ids);
+              } } },
+            },
+          },
         }),
       }),
     });
@@ -239,7 +250,7 @@ async function harness(
   );
   if (withQueuedAttachment)
     expect(runtime.list().find(({ manifest }) => manifest.id === attachmentOwner)).toMatchObject({ state: "active" });
-  return { root, runtime, workflow, records, runs, waits };
+  return { root, runtime, workflow, records, runs, waits, removedAttachments };
 }
 const message = (
   id: string,
@@ -1146,6 +1157,38 @@ it("finishes a stopped run with each completed delegation report and its interru
     content: expect.stringContaining("EXECUTION_UNKNOWN"),
   });
   expect(state.messages[4]?.delegationReport).toEqual(pending.delegationReport);
+});
+
+it("keeps native tool image references through replay and reopen until the last conversation releases them", async () => {
+  const client = await harness("", undefined, true);
+  const file = { id: "attachment", name: "image-1.png", mimeType: "image/png", size: 68 };
+  const sessions: SessionId[] = [];
+  for (let i = 0; i < 2; i++) {
+    const { id } = await client.workflow.create(undefined);
+    const active = run();
+    const sourceRunId = active.runId;
+    const call = { id: sourceRunId + ":shot", name: "cli.Screenshot", input: {} };
+    const pair: ChatMessage[] = [
+      { ...message(call.id + ":call", "assistant", ""), sourceRunId, toolCalls: [call] },
+      { ...message(call.id + ":result", "tool", "done"), sourceRunId, toolCallId: call.id,
+        outcome: "completed", attachments: [file] },
+    ];
+    await client.workflow.beginRun(id, undefined, message("input"), active);
+    await client.workflow.appendToolTurn(id, pair);
+    await client.workflow.appendToolTurn(id, pair);
+    await client.workflow.finishRun(id, undefined, sourceRunId, "completed", message("done", "assistant"));
+    expect((await client.records.get({ id }))?.attachmentRefs).toEqual([file.id]);
+    sessions.push(id);
+  }
+  expect(client.removedAttachments).toEqual([]);
+  await client.runtime.close();
+  const reopened = await harness(client.root, undefined, true);
+  await reopened.workflow.delete(sessions[0]!);
+  expect(reopened.removedAttachments).toEqual([]);
+  const remaining = await reopened.workflow.get(sessions[1]!);
+  expect(remaining?.messages.filter(item => item.role === "tool")).toMatchObject([{ attachments: [file] }]);
+  await reopened.workflow.delete(sessions[1]!);
+  expect(reopened.removedAttachments).toEqual([file.id]);
 });
 
 it("retains attachment refs and gives an actionable result when the optional content provider is absent", async () => {

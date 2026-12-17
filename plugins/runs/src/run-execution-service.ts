@@ -20,6 +20,8 @@ import type { RunObservationService } from "./run-observation-service";
 import type { RunRegistry } from "./run-registry";
 import { RunStreamProjector } from "./run-stream-projector";
 import { RunPersistence, RunStepPersistenceError } from "./run-persistence";
+import type { RunAttachmentPort } from "./run-attachment-port";
+import { storeCliToolImages } from "./cli-tool-images";
 import { cancellationReceiptId, selectRunContext } from "./run-context";
 import { goalCompletionSignal } from "./execution-mode";
 import type { ConversationNaming } from "./conversation-naming";
@@ -103,6 +105,7 @@ export class RunExecutionService {
     private readonly delegation?: import("./delegation-service").DelegationService,
     private readonly naming?: ConversationNaming,
     private readonly persistence = new RunPersistence(),
+    private readonly uploadImages?: RunAttachmentPort["uploadMany"],
   ) {}
 
   async execute(
@@ -127,12 +130,13 @@ export class RunExecutionService {
       runId,
       (messages) =>
         this.persistence.save(
-          messages.some((message) => message.images?.length)
+          messages.some((message) => message.images?.length || message.attachments?.length)
             ? "run.save.turn.image"
             : "run.save.turn",
           () => this.conversations.appendToolTurn(input.sessionId, messages),
         ),
       (event) => this.events.publish(event),
+      (images) => storeCliToolImages(images, this.uploadImages, this.persistence),
     );
     const projection = new RunStreamProjector(
       input.sessionId,

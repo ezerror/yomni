@@ -291,6 +291,8 @@ export const activate: PluginModule["activate"] = async (host) => {
   );
   const attachments = () =>
     new AttachmentClient({ catalog: service("attachmentCatalog") });
+  const uploadMany: AttachmentClient["uploadMany"] = (files) =>
+    new AttachmentClient({ uploads: service("attachmentUploads") }).uploadMany(files);
   const resources = () =>
     new WorkspaceResourceClient(
       service("workspaceResources"),
@@ -508,6 +510,7 @@ export const activate: PluginModule["activate"] = async (host) => {
     {
       resolve: (ids) => attachments().resolve(ids),
       image: (id) => attachments().image(id),
+      uploadMany,
     },
     async ({ signal, toolVersions: _versions, ...request }) =>
       support(contextScope(request, signal)).collectContext(request),
@@ -737,10 +740,7 @@ export const activate: PluginModule["activate"] = async (host) => {
     conversations: workflow,
     runs: () => run,
     attachments: {
-      uploadMany: (files) =>
-        new AttachmentClient({
-          uploads: service("attachmentUploads"),
-        }).uploadMany(files),
+      uploadMany,
       remove: (ids) =>
         new AttachmentClient({ content: service("attachmentContent") }).remove(
           ids,

@@ -3,7 +3,9 @@ import { AgentFileChange } from "@yomni/ui";
 import { AgentConsoleResult } from "@yomni/ui/agent-tool-results";
 import { browserStep } from "./browser-activity";
 import { AlertCircle, AppWindow, Monitor } from "@yomni/ui/icons";
-import { useCallback } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
+import { attachmentImage } from "@yomni/ui-runtime";
 import { useTranslation } from "react-i18next";
 import type {
   ChatMessage,
@@ -33,6 +35,22 @@ import { nativeWebAction } from "./native-web";
 import { NativeWebResult } from "./NativeWebResult";
 import { CliCommandActivity } from "./CliCommandActivity";
 export type ToolState = "running" | "done" | "failed" | "interrupted";
+
+function NativeToolImage({ id, name }: { id: string; name: string }) {
+  const { attachments } = useApplicationServices();
+  const { t } = useTranslation();
+  const [source, setSource] = useState<string | null>();
+  useEffect(() => {
+    let active = true;
+    void attachmentImage(id, "preview", attachments).then(
+      value => { if (active) setSource(value); },
+      () => { if (active) setSource(null); },
+    );
+    return () => { active = false; };
+  }, [id, attachments]);
+  if (source === null) return <p>{t("imagePreview.unavailable")}</p>;
+  return source ? <img className="tool-image" alt={name} src={source} /> : null;
+}
 
 export function ToolCard({
   call,
@@ -233,6 +251,13 @@ export function ToolCard({
   const resultContent = (
     <>
       {renderResult ? renderResult(fallback) : fallback}
+      {open && message?.role === "tool" && message.outcome === "completed" &&
+        message.toolCallId === call.id && call.name.startsWith("cli.") &&
+        message.attachments?.map(file =>
+          file.mimeType === "image/png" || file.mimeType === "image/jpeg" ? (
+            <NativeToolImage key={file.id} id={file.id} name={file.name} />
+          ) : null,
+        )}
       {message?.images?.map((image, index) => (
         <img
           key={index}

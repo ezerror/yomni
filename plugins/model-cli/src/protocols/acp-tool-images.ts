@@ -10,7 +10,7 @@ interface Pending {
   read: boolean;
   path?: string;
   command: boolean;
-  images: Map<string, ToolImage["mimeType"]>;
+  images: Map<string, Set<ToolImage["mimeType"]>>;
 }
 
 /** One prompt owns its pending images. A status-only update completes the
@@ -36,12 +36,19 @@ export class AcpToolImages {
         const image = block?.content;
         if (image?.type !== "image" || typeof image.mimeType !== "string") continue;
         const mime = image.mimeType.toLowerCase();
-        const data = image.data;
-        if ((mime !== "image/png" && mime !== "image/jpeg") || typeof data !== "string" ||
-            state.images.has(data) || this.buffered + data.length > ACP_MAX_LINE_BYTES ||
-            !/^[A-Za-z0-9+/]+={0,2}$/.test(data)) continue;
-        state.images.set(data, mime);
-        this.buffered += data.length;
+        const raw = image.data;
+        if ((mime !== "image/png" && mime !== "image/jpeg") || typeof raw !== "string" ||
+            raw.length > ACP_MAX_LINE_BYTES || raw.length % 4 === 1 ||
+            !/^[A-Za-z0-9+/]+={0,2}$/.test(raw)) continue;
+        // Notifications may repeat the same base64 without its trailing padding,
+        // or correct an earlier MIME hint. Charge and inspect the bytes once.
+        const data = raw.padEnd(Math.ceil(raw.length / 4) * 4, "=");
+        const hints = state.images.get(data);
+        if (hints) hints.add(mime);
+        else if (this.buffered + data.length <= ACP_MAX_LINE_BYTES) {
+          state.images.set(data, new Set([mime]));
+          this.buffered += data.length;
+        }
       }
     }
     if (tool.status === "running") {
@@ -54,11 +61,12 @@ export class AcpToolImages {
     if (activity) return { ...tool, cliActivity: activity };
     if (!this.inspect || !state.images.size) return tool;
     const images: ToolImage[] = [];
-    for (const [data, mimeType] of state.images) {
+    for (const [data, hints] of state.images) {
       signal.throwIfAborted();
       try {
         const bytes = Buffer.from(data, "base64");
-        if (imageType(bytes) === mimeType && await this.inspect(bytes))
+        const mimeType = imageType(bytes);
+        if (mimeType !== "image/webp" && hints.has(mimeType) && await this.inspect(bytes))
           images.push({ data, mimeType });
       } catch {
         // A missing decoder or a bad preview must not replay a completed tool.

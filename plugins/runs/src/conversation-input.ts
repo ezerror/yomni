@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { toolImageName } from "./cli-tool-images";
 import { z } from "zod";
 import type {
   ConversationRunSnapshot,
@@ -457,23 +458,36 @@ export class ConversationRunBridge {
       );
       if (first >= 0 && last >= first) {
         const seen = new Set<string>();
-        for (const message of conversation.messages.slice(
-          first + 1,
-          last + 1,
-        )) {
-          if (message.role === "user") continue;
-          for (const image of message.images ?? []) {
-            const identity = createHash("sha256")
-              .update(image.data)
-              .digest("hex");
-            if (seen.has(identity)) continue;
-            seen.add(identity);
-            const bytes = Buffer.from(image.data, "base64");
-            attachments.push({
-              name: `image-${seen.size}${image.mimeType === "image/jpeg" ? ".jpg" : ".png"}`,
-              mimeType: image.mimeType,
-              bytes: [...bytes],
-            });
+        const nativeTools = new Set<string>();
+        const addImage = (bytes: Uint8Array, mimeType: "image/png" | "image/jpeg") => {
+          const identity = createHash("sha256").update(bytes).digest("hex");
+          if (seen.has(identity)) return;
+          seen.add(identity);
+          attachments.push({
+            name: toolImageName(seen.size, mimeType),
+            mimeType,
+            bytes: [...bytes],
+          });
+        };
+        for (const message of conversation.messages.slice(first + 1, last + 1)) {
+          if (message.role === "user" || (message.sourceRunId && message.sourceRunId !== runId))
+            continue;
+          for (const image of message.images ?? [])
+            addImage(Buffer.from(image.data, "base64"), image.mimeType);
+          // Question replies may also carry image attachments. Only return
+          // output of a matching native tool call from this exact turn.
+          if (message.sourceRunId !== runId) continue;
+          if (message.role === "assistant") {
+            for (const call of message.toolCalls ?? [])
+              if (call.name.startsWith("cli.") && call.id.startsWith(runId + ":"))
+                nativeTools.add(call.id);
+          }
+          if (message.role !== "tool" || message.outcome !== "completed" ||
+              !message.toolCallId || !nativeTools.delete(message.toolCallId)) continue;
+          for (const file of message.attachments ?? []) {
+            if (file.mimeType !== "image/png" && file.mimeType !== "image/jpeg") continue;
+            const { bytes, mimeType } = await this.ports.attachments.bytes(file.id);
+            if (mimeType === file.mimeType) addImage(bytes, file.mimeType);
           }
         }
       }

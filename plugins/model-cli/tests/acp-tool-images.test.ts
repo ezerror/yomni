@@ -62,6 +62,25 @@ it("retains one pathless image across repeated notifications and a text-only com
   expect(inspectImage).toHaveBeenCalledExactlyOnceWith(Buffer.from(png, "base64"));
 });
 
+it("uses one decoded image for padded and unpadded copies, even after a wrong MIME hint", async () => {
+  const { tools, inspectImage } = await run([
+    start("shot", { content: [image(png, "image/jpeg")] }),
+    { sessionUpdate: "tool_call_update", toolCallId: "shot", content: [image(png.slice(0, -1))] },
+    finish("shot", { content: [image()] }),
+  ]);
+  expect(tools.at(-1)?.images).toEqual([{ data: png, mimeType: "image/png" }]);
+  expect(inspectImage).toHaveBeenCalledExactlyOnceWith(Buffer.from(png, "base64"));
+});
+
+it("merges padding-only differences across incremental image previews", async () => {
+  const { tools, inspectImage } = await run([
+    start("shot", { content: [image(png.slice(0, -1))] }),
+    finish("shot", { content: [image()] }),
+  ]);
+  expect(tools.at(-1)?.images).toEqual([{ data: png, mimeType: "image/png" }]);
+  expect(inspectImage).toHaveBeenCalledTimes(1);
+});
+
 it.each(["filePath", "file_path", "path"])("uses the existing read path for %s without embedding the same image", async key => {
   const { tools, inspectImage } = await run([
     start("read", { kind: "read", rawInput: { [key]: "/images/diagram.png" } }),

@@ -1004,6 +1004,7 @@ export class RunService {
       this.delegation,
       naming,
       this.persistence,
+      attachments?.uploadMany,
     );
   }
 
