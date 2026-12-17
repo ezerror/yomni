@@ -5,6 +5,8 @@ import { bindImports, csvLine, sha256 } from "./catalog.mjs";
 // A partial finding stays partial by default. Supersede only a reviewed
 // declaration with its exact prior evidence, after the named lane has passed.
 const promotions = new Map([
+  // Require the desktop ACP process, journal, restored preview and attachment cleanup.
+  ["dbef1a5c84dad551", ["recovery", "01fb9c473d84de52c3c0fd29777fbae471adea8453905b817b58fe391b3d16e4"]],
   // Follow the active Claude transcript branch using its message and block identity.
   ["cc4959b30ff86177", ["plugin", "730bfca4d88f6e733d7022fdeef88b2be55b1685e4e7e6da8d11c9ea852315b0"]],
   ["37087aaacaf2c925", ["plugin", "9c570a4c1aa1cead7da3b1974da6c3f35aac4abffbf3697b192dee2eea779657"]],

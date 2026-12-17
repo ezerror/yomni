@@ -32,6 +32,26 @@ function fixture(patch = {}, direct = success, plugin, functional) {
   return { catalog, ...report };
 }
 
+test("the ACP image row requires the full desktop recovery report for its exact previous evidence", () => {
+  const prior = [
+    "模型与会话", "部分验证", "dbef1a5c84dad551", "",
+    "keeps a pathless tool image once, by reference, through journal, wire, preview and sweep",
+    "src/main/acp/timeline/acp-tool-images.test.ts", "59", "", "6",
+    "plugins/model-cli/src/protocols/acp-tool-images.ts",
+    "去重和结果保存已测，文件引用生命周期未对齐",
+    "2af44f34f44bc0f11c7e78f5ed6b68a460a047c0900de559708ce0ad7888b3f1",
+  ];
+  const evidence = { status: "passed", source: "recovery", note: "reopened and removed",
+    implementation: "plugins/runs/src/cli-tool-images.ts" };
+  const { catalog, proposals } = fixture(prior, null, evidence);
+  assert.equal(proposals.get(prior[2]).status, "行为用例通过");
+  const text = updatedCsv(catalog, proposals);
+  assert(text.includes(prior[10]) && text.includes(evidence.note));
+  for (const change of [{ source: "plugin" }, { status: "partial" }, { status: "failed" }])
+    assert.equal(fixture(prior, null, { ...evidence, ...change }).proposals.size, 0);
+  assert.equal(fixture({ ...prior, 10: "changed" }, null, evidence).proposals.size, 0);
+});
+
 test("a dedicated session check can complete an older request-only observation but never hide a failure", () => {
   const review = [
     "模型与会话", "部分验证", "a3bf317d8f00d37b", "runCodexHookTrustGrantSession",

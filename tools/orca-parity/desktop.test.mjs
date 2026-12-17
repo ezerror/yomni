@@ -84,9 +84,9 @@ test("ACP image checks require one upload, one prompt, persisted references and 
 });
 
 test("history checks require the live append after a 2,500-row gap and the older transcript checks", () => {
-  const result = { passed: true, count: 20, openCodeLive: 2503, worktree: true, copy: true, child: true, locale: "zh-CN" };
+  const result = { passed: true, count: 20, openCodeLive: 2503, imageHistory: true, worktree: true, copy: true, child: true, locale: "zh-CN" };
   checkRecovery("history", result);
-  for (const bad of [{ openCodeLive: 2501 }, { openCodeLive: 2502 }, { worktree: false }, { copy: false }, { child: false }])
+  for (const bad of [{ openCodeLive: 2501 }, { openCodeLive: 2502 }, { imageHistory: false }, { worktree: false }, { copy: false }, { child: false }])
     assert.throws(() => checkRecovery("history", { ...result, ...bad }));
 });
 
@@ -137,7 +137,7 @@ test("the complete desktop batch drains all three suites after failures and with
     assert(args[0].startsWith("apps/desktop/tests/desktop/"));
     if (name !== "recovery-history") throw new Error("incomplete " + name);
     const dir = await mkdtemp(join(out, "agent-history-"));
-    const data = JSON.stringify({ passed: true, count: 20, openCodeLive: 2503, worktree: true, copy: true, child: true, locale: "zh-CN" });
+    const data = JSON.stringify({ passed: true, count: 20, openCodeLive: 2503, imageHistory: true, worktree: true, copy: true, child: true, locale: "zh-CN" });
     await writeFile(join(out, name + ".log"), dir + "\n" + data);
     await writeFile(join(dir, "report.json"), data);
   }), error => error instanceof AggregateError && error.errors.length === entries.length - 1);

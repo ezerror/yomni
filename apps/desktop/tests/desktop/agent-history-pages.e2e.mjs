@@ -10,6 +10,7 @@ import { prepareBundledPlugins } from "../../../../tools/bundled-plugins.mjs";
 import { nativeContributionCall, workbenchPage } from "./native-services.mjs";
 import { localTerminalEnvironment } from "./local-terminal-environment.mjs";
 import { resizeNativeWorkbench } from "./native-window.mjs";
+import { localHistoryChart } from "./local-history-chart.mjs";
 
 const host = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const artifacts = resolve(
@@ -217,6 +218,72 @@ async function openPanel(zh) {
       .filter({ hasText: "Release readiness" }),
   ).toBeVisible();
 }
+async function seedImageHistory() {
+  const png = await localHistoryChart(page);
+  const cli = join(output, "history-fixture.cjs");
+  await writeFile(cli, await readFile(join(host, "../../plugins/model-cli/tests/fixtures/mock-codex.cjs")));
+  const connection = await call("connectionOperations", "save", {
+    name: "History fixture", adapterId: "codex", executable: cli,
+    authentication: "cli", models: ["fixture"], enabled: true,
+  });
+  assert.equal(connection.executable, cli);
+  const id = "01a17c7f-6f58-7a73-b87a-a8702ff2da77";
+  const rows = [
+    { type: "session_meta", payload: { id, cwd: workspace, history_mode: "paginated",
+      thread_source: "user", title: "Imported picture" } },
+    { type: "event_msg", payload: { type: "task_started", turn_id: "photo" } },
+    { type: "event_msg", payload: { type: "item_completed", turn_id: "photo", item: {
+      type: "UserMessage", id: "upload", content: [{ type: "image", image_url: "data:image/png;base64," + png }],
+    } } },
+    { type: "event_msg", payload: { type: "turn_aborted", turn_id: "photo", reason: "interrupted" } },
+  ];
+  await writeFile(join(sessions, "rollout-2026-12-01T10-11-00-" + id + ".jsonl"),
+    rows.map((row, ordinal) => JSON.stringify({ ...row, ordinal })).join("\n") + "\n");
+  return png;
+}
+
+async function checkImageHistory(png) {
+  const row = panel.locator(".history-row").filter({ hasText: "Imported picture" });
+  await row.hover();
+  await row.getByRole("button", { name: /会话操作.*Imported picture/ }).click();
+  const resume = panel.getByRole("menuitem", { name: "在聊天中继续", exact: true });
+  await expect(resume).toBeVisible();
+  await shot("image-actions");
+  await resume.click();
+  const pane = page.locator('.conversation-pane[data-conversation-visible="true"]');
+  const thumbnail = pane.locator('[data-message-id="codex-upload"] .attachment-thumbnail:visible');
+  await expect(thumbnail).toHaveCount(1);
+  await expect.poll(() => thumbnail.evaluate(el => el.naturalWidth)).toBeGreaterThan(0);
+  const id = await pane.getAttribute("data-conversation-id");
+  assert(id && id !== conversation.id);
+  const saved = await call("workflowQuery", "get", { args: [id] });
+  const user = saved.messages.find(m => m.role === "user");
+  assert.equal(user.attachments.length, 1);
+  assert.equal(user.attachments[0].mimeType, "image/png");
+  assert.equal(saved.messages.at(-1).runInterruption.startMessageId, user.id);
+  assert(!JSON.stringify(saved.messages).includes(png.slice(0, 60)));
+  const folder = join(profile, "data/plugins/storage/yomni.content/attachments");
+  assert.deepEqual(await readFile(join(folder, user.attachments[0].id, "data")), Buffer.from(png, "base64"));
+  await shot("image-conversation");
+  await thumbnail.click();
+  const viewer = page.locator(".yomni-image-viewer[open]");
+  await expect(viewer.locator("img:visible")).toHaveCount(1);
+  await expect.poll(() => viewer.locator("img:visible").evaluate(el => el.naturalWidth)).toBe(288);
+  await shot("image-preview");
+  await page.keyboard.press("Escape");
+  await expect(viewer).toHaveCount(0);
+  panel = undefined;
+  await page.reload();
+  await editor().waitFor({ state: "visible", timeout: 30000 });
+  await page.locator('.app-sidebar [data-sidebar-session="' + id + '"]:visible').last().click();
+  await expect(thumbnail).toHaveCount(1);
+  const reopened = await call("workflowQuery", "get", { args: [id] });
+  assert.deepEqual(reopened.messages, saved.messages);
+  assert.equal(reopened.run, undefined);
+  await workflow("delete", id);
+  await expect.poll(async () => (await readdir(folder)).includes(user.attachments[0].id)).toBe(false);
+}
+
 async function checkCopy(text) {
   const expected = createHash("sha256").update(text).digest("hex");
   await panelButton("Copy original prompt").click();
@@ -258,6 +325,7 @@ try {
     (item) => item.path === workspace,
   );
   assert.ok(project);
+  const imageData = await seedImageHistory();
   conversation = await workflow("create", project.id);
   await workflow("update", conversation.id, { title: "History test" });
   await page.reload();
@@ -368,6 +436,7 @@ try {
     "预览已截短",
   );
   await assertFits();
+  await checkImageHistory(imageData);
   assert.deepEqual(notes, []);
   const logs = join(profile, "logs");
   for (const file of await readdir(logs)) {
@@ -380,6 +449,7 @@ try {
     passed: true,
     count: 20,
     openCodeLive: 2503,
+    imageHistory: true,
     worktree: true,
     copy: true,
     child: true,
