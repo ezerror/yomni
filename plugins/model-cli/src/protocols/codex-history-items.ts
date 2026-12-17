@@ -112,6 +112,7 @@ function rolloutItem(item: Json, interrupted: boolean): Json {
 
 type SavedTurn = {
   events: Map<string, { item: Json; at: number; date: string; terminal: boolean; cancelled: boolean }>;
+  announced?: boolean;
   started?: boolean;
   ended?: boolean;
   calls: Map<string, { call: Json; output?: unknown; at: number; date: string }>;
@@ -227,9 +228,12 @@ async function readSegment(source: RolloutSource, signal: AbortSignal) {
         (row.type === "response_item" && payload.type === "message") ||
         (row.type === "event_msg" && ["agent_message", "user_message"].includes(payload.type))
       )) continue;
-      if (typeof payload.turn_id === "string" &&
-          (row.type === "turn_context" || (row.type === "event_msg" &&
-            (payload.type === "task_started" || ["UserMessage", "userMessage", "user_message"].includes(payload.item?.type))))) {
+      // A delayed duplicate header must not move unscoped messages or the
+      // terminal handoff cursor back to an already observed turn.
+      const header = typeof payload.turn_id === "string" &&
+        (row.type === "turn_context" || (row.type === "event_msg" &&
+          (payload.type === "task_started" || ["UserMessage", "userMessage", "user_message"].includes(payload.item?.type))));
+      if (header && !turns.get(payload.turn_id)?.announced) {
         turnId = payload.turn_id;
         source.lastTurnId = turnId;
       }
@@ -239,24 +243,34 @@ async function readSegment(source: RolloutSource, signal: AbortSignal) {
         turn = { events: new Map(), calls: new Map(), responses: [], legacyText: [], interrupted: false };
         turns.set(key, turn);
       }
+      if (header) turn.announced = true;
       const date = typeof row.timestamp === "string" ? row.timestamp : stat.mtime.toISOString();
-      if (row.type === "event_msg" && key && payload.turn_id === key) {
+      if (row.type === "event_msg") {
         const time = typeof row.timestamp === "string" ? Date.parse(row.timestamp) : NaN;
-        if (payload.type === "task_started" && !turn.started && !turn.ended &&
-            Number.isFinite(time) && time > latestStart) {
-          turn.started = true;
-          latestStart = time;
+        if (payload.type === "task_started" && key && key === turnId && payload.turn_id === key &&
+            !turn.started && !turn.ended) {
           stoppedAt = undefined;
+          if (Number.isFinite(time) && time > latestStart) {
+            turn.started = true;
+            latestStart = time;
+          }
         }
-        if (!turn.ended && (payload.type === "turn_aborted" || payload.type === "task_complete")) {
-          turn.ended = true;
-          if (payload.type === "turn_aborted" && payload.reason === "interrupted" &&
-              turn.started && Number.isFinite(time) && time >= latestStart) stoppedAt = time;
+        if (payload.type === "turn_aborted" || payload.type === "task_complete") {
+          const interrupted = payload.type === "turn_aborted";
+          if (!turn.ended) {
+            turn.ended = true;
+            turn.interrupted = interrupted;
+            // A background command may belong to an older turn, but only
+            // stopping the foreground turn can establish the stop window.
+            if (interrupted && payload.reason === "interrupted" && turn.started &&
+                key === turnId && payload.turn_id === key && Number.isFinite(time) && time >= latestStart)
+              stoppedAt = time;
+          }
+          if (turn.interrupted === interrupted && turn.durationMs === undefined &&
+              Number.isFinite(payload.duration_ms) && payload.duration_ms >= 0)
+            turn.durationMs = payload.duration_ms;
         }
       }
-      if (row.type === "event_msg" && payload.type === "turn_aborted") turn.interrupted = true;
-      if (row.type === "event_msg" && ["task_complete", "turn_aborted"].includes(payload.type) &&
-          typeof payload.duration_ms === "number") turn.durationMs = payload.duration_ms;
       if (row.type === "event_msg" && ["agent_message", "user_message"].includes(payload.type)) {
         const message = textMessage({ type: payload.type === "user_message" ? "userMessage" : "agentMessage",
           text: payload.message, id: `line-${at}`, phase: payload.phase }, date);
@@ -268,6 +282,7 @@ async function readSegment(source: RolloutSource, signal: AbortSignal) {
         if (typeof raw?.type !== "string" || typeof raw.id !== "string") continue;
         const item = rolloutType(raw) === "collabAgentToolCall" ? rolloutCollaboration(raw) : raw;
         const existing = turn.events.get(item.id);
+        if (existing?.terminal && ["inProgress", "in_progress"].includes(item.status)) continue;
         if (!existing || payload.type === "item_completed") {
           const prior = existing?.item;
           const inherit = prior && rolloutType(prior) === "fileChange" && rolloutType(item) === "fileChange" &&

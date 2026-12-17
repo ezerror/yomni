@@ -2,7 +2,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
-import { codexTurnMessages, readCodexHistory } from "../src/protocols/codex-history-items";
+import { codexTurnMessages, readCodexTranscript } from "../src/protocols/codex-history-items";
 
 const event = (ms: number, type: string, fields: object = {}) => ({
   type: "event_msg", timestamp: new Date(ms).toISOString(), payload: { type, turn_id: "one", ...fields },
@@ -17,18 +17,55 @@ const closed = (item: object = {}, fields: object = {}) => event(220, "item_comp
     aggregated_output: "old output", ...item },
   ...fields,
 });
-async function tool(rows: object[]) {
+async function transcript(rows: object[]) {
   const dir = await mkdtemp(join(tmpdir(), "codex-termination-"));
   try {
     const file = join(dir, "rollout.jsonl");
     await writeFile(file, [{ type: "session_meta", payload: { id: "sample" } }, ...rows]
       .map(row => JSON.stringify(row)).join("\n"));
-    const turns = await readCodexHistory(file, "sample", new AbortController().signal);
-    return turns.get("one")?.find(m => m.role === "tool");
+    return await readCodexTranscript(file, "sample", new AbortController().signal);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
 }
+
+async function tool(rows: object[]) {
+  const { turns } = await transcript(rows);
+  return turns.get("one")?.find(m => m.role === "tool");
+}
+
+it("does not borrow an older turn's late abort to classify a new process exit", async () => {
+  const { turns } = await transcript([start, next, event(210, "turn_aborted", { reason: "interrupted" }),
+    closed({}, { turn_id: "two", started_at_ms: 202 })]);
+  expect(turns.get("two")?.find(m => m.role === "tool")).toMatchObject({
+    outcome: "failed", commandOutcome: { exitCode: -1 },
+  });
+});
+
+it("retains a completed command after a late in-progress snapshot", async () => {
+  const result = await tool([start, closed(), closed({ status: "in_progress", exit_code: null, aggregated_output: "" })]);
+  expect(result).toMatchObject({
+    content: "old output", outcome: "failed", commandOutcome: { exitCode: -1 },
+  });
+});
+
+it("keeps a replayed task header from moving unscoped messages to a previous turn", async () => {
+  const { turns, lastTurnId } = await transcript([start, event(180, "task_complete"), next, start,
+    event(220, "agent_message", { message: "New turn", turn_id: undefined })]);
+  expect(lastTurnId).toBe("two");
+  expect(turns.get("two")?.map(m => m.content)).toEqual(["New turn"]);
+});
+
+it.each([
+  ["task_complete", "turn_aborted", false],
+  ["turn_aborted", "task_complete", true],
+] as const)("keeps the first %s when %s arrives late", async (first, second, interrupted) => {
+  const { turns } = await transcript([start, event(160, "agent_message", { message: "Kept" }),
+    event(180, first, { duration_ms: 80 }), event(211, second, { duration_ms: 111 })]);
+  const messages = turns.get("one")!;
+  expect(messages[0]?.turnDurationMs).toBe(80);
+  expect(messages.some(row => row.runInterruption)).toBe(interrupted);
+});
 
 it.each([
   ["during stop", [start, abort, closed()]],

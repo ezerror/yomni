@@ -82,6 +82,29 @@ recorded("reopens both recorded Codex patch revisions and the parsed read result
   expect(saved.find(m => m.toolCallId === calls[2]!.id)).toMatchObject({ outcome: "completed", content: "after\n" });
 });
 
+recorded("ignores stale completion and abort replays across a hundred interleaved command snapshots", async () => {
+  const { thread, rows } = await source("b");
+  const fixture = await conversationOwner();
+  const path = join(fixture.root, "replay.jsonl");
+  const prior = rows[1].payload.turn_id;
+  const latest = rows[13].payload.turn_id;
+  const background = rows[12];
+  const churn = Array.from({ length: 100 }, (_, n) => ({
+    ...background, payload: { ...background.payload, item: { ...background.payload.item, id: "replayed-" + n } },
+  }));
+  const stale = { ...rows[7], payload: { ...rows[7].payload, type: "turn_aborted", reason: "interrupted" } };
+  const events = [...rows, ...churn, rows[8], rows[1], rows[11], stale, rows[7]];
+  await writeFile(path, events.map((row, ordinal) => JSON.stringify({ ...row, ordinal })).join("\n") + "\n");
+  const turns = await readCodexHistory(path, thread, new AbortController().signal);
+  expect([...turns].filter(([, messages]) => messages.length).map(([id]) => id))
+    .toEqual([prior, rows[8].payload.turn_id, latest]);
+  expect(turns.get(prior)?.some(m => m.runInterruption)).toBe(false);
+  expect(turns.get(latest)?.filter(m => m.runInterruption)).toHaveLength(1);
+  const saved = await reopen([...turns.values()].flat());
+  expect(saved.filter(m => m.role === "tool")).toHaveLength(103);
+  expect(saved.filter(m => m.runInterruption)).toHaveLength(1);
+});
+
 recorded("reopens a fork at the inherited user message without adopting its parent's stop evidence", async () => {
   const {thread,rows} = await source("b");
   const fixture = await conversationOwner();
