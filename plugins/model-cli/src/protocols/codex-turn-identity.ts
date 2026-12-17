@@ -1,6 +1,27 @@
 import { createHash } from "node:crypto";
 import type { ChatMessage } from "@yomni/contracts";
 
+// Both the search index and the transcript importer stop at the last
+// foreground turn. A replayed header must not move that boundary backwards.
+export class CodexTurnCursor {
+  private readonly seen = new Set<string>();
+  current = "";
+
+  observe(type: unknown, payload: Record<string, unknown>) {
+    const id = payload.turn_id;
+    if (typeof id !== "string" || !id || this.seen.has(id)) return;
+    if (type !== "turn_context") {
+      if (type !== "event_msg") return;
+      const item = payload.item as { type?: unknown } | undefined;
+      if (payload.type !== "task_started" &&
+          !["UserMessage", "userMessage", "user_message"].includes(String(item?.type))) return;
+    }
+    this.seen.add(id);
+    this.current = id;
+    return id;
+  }
+}
+
 // Native item and call IDs can be local to one turn. Keep existing IDs for
 // imports created by older releases, but give later occurrences stable keys.
 export class CodexTurnIdentity {

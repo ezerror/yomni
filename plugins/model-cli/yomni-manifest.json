@@ -196,6 +196,13 @@
       "optional": true,
       "bindingMode": "dynamic"
     },
+    "attachmentUploads": {
+      "contract": "yomni.attachments.uploads",
+      "apiVersion": 1,
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
     "content": {
       "contract": "yomni.attachments.catalog",
       "apiVersion": 1,

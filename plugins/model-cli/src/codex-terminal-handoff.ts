@@ -1,4 +1,5 @@
 import { realpath } from "node:fs/promises";
+import { attachCodexUserImages } from "./protocols/codex-user-attachments";
 import { codexHandoffRollout } from "./codex-rollout";
 import { setTimeout as delay } from "node:timers/promises";
 import { MANAGED_TERMINAL_BUSY, terminalHandoffError } from "@yomni/contracts";
@@ -226,7 +227,7 @@ export async function prepareCodexTerminalHandoff(
       // failure must reproduce the already committed suffix exactly.
       const prior = restoreRecordMessages(latest.messages.slice(0, base.messageCount));
       const incoming = turns.reverse().map(turn => ({
-        turn, rows: codexTurnMessages(turn, history.get(turn.id)),
+        turn, rows: codexTurnMessages(turn, history.get(turn.id), true),
       }));
       const repair = incoming.some(({ rows }) => rows.some(row => !row.runInterruption)) || !binding?.historyHash
         ? repairCodexHistory(sessionId, prior, uniqueCodexTurns(history))
@@ -234,12 +235,15 @@ export async function prepareCodexTerminalHandoff(
       const ids = new CodexTurnIdentity(repair ?? prior);
       const transcript = incoming.flatMap(({ turn, rows }) => ids.append(turn.id, rows));
       const checkpointMessage = transcript.filter((message) => !message.runInterruption).at(-1);
-      const messages = recordMessages(transcript);
-      const imported = new Set(messages.map(({ id }) => id));
+      const imported = new Set(transcript.map(({ id }) => id));
       if (latest.messages.slice(base.messageCount).some(({ id }) => !imported.has(id)))
         throw new Error("The Codex conversation received other input while Terminal was open.");
       const saved = new Set(latest.messages.map(({ id }) => id));
-      const appendMessages = messages.filter(({ id }) => !saved.has(id));
+      // A retry after saving the record but losing the binding reply must
+      // not upload the same image into a second attachment.
+      const appendMessages = recordMessages(await attachCodexUserImages(
+        transcript.filter(({ id }) => !saved.has(id)), host, scope, connections.diagnostic,
+      ));
       if (repair) {
         const committed = await records.commit({ id: sessionId, expectedRevision: latest.revision,
           messages: [...recordMessages(repair), ...latest.messages.slice(base.messageCount), ...appendMessages],

@@ -40,6 +40,7 @@ import {
 } from "@yomni/contracts/model-cli";
 import type { ImageCodecInspection } from "@yomni/contracts/image-codec";
 import { AttachmentClient } from "@yomni/plugin-sdk/attachments";
+import { attachCodexUserImages } from "./protocols/codex-user-attachments";
 import { ConnectorsClient } from "@yomni/plugin-sdk/connectors";
 import { AgentToolsClient } from "@yomni/plugin-sdk/agent-tools";
 import { CodexSandboxSetup } from "./adapters/codex-sandbox-setup";
@@ -782,16 +783,13 @@ export class ModelCliOwner {
       return true;
     };
     const adopt = async () => {
-      const history = codex ? await readCodexHistory(record.path, record.id, signal) : undefined;
+      const history = codex ? await readCodexHistory(record.path, record.id, signal, true) : undefined;
       const snapshot: ChatMessage[] = [];
       for (const [turnId, turn] of history ?? []) {
         snapshot.push(...turn);
         if (turnId === record.lastTurnId) break;
       }
       if (!snapshot.some(({ role }) => role === "user")) snapshot.length = 0;
-      const imported = pi
-        ? await preparePiHistoryAdoption(await piStoragePath(this.host.storagePath), id, record.path, workspace.path)
-        : snapshot.length ? recordMessages(snapshot) : messages;
       if (!pi) {
         // A missing conversation is not proof that a newer native receipt
         // can be replaced. Only a previous, unstarted import can be retried.
@@ -810,6 +808,9 @@ export class ModelCliOwner {
           ...(record.lastTurnId ? { lastTurnId: record.lastTurnId } : {}),
         });
       }
+      const imported = pi
+        ? await preparePiHistoryAdoption(await piStoragePath(this.host.storagePath), id, record.path, workspace.path)
+        : snapshot.length ? recordMessages(await attachCodexUserImages(snapshot, this.host, { ...scope, sessionId: id }, this.connections.diagnostic)) : messages;
       try {
         const name = pi ? "Pi" : this.connections.adapters().find(adapter => adapter.id === record.entry.agent)?.name
           ?? record.entry.agent;

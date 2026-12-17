@@ -240,8 +240,11 @@ it.each([
   expect(release).toHaveBeenCalledOnce();
 });
 
-it.each([[false, false], [true, false], [false, true], [true, true]] as const)(
-  "commits the terminal's tools once after handoff or confirmed interruption (active: %s, legacy: %s)", async (active, legacy) => {
+it.each([
+  [false, false, false], [true, false, false], [false, true, false], [true, true, false],
+  [false, false, true],
+] as const)(
+  "commits the terminal's tools once after handoff or confirmed interruption (active: %s, legacy: %s, lost image receipt: %s)", async (active, legacy, imageRetry) => {
   const dir = await mkdtemp(join(tmpdir(), "yomni-codex-handoff-"));
   const directory = join(dir, "sessions", "2026", "12", "16");
   await mkdir(directory, { recursive: true });
@@ -257,6 +260,12 @@ it.each([[false, false], [true, false], [false, true], [true, true]] as const)(
   const close = vi.fn(async () => {});
   const relinquish = vi.fn();
   const save = vi.fn(async () => {});
+  const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=";
+  const picture = { type: "image", url: "data:image/png;base64," + png };
+  const prompt = imageRetry ? { ...userItem, content: [...userItem.content, picture] } : userItem;
+  const file = { id: "imported", name: "image-1.png", mimeType: "image/png", size: Buffer.from(png, "base64").length };
+  const upload = vi.fn(async () => [file]);
+  if (imageRetry) save.mockRejectedValueOnce(new Error("binding reply lost"));
   let running: boolean = active;
   let ambiguous = false;
   const interrupt = vi.fn(() => { running = false; });
@@ -269,7 +278,7 @@ it.each([[false, false], [true, false], [false, true], [true, true]] as const)(
         return {} as T;
       }
       const turns = [
-        { id: turnId, status: running ? "inProgress" : "interrupted", items: [userItem, assistantItem, { ...command, type: "commandExecution" }] },
+        { id: turnId, status: running ? "inProgress" : "interrupted", items: [prompt, assistantItem, { ...command, type: "commandExecution" }] },
         { id: "previous-turn", status: ambiguous ? "inProgress" : "completed", items: [] },
       ];
       if (legacy && method === "thread/turns/list") throw new Error("Legacy server cannot page turns");
@@ -291,6 +300,8 @@ it.each([[false, false], [true, false], [false, true], [true, true]] as const)(
     const host = { signal, services: {
       recordsQuery: { call: async () => record }, recordsWrite: { call: commit },
       workspaceContext: { call: async () => ({ path: dir }) },
+      imageCodec: { call: async () => ({ empty: false }) },
+      attachmentUploads: { call: upload },
     } } as unknown as PluginContext;
     const codexThreads = new CodexThreadOwners();
     const connections = {
@@ -322,7 +333,17 @@ it.each([[false, false], [true, false], [false, true], [true, true]] as const)(
       ambiguous = false;
       await expect(launch.requestFinish?.({ interrupt: true })).resolves.toBe(true);
     }
+    if (imageRetry) {
+      await expect(launch.requestFinish?.()).rejects.toThrow("binding reply lost");
+      expect(upload).toHaveBeenCalledOnce();
+      expect(commit).toHaveBeenCalledOnce();
+    }
     await Promise.all([launch.requestFinish?.(), launch.requestFinish?.(), launch.release?.()]);
+    expect(upload).toHaveBeenCalledTimes(imageRetry ? 1 : 0);
+    if (imageRetry) {
+      expect(restoreRecordMessages(record.messages)[1]).toMatchObject({ content: user.content, attachments: [file] });
+      expect(JSON.stringify(record.messages)).not.toContain(png);
+    }
     expect(()=>other.claim("original")).not.toThrow();
     other.close();
     expect(interrupt).toHaveBeenCalledTimes(active ? 1 : 0);

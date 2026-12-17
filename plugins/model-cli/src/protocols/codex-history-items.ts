@@ -4,7 +4,8 @@ import { recordedCommand } from "./codex-command-presentation";
 import { codexTool } from "./tool-events";
 import { CodexCollaboration, combineCollabCall, rolloutCollaboration } from "./codex-collaboration";
 import { CodexTextLog } from "./codex-text-log";
-import { uniqueCodexTurns } from "./codex-turn-identity";
+import { codexUserMedia } from "./codex-user-content";
+import { CodexTurnCursor, uniqueCodexTurns } from "./codex-turn-identity";
 import { codexRolloutPath, isCodexInterruptNotice } from "../codex-rollout";
 import { CodexHistorySources, codexRows, physicalThread, type RolloutSource } from "../codex-lineage";
 
@@ -17,19 +18,22 @@ function textParts(parts: unknown, separator = "\n") {
     : "";
 }
 
-function textMessage(item: Json, createdAt: string): ChatMessage | undefined {
+function textMessage(item: Json, createdAt: string, captureImages = false): ChatMessage | undefined {
   const role = item.type === "userMessage" ? "user" : "assistant";
-  const content = item.text ?? (typeof item.content === "string" ? item.content :
+  const text = item.text ?? (typeof item.content === "string" ? item.content :
     textParts(item.content, role === "user" ? "\n" : ""));
-  if (!content || typeof content !== "string") return;
+  const media = role === "user" ? codexUserMedia(item.content, captureImages) : undefined;
+  const content = text || media?.label;
+  if (typeof content !== "string" || (!content && !media?.images.length)) return;
   if (role === "user" && /^\s*(<environment_context>|# AGENTS\.md|<permissions instructions>|<local-command-)/.test(content)) return;
   const phase = item.phase === "commentary" || item.phase === "final_answer" ? item.phase : undefined;
-  return { id: `codex-${item.id}`, role, content, createdAt, ...(phase ? { phase } : {}) };
+  return { id: `codex-${item.id}`, role, content, createdAt, ...(phase ? { phase } : {}),
+    ...(media?.images.length ? { images: media.images } : {}) };
 }
 
-function itemMessages(item: Json, createdAt: string, collaboration?: CodexCollaboration): ChatMessage[] {
+function itemMessages(item: Json, createdAt: string, collaboration?: CodexCollaboration, captureImages = false): ChatMessage[] {
   if (item.type === "userMessage" || item.type === "agentMessage") {
-    const message = textMessage(item, createdAt);
+    const message = textMessage(item, createdAt, captureImages);
     return message ? [message] : [];
   }
   const shown = item.type === "commandExecution" ? recordedCommand(item) : item;
@@ -50,10 +54,10 @@ function itemMessages(item: Json, createdAt: string, collaboration?: CodexCollab
   ];
 }
 
-export function codexTurnMessages(turn: CodexHistoryTurn, saved: readonly ChatMessage[] = []): ChatMessage[] {
+export function codexTurnMessages(turn: CodexHistoryTurn, saved: readonly ChatMessage[] = [], captureImages = false): ChatMessage[] {
   const createdAt = new Date(turn.startedAt ? turn.startedAt * 1000 : Date.now()).toISOString();
   const collaboration = new CodexCollaboration();
-  const messages = turn.items.flatMap((item) => itemMessages(item, createdAt, collaboration));
+  const messages = turn.items.flatMap((item) => itemMessages(item, createdAt, collaboration, captureImages));
   retainTurnDuration(messages, turn.durationMs);
   if (turn.status === "interrupted") addInterruption(messages, turn.id, createdAt);
   return mergeCodexTools(messages, saved) ?? messages;
@@ -112,7 +116,6 @@ function rolloutItem(item: Json, interrupted: boolean): Json {
 
 type SavedTurn = {
   events: Map<string, { item: Json; at: number; date: string; terminal: boolean; cancelled: boolean }>;
-  announced?: boolean;
   started?: boolean;
   ended?: boolean;
   calls: Map<string, { call: Json; output?: unknown; at: number; date: string }>;
@@ -134,12 +137,12 @@ function stoppedCommand(item: Json, payload: Json, stoppedAt: number | undefined
 }
 
 /** Read full tool history on demand without adding outputs to the sidebar index. */
-export async function readCodexHistory(path: string, threadId: string, signal: AbortSignal) {
-  return uniqueCodexTurns((await readCodexTranscript(path, threadId, signal)).turns);
+export async function readCodexHistory(path: string, threadId: string, signal: AbortSignal, captureImages = false) {
+  return uniqueCodexTurns((await readCodexTranscript(path, threadId, signal, undefined, captureImages)).turns);
 }
 
 export async function readCodexTranscript(
-  path: string, threadId: string, signal: AbortSignal, sources = new CodexHistorySources(),
+  path: string, threadId: string, signal: AbortSignal, sources = new CodexHistorySources(), captureImages = false,
 ) {
   signal.throwIfAborted();
   let source: RolloutSource = { path: await codexRolloutPath(path), id: threadId };
@@ -152,7 +155,7 @@ export async function readCodexTranscript(
     const fileId = physicalThread(source.path) ?? source.id;
     if (seen.has(fileId)) throw new Error("The Codex conversation contains a circular history reference.");
     seen.add(fileId);
-    const turns = await readSegment(source, signal);
+    const turns = await readSegment(source, signal, captureImages);
     if (!source.base && !source.end) return { turns, ancestors: [], lastTurnId: source.lastTurnId, identityVerified: !!source.identityVerified };
     for (const [key, messages] of turns) {
       if (!latestOwner.has(key) && messages.some(m => m.role === "user")) latestOwner.set(key, fileId);
@@ -203,7 +206,7 @@ export async function readCodexTranscript(
   return { turns, ancestors, lastTurnId, identityVerified: true };
 }
 
-async function readSegment(source: RolloutSource, signal: AbortSignal) {
+async function readSegment(source: RolloutSource, signal: AbortSignal, captureImages: boolean) {
   const { path } = source;
   const opened = await openTranscript(path).catch((error: NodeJS.ErrnoException) => {
     if (source.end || error.code !== "ENOENT") throw error;
@@ -217,7 +220,7 @@ async function readSegment(source: RolloutSource, signal: AbortSignal) {
       return result;
     }
     const turns = new Map<string, SavedTurn>();
-    let turnId = "";
+    const cursor = new CodexTurnCursor();
     let latestStart = -Infinity;
     let stoppedAt: number | undefined;
     for await (const { row, at } of codexRows(file, source, stat.size, signal)) {
@@ -228,22 +231,15 @@ async function readSegment(source: RolloutSource, signal: AbortSignal) {
         (row.type === "response_item" && payload.type === "message") ||
         (row.type === "event_msg" && ["agent_message", "user_message"].includes(payload.type))
       )) continue;
-      // A delayed duplicate header must not move unscoped messages or the
-      // terminal handoff cursor back to an already observed turn.
-      const header = typeof payload.turn_id === "string" &&
-        (row.type === "turn_context" || (row.type === "event_msg" &&
-          (payload.type === "task_started" || ["UserMessage", "userMessage", "user_message"].includes(payload.item?.type))));
-      if (header && !turns.get(payload.turn_id)?.announced) {
-        turnId = payload.turn_id;
-        source.lastTurnId = turnId;
-      }
+      const header = cursor.observe(row.type, payload);
+      if (header) source.lastTurnId = header;
+      const turnId = cursor.current;
       const key = row.type === "event_msg" && typeof payload.turn_id === "string" ? payload.turn_id : turnId;
       let turn = turns.get(key);
       if (!turn) {
         turn = { events: new Map(), calls: new Map(), responses: [], legacyText: [], interrupted: false };
         turns.set(key, turn);
       }
-      if (header) turn.announced = true;
       const date = typeof row.timestamp === "string" ? row.timestamp : stat.mtime.toISOString();
       if (row.type === "event_msg") {
         const time = typeof row.timestamp === "string" ? Date.parse(row.timestamp) : NaN;
@@ -303,7 +299,7 @@ async function readSegment(source: RolloutSource, signal: AbortSignal) {
       }
       if (row.type === "response_item" && payload.type === "message" && ["user", "assistant"].includes(payload.role)) {
         const message = textMessage({ ...payload, id: payload.id ?? `line-${at}`,
-          type: payload.role === "user" ? "userMessage" : "agentMessage" }, date);
+          type: payload.role === "user" ? "userMessage" : "agentMessage" }, date, captureImages);
         if (message && !(message.role === "user" && isCodexInterruptNotice(message.content)))
           turn.responses.push({ message, at });
       }
@@ -341,7 +337,7 @@ async function readSegment(source: RolloutSource, signal: AbortSignal) {
         }
         if ((normalized.type === "agentMessage" && roles.has("assistant")) ||
             (normalized.type === "userMessage" && roles.has("user"))) continue;
-        const messages = itemMessages(normalized, date, collaboration);
+        const messages = itemMessages(normalized, date, collaboration, captureImages);
         if (normalized.type === "collabAgentToolCall" && messages.length) collaborationCalls.add(normalized.id);
         if (messages[0]?.toolCalls?.length) nativeKinds.add(normalized.type);
         timeline.push({ messages, at });

@@ -45,16 +45,17 @@ async function fixture(agent: "claude" | "kimi" | "codex" = "claude") {
     await options.barrier?.();
     if (!input.id || rows.has(input.id)) throw new Error("identity already used");
     const row = {
-      id: input.id, projectId: input.projectId!,
+      id: input.id, projectId: input.projectId!, messages: input.initial?.messages ?? [],
       preferences: { modelSelection: { profileId: input.initial!.preferences!.modelSelection!.profileId as string } },
     };
     rows.set(input.id, row);
     if (options.loseReply) throw new Error("reply lost");
     return row;
   });
-  const open = () => {
+  const open = (media: Record<string, unknown> = {}) => {
     const owner = new ModelCliOwner({
       storagePath: root, pluginId: "yomni.model-cli", signal, services: {
+        ...media,
         recordsWrite: { call: create },
         recordsQuery: { call: async (method: string, input: { id: string; includeDeleted?: boolean }) => {
           const visible = (row?: Row) => row && (!row.deletedAt || input.includeDeleted);
@@ -239,6 +240,141 @@ async function scanned(home: string, id: string) {
   if (!record) throw new Error("Missing history");
   return record;
 }
+
+const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=";
+const picture = { type: "image", image_url: "data:image/png;base64," + png };
+
+it.each([true, false])("does not truncate a native import when an earlier header arrives last (paginated=%s)", async paginated => {
+  const f = await fixture("codex");
+  const context = (turn_id: string) => ({ type: "turn_context", payload: { turn_id, model: "model-" + turn_id } });
+  const item = (turn_id: string, role: "user" | "assistant") => {
+    const id = "same-" + role;
+    const content = [{ type: "text", text: role + "-" + turn_id }];
+    return paginated
+      ? { type: "event_msg", payload: { type: "item_completed", turn_id,
+          item: { type: role === "user" ? "UserMessage" : "AgentMessage", id, content } } }
+      : { type: "response_item", payload: { type: "message", role, id, content } };
+  };
+  const rows = [
+    { type: "session_meta", payload: { id: original, cwd: root, history_mode: paginated ? "paginated" : "full" } },
+    ...["old", "current"].flatMap(id => [context(id), item(id, "user"), item(id, "assistant")]),
+    context("old"),
+    ...(paginated ? [item("old", "user"), item("old", "assistant")] : []),
+    { type: "event_msg", payload: { type: "token_count", turn_id: "old", model: "old-late" } },
+  ];
+  await putRollout(root, original, rows.map((row, ordinal) => JSON.stringify({ ...row, ordinal })).join("\n") + "\n");
+  const record = await scanned(root, original);
+  const id = await f.resume(f.open(), record);
+  const saved = f.create.mock.calls[0]![1].initial!.messages!;
+  expect(saved.map(m => m.content)).toEqual(["user-old", "assistant-old", "user-current", "assistant-current"]);
+  expect((await f.binding(id))?.lastTurnId).toBe("current");
+  expect(record.entry).toMatchObject({ model: "model-current", messageCount: 4, preview: "assistant-current" });
+  expect(record.messages.map(m => m.text)).toEqual(saved.map(m => m.content));
+});
+
+async function imageHistory(content: object[], paginated: boolean) {
+  const rows = [
+    { type: "session_meta", payload: { id: original, cwd: root, history_mode: paginated ? "paginated" : "full" } },
+    { type: "event_msg", payload: { type: "task_started", turn_id: "turn" } },
+    ...(paginated ? [
+      { type: "event_msg", payload: { type: "item_completed", turn_id: "turn",
+        item: { type: "UserMessage", id: "question", content } } },
+    ] : [
+      { type: "turn_context", payload: { turn_id: "turn", model: "default" } },
+      { type: "response_item", payload: { type: "message", role: "user", id: "question", content } },
+    ]),
+    { type: "event_msg", payload: { type: "turn_aborted", turn_id: "turn", reason: "interrupted" } },
+  ];
+  await putRollout(root, original, rows.map((row, ordinal) => JSON.stringify({ ...row, ordinal })).join("\n") + "\n");
+  return scanned(root, original);
+}
+
+it.each([true, false])("adopts an image-only Codex turn once without putting image data in search or the receipt (paginated=%s)", async paginated => {
+  const f = await fixture("codex");
+  const record = await imageHistory([picture], paginated);
+  expect(record.messages).toEqual([{ role: "user", text: "[Image #1]" }]);
+  expect(JSON.stringify(record)).not.toContain(png);
+  const file = { id: "photo", name: "image-1.png", mimeType: "image/png", size: Buffer.from(png, "base64").length };
+  const upload = vi.fn(async () => [file]);
+  const inspect = vi.fn(async () => ({ empty: false }));
+  const media = { imageCodec: { call: inspect }, attachmentUploads: { call: upload } };
+  f.options.loseReply = true;
+  const id = await f.resume(f.open(media), record);
+  expect(await f.resume(f.open(media), record)).toBe(id);
+  expect(inspect).toHaveBeenCalledOnce();
+  expect(upload).toHaveBeenCalledExactlyOnceWith("uploadMany", {
+    files: [{ name: file.name, bytes: new Uint8Array(Buffer.from(png, "base64")), mimeType: file.mimeType }],
+  }, expect.objectContaining({ projectId }));
+  const saved = f.create.mock.calls[0]![1].initial!.messages!;
+  expect(saved).toMatchObject([
+    { id: "codex-question", role: "user", attachmentRefs: [file.id], metadata: { native: { attachments: [file] } } },
+    { role: "assistant", metadata: { native: { runInterruption: { startMessageId: "codex-question" } } } },
+  ]);
+  expect((await f.binding(id))?.lastMessageId).toBe("codex-question");
+  expect(JSON.stringify([saved, await f.binding(id)])).not.toContain(png);
+});
+
+it.each([true, false])("keeps a local image reference as a marker without reading a log-provided path (text=%s)", async withText => {
+  const f = await fixture("codex");
+  const content = withText ? [{ type: "text", text: "What changed?" }] : [];
+  const record = await imageHistory([...content,
+    { type: "local_image", path: "/private/screenshot.png" },
+    { type: "image", image_url: "https://example.invalid/secret.png" },
+  ], true);
+  const upload = vi.fn();
+  await f.resume(f.open({ attachmentUploads: { call: upload } }), record);
+  expect(upload).not.toHaveBeenCalled();
+  const saved = f.create.mock.calls[0]![1].initial!.messages!;
+  expect(saved[0]).toMatchObject({ role: "user", content: withText ? "What changed?" : "[Image #1] [Image #2]" });
+  expect(JSON.stringify([record, saved])).not.toMatch(/private|secret|example\.invalid/);
+});
+
+it("retains the original numbering when an embedded image accompanies a local reference", async () => {
+  const f = await fixture("codex");
+  const record = await imageHistory([{ type: "localImage", path: "/private/local.png" }, picture], true);
+  const file = { id: "asset", name: "image-2.png", size: Buffer.from(png, "base64").length, mimeType: "image/png" };
+  const upload = vi.fn(async () => [file]);
+  await f.resume(f.open({ imageCodec: { call: async () => ({ empty: false }) }, attachmentUploads: { call: upload } }), record);
+  expect(upload).toHaveBeenCalledExactlyOnceWith("uploadMany", {
+    files: [expect.objectContaining({ name: file.name })],
+  }, expect.any(Object));
+  const saved = f.create.mock.calls[0]![1].initial!.messages!;
+  expect(saved[0]).toMatchObject({ content: "[Image #1] [Image #2]", attachmentRefs: [file.id] });
+  expect(JSON.stringify([record, saved])).not.toMatch(/private|base64/);
+});
+
+it.each([
+  ["decoder", "decode", "UNSUPPORTED_ATTACHMENT"],
+  ["bad bytes", "decode", "UNSUPPORTED_ATTACHMENT"],
+  ["upload", "upload", "ENOSPC"],
+  ["incomplete", "upload", "ATTACHMENT_UNAVAILABLE"],
+  ["no storage", "upload", "ATTACHMENT_UNAVAILABLE"],
+  ["absent", "decode", "UNAVAILABLE"],
+] as const)("keeps an interrupted image-only turn when the Codex image provider fails (%s)", async (failure, stage, code) => {
+  const f = await fixture("codex");
+  const record = await imageHistory([
+    failure === "bad bytes" ? { type: "image", image_url: "data:image/png;base64,YWJj" } : picture,
+  ], true);
+  const report = vi.fn(async () => undefined);
+  const upload = vi.fn(async () => {
+    if (failure === "incomplete") return [];
+    throw Object.assign(new Error("private failure"), { code: "ENOSPC" });
+  });
+  const media = failure === "absent" ? {} : {
+    imageCodec: { call: async () => ({ empty: failure === "decoder" }) },
+    ...(failure === "no storage" ? {} : { attachmentUploads: { call: upload } }),
+  };
+  const id = await f.resume(f.open({ ...media, diagnostics: { call: report } }), record);
+  expect(upload).toHaveBeenCalledTimes(failure === "upload" || failure === "incomplete" ? 1 : 0);
+  expect(report).toHaveBeenCalledWith("record", expect.objectContaining({
+    level: "warn", operation: "cli.codex.history.image." + stage, code,
+  }), { sessionId: id });
+  expect(JSON.stringify(report.mock.calls)).not.toMatch(/base64|private|iVBOR/);
+  const saved = f.create.mock.calls[0]![1].initial!.messages!;
+  expect(saved[0]).toMatchObject({ id: "codex-question", role: "user", content: "[Image #1]" });
+  expect(JSON.stringify(saved)).not.toContain(png);
+  expect((await f.binding(id))?.lastMessageId).toBe("codex-question");
+});
 
 it.each(["original", "upper-case home", "upper-case UUID"] as const)(
   "never brings a deleted Codex chat back from a compressed archive (%s)", async spelling => {

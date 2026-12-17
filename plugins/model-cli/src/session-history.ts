@@ -10,6 +10,8 @@ import { agentMessagePreviewLine, clipHistoryText, historyDisplayText } from "./
 import { isCodexInterruptNotice, transcriptStream } from "./codex-rollout";
 import { CodexHistorySources, codexIndexLines, physicalThread } from "./codex-lineage";
 import { readCodexTranscript } from "./protocols/codex-history-items";
+import { codexImageLabel } from "./protocols/codex-user-content";
+import { CodexTurnCursor } from "./protocols/codex-turn-identity";
 import { CodexTextLog } from "./protocols/codex-text-log";
 import { ClaudeReplyModel } from "./protocols/claude-reply-model";
 import { clineHome, hermesHome } from "./native-session-home";
@@ -318,8 +320,9 @@ async function readEntry(
     const messages: AgentSessionHistoryMessage[] = [];
     const codexEvents = new CodexTextLog<AgentSessionHistoryMessage>();
     const claudeModel = agent === "claude" ? new ClaudeReplyModel(!!parentId) : undefined;
-    let turn = "";
-    const codexMessage = (role:unknown, text:string | undefined, event:boolean, turnId = turn) => {
+    const cursorTurn = new CodexTurnCursor();
+    const codexItemPositions = new Map<string, number>();
+    const codexMessage = (role:unknown, text:string | undefined, event:boolean, turnId = cursorTurn.current) => {
       if (role === "user" && isCodexInterruptNotice(text)) return;
       const value = historyMessage(role, text);
       if (value) codexEvents.append(value, value.role, value.text, turnId, event);
@@ -371,29 +374,40 @@ async function readEntry(
               }
             }
           }
-          if (row.type === "turn_context") {
+          const next = cursorTurn.observe(row.type, payload);
+          if (next) lastTurnId = next;
+          const owner = string(payload.turn_id) ?? cursorTurn.current;
+          if (owner === cursorTurn.current &&
+              (row.type === "turn_context" || (row.type === "event_msg" && payload.type === "token_count")))
             model = string(payload.model) ?? model;
-            turn = string(payload.turn_id) ?? turn;
-            lastTurnId = string(payload.turn_id) ?? lastTurnId;
-          }
           if (row.type === "event_msg") {
-            if (payload.type === "task_started") turn = string(payload.turn_id) ?? turn;
-            if (payload.type === "token_count") model = string(payload.model) ?? model;
             if (paginated && payload.type === "item_completed") {
               const item = object(payload.item);
-              if (["UserMessage", "userMessage", "user_message"].includes(String(item.type))) {
-                lastTurnId = string(payload.turn_id) ?? lastTurnId;
-                addMessage(messages, "user", string(item.text) ?? contentText(item.content));
+              const role = ["UserMessage", "userMessage", "user_message"].includes(String(item.type)) ? "user"
+                : ["AgentMessage", "agentMessage", "agent_message"].includes(String(item.type)) ? "assistant" : undefined;
+              if (role) {
+                const value = historyMessage(role, string(item.text) ?? contentText(item.content) ??
+                  (role === "user" ? codexImageLabel(item.content) : undefined));
+                if (value) {
+                  // Item IDs are scoped to a turn. Replace duplicate deliveries
+                  // in place so a replay cannot become the conversation preview.
+                  const key = string(item.id) && JSON.stringify([owner, item.id]);
+                  const position = key ? codexItemPositions.get(key) : undefined;
+                  if (position !== undefined) messages[position] = value;
+                  else {
+                    if (key) codexItemPositions.set(key, messages.length);
+                    messages.push(value);
+                  }
+                }
               }
-              if (["AgentMessage", "agentMessage", "agent_message"].includes(String(item.type)))
-                addMessage(messages, "assistant", string(item.text) ?? contentText(item.content));
             }
             if (paginated) continue;
             if (payload.type === "user_message") codexMessage("user",string(payload.message),true,string(payload.turn_id));
             if (payload.type === "agent_message") codexMessage("assistant",string(payload.message),true,string(payload.turn_id));
           }
           if (!paginated && row.type === "response_item" && payload.type !== "reasoning") {
-            codexMessage(payload.role,contentText(payload.content),false);
+            codexMessage(payload.role, contentText(payload.content) ??
+              (payload.role === "user" ? codexImageLabel(payload.content) : undefined), false);
           }
         } else if (agent === "copilot") {
           const data = object(row.data);
