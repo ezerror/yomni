@@ -13,13 +13,13 @@ export async function conversationWorkspace(
     ...(sessionId ? { sessionId } : {}),
   };
   const conversation = sessionId
-    ? await applicationServices().conversations.getForDisplay(sessionId as SessionId)
+    ? await applicationServices().conversations.getWorkspaceMetadata(sessionId as SessionId)
     : undefined;
   if (sessionId && (!conversation || conversation.projectId !== projectId))
     throw new Error("Reopen the conversation to read its current workspace.");
   if (conversation?.workspaceBinding)
     return { ...identity, ...conversation.workspaceBinding, source: "session" };
-  const scheduled = conversation?.scheduledSource?.workspace;
+  const scheduled = conversation?.scheduledWorkspace;
   if (scheduled) return { ...identity, ...scheduled, source: "task" };
   if (projectId) {
     const project = await applicationServices().projects.get(projectId);

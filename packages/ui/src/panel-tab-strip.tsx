@@ -67,7 +67,10 @@ export function PanelTabStrip({ activeId, children, listLabel, onOpenList, trail
     const action = trailing.current;
     if (!strip || !node) return;
 
+    let pending = 0;
     const update = () => {
+      cancelAnimationFrame(pending);
+      pending = 0;
       if (node.querySelector('[data-dragging="true"]')) return;
       const tabs = node.childElementCount;
       const viewportStyle = getComputedStyle(node);
@@ -106,10 +109,13 @@ export function PanelTabStrip({ activeId, children, listLabel, onOpenList, trail
     observeTabs();
     const mutations = new MutationObserver(() => {
       observeTabs();
-      update();
+      // Newly observed tabs are measured by ResizeObserver before paint.
+      // Also cover removal-only mutations that leave all other sizes unchanged.
+      if (!pending) pending = requestAnimationFrame(update);
     });
     mutations.observe(node, { childList: true });
     return () => {
+      cancelAnimationFrame(pending);
       mutations.disconnect();
       observer.disconnect();
     };

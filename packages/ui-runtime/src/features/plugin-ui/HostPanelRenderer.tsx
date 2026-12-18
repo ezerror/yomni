@@ -34,7 +34,7 @@ import { mountPublicInteractions } from "@yomni/plugin-sdk/public-interaction-vi
 import { createPublicCapabilities } from "@yomni/plugin-sdk/public-capabilities";
 import { createSlotsApi } from "@yomni/plugin-sdk/slots";
 import { createFrontendServiceTransport } from "@yomni/plugin-sdk/frontend-services";
-import { loadPluginComponent } from "@yomni/ui/plugin-module";
+import { observeSlotDeclarations } from "../../slot-declarations";
 import * as React from "react";
 import { createPortal } from "react-dom";
 import type {
@@ -43,6 +43,7 @@ import type {
   PluginUiRequest,
   PanelWorkspaceApi,
 } from "@yomni/contracts";
+import { rendererSource } from "./renderer-source";
 import { loadRenderer } from "./HostToolRenderer";
 import { usePluginUi } from "./PluginUiProvider";
 import {
@@ -158,7 +159,7 @@ export function HostPanelRenderer({
   const platform = useApplicationPlatform();
   const conversationRef = React.useRef(conversation);
   conversationRef.current = conversation;
-  const { codeRevisions, actions, resolveProjectId } = usePluginUi();
+  const { codeRevisions, actions, resolveProjectId, accountKey, projectId } = usePluginUi();
   const request = domainUiRequest(localRequest, resolveProjectId);
   const scopedPlugins = (projectId?: string, sessionId?: string) =>
     pluginsFor(projectId, sessionId, platform);
@@ -288,7 +289,14 @@ export function HostPanelRenderer({
         if (alive) setSelected(key);
         return;
       }
-      const opened = await platform.ui.hostPanelOpen(request);
+      const binding = { revisions: codeRevisions, account: accountKey, owner };
+      // Resolve static code alongside the port. Only the admitted project is
+      // used to bind a component, even if the initial scope guess was stale.
+      const opening = platform.ui.hostPanelOpen(request);
+      const project = request.projectId ?? resolveProjectId(projectId);
+      if (project)
+        void rendererSource(platform, request.id, project, revision, binding).catch(() => {});
+      const opened = await opening;
       const unbound = alive ? onBound?.() : undefined;
       const release = () => {
         unbound?.();
@@ -320,7 +328,7 @@ export function HostPanelRenderer({
         );
         const panelSlots = createSlotsApi(
           (input) => platform.ui.hostPanelCall(opened.token, "slots", input),
-          (listener) => observePluginChanges(() => listener()),
+          (listener) => observeSlotDeclarations(platform, listener),
           (source, name, api) =>
             loadContributionComponent(source, name, platform, api),
         );
@@ -333,6 +341,7 @@ export function HostPanelRenderer({
           opened.projectId,
           revision,
           rendererPlatform,
+          binding,
         )) as unknown as Entry["renderer"];
         if (!alive) {
           await release();
@@ -688,7 +697,7 @@ export function HostPanelRenderer({
           key={entry.key}
           entry={entry}
           onCommit={setCommitted}
-          onError={(cause) => setError(String(cause))}
+          onError={setError}
           active={active && entry.key === selected}
           visible={
             entry.key === selected || (!selected && entry === entries.at(-1))
@@ -707,7 +716,7 @@ export function HostPanelRenderer({
   );
 }
 
-function HostPanelInstance({
+const HostPanelInstance = React.memo(function HostPanelInstance({
   entry,
   active,
   visible,
@@ -720,7 +729,7 @@ function HostPanelInstance({
   visible: boolean;
   snapshot: PluginSurfaceSnapshot;
   onCommit: (key: string) => void;
-  onError: (error: unknown) => void;
+  onError: (error: string) => void;
 }) {
   const presented = usePageVisibility();
   const platform = entry.platform;
@@ -863,7 +872,7 @@ function HostPanelInstance({
             <HostPanelErrorBoundary
               owner={entry.projectId + ":" + entry.key}
               locale={snapshot.locale}
-              onError={onError}
+              onError={(cause) => onError(String(cause))}
             >
               <ApplicationPlatformProvider platform={entry.rendererPlatform}>
                 {React.createElement(entry.renderer, {
@@ -880,7 +889,13 @@ function HostPanelInstance({
         )}
     </div>
   );
-}
+}, (a, b) =>
+  a.entry === b.entry && a.active === b.active && a.visible === b.visible &&
+  a.onCommit === b.onCommit && a.onError === b.onError &&
+  a.snapshot.locale === b.snapshot.locale && a.snapshot.slot === b.snapshot.slot &&
+  a.snapshot.slotId === b.snapshot.slotId && a.snapshot.theme === b.snapshot.theme &&
+  a.snapshot.view === b.snapshot.view && a.snapshot.conversation === b.snapshot.conversation,
+);
 
 function PanelCommit({
   entryKey,

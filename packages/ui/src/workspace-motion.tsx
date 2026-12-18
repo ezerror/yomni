@@ -141,6 +141,14 @@ function WorkspaceTide({
       elapsed = 0,
       first = true,
       stop = false;
+    const points = Array.from({ length: 105 }, (_, index) => {
+      const r = index / 104;
+      return {
+        r,
+        prefix: (index ? "L" : "M") + (r * 600).toFixed(1) + " ",
+        amplitude: Math.sin(r * Math.PI) * intensity,
+      };
+    });
     function draw(t: number) {
       if (stop) return;
       frame = 0;
@@ -161,20 +169,16 @@ function WorkspaceTide({
         const a = i / (paths.length - 1),
           f = a * 2 - 1;
         let d = "";
-        for (let j = 0; j <= 104; j++) {
-          let r = j / 104,
-            x = r * 600,
-            env = Math.sin(r * Math.PI);
-          let y =
+        for (const { r, prefix, amplitude } of points) {
+          const y =
             78 +
             f * 15 +
-            env *
-              intensity *
+            amplitude *
               (32 * Math.sin(6.9 * r + 0.9 + f * 1.35 + u) +
                 17 * Math.cos(11.2 * r - 1.1 + f * 0.72 - u * 0.66) +
                 7 * Math.sin(14 * r + f * 1.3 + mx * 2.8) +
                 my * 15 * Math.cos(7 * r + f * 2));
-          d += (j ? "L" : "M") + x.toFixed(1) + " " + y.toFixed(1);
+          d += prefix + y.toFixed(1);
         }
         paths[i]!.setAttribute("d", d);
       }

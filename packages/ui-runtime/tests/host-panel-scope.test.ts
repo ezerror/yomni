@@ -185,7 +185,7 @@ beforeEach(() => {
   hooks.call.mockReset().mockResolvedValue(view);
   hooks.load.mockReset().mockResolvedValue(ReadyPanel);
   hooks.platform = {
-    ui: { hostPanelOpen: hooks.open, hostPanelCall: hooks.call },
+    ui: { hostPanelOpen: hooks.open, hostPanelCall: hooks.call, hostRenderer: vi.fn().mockResolvedValue("source") },
   };
   vi.stubGlobal("window", {
     addEventListener: unused,

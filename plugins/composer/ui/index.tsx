@@ -12,7 +12,7 @@ import { createComposerDraftStore } from "./app/composer-draft-store";
 import { mountComposerAttachments } from "./app/composer-attachments";
 import { mountComposerDraftEdits } from "./app/composer-draft-edits";
 import { ChatComposer } from "./features/chat/ChatComposer";
-import { PluginComposerSlot, PluginComposerDockSlot } from "./features/plugin-ui/PluginComposerSlot";
+import { ComposerControls, PluginComposerSlot, PluginComposerDockSlot } from "./features/plugin-ui/PluginComposerSlot";
 import "./features/chat/composer.css";
 
 /** One data-owning controller is shared by this window/account's mounted input views. */
@@ -58,7 +58,7 @@ export default function ComposerView(props: ChatComposerProps & {
   }, [controller, services]);
   const pending = props.pending || controller.signal.aborted;
   return (
-    <>
+    <ComposerControls>
       <PluginComposerSlot selection={props.selection} disabled={props.running || pending} />
       {props.showPluginSurfaces !== false && <PluginBeforeComposerSlot workMode={props.workMode} />}
       <ChatComposer
@@ -73,6 +73,6 @@ export default function ComposerView(props: ChatComposerProps & {
         }}
       />
       {props.showPluginSurfaces !== false && <PluginComposerDockSlot />}
-    </>
+    </ComposerControls>
   );
 }

@@ -1,6 +1,6 @@
 import type { ModelSelection } from "@yomni/contracts";
 import { ChatComposerAccessoryDock, OverflowActionBar } from "@yomni/ui/chat";
-import { useLayoutEffect, useRef, useState } from "react";
+import { createContext, useContext, useLayoutEffect, useRef, useState } from "react";
 import {
   PluginDocument,
   useActionBarLabels,
@@ -15,6 +15,14 @@ import {
 } from "./PluginAudioInput";
 import "./plugin-slots.css";
 
+const Controls = createContext<ReturnType<typeof useMountedUiSlot>>([]);
+
+/** Voice and accessory groups share the same mount in this composer only. */
+export function ComposerControls({ children }: { children: React.ReactNode }) {
+  const items = useMountedUiSlot("yomni.composer.controls");
+  return <Controls.Provider value={items}>{children}</Controls.Provider>;
+}
+
 export function PluginComposerSlot({
   selection,
   disabled,
@@ -25,7 +33,7 @@ export function PluginComposerSlot({
   const { projectId, sessionId } = usePluginUi();
   const labels = useActionBarLabels("composer");
   const accessories = useRef<HTMLDivElement>(null);
-  const items = useMountedUiSlot("yomni.composer.controls").filter(item => sessionId && !item.audioInput);
+  const items = useContext(Controls).filter(item => sessionId && !item.audioInput);
   const names = useSlotOwnerNames(items, projectId, sessionId);
   const itemKey = items.map((item) => item.id).join(",");
   useLayoutEffect(() => {
@@ -81,7 +89,7 @@ export function PluginComposerActionsSlot({
 }: { disabled: boolean } & AudioComposerCallbacks) {
   const { projectId, sessionId } = usePluginUi();
   const labels = useActionBarLabels("voice");
-  const items = useMountedUiSlot("yomni.composer.controls").filter(item => item.audioInput);
+  const items = useContext(Controls).filter(item => item.audioInput);
   const names = useSlotOwnerNames(items, projectId, sessionId);
   const [expanded, setExpanded] = useState<string>();
   const active = useRef<string | undefined>(undefined);

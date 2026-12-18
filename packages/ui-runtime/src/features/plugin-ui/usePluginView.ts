@@ -166,12 +166,15 @@ export function usePluginView(
     );
     return () => window.clearTimeout(timer);
   }, [toolCallId, view?.live, liveTick]);
+  // A new directory array can describe an unrelated plugin's content update.
+  // Only changes to this binding or its owner's revision require another read.
+  const readable = !!sessionOverride || !!descriptor;
   useEffect(() => {
     const current = ++generation.current;
     setFailure(null);
     if (
       !enabled ||
-      (!sessionOverride && !descriptors.some((item) => item.id === id)) ||
+      !readable ||
       (!sessionId && !projectComposer)
     ) {
       setView(null);
@@ -224,7 +227,8 @@ export function usePluginView(
     resource,
     liveTick,
     retryVersion,
-    descriptors,
+    readable,
+    owner,
     enabled,
   ]);
   async function act(action: string, value?: string): Promise<boolean> {

@@ -48,7 +48,8 @@ vi.mock("react", async (original) => ({
 vi.mock("@yomni/plugin-sdk/application-react-context", () => ({
   useApplicationPlatform: () => hooks.platform,
 }));
-vi.mock("@yomni/plugin-sdk/application-clients", () => ({
+vi.mock("@yomni/plugin-sdk/application-clients", async original => ({
+  ...await original<typeof import("@yomni/plugin-sdk/application-clients")>(),
   useApplicationServices: vi.fn(),
   scopedPlugins: (projectId: string, sessionId: string, platform: unknown) => ({
     uiSlotDirectory: (position: string) =>

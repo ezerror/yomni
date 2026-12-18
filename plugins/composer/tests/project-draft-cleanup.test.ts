@@ -23,7 +23,11 @@ vi.mock("@yomni/plugin-sdk/application-clients", async original => {
 vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (_key: string, fallback: string) => fallback }) }));
 vi.mock("@yomni/ui-runtime", () => ({ PluginBeforeComposerSlot: () => null }));
 vi.mock("../ui/features/chat/ChatComposer", () => ({ ChatComposer: () => null }));
-vi.mock("../ui/features/plugin-ui/PluginComposerSlot", () => ({ PluginComposerSlot: () => null, PluginComposerDockSlot: () => null }));
+vi.mock("../ui/features/plugin-ui/PluginComposerSlot", () => ({
+  ComposerControls: () => null,
+  PluginComposerSlot: () => null,
+  PluginComposerDockSlot: () => null,
+}));
 let closeStore: (() => void) | undefined;
 function openDrafts() {
   const value = createComposerDraftStore("fixture", localStorage);

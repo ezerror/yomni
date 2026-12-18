@@ -35,6 +35,26 @@ export function useActionBarLabels(area: ActionBarArea = "footer"): OverflowActi
   };
 }
 
+type Directory = ReturnType<ReturnType<typeof scopedPlugins>["list"]>;
+const directories = new WeakMap<object, Map<string, Directory>>();
+
+function loadNames(platform: ReturnType<typeof useApplicationPlatform>, projectId?: string, sessionId?: string) {
+  let reads = directories.get(platform);
+  if (!reads) {
+    reads = new Map();
+    directories.set(platform, reads);
+  }
+  const key = JSON.stringify([projectId, sessionId]);
+  let read = reads.get(key);
+  if (!read) {
+    read = scopedPlugins(projectId, sessionId, platform).list();
+    reads.set(key, read);
+    const clear = () => reads.delete(key);
+    void read.then(clear, clear);
+  }
+  return read;
+}
+
 export function useSlotOwnerNames(
   items: readonly PluginUiDescriptor[],
   projectId?: string | undefined,
@@ -48,7 +68,7 @@ export function useSlotOwnerNames(
   useEffect(() => {
     if (!ownerKey) return;
     let active = true;
-    void scopedPlugins(projectId, sessionId, platform).list().then(({ plugins }) => {
+    void loadNames(platform, projectId, sessionId).then(({ plugins }) => {
       if (!active) return;
       setNames(new Map(plugins.map(({ manifest }) => [
         manifest.id,

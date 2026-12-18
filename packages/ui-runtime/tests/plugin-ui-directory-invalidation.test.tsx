@@ -192,13 +192,15 @@ it("refreshes content and run views without rereading ready management metadata"
   change({ kind: "content", owner: "files", sessionId: "session" });
   change({ kind: "content", owner: "tasks" });
   change({ kind: "content", owner: "other", sessionId: "unrelated" });
+  await flush();
+  expect(hooks.ui).toHaveBeenCalledTimes(uiReads);
   for (const listener of hooks.runListeners)
     listener({ type: "run.started", sessionId: "session" });
   await flush();
   const current = render();
   expect(current.revisions).toMatchObject({ files: 1, tasks: 1, "*": 1 });
   expect(current.revisions.other).toBeUndefined();
-  expect(hooks.ui).toHaveBeenCalledTimes(uiReads + 2);
+  expect(hooks.ui).toHaveBeenCalledTimes(uiReads + 1);
   expect(hooks.list).toHaveBeenCalledTimes(1);
   expect(hooks.settings).toHaveBeenCalledTimes(1);
 });

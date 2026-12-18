@@ -276,3 +276,29 @@ it("records one scoped audio failure per retry and never blocks an explicit relo
     hooks.scope.descriptors = descriptors;
   }
 });
+
+it("keeps an in-flight view on unrelated directory changes and reads the owner revision", async () => {
+  const original = hooks.scope.descriptors;
+  try {
+    const view = { title: "First", children: [] };
+    hooks.request.mockResolvedValue(view);
+    render();
+    hooks.scope.descriptors = original.map(item => ({ ...item }));
+    hooks.scope.revisions = { unrelated: 1 };
+    render();
+    await flush();
+    expect(render().view).toBe(view);
+    expect(hooks.request).toHaveBeenCalledOnce();
+    hooks.scope.revisions = { fixture: 1 };
+    render();
+    await flush();
+    expect(hooks.request).toHaveBeenCalledTimes(2);
+    hooks.scope.descriptors = [];
+    render();
+    expect(render().view).toBeNull();
+    expect(hooks.unmount).toHaveBeenCalledOnce();
+  } finally {
+    hooks.scope.descriptors = original;
+    hooks.scope.revisions = {};
+  }
+});

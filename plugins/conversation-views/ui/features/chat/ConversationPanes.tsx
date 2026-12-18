@@ -52,6 +52,8 @@ export function ConversationPanes({
   canRetain(id: string): boolean;
   render(snapshot: ConversationView, retained: boolean): ReactNode;
 }) {
+  const [draftReady, setDraftReady] = useState(false);
+  const onDraftReady = useCallback(() => setDraftReady(true), []);
   const [shown, setShown] = useState(view.getSnapshot);
   const [failed, setFailed] = useState(() => new Set<string>());
   const [preview, setPreview] = useState<ConversationView>();
@@ -71,7 +73,7 @@ export function ConversationPanes({
     !recent.current?.entries.some(entry => entry.view.active?.id === id));
   useEffect(() => {
     const active = shown.active;
-    if (!candidate || staged || (recent.current?.entries.length ?? 0) >= 4) return;
+    if (!candidate || staged || (!active && !draftReady) || (recent.current?.entries.length ?? 0) >= 4) return;
     const controller = new AbortController();
     let idle: number | undefined;
     const schedule = () => {
@@ -91,7 +93,7 @@ export function ConversationPanes({
       if (idle !== undefined) window.cancelIdleCallback(idle);
       controller.abort();
     };
-  }, [candidate, prefetch, preview, shown, staged, view]);
+  }, [candidate, draftReady, prefetch, preview, shown, staged, view]);
   useLayoutEffect(() => {
     let frame = 0;
     let timer = 0;
@@ -172,23 +174,54 @@ export function ConversationPanes({
       {[...ids].sort().map((id) => {
         const entry = panes.get(id);
         return (
-          <ComposerSlot key={id} sessionId={id} projectId={projectId} accountKey={accountKey}>
-            {entry && <ConversationPane view={view} onFailure={reportFailure} entry={entry} visible={entry === primary} />}
-          </ComposerSlot>
+          <PaneSlot
+            key={id}
+            sessionId={id}
+            projectId={projectId}
+            accountKey={accountKey}
+            view={view}
+            entry={entry}
+            visible={entry === primary}
+            onFailure={reportFailure}
+            onDraftReady={onDraftReady}
+          />
         );
       })}
     </div>
   );
 }
 
+// Keep the slot context stable for parked editors when only the selected
+// conversation changes. Slot invalidations still reach their own subscribers.
+const PaneSlot = memo(function PaneSlot({
+  projectId, accountKey, sessionId, view, entry, visible, onFailure, onDraftReady,
+}: {
+  projectId: string;
+  accountKey: string;
+  sessionId: string;
+  view: ConversationViewStore;
+  entry: Entry | undefined;
+  visible: boolean;
+  onFailure(id: string): void;
+  onDraftReady(): void;
+}) {
+  return (
+    <ComposerSlot sessionId={sessionId} projectId={projectId} accountKey={accountKey}>
+      {entry && <ConversationPane {...{ view, entry, visible, onFailure, onDraftReady }} />}
+    </ComposerSlot>
+  );
+});
+
 const ConversationPane = memo(function ConversationPane({
   view,
   entry,
+  onDraftReady,
   onFailure,
   visible,
 }: {
   view: ConversationViewStore;
   entry: Entry;
+  onDraftReady(): void;
   onFailure(id: string): void;
   visible: boolean;
 }) {
@@ -295,6 +328,7 @@ const ConversationPane = memo(function ConversationPane({
           onReady={() => {
             preparationReady.current = true;
             setPrepared(true);
+            if (!snapshot) onDraftReady();
           }}
           onError={(error) => {
             if (!snapshot) return;
@@ -303,7 +337,7 @@ const ConversationPane = memo(function ConversationPane({
             onFailure(snapshot.id);
           }}
         >
-          <RetainedPanelScope active={visible}>{entry.content}</RetainedPanelScope>
+          <RetainedPanelScope active={visible} sessionId={snapshot?.id}>{entry.content}</RetainedPanelScope>
         </SurfacePreparation>
       </PaneVisibility.Provider>
     </div>

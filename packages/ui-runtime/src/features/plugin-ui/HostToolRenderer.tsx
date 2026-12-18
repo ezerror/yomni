@@ -1,5 +1,5 @@
 import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
-import { domainProjectId } from "../../scope";
+import { rendererSource, type RendererScope } from "./renderer-source";
 import type { ApplicationPlatform } from "@yomni/contracts/platform-window";
 import { loadPluginComponent } from "@yomni/ui/plugin-module";
 import * as React from "react";
@@ -32,27 +32,19 @@ export function loadRenderer(
   projectId: string | undefined,
   revision: number,
   platform: ApplicationPlatform,
+  sourceScope?: RendererScope,
 ): Promise<Renderer> {
   let modules = caches.get(platform.services);
   if (!modules) {
     modules = new Map();
     caches.set(platform.services, modules);
   }
-  const key = `${projectId}:${id}:${revision}`;
+  const key = JSON.stringify([sourceScope?.account, sourceScope?.owner, projectId, id, revision]);
   let pending = modules.get(key);
   if (!pending) {
     pending = (async () => {
-      const started = performance.now();
-      const source = await platform.ui.hostRenderer({
-        id,
-        ...(domainProjectId(projectId)
-          ? { projectId: domainProjectId(projectId)! }
-          : {}),
-      });
-      performance.measure("yomni:trusted-renderer:fetch", {
-        start: started,
-        end: performance.now(),
-      });
+      const source = await rendererSource(platform, id, projectId, revision,
+        sourceScope ?? { revisions: platform.services, account: "", owner: "" });
       return (await loadPluginComponent(
         source,
         undefined,

@@ -2,7 +2,7 @@ import * as React from "react";
 import { useTranslation } from "react-i18next";
 import { createSlotsApi } from "@yomni/plugin-sdk/slots";
 import { useSlots } from "@yomni/plugin-sdk/slot-react";
-import { observePluginChanges } from "@yomni/plugin-sdk/application-clients";
+import { observeSlotDeclarations } from "./slot-declarations";
 import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
 import type { PluginSlotItem } from "@yomni/contracts";
 import { loadContributionComponent } from "./contribution-platform";
@@ -93,7 +93,7 @@ export function useApplicationContributions({
           }
           return call();
         },
-        (listener) => observePluginChanges(() => listener(), platform),
+        (listener) => observeSlotDeclarations(platform, listener),
         (source, name, own) =>
           loadContributionComponent(source, name, platform, own),
       ),

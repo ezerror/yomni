@@ -68,7 +68,7 @@ export function useUiSlotDirectory(
     };
     void refresh();
     const stop = observePluginChanges((event) => {
-      if (!event.sessionId || event.sessionId === sessionId) void refresh();
+      if (affectsPluginDeclarations(event) && (!event.sessionId || event.sessionId === sessionId)) void refresh();
     }, platform);
     return () => {
       alive = false;
@@ -353,7 +353,8 @@ export function PluginUiProvider({
       }
       if (!event.sessionId || event.sessionId === sessionRef.current) {
         if (affectsPluginDeclarations(event)) refresh();
-        else if (event.kind === "content") catalog.refreshUi();
+        // Content updates invalidate the owner view below. Slot metadata
+        // changes only when the host changes declarations.
       }
       if (
         (event.kind !== "connections" || event.codeChanged) &&

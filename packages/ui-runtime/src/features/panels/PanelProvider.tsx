@@ -157,13 +157,21 @@ const Context = createContext({
 export const usePanels = () => useContext(Context);
 
 /** A parked conversation must not follow another conversation's dock layout. */
-export function RetainedPanelScope({ active, children }: { active: boolean; children: ReactNode }) {
+export function RetainedPanelScope({ active, sessionId, children }: {
+  active: boolean;
+  sessionId?: string | undefined;
+  children: ReactNode;
+}) {
+  // Dock publication may precede React visibility effects. Only deliver the
+  // selected layout to the pane that owns it during that frame.
+  const current = usePluginUi().sessionId;
+  const selected = sessionId && current ? sessionId === current : active;
   const panels = usePanels();
   const last = useRef(panels);
   useLayoutEffect(() => {
-    if (active) last.current = panels;
-  }, [active, panels]);
-  return <Context.Provider value={active ? panels : last.current}>{children}</Context.Provider>;
+    if (selected) last.current = panels;
+  }, [selected, panels]);
+  return <Context.Provider value={selected ? panels : last.current}>{children}</Context.Provider>;
 }
 
 export function PanelProvider({
