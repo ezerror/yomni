@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useReducer,
   useMemo,
   useRef,
@@ -37,7 +38,7 @@ type RecordState = WorkspaceSnapshot & {
 const apply = <T>(next: SetStateAction<T>, current: T) =>
   typeof next === "function" ? (next as (value: T) => T)(current) : next;
 
-/** Only visited conversations are loaded. Warm panels remain mounted and suspended. */
+/** Only visited conversations activate panels. Hidden panes may read their layout. */
 export function useWorkspacePanels(
   projectId: string,
   sessionId: string,
@@ -49,6 +50,20 @@ export function useWorkspacePanels(
   const key = JSON.stringify([account, projectId, sessionId]);
   const byScope = useRef(new Map<string, RecordState>()).current;
   const byId = useRef(new Map<string, RecordState>()).current;
+  // A prepared pane owns at most one speculative metadata read. Do not
+  // create live panels, restore native surfaces or bind services here.
+  const layouts = useRef(new Map<string, ReturnType<typeof loadWorkspace>>()).current;
+  const prepareLayout = useCallback((id: string) => {
+    const scope = JSON.stringify([account, projectId, id]);
+    if (!id || byScope.has(scope) || layouts.has(scope)) return;
+    const read = loadWorkspace(scope);
+    layouts.set(scope, read);
+    const discard = () => {
+      if (layouts.get(scope) === read) layouts.delete(scope);
+    };
+    void read.catch(discard);
+    return discard;
+  }, [account, projectId, layouts, byScope]);
   const mainRef = useRef(main);
   mainRef.current = main;
   const [revision, render] = useReducer((value: number) => value + 1, 0);
@@ -113,12 +128,14 @@ export function useWorkspacePanels(
       if (state.loaded && state.tabs.some((tab) => tab.checkpoint?.reconnect)) changed(state);
     }
   }, [byId, main, changed]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const state = current;
     if (state.adoptedFrom) flush(state);
     if (state.loaded) return;
     let alive = true;
-    void loadWorkspace(key)
+    const pending = layouts.get(key) ?? loadWorkspace(key);
+    layouts.delete(key);
+    void pending
       .then((saved) => {
         if (!alive) return;
         // An explicit user action during startup takes precedence over an old snapshot.
@@ -140,7 +157,7 @@ export function useWorkspacePanels(
       alive = false;
       flush(state);
     };
-  }, [current, key, changed, flush, restoreMain]);
+  }, [current, key, changed, flush, restoreMain, layouts]);
   useEffect(() => {
     const save = () => byId.forEach(flush);
     const hide = () => {
@@ -178,6 +195,7 @@ export function useWorkspacePanels(
   );
   // A catalog refresh must not invalidate the dock and every parked panel.
   return useMemo(() => ({
+    prepareLayout,
     insertBeside(
       scope: string,
       source: PanelTab,
@@ -267,5 +285,5 @@ export function useWorkspacePanels(
       if (modified) changed(state);
       if (retentionChanged) flush(state);
     },
-  }), [revision, byId, current, changed, flush, setLayout, setTabs]);
+  }), [revision, byId, current, changed, flush, setLayout, setTabs, prepareLayout]);
 }

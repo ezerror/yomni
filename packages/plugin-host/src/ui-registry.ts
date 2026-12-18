@@ -1114,9 +1114,9 @@ export class UiRegistry {
       removePosition();
     };
   }
-  list(projectId: string): PluginUiDescriptor[] {
+  list(projectId: string, descriptorId?: string): PluginUiDescriptor[] {
     return this.directory
-      .catalog(UI_DESCRIPTOR_KIND, projectId)
+      .catalog(UI_DESCRIPTOR_KIND, projectId, descriptorId)
       .contributions.map((item) => ({
         ...(item.content.descriptor as unknown as PluginUiDescriptor),
         owner: item.owner,

@@ -48,7 +48,25 @@ export class SlotRegistry {
       this.listeners.delete(listener);
     };
   }
+  // Index candidates, never the result of a scope/permission check. A
+  // projected renderer and a data contribution can share the same ID.
+  private descriptors?: Map<string, SlotMatch[]> | undefined;
+  private descriptorCandidates(id: string) {
+    if (!this.descriptors) {
+      const index = new Map<string, SlotMatch[]>();
+      for (const item of this.contributions.values()) {
+        const descriptor = item.contribution.content.descriptor as { id?: unknown } | undefined;
+        if (typeof descriptor?.id !== "string") continue;
+        const group = index.get(descriptor.id);
+        if (group) group.push(item);
+        else index.set(descriptor.id, [item]);
+      }
+      this.descriptors = index;
+    }
+    return this.descriptors.get(id) ?? [];
+  }
   private changed(): void {
+    this.descriptors = undefined;
     for (const listener of this.listeners) listener();
   }
   revision = 0;
@@ -269,6 +287,7 @@ export class SlotRegistry {
   catalog(
     ref: import("@yomni/contracts").PluginKindRef,
     projectId = "",
+    descriptorId?: string,
   ): import("@yomni/contracts").PluginSlotCatalogSnapshot {
     const kind = this.kinds.resolve(ref);
     const presentation = isPresentation(kind);
@@ -284,7 +303,10 @@ export class SlotRegistry {
         diagnostics: ["Slot kind unavailable"],
       };
     const diagnostics: string[] = [];
-    const contributions = [...this.contributions.values()]
+    const candidates = descriptorId === undefined
+      ? [...this.contributions.values()]
+      : this.descriptorCandidates(descriptorId);
+    const contributions = candidates
       .filter((item) => {
         if (!this.available(item.owner, projectId, presentation)) return false;
         const target = item.contribution.target;

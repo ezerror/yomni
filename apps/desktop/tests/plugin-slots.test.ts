@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type {
   PluginSlotContribution,
   PluginSlotSnapshot,
@@ -585,6 +585,31 @@ describe("unified slots", () => {
         context,
       ),
     ).toThrow();
+  });
+  it("uses the mount snapshot unless declarations changed before subscription", async () => {
+    for (const changed of [false, true]) {
+      const f = fixture();
+      const listeners = new Set<() => void>();
+      const call = vi.fn(f.call);
+      const api = createSlotsApi(call, (listener) => {
+        listeners.add(listener);
+        return () => { listeners.delete(listener); };
+      }, undefined, true);
+      const opening = api.mount({ slot: "files.menu", context });
+      const mount = await opening;
+      if (changed) {
+        f.register();
+        for (const listener of listeners) listener();
+      }
+      const snapshots: PluginSlotSnapshot[] = [];
+      mount.subscribe((value) => snapshots.push(value));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(call.mock.calls.filter(([input]) => input.operation === "snapshot")).toHaveLength(changed ? 1 : 0);
+      expect(snapshots.at(-1)?.contributions).toHaveLength(changed ? 1 : 0);
+      await mount.dispose();
+      expect(listeners.size).toBe(0);
+      f.lifetime.abort();
+    }
   });
   it("subscribes through the shared client and cleans up subscriptions on disposal", async () => {
     const f = fixture();

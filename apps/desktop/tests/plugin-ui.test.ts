@@ -725,3 +725,30 @@ it("exposes validated conversation stages without host capabilities", () => {
     ),
   ).toThrow("requires stage metadata");
 });
+
+it("narrows UI lookups without retaining permissions or stale registrations", () => {
+  let enabled = true;
+  const registry = new UiRegistry((_owner, project) => enabled && project === "p");
+  const header = {
+    id: "sample.actions.header",
+    slot: "yomni.conversation.header" as const,
+    hostRenderer: "home",
+    requiredPermissions: [],
+    render: async () => ({ title: "Tools", children: [] }),
+  };
+  const find = () => registry.list("p", header.id);
+  expect(find()).toEqual([]);
+  const remove = registry.register("sample.actions", header, context.signal);
+  registry.register("sample.actions", { ...header, id: "sample.actions.other" }, context.signal);
+  expect(find()).toEqual(registry.list("p").filter(item => item.id === header.id));
+  expect(find()).toHaveLength(1);
+  expect(registry.list("other", header.id)).toEqual([]);
+  enabled = false;
+  expect(find()).toEqual([]);
+  enabled = true;
+  expect(find()).toHaveLength(1);
+  remove();
+  expect(find()).toEqual([]);
+  registry.register("sample.actions", { ...header, hostRenderer: "updated" }, context.signal);
+  expect(find()[0]?.hostRenderer).toBe("updated");
+});

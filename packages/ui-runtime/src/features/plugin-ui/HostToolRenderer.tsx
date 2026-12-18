@@ -57,6 +57,20 @@ export function loadRenderer(
   return pending;
 }
 
+/** Fetch only source text alongside the view. Each outlet still binds its own services. */
+export function usePrepareToolSource(descriptor: PluginUiDescriptor) {
+  const platform = useApplicationPlatform();
+  const { projectId, codeRevisions, accountKey, resolveProjectId } = usePluginUi();
+  const project = resolveProjectId(projectId);
+  const { hostRenderer, owner, id } = descriptor;
+  React.useEffect(() => {
+    if (!hostRenderer) return;
+    void rendererSource(platform, id, project, codeRevisions[owner] ?? 0, {
+      revisions: codeRevisions, account: accountKey, owner,
+    }).catch(() => {});
+  }, [platform, project, hostRenderer, id, owner, accountKey, codeRevisions]);
+}
+
 export function HostToolRenderer({
   descriptor,
   props,
@@ -79,6 +93,7 @@ export function HostToolRenderer({
         <React.Suspense fallback={fallback}>
           <StaticRenderer
             id={descriptor.id}
+            owner={descriptor.owner}
             projectId={resolveProjectId(projectId)}
             revision={revision}
             props={{ ...props, data: snapshot }}
@@ -91,16 +106,21 @@ export function HostToolRenderer({
 
 function StaticRenderer({
   id,
+  owner,
   projectId,
   revision,
   props,
 }: {
   id: string;
+  owner: string;
   projectId: string | undefined;
   revision: number;
   props: PluginToolRendererProps;
 }) {
   const platform = useApplicationPlatform();
-  const renderer = React.use(loadRenderer(id, projectId, revision, platform));
+  const { codeRevisions, accountKey } = usePluginUi();
+  const renderer = React.use(loadRenderer(id, projectId, revision, platform, {
+    revisions: codeRevisions, account: accountKey, owner,
+  }));
   return React.createElement(renderer, props);
 }

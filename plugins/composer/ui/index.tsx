@@ -44,16 +44,32 @@ export default function ComposerView(props: ChatComposerProps & {
   }, [accountKey, platform]);
   useLayoutEffect(() => {
     if (controller.signal.aborted) return;
-    let active = true;
-    let known: ReadonlySet<string> | undefined;
-    const accept = (event: import("@yomni/contracts").ProjectCatalogEvent) => {
-      if (!active || controller.signal.aborted) return;
-      const current = new Set(event.snapshot.items.map((item) => item.id));
-      for (const id of known ?? []) if (!current.has(id)) controller.discardProjectComposerDrafts(id);
-      known = current;
+    // An editor retained across a live plugin upgrade may still own the
+    // previous controller. Keep its per-editor observer until it is released.
+    const store = controller as Partial<ReturnType<typeof createComposerDraftStore>>;
+    const start = (accept: (ids: ReadonlySet<string>) => void) => {
+      let received = false;
+      const update = (event: import("@yomni/contracts").ProjectCatalogEvent) => {
+        received = true;
+        accept(new Set(event.snapshot.items.map(item => item.id)));
+      };
+      const stop = observeServiceEvents(
+        signal => services.projects.changes({ signal: AbortSignal.any([signal, controller.signal]) }),
+        update,
+      );
+      void services.projects.snapshot().then(event => {
+        if (!received) update(event);
+      }).catch(() => {});
+      return stop;
     };
-    const stop = observeServiceEvents(signal => services.projects.changes({signal: AbortSignal.any([signal, controller.signal])}), accept);
-    void services.projects.snapshot().then(accept).catch(() => {});
+    if (store.watchProjects) return store.watchProjects(start);
+    let known: ReadonlySet<string> | undefined;
+    let active = true;
+    const stop = start(projects => {
+      if (!active || controller.signal.aborted) return;
+      for (const id of known ?? []) if (!projects.has(id)) controller.discardProjectComposerDrafts(id);
+      known = projects;
+    });
     return () => { active = false; stop(); };
   }, [controller, services]);
   const pending = props.pending || controller.signal.aborted;

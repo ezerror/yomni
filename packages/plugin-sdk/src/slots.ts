@@ -17,17 +17,27 @@ export function createSlotsApi(
     name: string,
     api: PluginSlotComponentApi,
   ) => Promise<unknown>,
+  // Only owners that subscribe immediately can retain an opening listener.
+  observeOpening = false,
 ): PluginSlotsApi {
   return {
     call,
     async mount(input) {
-      const opened = (await call({ operation: "mount", ...input })) as {
-        id: string;
-        snapshot: PluginSlotSnapshot;
-      };
+      // Close the mount/subscribe race before dispatch. A clean first
+      // subscription can use the returned snapshot without another round trip.
+      let dirty = false;
+      const stopOpening = observeOpening ? onInvalidate(() => { dirty = true; }) : undefined;
+      let opened: { id: string; snapshot: PluginSlotSnapshot };
+      try {
+        opened = (await call({ operation: "mount", ...input })) as typeof opened;
+      } catch (error) {
+        stopOpening?.();
+        throw error;
+      }
       const controller = new AbortController();
       let latest = opened.snapshot;
       const listeners = new Set<() => void>();
+      if (stopOpening) listeners.add(stopOpening);
       const subscribers = new Set<(snapshot: PluginSlotSnapshot) => void>();
       const capabilities = new Map<string, PluginSlotComponentApi>();
       const update = (snapshot: PluginSlotSnapshot) => {
@@ -146,7 +156,9 @@ export function createSlotsApi(
             subscribers.delete(listener);
           };
           listeners.add(cleanup);
-          void refresh();
+          const first = stopOpening && listeners.delete(stopOpening);
+          if (first) stopOpening();
+          if (!first || dirty) void refresh();
           return cleanup;
         },
         async dispose() {

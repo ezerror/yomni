@@ -27,7 +27,14 @@ const turnAgentSchema = z.object({
   name: z.string().min(1),
 }).strict();
 
-export function createComposerDraftStore(accountKey: string, storage: Storage = accountStorage(accountKey)): ComposerDraftController {
+// Module factories are per slot. The account's draft controller is shared,
+// but its observer must use a service port belonging to a live editor.
+type ProjectWatch = (accept: (projects: ReadonlySet<string>) => void) => () => void;
+type DraftStore = ComposerDraftController & {
+  watchProjects(start: ProjectWatch): () => void;
+};
+
+export function createComposerDraftStore(accountKey: string, storage: Storage = accountStorage(accountKey)): DraftStore {
  const lifetime = new AbortController();
  const localStorage = storage;
 const cache = new Map<string, ComposerDraft>();
@@ -371,8 +378,34 @@ function requestComposerSubmit(
   const journal = createComposerStartJournal(localStorage);
   let refs = 0;
   const methods = { discardUnsentComposerDraft, reconcileUnsentComposerDrafts, removeComposerDraft, resetNewComposerDraft, composerDraftRevision, discardProjectComposerDrafts, readComposerDraft, updateComposerDraft, stageEmptyComposerDraft, persistQueueDraft, moveNewComposerDraft, ...journal, requestComposerSubmit };
+  const editors = new Set<ProjectWatch>();
+  let known: ReadonlySet<string> | undefined;
+  let stop: (() => void) | undefined;
+  function followEditor() {
+    stop?.();
+    const editor = editors.values().next().value;
+    stop = editor?.(projects => {
+      if (lifetime.signal.aborted || !editors.has(editor)) return;
+      for (const id of known ?? []) if (!projects.has(id)) discardProjectComposerDrafts(id);
+      known = projects;
+    });
+  }
+  lifetime.signal.addEventListener("abort", () => {
+    editors.clear();
+    stop?.();
+    stop = undefined;
+  }, { once: true });
   const controller = {
     ready: true,
+    watchProjects(start: ProjectWatch) {
+      lifetime.signal.throwIfAborted();
+      editors.add(start);
+      if (editors.size === 1) followEditor();
+      return () => {
+        const current = editors.values().next().value;
+        if (editors.delete(start) && start === current) followEditor();
+      };
+    },
     signal: lifetime.signal,
     subscribeComposerDraft,
     registerComposerSubmit,
@@ -391,7 +424,7 @@ function requestComposerSubmit(
       lifetime.signal.throwIfAborted();
       return (method as (...args: unknown[]) => unknown)(...args);
     }])),
-  } as ComposerDraftController;
+  } as DraftStore;
   return controller;
 }
 function accountStorage(accountKey: string): Storage {

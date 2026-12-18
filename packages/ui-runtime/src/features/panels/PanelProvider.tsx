@@ -92,6 +92,7 @@ const Context = createContext({
   setStageTarget: (_id: string, _element: HTMLElement | null) => {},
   tabs: [] as PanelTab[],
   workspaceKey: "",
+  prepareLayout: (_id: string): (() => void) | undefined => undefined,
   retained: [] as { workspaceKey: string; tab: PanelTab }[],
   mainPanels: [] as readonly MainPanelTab[],
   activeMainPanel: "",
@@ -168,6 +169,10 @@ export function RetainedPanelScope({ active, sessionId, children }: {
   const selected = sessionId && current ? sessionId === current : active;
   const panels = usePanels();
   const last = useRef(panels);
+  const prepare = panels.prepareLayout;
+  useEffect(() => {
+    if (sessionId && !selected) return prepare(sessionId);
+  }, [sessionId, selected, prepare]);
   useLayoutEffect(() => {
     if (selected) last.current = panels;
   }, [selected, panels]);
@@ -904,6 +909,7 @@ export function PanelProvider({
       setStageTarget,
       tabs: available,
       workspaceKey: workspace.workspaceKey,
+      prepareLayout: workspace.prepareLayout,
       retained: workspace.retained,
       mainPanels,
       activeMainPanel,

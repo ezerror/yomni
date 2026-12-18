@@ -23,6 +23,7 @@ const bundle = await build({
         snapshot:async()=>snapshot,
         subscribe:listener=>{listener(snapshot);return ()=>{window.unsubscribed=true}},
         loadComponent:async()=>Widget,
+        services:()=>({}),slots:()=>({}),
         onDispose:listener=>{onDispose=listener;return ()=>{}},
         invoke:async(item,input)=>{window.calls.push({handle:item.handle,...input});return "ok"},
         dispose:async()=>{window.disposed++;onDispose?.()}

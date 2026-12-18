@@ -156,6 +156,7 @@ function SlotGroup({
       ? failure.current.error
       : undefined;
   React.useEffect(() => {
+    if (prepared || failed) return;
     let alive = true;
     const stop = mount.onDispose(() => {
       alive = false;
@@ -173,7 +174,7 @@ function SlotGroup({
       alive = false;
       stop();
     };
-  }, [mount, scope, selected, resources]);
+  }, [mount, scope, selected, resources, prepared, failed]);
   React.useLayoutEffect(() => {
     if (prepared && error === undefined) last.current = { mount, scope, items };
     onPreparation?.(!prepared && error === undefined, error);
@@ -258,16 +259,25 @@ export function useSlots({
     failure.context === contextKey
       ? failure.error
       : "";
-  const resources = React.useMemo(
-    () => new Map<string, ComponentResource>(),
-    [mount, contextKey],
-  );
+  const opening = React.useRef<{
+    mount: PluginSlotMount;
+    key: string;
+    resources: Map<string, ComponentResource>;
+  } | undefined>(undefined);
+  const resources = React.useMemo(() => {
+    const pending = opening.current;
+    return pending && pending.mount === mount && pending.key === contextKey
+      ? pending.resources : new Map<string, ComponentResource>();
+  }, [mount, contextKey]);
+  const preloadRef = React.useRef(preload);
+  preloadRef.current = preload;
   React.useEffect(() => {
+    if (mount && opening.current?.mount === mount) opening.current = undefined;
     if (!preload || !mount || snapshot?.mode !== "ui") return;
     for (const item of snapshot.contributions)
       void prepareComponent(mount, item, resources).promise.catch(() => {});
   }, [preload, mount, snapshot, resources]);
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
     let alive = true,
       entry: PluginSlotMount | undefined,
       stop: (() => void) | undefined;
@@ -284,14 +294,20 @@ export function useSlots({
             return;
           }
           setMount({ api, slot, mount: value });
-          // Subscribe delivers the mount response immediately and refreshes it
-          // after installing invalidation listeners. Context changes use update below.
+          // Start all requested modules alongside sibling slots, without
+          // waiting for the next React render and passive effect.
+          const initial = { mount: value, key: JSON.stringify(current.current), resources: new Map<string, ComponentResource>() };
+          opening.current = initial;
           stop = value.subscribe(
             (next) => {
               if (
                 alive &&
                 JSON.stringify(next.context) === JSON.stringify(current.current)
               ) {
+                if (opening.current === initial && preloadRef.current && next.mode === "ui" && initial.key === JSON.stringify(next.context)) {
+                  for (const item of next.contributions)
+                    void prepareComponent(value, item, initial.resources).promise.catch(() => {});
+                }
                 setSnapshot({ mount: value, snapshot: next });
                 setError(undefined);
               }
@@ -320,6 +336,7 @@ export function useSlots({
     return () => {
       alive = false;
       stop?.();
+      if (opening.current?.mount === entry) opening.current = undefined;
       void entry?.dispose();
     };
   }, [api, slot, active]);

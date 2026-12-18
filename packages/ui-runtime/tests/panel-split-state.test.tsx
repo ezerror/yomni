@@ -12,6 +12,7 @@ const hooks = vi.hoisted(() => ({
   open: undefined as ((value: OpenEvent) => void) | undefined,
   close: undefined as ((value: CloseEvent) => void) | undefined,
   park: vi.fn(),
+  load: vi.fn().mockResolvedValue(undefined),
   placement: vi.fn().mockResolvedValue(undefined),
 }));
 
@@ -58,7 +59,7 @@ vi.mock("react", async (original) => {
 vi.mock("react-i18next", () => ({ useTranslation: () => ({ i18n: { language: "en" } }) }));
 vi.mock("../src/features/panels/panel-placement", () => ({ parkPanelHost: hooks.park }));
 vi.mock("../src/features/panels/workspace-storage", () => ({
-  loadWorkspace: async () => undefined,
+  loadWorkspace: hooks.load,
   saveWorkspace: async () => {},
 }));
 vi.mock("../src/features/plugin-ui/PluginUiProvider", () => {
@@ -160,4 +161,23 @@ it("keeps main-pane closure tied to its originating conversation after switching
   expect(closed.activeMainPanel).toBe(source);
   expect(closed.mainPanelTree).toBeUndefined();
   expect(closed.mainPanels.map(({ id }: { id: string }) => id)).toEqual([source]);
+});
+
+it("reads a hidden layout once without opening its panels and drops discarded reads", async () => {
+  const first = render();
+  hooks.load.mockClear();
+  const abandon = first.prepareLayout("abandoned");
+  abandon?.();
+  const release = first.prepareLayout("second");
+  await Promise.resolve();
+  expect(hooks.load).toHaveBeenCalledTimes(2);
+  expect(render().retained).toHaveLength(0);
+  hooks.sessionId = "second";
+  render();
+  release?.();
+  await Promise.resolve();
+  expect(hooks.load).toHaveBeenCalledTimes(2);
+  hooks.sessionId = "abandoned";
+  render();
+  expect(hooks.load).toHaveBeenCalledTimes(3);
 });

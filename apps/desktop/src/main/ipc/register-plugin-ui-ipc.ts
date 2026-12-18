@@ -118,7 +118,7 @@ export function registerPluginUiIpc(
       .strict()
       .parse(input);
     const scopeId = projectId ?? "";
-    const descriptor = plugins.uiList(scopeId).find((item) => item.id === id);
+    const descriptor = plugins.uiList(scopeId, undefined, id).find((item) => item.id === id);
     if (
       !descriptor ||
       ![
@@ -182,7 +182,7 @@ export function registerPluginUiIpc(
     };
     const scope = await resolveWorkspace(scopeInput, signal, kind === "command" || !!request.action);
     const descriptor = plugins
-      .uiList(scope.projectId ?? "", request.sessionId)
+      .uiList(scope.projectId ?? "", request.sessionId, request.id)
       .find((item) => item.id === request.id);
     if (
       !descriptor ||
@@ -536,7 +536,7 @@ export function registerPluginUiIpc(
     const admitted = await bindUiRequest(scopeRequest);
     const projectId = admitted.context.projectId ?? "";
     const descriptor = plugins
-      .uiList(projectId, request.sessionId)
+      .uiList(projectId, request.sessionId, request.id)
       .find((item) => item.id === request.id);
     if (
       !descriptor ||
@@ -659,7 +659,7 @@ export function registerPluginUiIpc(
           signal: AbortSignal.any([lifetime.signal, ownerSignal]),
           assert: () => {
             const current = plugins
-              .uiList(projectId, bound.sessionId)
+              .uiList(projectId, bound.sessionId, bound.id)
               .find(
                 (item) =>
                   item.owner === descriptor.owner && item.id === bound.id,
@@ -795,7 +795,7 @@ export function registerPluginUiIpc(
     )
       throw new HostPanelCancelledError();
     const descriptor = plugins
-      .uiList(panel.projectId, panel.request.sessionId)
+      .uiList(panel.projectId, panel.request.sessionId, panel.request.id)
       .find(
         (item) => item.id === panel.request.id && item.owner === panel.owner,
       );
@@ -978,7 +978,7 @@ export function registerPluginUiIpc(
           !plugins.canSchedule(panel.owner, targetProject || panel.projectId) ||
           (targetProject &&
             !plugins
-              .uiList(targetProject, sessionId)
+              .uiList(targetProject, sessionId, panel.request.id)
               .some(
                 (item) =>
                   item.id === panel.request.id && item.owner === panel.owner,
@@ -1205,7 +1205,7 @@ export function registerPluginUiIpc(
       if (event.owner && event.owner !== panel.owner) continue;
       if (
         !plugins
-          .uiList(panel.projectId, panel.request.sessionId)
+          .uiList(panel.projectId, panel.request.sessionId, panel.request.id)
           .some(
             (item) =>
               item.id === panel.request.id && item.owner === panel.owner,

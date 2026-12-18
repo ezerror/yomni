@@ -96,6 +96,7 @@ export function useApplicationContributions({
         (listener) => observeSlotDeclarations(platform, listener),
         (source, name, own) =>
           loadContributionComponent(source, name, platform, own),
+        true,
       ),
     }),
     [platform, slot, projectId, sessionId, i18n.language],

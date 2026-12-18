@@ -1,7 +1,7 @@
 import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { ModelSelection } from "@yomni/contracts";
+import type { ModelSelection, PluginUiDescriptor } from "@yomni/contracts";
 import { usePluginView } from "./usePluginView";
 import { PluginView } from "./PluginView";
 import { ChatOverlayCard } from "@yomni/ui/chat";
@@ -9,12 +9,14 @@ import { ChatOverlayCard } from "@yomni/ui/chat";
 /** Opaque-origin guest. The shell supplies layout/context, never guest styling or behavior. */
 export function PluginDocument({
   id,
+  mounted,
   overlay = false,
   selection,
   disabled = false,
   projectScope = false,
 }: {
   id: string;
+  mounted?: PluginUiDescriptor;
   overlay?: boolean;
   selection?: ModelSelection;
   disabled?: boolean;
@@ -28,6 +30,7 @@ export function PluginDocument({
     undefined,
     undefined,
     projectScope,
+    true, undefined, mounted,
   );
   const [url, setUrl] = useState("");
   const html = view?.surface?.html;

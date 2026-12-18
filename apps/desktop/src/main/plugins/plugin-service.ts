@@ -690,7 +690,7 @@ export class PluginService {
   private notify(event: import("@yomni/contracts").PluginUiChange = {}): void {
     for (const listener of this.listeners) listener(event);
   }
-  uiList(projectId: string, sessionId?: string) {
+  uiList(projectId: string, sessionId?: string, descriptorId?: string) {
     if (sessionId)
       return this.operations.run(
         {
@@ -699,9 +699,9 @@ export class PluginService {
           runId: "ui",
           signal: new AbortController().signal,
         },
-        () => this.runtime.ui.list(projectId),
+        () => this.runtime.ui.list(projectId, descriptorId),
       );
-    return this.runtime.ui.list(projectId);
+    return this.runtime.ui.list(projectId, descriptorId);
   }
   slotCatalog(
     target: { id: string; version: number } | { slot: string; version: number },

@@ -113,17 +113,17 @@
       "id": "yomni.app-shell",
       "version": "1.0.0",
       "directory": "app-shell",
-      "package": "yomni.app-shell-1.0.0-win32-x64-149-1d6db221408b.yomni.tgz",
+      "package": "yomni.app-shell-1.0.0-win32-x64-149-4319bf1326c9.yomni.tgz",
       "packageName": "@yomni/plugin-workbench",
-      "sha256": "9787ef31f5242c0e2878e72f6b84fa4b263665f3720af02f419115f7f3e6366e",
-      "generation": "1d6db221408b4dc1fd9878b83a4ba1e638bef9f14b2ba249b704d4c4caf41353",
+      "sha256": "ed06d8340ee5fd522f30e34b60dbc6f0961ff1423580978ed9dc44f978f9097e",
+      "generation": "4319bf1326c9502a27602a944362acecbb17f9b4129a9f1b27ff2662bbb85613",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/workbench",
-        "commit": "4aaca74e3974e5376771b43a3cdd10f2a90a2901",
+        "commit": "0d3a9a0d7d37bd9ddc541ffaca0a902e5689b28d",
         "dirty": true
       }
     },
@@ -239,17 +239,17 @@
       "id": "yomni.composer",
       "version": "1.0.0",
       "directory": "composer",
-      "package": "yomni.composer-1.0.0-win32-x64-149-eb9ce67f020e.yomni.tgz",
+      "package": "yomni.composer-1.0.0-win32-x64-149-59640d8ca0fe.yomni.tgz",
       "packageName": "@yomni/plugin-composer",
-      "sha256": "18d491c78116d0494adc4f2c7bf817844b8e1f43ad1d7111b80c8c5e6b74b4bd",
-      "generation": "eb9ce67f020e23eac914916a73be56cdd43b59bd592d5a8952620aba34997247",
+      "sha256": "c32d18a7ce057f79f30b968738b7d79d707da78cf3b83ed0dc1aef50d133c654",
+      "generation": "59640d8ca0fef70e3e174345105346c844df092704eead8d2f0071575110c74c",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/composer",
-        "commit": "e1a5c654f637ef1af447cade8b9552d72feeca29",
+        "commit": "0d3a9a0d7d37bd9ddc541ffaca0a902e5689b28d",
         "dirty": true
       }
     },

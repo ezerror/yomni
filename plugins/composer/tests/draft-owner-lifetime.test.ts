@@ -110,3 +110,26 @@ test("keeps edits in memory without restoring them after restart when draft rete
   expect(createComposerDraftStore("one").readComposerDraft(target).input).toBe("remember");
   close();
 });
+
+test("project observation hands off to a surviving editor and ignores stale callbacks", () => {
+  disk();
+  const store = createComposerDraftStore("handoff");
+  const release = store.retain();
+  const key = composerDraftKey("project", "conversation");
+  store.updateComposerDraft(key, { input: "keep" });
+  const firstStop = vi.fn(), secondStop = vi.fn();
+  const first = vi.fn((_accept: (ids: ReadonlySet<string>) => void) => firstStop);
+  const second = vi.fn((_accept: (ids: ReadonlySet<string>) => void) => secondStop);
+  const detach = store.watchProjects(first);
+  store.watchProjects(second);
+  first.mock.calls[0]![0](new Set(["project"]));
+  expect(second).not.toHaveBeenCalled();
+  detach();
+  expect(firstStop).toHaveBeenCalledOnce();
+  first.mock.calls[0]![0](new Set());
+  expect(store.readComposerDraft(key).input).toBe("keep");
+  second.mock.calls[0]![0](new Set());
+  expect(store.readComposerDraft(key).input).toBe("");
+  release();
+  expect(secondStop).toHaveBeenCalledOnce();
+});

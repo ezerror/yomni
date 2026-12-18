@@ -3,7 +3,7 @@ import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-cont
 import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { diagnosticError, type DiagnosticEvent, type PluginUiRequest, type PluginUiView } from "@yomni/contracts";
+import { diagnosticError, type DiagnosticEvent, type PluginUiDescriptor, type PluginUiRequest, type PluginUiView } from "@yomni/contracts";
 import { usePluginUi } from "./PluginUiProvider";
 import { usePagePreparation } from "../../page-transition";
 
@@ -44,6 +44,7 @@ export function usePluginView(
   projectScopeOverride = false,
   enabled = true,
   projectOverride?: string,
+  mounted?: PluginUiDescriptor,
 ) {
   const {
     projectId: currentProjectId,
@@ -54,7 +55,9 @@ export function usePluginView(
   } = usePluginUi();
   const projectId = projectOverride ?? currentProjectId;
   const sessionId = sessionOverride ?? currentSessionId;
-  const descriptor = descriptors.find((item) => item.id === id);
+  // An outlet already has its scoped binding. Start the read while the
+  // broader catalog is loading. The host still authorizes each request.
+  const descriptor = mounted?.id === id ? mounted : descriptors.find((item) => item.id === id);
   const owner = descriptor?.owner ?? "";
   const projectComposer =
     projectScopeOverride ||
@@ -116,7 +119,7 @@ export function usePluginView(
   const toolKey = JSON.stringify(tool);
   const mountRef = useRef<string | undefined>(undefined);
   const available =
-    sessionOverride !== undefined || descriptors.some((item) => item.id === id);
+    sessionOverride !== undefined || !!descriptor;
   usePagePreparation(enabled && available && (!!sessionId || projectComposer) && !view && failure?.target !== target);
   useEffect(() => {
     if (!enabled || !available || (!sessionId && !projectComposer)) return;

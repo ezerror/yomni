@@ -49,7 +49,6 @@ export function PluginComposerSlot({
     };
     const observer = new ResizeObserver(measure);
     observer.observe(element);
-    measure();
     return () => {
       observer.disconnect();
       workspace.style.removeProperty("--chat-accessory-reserve");
@@ -69,6 +68,7 @@ export function PluginComposerSlot({
           label: names.get(item.owner),
           children: (
             <PluginDocument
+              mounted={item}
               key={`${sessionId}:${item.id}`}
               id={item.id}
               selection={selection}
@@ -147,6 +147,7 @@ export function PluginComposerDockSlot() {
           label: names.get(item.owner),
           children: (
             <PluginDocument
+              mounted={item}
               key={`${sessionId}:${item.id}`}
               id={item.id}
               projectScope
