@@ -151,6 +151,9 @@ try {
               let maxHeight = originalHeight;
               const layoutChanges = [];
               let missingEditorFrames = 0;
+              const windowBar = document.querySelector(".yomni-status-bar:not([data-status-active=false] *)");
+              const hadActions = !!windowBar?.querySelector("button");
+              let missingBarFrames = 0;
               const composerRect = () =>
                 document.querySelector(".workbench-chat .composer-with-accessory:not([data-conversation-visible=false] *)")
                   ?.getBoundingClientRect();
@@ -233,6 +236,8 @@ try {
                 const visible = (item) => viewport && item?.height &&
                   item.bottom > viewport.top && item.top < viewport.bottom;
                 const status = document.querySelector(".yomni-status-bar:not([data-status-active=false] *)");
+                if (!status || status !== windowBar || (hadActions && !status.querySelector("button")))
+                  missingBarFrames++;
                 const controls = (node) => [...(node?.querySelectorAll("button") ?? [])]
                   .filter(button => button.checkVisibility({ visibilityProperty: true }))
                   .map(button => [button.getAttribute("aria-label"), button.disabled, button.textContent]);
@@ -269,6 +274,7 @@ try {
                     commitMs: commit,
                     frames: totalFrames,
                     missingEditorFrames,
+                    missingBarFrames,
                     composerMovementPx,
                     blankFrames: frames,
                     heightRangePx: Number((maxHeight - minHeight).toFixed(2)),
@@ -361,6 +367,10 @@ try {
     assert.ok(
       samples.every(({ blankFrames }) => !blankFrames.length),
       "A switch must not paint a frame without either conversation",
+    );
+    assert.ok(
+      samples.every(({ missingBarFrames }) => missingBarFrames === 0),
+      "Changing conversations must preserve the window status bar and its actions",
     );
     assert.ok(
       samples.every(({ missingEditorFrames }) => missingEditorFrames === 0),

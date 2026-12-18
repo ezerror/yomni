@@ -1,5 +1,5 @@
 import type { ApplicationLayoutRegions } from "@yomni/contracts/application-ui";
-import { memo, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { memo, useLayoutEffect, useState, useSyncExternalStore } from "react";
 import { localizeMetadata, type MetadataLocales } from "@yomni/contracts";
 import { StatusBar } from "@yomni/ui";
 import {
@@ -22,13 +22,11 @@ const noSubscription = () => () => {};
 const noPreparation = () => undefined;
 type Preparation = NonNullable<NonNullable<Scope["conversationScope"]>["preparation"]>;
 
-function useStatusContributions({ projectId, sessionId }: Scope) {
+function useStatusContributions() {
   const { i18n } = useTranslation();
-  const context = {
-    projectId,
-    sessionId: sessionId || undefined,
-    locale: i18n.language,
-  };
+  // Status contributions belong to the window. Pass live action targets as
+  // owner props without reopening every plugin slot when selection changes.
+  const context = { locale: i18n.language };
   const start = useApplicationContributions({
     slot: "yomni.app-shell.status-bar.start",
     context,
@@ -52,77 +50,40 @@ export function WorkspaceStatusBar(props: Scope) {
     preparation?.subscribe ?? noSubscription,
     preparation?.getSnapshot ?? noPreparation,
   );
-  const recent = useRef<{
-    projectId: Scope["projectId"];
-    sessions: readonly Scope[];
-  } | undefined>(undefined);
-  const { projectId } = props;
-  const cached = recent.current;
-  const previous = cached && cached.projectId === projectId ? cached.sessions : [];
-  const keep = (selection: typeof scope): Scope => {
-    const saved = previous.find((session) => session.sessionId === selection.sessionId);
-    if (saved && saved.profileId === selection.profileId &&
-        saved.remoteWorkspace === selection.remoteWorkspace &&
-        saved.onOpenSettings === props.onOpenSettings &&
-        saved.onOpenConversation === props.onOpenConversation) return saved;
-    return { ...props, ...selection };
-  };
-  const active = keep(scope);
-  const pending = staged && staged.sessionId !== active.sessionId ? keep(staged) : undefined;
-  const inactive = previous.find((session) =>
-    session.sessionId !== active.sessionId && (!pending || session.sessionId !== pending.sessionId));
-  const sessions = [active, pending, inactive].filter((session) => session !== undefined);
+  const [ready, setReady] = useState(false);
+  const settle = preparation?.settle;
+  const release = preparation?.release;
+  const session = scope.sessionId;
+  const pending = staged?.sessionId;
   useLayoutEffect(() => {
-    recent.current = { projectId, sessions };
-  });
+    if (!ready || !settle) return;
+    if (session) settle(session);
+    if (pending && pending !== session) settle(pending);
+    return () => {
+      if (session) release?.(session);
+      if (pending && pending !== session) release?.(pending);
+    };
+  }, [ready, session, pending, settle, release]);
   return (
     <div className="workspace-status-bars">
-      {[...sessions].sort((a, b) => (a.sessionId ?? "").localeCompare(b.sessionId ?? "")).map((session) => (
-        <div
-          key={JSON.stringify([projectId, session.sessionId])}
-          className="workspace-status-bar-view"
-          data-status-active={session === active}
+      <div className="workspace-status-bar-view" data-status-active="true" data-status-prepared={ready}>
+        <SurfacePreparation
+          onReady={() => setReady(true)}
+          onError={(error) => {
+            if (pending) settle?.(pending, error);
+            if (session) settle?.(session, error);
+          }}
         >
-          <PreparedStatusBar
-            scope={session}
-            settle={preparation?.settle}
-            release={preparation?.release}
-          />
-        </div>
-      ))}
+          <ScopedStatusBar scope={{ ...props, ...scope }} />
+        </SurfacePreparation>
+      </div>
     </div>
   );
 }
 
-const PreparedStatusBar = memo(function PreparedStatusBar({ scope, settle, release }: {
-  scope: Scope;
-  settle?: Preparation["settle"] | undefined;
-  release?: Preparation["release"] | undefined;
-}) {
-  const { sessionId } = scope;
-  const [ready, setReady] = useState(false);
-  useLayoutEffect(() => () => {
-    if (sessionId) release?.(sessionId);
-  }, [sessionId, release]);
-  if (!sessionId || !settle) return <ScopedStatusBar scope={scope} />;
-  return (
-    <div className="workspace-status-preparation" data-status-prepared={ready}>
-      <SurfacePreparation
-        onReady={() => {
-          setReady(true);
-          settle(sessionId);
-        }}
-        onError={(error) => settle(sessionId, error)}
-      >
-        <ScopedStatusBar scope={scope} />
-      </SurfacePreparation>
-    </div>
-  );
-});
-
 const ScopedStatusBar = memo(function ScopedStatusBar({ scope }: { scope: Scope }) {
   const { t } = useTranslation();
-  const slots = useStatusContributions(scope);
+  const slots = useStatusContributions();
   return (
     <ActionBarLayoutProvider
       labels={{

@@ -175,6 +175,10 @@ export function ConversationRow({
               aria-describedby={detailed && (cardProjectLabel || workspace || detail || agent || statusLabel) ? descriptionId : undefined}
               aria-current={active ? "page" : undefined}
               aria-pressed={selected || undefined}
+              onMouseDown={(event) => {
+                // Avoid a focus round trip through the list before the next editor takes focus.
+                if (event.button === 0 && !selecting) event.preventDefault();
+              }}
               onClick={onSelect}
               disabled={busy}
             >

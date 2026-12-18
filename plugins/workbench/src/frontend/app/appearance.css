@@ -303,15 +303,6 @@
   min-block-size: 0;
 }
 
-.workspace-status-preparation {
-  display: contents;
-}
-
 .workspace-status-bar-view .yomni-status-bar {
   flex: 1;
-}
-
-.workspace-status-bar-view[data-status-active="false"] {
-  visibility: hidden;
-  pointer-events: none;
 }

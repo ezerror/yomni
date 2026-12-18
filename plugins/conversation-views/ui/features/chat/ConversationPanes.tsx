@@ -9,7 +9,7 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
-import { SurfacePreparation } from "@yomni/ui-runtime";
+import { RetainedPanelScope, SurfacePreparation } from "@yomni/ui-runtime";
 import { ComposerSlot } from "./ChatComposer";
 import type { ConversationView, ConversationViewStore } from "./conversation-view";
 
@@ -70,8 +70,10 @@ export function ConversationPanes({
       // Both cached and staged panes already own their editor and scroll viewport.
       // Present the selected pane before scheduling its React visibility effects.
       for (const pane of panes) {
-        if (pane instanceof HTMLElement)
-          pane.dataset.conversationVisible = String(pane.dataset.conversationId === active.id);
+        if (!(pane instanceof HTMLElement)) continue;
+        const visible = String(pane.dataset.conversationId === active.id);
+        if (pane.dataset.conversationVisible !== visible)
+          pane.dataset.conversationVisible = visible;
       }
       frame = requestAnimationFrame(() => {
         timer = window.setTimeout(() => setShown(view.getSnapshot()), 0);
@@ -241,7 +243,7 @@ const ConversationPane = memo(function ConversationPane({
           }}
           onError={(error) => { if (snapshot) view.settleChat(snapshot, error); }}
         >
-          {entry.content}
+          <RetainedPanelScope active={visible}>{entry.content}</RetainedPanelScope>
         </SurfacePreparation>
       </PaneVisibility.Provider>
     </div>

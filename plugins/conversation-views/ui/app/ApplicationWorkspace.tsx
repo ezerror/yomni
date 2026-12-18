@@ -2711,7 +2711,8 @@ function ProjectApp({
   let statusView: ReturnType<typeof conversations.view.getSnapshot> | undefined;
   let statusSnapshot: StatusBarConversationScope;
   const getStatusScope = (): StatusBarConversationScope => {
-    const current = conversations.view.getSnapshot();
+    // Keep action targets aligned with the dock, which follows the background view.
+    const current = conversations.view.getBackground();
     if (current !== statusView) {
       statusView = current;
       const sessionId = scopedUiSession(domainProjectId(projectId) ?? "", current.active);
@@ -2726,22 +2727,6 @@ function ProjectApp({
     }
     return statusSnapshot;
   };
-  let stagedStatusView: ConversationView | undefined;
-  let stagedStatus: StatusBarConversationScope | undefined;
-  const getPreparedStatusScope = () => {
-    const stage = conversations.view.getStage();
-    if (stage !== stagedStatusView) {
-      stagedStatusView = stage;
-      const conversation = stage?.active;
-      const sessionId = scopedUiSession(domainProjectId(projectId) ?? "", conversation ?? null);
-      stagedStatus = conversation && sessionId ? {
-        sessionId,
-        profileId: conversationModel(conversation, selection).profileId,
-        remoteWorkspace: (conversation.workspaceBinding?.path ?? newProject?.path)?.startsWith("ssh://"),
-      } : undefined;
-    }
-    return stagedStatus;
-  };
   const renderWorkspaceLayout = (
     content?: import("@yomni/contracts").WorkspaceModeLayout<React.ReactNode>,
     sections?: readonly WorkspaceSidebarSection[],
@@ -2751,14 +2736,8 @@ function ProjectApp({
         projectId: domainProjectId(projectId),
         ...getStatusScope(),
         conversationScope: {
-          subscribe: conversations.view.subscribe,
+          subscribe: conversations.view.subscribeBackground,
           getSnapshot: getStatusScope,
-          preparation: {
-            subscribe: conversations.view.subscribeStage,
-            getSnapshot: getPreparedStatusScope,
-            settle: conversations.view.settleStatus,
-            release: conversations.view.forgetStatus,
-          },
         },
         onOpenSettings: setSettings,
         onOpenConversation: (targetSessionId, targetProjectId) =>

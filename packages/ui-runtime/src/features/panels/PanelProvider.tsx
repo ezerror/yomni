@@ -20,6 +20,7 @@ import {
   useCallback,
   useMemo,
   type ContextType,
+  type ReactNode,
 } from "react";
 import { usePluginUi } from "../plugin-ui/PluginUiProvider";
 import {
@@ -154,6 +155,17 @@ const Context = createContext({
   ): boolean => false,
 });
 export const usePanels = () => useContext(Context);
+
+/** A parked conversation must not follow another conversation's dock layout. */
+export function RetainedPanelScope({ active, children }: { active: boolean; children: ReactNode }) {
+  const panels = usePanels();
+  const last = useRef(panels);
+  useLayoutEffect(() => {
+    if (active) last.current = panels;
+  }, [active, panels]);
+  return <Context.Provider value={active ? panels : last.current}>{children}</Context.Provider>;
+}
+
 export function PanelProvider({
   children,
   ensureSession,

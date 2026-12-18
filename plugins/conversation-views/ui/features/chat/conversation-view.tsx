@@ -20,14 +20,13 @@ export function createConversationView() {
   const readyListeners = new Set<() => void>();
   const chatReadiness = new Map<string, ConversationWorkflowSnapshot>();
   const transcripts = new Map<string, ConversationWorkflowSnapshot>();
-  const statusReadiness = new Set<string>();
   const subscribe = (set: Set<() => void>, listener: () => void) => {
     set.add(listener);
     return () => { set.delete(listener); };
   };
   const notify = (set: Set<() => void>) => { for (const listener of set) listener(); };
   const ready = (active: ConversationWorkflowSnapshot) =>
-    chatReadiness.get(active.id) === active && statusReadiness.has(active.id);
+    chatReadiness.get(active.id) === active;
   function settleIfReady() {
     if (stage?.active && ready(stage.active)) preparation?.finish();
   }
@@ -68,8 +67,8 @@ export function createConversationView() {
       transcripts.get(active.id) === active || ready(active),
     getPreparedChat: (id: string) => chatReadiness.get(id),
     cancelPreparation: clearStage,
-    // Only the staged snapshot may advance selection. Controls and the status
-    // bar continue preparing in their own scopes before the pane is reusable.
+    // Only the staged snapshot may advance selection. The editor continues
+    // preparing independently. Window chrome never gates conversation selection.
     presentTranscript(active: ConversationWorkflowSnapshot) {
       if (!active.messages.length || (stage?.active !== active && snapshot.active !== active)) return;
       transcripts.set(active.id, active);
@@ -87,18 +86,6 @@ export function createConversationView() {
       chatReadiness.set(active.id, active);
       settleIfReady();
       if (active === snapshot.active && ready(active)) notify(readyListeners);
-    },
-    forgetStatus(sessionId: string) {
-      statusReadiness.delete(sessionId);
-    },
-    settleStatus(sessionId: string, error?: unknown) {
-      if (error != null) {
-        if (stage?.active?.id === sessionId) preparation?.finish(error);
-        return;
-      }
-      statusReadiness.add(sessionId);
-      settleIfReady();
-      if (snapshot.active?.id === sessionId && ready(snapshot.active)) notify(readyListeners);
     },
     prepare(active: ConversationWorkflowSnapshot, signal?: AbortSignal) {
       if (signal?.aborted) return Promise.reject(signal.reason);

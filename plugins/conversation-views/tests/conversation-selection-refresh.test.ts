@@ -301,7 +301,6 @@ it("prefetches history without mounting the tab and reuses it during selected-ta
   const detach = view.attachSurface();
   const initial = view.getSnapshot().active!;
   view.settleChat(initial);
-  view.settleStatus(first.id);
   const opened = deferred<Conversation>();
   const stop = view.subscribeStage(() => {
     if (view.getStage()?.active) opened.resolve(view.getStage()!.active!);
@@ -317,7 +316,6 @@ it("prefetches history without mounting the tab and reuses it during selected-ta
   expect(staged.id).toBe(next.id);
   expect(view.getSnapshot().active).toBe(initial);
   view.settleChat(staged);
-  view.settleStatus(staged.id);
   expect(await selection).toBe(true);
   expect(view.getSnapshot().active).toBe(staged);
   expect(state.get).not.toHaveBeenCalled();

@@ -10,7 +10,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-it("waits for all controls when no saved transcript can be shown", async () => {
+it("waits for the empty editor without requiring a mounted status bar", async () => {
   const view = createConversationView();
   const first = saved("first");
   const next = saved("next");
@@ -19,11 +19,10 @@ it("waits for all controls when no saved transcript can be shown", async () => {
   const preparing = view.prepare(next).then(ready);
   expect(view.getStage()?.active).toBe(next);
   view.presentTranscript(next);
-  view.settleChat(next);
   await Promise.resolve();
   expect(ready).not.toHaveBeenCalled();
   expect(view.getSnapshot().active).toBe(first);
-  view.settleStatus(next.id);
+  view.settleChat(next);
   await preparing;
   expect(view.getSnapshot().active).toBe(first);
   expect(view.isReady(next)).toBe(true);
@@ -51,8 +50,6 @@ it("presents a usable transcript before optional controls without marking the pa
   expect(view.getSnapshot().active).toBe(next);
   expect(view.canPresent(next)).toBe(true);
   expect(view.isReady(next)).toBe(false);
-  view.settleStatus(next.id);
-  expect(view.isReady(next)).toBe(false);
   view.settleChat(next);
   expect(view.isReady(next)).toBe(true);
   view.forgetChat(next);
@@ -71,7 +68,6 @@ it("drops a cancelled preparation and ignores readiness from the older snapshot"
   const ready = vi.fn();
   const current = view.prepare(latest).then(ready);
   view.settleChat(stale);
-  view.settleStatus(latest.id);
   await Promise.resolve();
   expect(ready).not.toHaveBeenCalled();
   view.settleChat(latest);
@@ -79,13 +75,12 @@ it("drops a cancelled preparation and ignores readiness from the older snapshot"
   expect(view.isReady(latest)).toBe(true);
 });
 
-it("keeps the mounted status bar ready when a terminal replaces the chat surface", async () => {
+it("requires a fresh editor when returning from a terminal", async () => {
   vi.useFakeTimers();
   const view = createConversationView();
   const conversation = saved("first");
   const detach = view.attachSurface();
   view.settleChat(conversation);
-  view.settleStatus(conversation.id);
   expect(view.isReady(conversation)).toBe(true);
 
   detach();
@@ -98,7 +93,7 @@ it("keeps the mounted status bar ready when a terminal replaces the chat surface
   expect(ready).toHaveBeenCalledOnce();
   expect(view.isReady(conversation)).toBe(true);
 
-  view.forgetStatus(conversation.id);
+  view.forgetChat(conversation);
   expect(view.isReady(conversation)).toBe(false);
   detachRestored();
 });
