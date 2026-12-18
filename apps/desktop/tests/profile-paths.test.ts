@@ -6,6 +6,17 @@ import {
 } from "../src/main/infrastructure/profile-paths";
 
 describe("profile paths", () => {
+  it("isolates Chromium and its instance lock while sharing installed plugin data", () => {
+    const root = join(process.cwd(), "relocated profile");
+    const installed = profilePaths(root);
+    const dev = profilePaths(root, "electron-dev");
+    expect(dev).toEqual({
+      ...installed,
+      electron: join(root, "runtime", "electron-dev"),
+    });
+    expect(profilePathsFromElectron(dev.electron)).toEqual(dev);
+  });
+
   it("keeps native runtime and plugin-platform storage in the selected profile", () => {
     const root = join(process.cwd(), "example profile");
     const paths = profilePaths(root);

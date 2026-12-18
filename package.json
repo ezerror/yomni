@@ -14,6 +14,7 @@
     "ui:test": "npm --prefix apps/ui-site test",
     "setup": "node tools/workspace.mjs setup",
     "dev": "node tools/workspace.mjs dev",
+    "dev:production-data": "node tools/workspace.mjs dev:production-data",
     "dev:fresh": "node tools/workspace.mjs dev:fresh",
     "build": "node tools/workspace.mjs build",
     "build:plugins": "node tools/workspace.mjs build:plugins",

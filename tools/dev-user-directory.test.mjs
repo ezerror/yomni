@@ -157,14 +157,14 @@ test("workspace dev sets the child data directory and does not forward user flag
     const npm = join(root, "npm.mjs");
     await writeFile(
       npm,
-      "console.log(JSON.stringify({ dataDir: process.env.YOMNI_DATA_DIR, args: process.argv.slice(2) }));",
+      "console.log(JSON.stringify({ shared: process.env.YOMNI_DEV_PRODUCTION_DATA, dataDir: process.env.YOMNI_DATA_DIR, args: process.argv.slice(2) }));",
     );
-    const run = (args, extraEnv = {}) =>
+    const run = (args, extraEnv = {}, command = "dev") =>
       spawnSync(
         process.execPath,
         [
           join(root, "tools/workspace.mjs"),
-          "dev",
+          command,
           ...args,
           "--plugins-dir",
           root,
@@ -181,10 +181,18 @@ test("workspace dev sets the child data directory and does not forward user flag
             HOME: root,
             USERPROFILE: root,
             YOMNI_DATA_DIR: join(root, "environment-data"),
+            YOMNI_DEV_PRODUCTION_DATA: "1",
+            YOMNI_TEST_DATA: "",
             ...extraEnv,
           },
         },
       );
+    const shared = run([], {}, "dev:production-data");
+    assert.equal(shared.status, 0, shared.stderr);
+    const child = JSON.parse(shared.stdout.trim().split(/\r?\n/).at(-1));
+    assert.equal(child.shared, "1");
+    assert.equal(child.dataDir, undefined);
+    assert.notEqual(run(["--user-dir=new"], {}, "dev:production-data").status, 0);
     const results = [];
     for (const args of [
       [],
@@ -199,6 +207,7 @@ test("workspace dev sets the child data directory and does not forward user flag
       );
       assert.equal(result.status, 0, result.stderr);
       const output = JSON.parse(result.stdout.trim().split(/\r?\n/).at(-1));
+      assert.equal(output.shared, undefined);
       assert.deepEqual(output.args, [
         "--ignore-scripts",
         "run",

@@ -12,6 +12,8 @@ const host = join(root, "apps/desktop");
 let pluginDir;
 const config = join(host, "config", "default.yml");
 const [command, ...rawArgs] = process.argv.slice(2);
+// Never propagate a comparison session to ordinary nested developer commands.
+delete process.env.YOMNI_DEV_PRODUCTION_DATA;
 let forwarded = rawArgs;
 const pluginOption = forwarded.findIndex(
   (arg) => arg === "--plugin" || arg.startsWith("--plugin="),
@@ -178,7 +180,11 @@ switch (command) {
     run(host, "run", "build:devkit");
     break;
   case "dev":
+  case "dev:production-data":
   case "dev:fresh": {
+    const shared = command === "dev:production-data";
+    if (shared && requestedPlugin)
+      throw new Error("Use npm run dev -- --plugin for plugin development");
     const fresh = command === "dev:fresh";
     const provided = forwarded.includes("--plugins-dir");
     const dryRun = forwarded.includes("--dry-run");
@@ -193,11 +199,13 @@ switch (command) {
             mode: provided ? "directory" : "bundled",
             host,
             config,
-            ...(fresh
-              ? { userDir: "new" }
-              : userDirectory.userDir === undefined
-                ? {}
-                : { userDir: userDirectory.userDir }),
+            ...(shared
+              ? { userDir: "installed profile", electron: "runtime/electron-dev" }
+              : fresh
+                ? { userDir: "new" }
+                : userDirectory.userDir === undefined
+                  ? {}
+                  : { userDir: userDirectory.userDir }),
             args: forwarded,
           },
           null,
@@ -206,7 +214,15 @@ switch (command) {
       );
       break;
     }
-    if (!prepareOnly) {
+    if (shared) {
+      if (process.env.YOMNI_TEST_DATA)
+        throw new Error("Cannot use installed data in a test session");
+      delete process.env.YOMNI_DATA_DIR;
+      process.env.YOMNI_DEV_PRODUCTION_DATA = "1";
+      console.warn(
+        "Yomni Dev shares installed data. Concurrent edits can corrupt conversations. Changes are not synced live.",
+      );
+    } else if (!prepareOnly) {
       process.env.YOMNI_DATA_DIR = prepareDevUserDirectory(
         fresh ? "new" : userDirectory.userDir,
         {

@@ -185,10 +185,16 @@ if (releaseRuntime && !requestedProfile) {
     );
   }
 }
+const sharedDevelopment =
+  !releaseRuntime &&
+  !requestedProfile &&
+  process.env.YOMNI_DEV_PRODUCTION_DATA === "1";
+delete process.env.YOMNI_DEV_PRODUCTION_DATA;
 const paths = profilePaths(
-  releaseRuntime
+  releaseRuntime || sharedDevelopment
     ? profileLocation(home, requestedProfile)
     : developmentProfileLocation(home, requestedProfile),
+  sharedDevelopment ? "electron-dev" : "electron",
 );
 const profileRelocation = new ProfileRelocation(
   home,
