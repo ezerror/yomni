@@ -95,11 +95,16 @@ export function ConversationPanes({
   };
   const primary = keep(shown);
   const pending = staged?.active && staged.active.id !== shown.active?.id ? keep(staged) : undefined;
-  const previousInactive = recent.current?.entries.find((entry) =>
-    entry.view.active && entry.view.active.id !== primary.view.active?.id &&
-    entry.view.active.id !== pending?.view.active?.id && canRetain(entry.view.active.id));
-  const inactive = previousInactive ? keep(previousInactive.view) : undefined;
-  const entries = [primary, pending, inactive].filter((entry) => entry !== undefined);
+  // Keep recently displayed transcripts in access order. Reserve a slot for
+  // preparation so a cold selection never mounts more than five workspaces.
+  const entries = pending ? [primary, pending] : [primary];
+  for (const entry of recent.current?.entries ?? []) {
+    if (entries.length >= 5) break;
+    const id = entry.view.active?.id;
+    if (!id || id === primary.view.active?.id || id === pending?.view.active?.id ||
+        !canRetain(id)) continue;
+    entries.push(keep(entry.view));
+  }
   const panes = new Map(entries.map((entry) => [entry.view.active?.id ?? "", entry]));
   const ids = new Set([...panes.keys(), ...recentIds]);
   useLayoutEffect(() => {
