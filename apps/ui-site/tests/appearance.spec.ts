@@ -112,13 +112,13 @@ for (const scenario of ['搜索失败后重试', '读取失败后重试']) {
     await page.getByRole('combobox', { name: '新闻演示场景', exact: true }).click();
     await page.getByRole('option', { name: scenario, exact: true }).click();
     await page.getByRole('button', { name: '今日新闻', exact: true }).first().click();
-    if (scenario.startsWith('读取')) await page.getByRole('button', { name: '允许', exact: true }).click();
+    if (scenario.startsWith('读取')) await page.getByRole('button', { name: '允许一次', exact: true }).click();
     await expect(page.locator('.yomni-tool-execution[data-state="failed"]')).toBeVisible();
     await expect(page.getByRole('alert')).toContainText('失败');
     await expect(page.getByRole('region', { name: '执行审批', exact: true })).toHaveCount(0);
     await page.getByRole('button', { name: '重新尝试', exact: true }).click();
     await expect(page.getByRole('region', { name: '执行审批', exact: true })).toBeVisible();
-    await page.getByRole('button', { name: '允许', exact: true }).click();
+    await page.getByRole('button', { name: '允许一次', exact: true }).click();
     await expect(page.getByText('以下是今日新闻的模拟摘要，已展示网络搜索和网页读取的过程。')).toBeVisible();
   });
 }
@@ -185,7 +185,7 @@ test('chat generation stops at approval and retries with a fresh approval', asyn
   await expect(page.getByRole('button', { name: '发送消息', exact: true })).toBeVisible();
   await page.getByRole('button', { name: '重新尝试', exact: true }).click();
   await expect(page.getByRole('region', { name: '执行审批', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: '允许', exact: true }).click();
+  await page.getByRole('button', { name: '允许一次', exact: true }).click();
   await expect(page.getByText('以下是今日新闻的模拟摘要，已展示网络搜索和网页读取的过程。')).toBeVisible();
 });
 
@@ -202,7 +202,7 @@ test('chat composer and message content share measured edges across viewport wid
       return Math.max(Math.abs(l.left + parseFloat(css.paddingLeft) - i.left), Math.abs(l.right - parseFloat(css.paddingRight) - i.right));
     })).toBeLessThan(1);
   }
-  await page.getByRole('button', { name: '允许', exact: true }).click();
+  await page.getByRole('button', { name: '允许一次', exact: true }).click();
   await expect(page.getByRole('region', { name: '执行审批', exact: true })).toHaveCount(0);
   await expect(page.getByText('以下是今日新闻的模拟摘要，已展示网络搜索和网页读取的过程。')).toBeVisible();
   await page.setViewportSize({ width: 1600, height: 1100 });
@@ -311,10 +311,10 @@ test('chat follows growing activity without pulling readers away from history', 
   await expect.poll(() => stage.evaluate(node => node.scrollHeight - node.clientHeight - node.scrollTop)).toBeLessThan(25);
   await stage.evaluate(node => { node.scrollTop = 0; });
   await expect.poll(() => stage.evaluate(node => node.scrollTop)).toBe(0);
-  await expect(page.getByRole('button', { name: '允许', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: '允许一次', exact: true })).toBeVisible();
   await expect.poll(() => stage.evaluate(node => node.scrollTop)).toBe(0);
   await stage.evaluate(node => { node.scrollTop = node.scrollHeight; });
-  await page.getByRole('button', { name: '允许', exact: true }).click();
+  await page.getByRole('button', { name: '允许一次', exact: true }).click();
   await expect(page.getByText('以下是今日新闻的模拟摘要，已展示网络搜索和网页读取的过程。', { exact: true })).toBeVisible();
   await expect.poll(() => stage.evaluate(node => node.scrollHeight - node.clientHeight - node.scrollTop)).toBeLessThan(25);
 });

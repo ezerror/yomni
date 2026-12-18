@@ -113,17 +113,17 @@
       "id": "yomni.app-shell",
       "version": "1.0.0",
       "directory": "app-shell",
-      "package": "yomni.app-shell-1.0.0-win32-x64-149-72b104ea98bf.yomni.tgz",
+      "package": "yomni.app-shell-1.0.0-win32-x64-149-1d6db221408b.yomni.tgz",
       "packageName": "@yomni/plugin-workbench",
-      "sha256": "db905bff29b9e569478d6d9c0b29ab436fa12ff88a9887610361719273a4afc0",
-      "generation": "72b104ea98bfe2f064adb6b6b671179c35308ffda148222851426276010cf6c3",
+      "sha256": "9787ef31f5242c0e2878e72f6b84fa4b263665f3720af02f419115f7f3e6366e",
+      "generation": "1d6db221408b4dc1fd9878b83a4ba1e638bef9f14b2ba249b704d4c4caf41353",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/workbench",
-        "commit": "e1a5c654f637ef1af447cade8b9552d72feeca29",
+        "commit": "4aaca74e3974e5376771b43a3cdd10f2a90a2901",
         "dirty": true
       }
     },

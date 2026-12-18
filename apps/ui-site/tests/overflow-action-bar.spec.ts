@@ -38,7 +38,10 @@ const { outputFiles } = await build({
       }
       const root=createRoot(document.getElementById("root"));
       flushSync(()=>root.render(<Fixture/>));
-      document.body.dataset.firstSize=document.querySelector(".yomni-overflow-action-bar").style.getPropertyValue("--action-bar-size");
+      // Initial measurements run in the layout effect's microtask, before paint.
+      queueMicrotask(() => {
+        document.body.dataset.firstSize=document.querySelector(".yomni-overflow-action-bar").style.getPropertyValue("--action-bar-size");
+      });
     `,
   },
   bundle: true,

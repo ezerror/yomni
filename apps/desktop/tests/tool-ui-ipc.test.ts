@@ -455,3 +455,42 @@ it("host panels bind commands and slot requests to their instance and revoke pen
   await call("close");
   await expect(call("resume")).rejects.toMatchObject({ name: "AbortError" });
 });
+
+it("coalesces concurrent workspace reads only within the same window lifetime and scope", async () => {
+  const context = vi.fn(async (scope) => scope);
+  const render = vi.fn(async () => ({ children: [] }));
+  const request = registerPluginUiIpc({
+    uiList: () => [{ id: "sample.panel", slot: "yomni.ui.panel", owner: "sample" }],
+    uiRequest: render,
+    onUiChanged() {},
+  } as unknown as PluginService, {} as ToolPresentationClient, undefined, undefined, { context });
+  const signal = new AbortController().signal;
+  const input = { id: "sample.panel", sessionId: "", projectId: "one", locale: "en" };
+  await Promise.all([
+    request(input, signal), request(input, signal),
+    request({ ...input, projectId: "two" }, signal),
+    request(input, new AbortController().signal),
+  ]);
+  expect(context).toHaveBeenCalledTimes(3);
+  expect(render).toHaveBeenCalledTimes(4);
+  await request(input, signal);
+  expect(context).toHaveBeenCalledTimes(4);
+
+  // Actions form a barrier, including for reads already in flight.
+  await Promise.all([
+    request(input, signal),
+    request({ ...input, action: { id: "save" } }, signal),
+    request(input, signal),
+  ]);
+  expect(context).toHaveBeenCalledTimes(7);
+
+  context.mockRejectedValueOnce(new Error("unavailable"));
+  const failed = await Promise.allSettled([request(input, signal), request(input, signal)]);
+  expect(failed.map((result) => result.status)).toEqual(["rejected", "rejected"]);
+  await request(input, signal);
+  expect(context).toHaveBeenCalledTimes(9);
+  const closed = new AbortController();
+  closed.abort();
+  await expect(request(input, closed.signal)).rejects.toMatchObject({ name: "AbortError" });
+  expect(context).toHaveBeenCalledTimes(9);
+});

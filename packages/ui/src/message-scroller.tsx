@@ -89,7 +89,7 @@ export function MessageScroller({ children, navigation, navigationActions, follo
   const viewport = useRef<HTMLDivElement>(null), content = useRef<HTMLDivElement>(null), rail = useRef<HTMLDivElement>(null);
   useChatViewportWidth(viewport, viewportWidthScope ?? null);
   const railFollowing = useRef(true);
-  const readingAnchor = useRef<{ target: HTMLElement; offset: number } | null>(null);
+  const readingAnchor = useRef<{ target: HTMLElement; offset: number; width: number } | null>(null);
   const following = useRef(true);
   const scrolling = useRef<"message" | "latest" | null>(null);
   const timer = useRef<number | undefined>(undefined);
@@ -141,7 +141,7 @@ export function MessageScroller({ children, navigation, navigationActions, follo
     if (view.dataset.scrollbarVisible !== scrollbarVisible) view.dataset.scrollbarVisible = scrollbarVisible;
     const viewportTop = view.getBoundingClientRect().top;
     const anchor = visibleAnchor(view, body, viewportTop);
-    readingAnchor.current = anchor ? { target: anchor, offset: anchor.getBoundingClientRect().top - viewportTop } : null;
+    readingAnchor.current = anchor ? { target: anchor, width: view.clientWidth, offset: anchor.getBoundingClientRect().top - viewportTop } : null;
     if (navigation !== "rail") return;
     const cache = navigationCache.current;
     if (cache.rebuild || cache.dirty.size) {
@@ -218,14 +218,11 @@ export function MessageScroller({ children, navigation, navigationActions, follo
     if (!body || !view) return;
     let frame = 0, timeout = 0;
     navigationCache.current.rebuild = true;
-    let previousWidth = view.clientWidth;
     const update = () => { if (frame || timeout) return; timeout = window.setTimeout(() => { timeout = 0; frame = requestAnimationFrame(() => { frame = 0;
-      const widthChanged = view.clientWidth !== previousWidth;
-      previousWidth = view.clientWidth;
       const anchor = readingAnchor.current;
       if (scrolling.current === "latest") {
         alignLatest(view);
-      } else if (widthChanged && (!followOutput || !following.current) && anchor && body.contains(anchor.target)) {
+      } else if ((!followOutput || !following.current) && anchor && view.clientWidth !== anchor.width && body.contains(anchor.target)) {
         view.scrollTop += anchor.target.getBoundingClientRect().top - view.getBoundingClientRect().top - anchor.offset;
       } else if (followOutput && following.current && !scrolling.current) view.scrollTop = view.scrollHeight;
       measure();

@@ -16,7 +16,8 @@ export function useChatViewportWidth(
       if (width) host.style.setProperty(property, `${width}px`);
       else host.style.removeProperty(property);
     };
-    measure();
+    // The initial observer delivery runs before paint, after sibling portals
+    // have attached. Reading clientWidth here would force an extra layout.
     const observer = new ResizeObserver(measure);
     observer.observe(node);
     return () => {

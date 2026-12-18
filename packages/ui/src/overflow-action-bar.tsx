@@ -286,11 +286,10 @@ export function OverflowActionBar({
       const node = nodes.current.get(item.id);
       if (node) observer?.observe(node);
     }
-    // Batch first reads after sibling portals have attached their buttons.
-    // Still measure before paint, even for zero-sized bars that ResizeObserver
-    // will not report. Superseded commits must never measure stale items.
+    // Fixed bars receive their initial measurement from ResizeObserver before
+    // paint. Self-sizing bars must establish their budget even at zero size.
     let mounted = true;
-    queueMicrotask(() => {
+    if (!observer || sizesItself || stacked || collapseEmpty) queueMicrotask(() => {
       if (mounted && container.isConnected) measure();
     });
     return () => {

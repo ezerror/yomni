@@ -139,10 +139,39 @@ export function registerPluginUiIpc(
       descriptor.hostRenderer,
     );
   });
+  // Sibling controls resolve the same workspace while mounting. Share only
+  // overlapping reads within one window lifetime, never permissions or views.
+  type WorkspaceInput = { projectId?: string; sessionId?: string };
+  type WorkspaceLookup = ReturnType<NonNullable<typeof workspaceContexts>["context"]>;
+  const lookups = new WeakMap<AbortSignal, Map<string, WorkspaceLookup>>();
+  function resolveWorkspace(input: WorkspaceInput, signal?: AbortSignal, action = false) {
+    if (!workspaceContexts || (!input.sessionId && !input.projectId)) return input;
+    if (!signal) return workspaceContexts.context(input);
+    signal.throwIfAborted();
+    let pending = lookups.get(signal);
+    if (action) {
+      pending?.clear();
+      return workspaceContexts.context(input, { signal });
+    }
+    if (!pending) {
+      pending = new Map();
+      lookups.set(signal, pending);
+    }
+    const key = JSON.stringify([input.projectId, input.sessionId]);
+    const existing = pending.get(key);
+    if (existing) return existing;
+    const reading = workspaceContexts.context(input, { signal });
+    pending.set(key, reading);
+    const release = () => {
+      if (pending.get(key) === reading) pending.delete(key);
+    };
+    void reading.then(release, release);
+    return reading;
+  }
   const bindUiRequest = async (
     input: unknown,
     signal?: AbortSignal,
-    timeoutMs = 5000,
+    kind: "view" | "command" = "view",
   ) => {
     const request = requestSchema.parse(input);
     if (request.toolCallId || request.approvalId || request.tool)
@@ -151,13 +180,7 @@ export function registerPluginUiIpc(
       ...(request.projectId ? { projectId: request.projectId } : {}),
       ...(request.sessionId ? { sessionId: request.sessionId } : {}),
     };
-    const scope =
-      workspaceContexts && (request.projectId || request.sessionId)
-        ? await workspaceContexts.context(
-            scopeInput,
-            signal ? { signal } : undefined,
-          )
-        : scopeInput;
+    const scope = await resolveWorkspace(scopeInput, signal, kind === "command" || !!request.action);
     const descriptor = plugins
       .uiList(scope.projectId ?? "", request.sessionId)
       .find((item) => item.id === request.id);
@@ -183,7 +206,7 @@ export function registerPluginUiIpc(
           : {}),
         runId: "",
         signal: AbortSignal.any([
-          AbortSignal.timeout(timeoutMs),
+          AbortSignal.timeout(kind === "command" ? 150000 : 5000),
           ...(signal ? [signal] : []),
         ]),
       },
@@ -1135,7 +1158,7 @@ export function registerPluginUiIpc(
     const window = BrowserWindow.fromWebContents(event.sender)!;
     if (!requestSignal) throw new Error("Native window source unavailable");
     const signal = requestSignal(event.sender);
-    const bound = await bindUiRequest(value.request, signal, 150000);
+    const bound = await bindUiRequest(value.request, signal, "command");
     return withNativeWindow(window, () =>
       plugins.uiCommand(bound.request, bound.context, value.id, value.input),
     );
