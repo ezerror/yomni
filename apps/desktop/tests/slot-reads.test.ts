@@ -38,3 +38,23 @@ it("batches nested pulls, releases replies independently and flushes before clos
   });
   await expect(first).rejects.toMatchObject({ code: "CANCELLED" });
 });
+
+it("dispatches sibling mounts together without coupling their replies or reordering disposal", async () => {
+  const send = vi.fn(), on = vi.fn();
+  const invoke = vi.fn(async () => ({ ok: true, value: null }));
+  const call = createSlotCaller({ send, on, invoke } as never);
+  const mount = (slot: string) => call({
+    request: { operation: "nested", request: { operation: "mount", slot, context: {} } },
+  } as never);
+  const a = mount("a"), b = mount("b");
+  await call({ request: { operation: "dispose", mount: "parent" } } as never);
+  expect(send.mock.invocationCallOrder[0]).toBeLessThan(invoke.mock.invocationCallOrder[0]!);
+  const [first, second] = send.mock.calls[0]![1];
+  const reply = on.mock.calls.find(([channel]) => channel === "plugins:slot-read-results")![1];
+  reply({}, [
+    { id: second.id, result: { ok: true, value: { id: "child-b" } } },
+    { id: first.id, result: { ok: true, value: { id: "child-a" } } },
+  ]);
+  expect(await b).toEqual({ id: "child-b" });
+  expect(await a).toEqual({ id: "child-a" });
+});

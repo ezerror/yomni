@@ -29,13 +29,15 @@ function sharedModules(): SharedModules {
 
 /** The application supplies shared library instances; each plugin keeps its own platform. */
 export function configurePluginModules(modules: Partial<SharedModules>): void {
-  Object.assign(sharedModules(), modules);
+  const shared = sharedModules();
+  preparing.delete(shared);
+  Object.assign(shared, modules);
 }
 
-async function importPluginModule(
+async function loadDependencies(
   source: string,
   shared: SharedModules,
-): Promise<Record<string, unknown>> {
+): Promise<void> {
   const imports = source.startsWith("// yomni-shared-imports-v1 ")
     ? source.slice(0, source.indexOf("\n"))
     : source;
@@ -65,6 +67,41 @@ async function importPluginModule(
   if (tools) shared.uiToolExecution = tools;
   if (markdownModule) shared.uiMarkdown = markdownModule;
   if (markdownCss) shared.uiMarkdownCss = markdownCss.default;
+}
+
+// Generated import headers describe only public libraries. Start fetching
+// those without evaluating the plugin or giving it a platform before admission.
+const preparing = new WeakMap<SharedModules, Map<string, Promise<void>>>();
+export function preparePluginDependencies(source: string): Promise<void> {
+  const shared = sharedModules();
+  const headerEnd = source.indexOf("\n");
+  if (!source.startsWith("// yomni-shared-imports-v1 ") || headerEnd < 0)
+    return Promise.resolve();
+  // Copy the short header so the cache cannot retain a multi-MB source slice.
+  const header = source.slice(0, headerEnd).split(" ").join(" ") + "\n";
+  let headers = preparing.get(shared);
+  if (!headers) {
+    headers = new Map();
+    preparing.set(shared, headers);
+  }
+  const cached = headers.get(header);
+  if (cached) return cached;
+  if (headers.size >= 128) headers.delete(headers.keys().next().value!);
+  const pending = loadDependencies(header, shared);
+  headers.set(header, pending);
+  void pending.catch(() => {
+    if (headers.get(header) === pending) headers.delete(header);
+  });
+  return pending;
+}
+
+async function importPluginModule(
+  source: string,
+  shared: SharedModules,
+): Promise<Record<string, unknown>> {
+  if (source.startsWith("// yomni-shared-imports-v1 ") && source.includes("\n"))
+    await preparePluginDependencies(source);
+  else await loadDependencies(source, shared);
   const url = URL.createObjectURL(
     new Blob([source], { type: "text/javascript" }),
   );

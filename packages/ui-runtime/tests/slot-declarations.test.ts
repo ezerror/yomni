@@ -9,7 +9,7 @@ vi.mock("@yomni/plugin-sdk/application-clients", async original => ({
   observePluginChanges: watch,
 }));
 
-it("shares a declaration listener only inside the same platform and releases the last subscription", () => {
+it("shares a declaration listener only inside the same platform and releases the last subscription", async () => {
   const stop = vi.fn();
   watch.mockReturnValue(stop);
   const platform = {} as ApplicationPlatform;
@@ -21,16 +21,23 @@ it("shares a declaration listener only inside the same platform and releases the
   const change = watch.mock.calls[0]![0] as (event: PluginUiChange) => void;
   change({ kind: "content" });
   change({ kind: "connections" });
+  await Promise.resolve();
   expect(a).not.toHaveBeenCalled();
   change({ kind: "content", codeChanged: true });
+  change({});
+  await Promise.resolve();
   expect(a).toHaveBeenCalledOnce();
   offA();
   expect(stop).not.toHaveBeenCalled();
   change({});
+  await Promise.resolve();
   expect(a).toHaveBeenCalledOnce();
   expect(b).toHaveBeenCalledTimes(2);
   expect(other).not.toHaveBeenCalled();
+  change({});
   offB();
+  await Promise.resolve();
+  expect(b).toHaveBeenCalledTimes(2);
   offB();
   offOther();
   expect(stop).toHaveBeenCalledTimes(2);

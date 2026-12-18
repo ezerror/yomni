@@ -1,4 +1,4 @@
-import { observePluginChanges } from "@yomni/plugin-sdk/application-clients";
+import { affectsPluginDeclarations, observePluginChanges } from "@yomni/plugin-sdk/application-clients";
 import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -60,10 +60,14 @@ export function DesktopAppearanceProvider({
           setLoadedPluginId(pluginId);
         });
     refresh();
-    const unsubscribe = observePluginChanges(refresh, platform);
+    // Content events from unrelated controls must not update the theme
+    // provider and invalidate every retained workspace.
+    const unsubscribe = pluginId && observePluginChanges(event => {
+      if (affectsPluginDeclarations(event) || !event.owner || event.owner === pluginId) refresh();
+    }, platform);
     return () => {
       active = false;
-      unsubscribe();
+      if (unsubscribe) unsubscribe();
     };
   }, [pluginId, platform]);
   const theme = pluginThemeSnapshot(preferences);

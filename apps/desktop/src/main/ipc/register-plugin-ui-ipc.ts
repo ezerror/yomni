@@ -1,4 +1,4 @@
-import { isSlotRead, slotReadBatchLimit } from "../../shared/slot-reads";
+import { isBatchableSlotRequest, slotReadBatchLimit } from "../../shared/slot-reads";
 import { withNativeWindow } from "../platform/native-window-context";
 import { hostIpcResult } from "./host-ipc-result";
 import type { SandboxDocuments } from "../plugin-surfaces/sandbox-documents";
@@ -403,6 +403,29 @@ export function registerPluginUiIpc(
   };
   ipcMain.on("plugins:slot-reads", (event, batch: unknown) => {
     if (!Array.isArray(batch) || batch.length > slotReadBatchLimit) return;
+    // Resolve siblings in one renderer task when they finish together.
+    // Never wait for pending pulls or hold a response across a turn.
+    let ready: { id: string; result: unknown; unavailable(): void }[] = [];
+    const flush = () => {
+      const completed = ready;
+      ready = [];
+      if (event.sender.isDestroyed() || !event.senderFrame) return;
+      if (completed.length > 1) {
+        try {
+          event.reply("plugins:slot-read-results", completed.map(({ id, result }) => ({ id, result })));
+          return;
+        } catch {
+          // Isolate a non-serializable result from the rest of the batch.
+        }
+      }
+      for (const { id, result, unavailable } of completed) {
+        try {
+          event.reply("plugins:slot-read-result", id, result);
+        } catch {
+          unavailable();
+        }
+      }
+    };
     for (const item of batch) {
       if (typeof item?.id !== "string") continue;
       // Each entry still passes host, schema, lease and contribution checks.
@@ -413,12 +436,15 @@ export function registerPluginUiIpc(
           error: { code: "UNAVAILABLE", source: "plugin-service", message: "Slot reply unavailable", retryable: true },
         });
       };
-      if (!isSlotRead(item.input?.request)) {
+      if (!isBatchableSlotRequest(item.input?.request)) {
         unavailable();
         continue;
       }
       void hostIpcResult(() => slotCall(event, item.input))
-        .then((result) => event.reply("plugins:slot-read-result", item.id, result))
+        .then((result) => {
+          ready.push({ id: item.id, result, unavailable });
+          if (ready.length === 1) queueMicrotask(flush);
+        })
         .catch(unavailable);
     }
   });

@@ -1,5 +1,5 @@
 import * as React from "react";
-import { observePluginChanges } from "@yomni/plugin-sdk/application-clients";
+import { affectsPluginDeclarations, observePluginChanges } from "@yomni/plugin-sdk/application-clients";
 import { applicationPlatform } from "@yomni/plugin-sdk/application";
 import { createSlotsApi } from "@yomni/plugin-sdk/slots";
 import {
@@ -24,6 +24,7 @@ export function useWorkspaceModes(
   const [source, setSource] = React.useState<{
     mount: PluginSlotMount;
     items: readonly PluginSlotItem[];
+    revision: number;
     locale: string;
   }>();
   const current = React.useRef({ projectId, locale });
@@ -39,9 +40,12 @@ export function useWorkspaceModes(
           locale: current.current.locale,
           request,
         }),
-      (listener) => observePluginChanges(() => listener()),
+      (listener) => observePluginChanges(event => {
+        if (affectsPluginDeclarations(event)) listener();
+      }),
       (source, name, own) =>
         loadContributionComponent(source, name, applicationPlatform(), own),
+      true,
     );
     void api
       .mount({
@@ -57,10 +61,11 @@ export function useWorkspaceModes(
         stop = mount.subscribe(
           (snapshot) => {
             if (alive)
-              setSource({
-                mount,
-                items: snapshot.contributions,
-                locale: String(snapshot.context.locale ?? ""),
+              setSource(previous => {
+                const language = String(snapshot.context.locale ?? "");
+                if (previous?.mount === mount && previous.revision === snapshot.revision &&
+                    previous.locale === language) return previous;
+                return { mount, items: snapshot.contributions, locale: language, revision: snapshot.revision };
               });
           },
           () => {

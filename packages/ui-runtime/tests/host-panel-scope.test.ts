@@ -110,7 +110,10 @@ vi.mock("@yomni/plugin-sdk/public-capabilities", () => ({
   createPublicCapabilities: () => ({}),
 }));
 vi.mock("@yomni/ui/primitives", () => ({ Button: () => null }));
-vi.mock("@yomni/ui/plugin-module", () => ({ loadPluginComponent: vi.fn() }));
+vi.mock("@yomni/ui/plugin-module", () => ({
+  loadPluginComponent: vi.fn(),
+  preparePluginDependencies: vi.fn(async () => {}),
+}));
 vi.mock("@yomni/ui/public-dialog-styles", () => ({
   focusRingReset: "",
   publicDialogStyles: "",

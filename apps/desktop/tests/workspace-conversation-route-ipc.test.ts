@@ -323,3 +323,30 @@ it("checks every batched snapshot against its own workspace lease", async () => 
     }),
   );
 });
+
+it("returns same-turn snapshots together and isolates serialization failures", async () => {
+  const { sender, mounted } = await fixture();
+  const reads = vi.mocked(ipcMain.on).mock.calls.slice().reverse()
+    .find(([name]) => name === "plugins:slot-reads")![1];
+  const input = {
+    slot: WORKSPACE_MODE_SLOT,
+    locale: "en",
+    request: { operation: "snapshot", mount: mounted.id },
+  };
+  const batch = [{ id: "a", input }, { id: "b", input }];
+  const reply = vi.fn();
+  reads({ sender, senderFrame: sender.mainFrame, reply } as never, batch);
+  await vi.waitFor(() => expect(reply).toHaveBeenCalledWith(
+    "plugins:slot-read-results",
+    batch.map(({ id }) => ({ id, result: expect.objectContaining({ ok: true }) })),
+  ));
+  const fallback = vi.fn((channel: string, id: string, result?: { ok: boolean }) => {
+    if (channel === "plugins:slot-read-results" || (id === "a" && result?.ok))
+      throw new Error("Cannot clone response");
+  });
+  reads({ sender, senderFrame: sender.mainFrame, reply: fallback } as never, batch);
+  await vi.waitFor(() => {
+    expect(fallback).toHaveBeenCalledWith("plugins:slot-read-result", "a", expect.objectContaining({ ok: false }));
+    expect(fallback).toHaveBeenCalledWith("plugins:slot-read-result", "b", expect.objectContaining({ ok: true }));
+  });
+});

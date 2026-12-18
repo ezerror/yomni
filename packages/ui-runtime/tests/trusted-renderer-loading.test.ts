@@ -3,7 +3,7 @@ import { Button, Select } from "@yomni/ui/primitives";
 import * as uiLoaders from "@yomni/ui/component-loaders";
 import { UiProvider } from "@yomni/ui/provider";
 import type { ApplicationPlatform } from "@yomni/contracts/platform-window";
-import { loadPluginComponent as loadTrustedComponent } from "@yomni/ui/plugin-module";
+import { loadPluginComponent as loadTrustedComponent, preparePluginDependencies } from "@yomni/ui/plugin-module";
 
 const bridge = globalThis as typeof globalThis & {
   __yomniTrustedRenderer?: { uiFull?: Record<string, unknown> };
@@ -195,3 +195,22 @@ it.each([false, true])(
     });
   },
 );
+
+it("prepares public imports without evaluating a panel and retries failed dependency loads", async () => {
+  const header = "// yomni-shared-imports-v1 __yomniTrustedRenderer.uiFull.Button\n";
+  const source = header + "export default () => 'panel';";
+  const transport = blobTransport(source);
+  const load = vi.spyOn(uiLoaders, "loadUiComponents")
+    .mockRejectedValueOnce(new Error("unavailable"));
+  await expect(preparePluginDependencies(source)).rejects.toThrow("unavailable");
+  await Promise.all([
+    preparePluginDependencies(source),
+    preparePluginDependencies(header + "throw new Error('unexpected evaluation');"),
+  ]);
+  expect(transport).not.toHaveBeenCalled();
+  expect(bridge.__yomniTrustedRenderer?.uiFull?.Button).toBe(Button);
+  const component = await loadTrustedComponent(source) as () => string;
+  expect(component()).toBe("panel");
+  expect(load).toHaveBeenCalledTimes(2);
+  expect(transport).toHaveBeenCalledOnce();
+});

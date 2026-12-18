@@ -9,9 +9,14 @@ export function observeSlotDeclarations(platform: ApplicationPlatform, listener:
   let channel = channels.get(platform);
   if (!channel) {
     const listeners = new Set<() => void>();
+    let scheduled = false;
     const stop = observePluginChanges(event => {
-      if (!affectsPluginDeclarations(event)) return;
-      for (const notify of [...listeners]) notify();
+      if (!affectsPluginDeclarations(event) || scheduled) return;
+      scheduled = true;
+      queueMicrotask(() => {
+        scheduled = false;
+        for (const notify of [...listeners]) notify();
+      });
     }, platform);
     channel = { listeners, stop };
     channels.set(platform, channel);

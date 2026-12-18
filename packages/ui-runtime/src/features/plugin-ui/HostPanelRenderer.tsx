@@ -1,3 +1,4 @@
+import { preparePluginDependencies } from "@yomni/ui/plugin-module";
 import { domainUiRequest } from "../../scope";
 import { usePagePreparation, usePageVisibility } from "../../page-transition";
 import {
@@ -296,7 +297,8 @@ export function HostPanelRenderer({
       const opening = platform.ui.hostPanelOpen(request);
       const project = request.projectId ?? resolveProjectId(projectId);
       if (project)
-        void rendererSource(platform, request.id, project, revision, binding).catch(() => {});
+        void rendererSource(platform, request.id, project, revision, binding)
+          .then(preparePluginDependencies).catch(() => {});
       const opened = await opening;
       const unbound = alive ? onBound?.() : undefined;
       const release = () => {
@@ -737,15 +739,12 @@ const HostPanelInstance = React.memo(function HostPanelInstance({
   const { i18n } = useTranslation();
   const observePublicInteractions = (listener: () => void) =>
     observeInteractions(listener, platform);
-  const [root, setRoot] = React.useState<ShadowRoot>();
-  const [overlay, setOverlay] =
-    React.useState<ReturnType<typeof createHostPanelOverlay>>();
-  React.useLayoutEffect(() => {
-    if (!root) return;
-    const value = createHostPanelOverlay(root);
-    setOverlay(value);
-    return () => value.dispose();
-  }, [root]);
+  const [surface, setSurface] = React.useState<{
+    root: ShadowRoot;
+    overlay: ReturnType<typeof createHostPanelOverlay>;
+  }>();
+  const root = surface?.root;
+  const overlay = surface?.overlay;
   React.useLayoutEffect(() => {
     if (!overlay) return;
     overlay.host.style.visibility = active && presented ? "visible" : "hidden";
@@ -845,8 +844,13 @@ const HostPanelInstance = React.memo(function HostPanelInstance({
     );
   }, [overlay, entry, active]);
   const attach = React.useCallback((element: HTMLDivElement | null) => {
-    if (element)
-      setRoot(element.shadowRoot ?? element.attachShadow({ mode: "open" }));
+    if (!element) return;
+    // Publish both portals in one commit. The first render must already own
+    // its menu so effects don't restart against a different API immediately.
+    const root = element.shadowRoot ?? element.attachShadow({ mode: "open" });
+    const overlay = createHostPanelOverlay(root);
+    setSurface({ root, overlay });
+    return () => overlay.dispose();
   }, []);
   return (
     <div

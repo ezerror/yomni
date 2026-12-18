@@ -1,4 +1,4 @@
-import { isSlotRead, slotReadBatchLimit } from "../shared/slot-reads";
+import { isBatchableSlotRequest, slotReadBatchLimit } from "../shared/slot-reads";
 import {
   unwrapHostResult,
   type HostResult,
@@ -31,13 +31,17 @@ export function createSlotCaller(
     }
     if (!listening) {
       listening = true;
+      const settle = (id: string, result: HostResult<unknown>) => {
+        const item = waiting.get(id);
+        if (!item) return;
+        waiting.delete(id);
+        item.resolve(result);
+      };
+      ipc.on("plugins:slot-read-result", (_event, id, result) => settle(id, result));
       ipc.on(
-        "plugins:slot-read-result",
-        (_event, id: string, result: HostResult<unknown>) => {
-          const item = waiting.get(id);
-          if (!item) return;
-          waiting.delete(id);
-          item.resolve(result);
+        "plugins:slot-read-results",
+        (_event, replies: { id: string; result: HostResult<unknown> }[]) => {
+          for (const { id, result } of replies) settle(id, result);
         },
       );
     }
@@ -55,7 +59,7 @@ export function createSlotCaller(
     }
   };
   return async (input) => {
-    if (!isSlotRead(input.request)) {
+    if (!isBatchableSlotRequest(input.request)) {
       if (queued.length) flush();
       return unwrapHostResult(await ipc.invoke("plugins:slot-call", input));
     }
