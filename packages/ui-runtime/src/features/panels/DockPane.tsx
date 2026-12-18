@@ -27,7 +27,7 @@ import {
   visibleExpandedPane,
   type DockRegion,
 } from "./dock-layout";
-import { usePluginUi } from "../plugin-ui/PluginUiProvider";
+import { usePluginBinding } from "../plugin-ui/PluginUiProvider";
 import { dockPanelDrag, mainPanelDrag } from "./panel-placement";
 import { usePanelDrop } from "./use-panel-drop";
 
@@ -45,7 +45,7 @@ export function Pane({
   compactHeader?: boolean;
 }) {
   const panels = usePanels();
-  const { descriptors, catalogError, refreshCatalog } = usePluginUi();
+  const { descriptors, catalogError, refreshCatalog } = usePluginBinding();
   const platform = useApplicationPlatform();
   const { i18n } = useTranslation();
   const zh = i18n.language.startsWith("zh");

@@ -121,7 +121,7 @@ export function ConversationTabs({
   const paneActive = useConversationPaneActive();
   const platform = useApplicationPlatform();
   const panels = usePanels();
-  const { descriptors, projectId, accountKey } = usePluginUi();
+  const { descriptors, projectId, accountKey } = usePluginUi({ observeRevisions: false });
   const { connections, diagnostics } = useApplicationServices();
   const inFlight = useRef<AbortController | undefined>(undefined);
   useEffect(() => () => inFlight.current?.abort(), [projectId, accountKey]);

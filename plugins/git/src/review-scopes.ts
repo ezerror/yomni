@@ -16,7 +16,7 @@ export async function reviewOptions(
 ): Promise<GitReviewOptions | undefined> {
   const root = rootHint ?? (await repository(context).catch(() => undefined));
   if (!root) return undefined;
-  const [log, refs, currentBranch] = await Promise.all([
+  const [log, refs] = await Promise.all([
     git(root, ["log", "-20", "--format=%H%x09%s%x09%aI"], context.signal).catch(
       () => "",
     ),
@@ -25,16 +25,18 @@ export async function reviewOptions(
       [
         "for-each-ref",
         "--count=100",
-        "--format=%(refname)%09%(refname:short)%09%(symref)",
+        "--format=%(refname)%09%(refname:short)%09%(symref)%09%(HEAD)",
         "refs/heads/",
         "refs/remotes/",
       ],
       context.signal,
     ),
-    git(root, ["symbolic-ref", "--short", "HEAD"], context.signal).catch(
-      () => "HEAD",
-    ),
   ]);
+  // Resolve the checked-out branch from the same ref snapshot. A detached
+  // HEAD, unborn branch or truncated list still needs the symbolic-ref fallback.
+  const checkedOut = refs.split("\n").find(line => line.trimEnd().endsWith("\t*"));
+  const currentBranch = checkedOut?.split("\t")[1] ??
+    await git(root, ["symbolic-ref", "--short", "HEAD"], context.signal).catch(() => "HEAD");
   const parse = (value: string) =>
     value
       .trim()

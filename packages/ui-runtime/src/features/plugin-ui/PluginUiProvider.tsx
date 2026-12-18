@@ -32,7 +32,7 @@ export function useUiSlotDirectory(
   slot: string,
   scope?: { projectId?: string | null; sessionId?: string; active?: boolean },
 ): readonly PluginUiDescriptor[] {
-  const current = usePluginUi();
+  const current = usePluginBinding();
   const platform = useApplicationPlatform();
   const projectId =
     scope?.projectId === undefined ? current.projectId : scope.projectId;
@@ -105,7 +105,7 @@ export function useMountedUiSlot(
   slot: string,
   scope?: { projectId?: string | null; sessionId?: string; active?: boolean },
 ): readonly PluginUiDescriptor[] {
-  const current = usePluginUi();
+  const current = usePluginBinding();
   const projectId = current.resolveProjectId(
     scope?.projectId === undefined ? current.projectId : scope.projectId,
   );
@@ -163,7 +163,7 @@ const defaultActions: PluginUiActions = {
 // Nested conversation surfaces bind their own ports, but load the same
 // static renderer code when they share the application platform.
 const CodeScope = createContext<{ platform: ReturnType<typeof useApplicationPlatform>; revisions: Record<string, number> } | undefined>(undefined);
-const Context = createContext({
+const defaults = {
   accountKey: "",
   projectId: "",
   resolveProjectId: domainProjectId as ProjectScopeResolver,
@@ -182,8 +182,17 @@ const Context = createContext({
     _messageId?: string,
   ): Promise<boolean> => false,
   actions: defaultActions,
-});
-export const usePluginUi = () => useContext(Context);
+};
+const Context = createContext(defaults);
+const Resources = createContext(defaults);
+type Binding = Omit<typeof defaults, "revisions" | "tools" | "toolsReady" | "openId">;
+const BindingContext = createContext<Binding>(defaults);
+// Dock layout and module consumers don't need every plugin view revision.
+export const usePluginBinding = () => useContext(BindingContext);
+/** Read-only consumers may skip owner invalidations. Their revisions map stays empty. */
+export function usePluginUi({ observeRevisions = true }: { observeRevisions?: boolean } = {}) {
+  return useContext(observeRevisions ? Context : Resources);
+}
 export function PluginUiProvider({
   projectId,
   sessionId,
@@ -205,7 +214,7 @@ export function PluginUiProvider({
   /** The location owner maps its local navigation scope to a domain project. */
   resolveProjectId?: ProjectScopeResolver | undefined;
 }): React.JSX.Element {
-  const inherited = usePluginUi();
+  const inherited = usePluginBinding();
   const resolveProjectId =
     suppliedResolveProjectId ?? inherited.resolveProjectId;
   const platform = useApplicationPlatform();
@@ -405,7 +414,7 @@ export function PluginUiProvider({
   );
   useEffect(() => open(""), [sessionId]);
   const stableOpenConversation = useStableEvent(openConversation);
-  const value = useMemo(
+  const binding = useMemo(
     () => ({
       accountKey,
       projectId,
@@ -414,11 +423,7 @@ export function PluginUiProvider({
       descriptors,
       catalogError,
       refreshCatalog,
-      tools,
-      toolsReady,
-      revisions,
       codeRevisions,
-      openId,
       open,
       openConversation: stableOpenConversation,
       actions,
@@ -431,18 +436,23 @@ export function PluginUiProvider({
       descriptors,
       catalogError,
       refreshCatalog,
-      tools,
-      toolsReady,
-      revisions,
       codeRevisions,
-      openId,
       stableOpenConversation,
       actions,
     ],
   );
+  const resources = useMemo(
+    () => ({ ...binding, tools, toolsReady, openId, revisions: defaults.revisions }),
+    [binding, tools, toolsReady, openId],
+  );
+  const value = useMemo(() => ({ ...resources, revisions }), [resources, revisions]);
   return (
     <Context.Provider value={value}>
-      <CodeScope.Provider value={codeScope}>{children}</CodeScope.Provider>
+      <Resources.Provider value={resources}>
+        <BindingContext.Provider value={binding}>
+          <CodeScope.Provider value={codeScope}>{children}</CodeScope.Provider>
+        </BindingContext.Provider>
+      </Resources.Provider>
     </Context.Provider>
   );
 }

@@ -95,7 +95,7 @@ export const ConversationMessages = memo(function ConversationMessages({
   definitions?: readonly ToolDefinition[] | undefined;
 }) {
   const { i18n } = useTranslation();
-  const { tools, toolsReady } = usePluginUi();
+  const { tools, toolsReady } = usePluginUi({ observeRevisions: false });
   const definitions = suppliedDefinitions ?? (toolsReady ? tools : undefined);
   const disclosure = useMemo(
     () => conversationDisclosure(disclosureScope),

@@ -1,4 +1,4 @@
-import { isBatchableSlotRequest, slotReadBatchLimit } from "../../shared/slot-reads";
+import { slotBatchKind, slotReadBatchLimit } from "../../shared/slot-reads";
 import { withNativeWindow } from "../platform/native-window-context";
 import { hostIpcResult } from "./host-ipc-result";
 import type { SandboxDocuments } from "../plugin-surfaces/sandbox-documents";
@@ -436,11 +436,15 @@ export function registerPluginUiIpc(
           error: { code: "UNAVAILABLE", source: "plugin-service", message: "Slot reply unavailable", retryable: true },
         });
       };
-      if (!isBatchableSlotRequest(item.input?.request)) {
+      const view = item.channel === "plugins:ui-request";
+      if (view ? item.input?.action != null : !slotBatchKind(item.input?.request)) {
         unavailable();
         continue;
       }
-      void hostIpcResult(() => slotCall(event, item.input))
+      const response = view
+        ? uiRequest(event, item.input)
+        : hostIpcResult(() => slotCall(event, item.input));
+      void response
         .then((result) => {
           ready.push({ id: item.id, result, unavailable });
           if (ready.length === 1) queueMicrotask(flush);
@@ -1189,7 +1193,7 @@ export function registerPluginUiIpc(
       plugins.uiCommand(bound.request, bound.context, value.id, value.input),
     );
   });
-  ipcMain.handle("plugins:ui-request", async (event, input: unknown) => {
+  const uiRequest = async (event: SlotEvent, input: unknown) => {
     hostOnly(event);
     const window = BrowserWindow.fromWebContents(event.sender)!;
     if (!requestSignal) throw new Error("Native window source unavailable");
@@ -1210,7 +1214,8 @@ export function registerPluginUiIpc(
         throw error;
       }
     });
-  });
+  };
+  ipcMain.handle("plugins:ui-request", uiRequest);
   ipcMain.handle("plugins:ui-unmount", async (event, input: unknown) => {
     hostOnly(event);
     const request = requestSchema.parse(input);

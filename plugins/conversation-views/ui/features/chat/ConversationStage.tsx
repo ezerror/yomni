@@ -53,7 +53,7 @@ export function ConversationStage({
   onPlacement: (placement: "immersive" | "sidebar") => void;
   onModal: (open: boolean) => void;
 }) {
-  const { projectId } = usePluginUi();
+  const { projectId } = usePluginUi({ observeRevisions: false });
   const { i18n } = useTranslation();
   const zh = i18n.language.startsWith("zh");
   const [theme, setTheme] = useState<"light" | "dark">(() =>

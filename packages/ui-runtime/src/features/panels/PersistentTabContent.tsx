@@ -19,7 +19,7 @@ import { PluginView } from "../plugin-ui/PluginView";
 import { HostPanelRenderer } from "../plugin-ui/HostPanelRenderer";
 import { PluginFrontend } from "../plugin-ui/PluginFrontend";
 import { OperationErrorCard } from "../errors/OperationErrorCard";
-import { usePluginUi, useMountedUiSlot } from "../plugin-ui/PluginUiProvider";
+import { usePluginBinding, useMountedUiSlot } from "../plugin-ui/PluginUiProvider";
 import { Button } from "@yomni/ui";
 import { movePanelHost } from "./panel-placement";
 
@@ -49,7 +49,7 @@ function PluginPanelContent({
   const reconnect = useRef(tab.restored && tab.checkpoint?.reconnect === true && tab.checkpoint.version === 1).current;
   const [resumed, setResumed] = useState(!tab.restored);
   const { i18n } = useTranslation();
-  const { projectId, resolveProjectId, codeRevisions } = usePluginUi();
+  const { projectId, resolveProjectId, codeRevisions } = usePluginBinding();
   const descriptors = useMountedUiSlot("yomni.app-conversations.panels", {
     projectId: tab.projectId ?? projectId,
     sessionId: tab.sessionId,
@@ -161,7 +161,7 @@ export function PersistentTabContent({
   parking: RefObject<HTMLDivElement | null>;
 }) {
   const { i18n } = useTranslation();
-  const { actions } = usePluginUi();
+  const { actions } = usePluginBinding();
   const zh = i18n.language.startsWith("zh");
   const panels = usePanels();
   const expanded = visibleExpandedRegion(

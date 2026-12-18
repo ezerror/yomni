@@ -52,16 +52,22 @@ export function useWorkspacePanels(
   const byId = useRef(new Map<string, RecordState>()).current;
   // A prepared pane owns at most one speculative metadata read. Do not
   // create live panels, restore native surfaces or bind services here.
-  const layouts = useRef(new Map<string, ReturnType<typeof loadWorkspace>>()).current;
+  type LayoutRead = {
+    pending: ReturnType<typeof loadWorkspace>;
+    saved?: WorkspaceSnapshot | undefined;
+  };
+  const layouts = useRef(new Map<string, LayoutRead>()).current;
   const prepareLayout = useCallback((id: string) => {
     const scope = JSON.stringify([account, projectId, id]);
     if (!id || byScope.has(scope) || layouts.has(scope)) return;
-    const read = loadWorkspace(scope);
+    const read: LayoutRead = { pending: loadWorkspace(scope) };
     layouts.set(scope, read);
     const discard = () => {
       if (layouts.get(scope) === read) layouts.delete(scope);
     };
-    void read.catch(discard);
+    void read.pending.then(saved => {
+      if (layouts.get(scope) === read) read.saved = saved;
+    }, discard);
     return discard;
   }, [account, projectId, layouts, byScope]);
   const mainRef = useRef(main);
@@ -97,6 +103,13 @@ export function useWorkspacePanels(
         loaded: false,
         changed: false,
       };
+      // Consume an already validated dock on the first selected render.
+      // Detached main panes still need the coordinated restore below.
+      const saved = layouts.get(key)?.saved;
+      if (saved && !saved.main?.ids.length && !saved.main?.splits.length) {
+        Object.assign(current, saved);
+        current.loaded = true;
+      }
       byId.set(current.id, current);
     }
     byScope.set(key, current);
@@ -131,10 +144,11 @@ export function useWorkspacePanels(
   useLayoutEffect(() => {
     const state = current;
     if (state.adoptedFrom) flush(state);
+    const read = layouts.get(key);
+    layouts.delete(key);
     if (state.loaded) return;
     let alive = true;
-    const pending = layouts.get(key) ?? loadWorkspace(key);
-    layouts.delete(key);
+    const pending = read?.pending ?? loadWorkspace(key);
     void pending
       .then((saved) => {
         if (!alive) return;

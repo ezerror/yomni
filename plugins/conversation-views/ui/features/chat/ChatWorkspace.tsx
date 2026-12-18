@@ -362,7 +362,7 @@ export function ChatWorkspace({
   const activeMainTab = panels.mainPanels.find(({ id }) => id === activeMainPanel)?.tab;
   const [surfaceActionTarget, setSurfaceActionTarget] = useState<HTMLSpanElement | null>(null);
   const [paneActionTarget, setPaneActionTarget] = useState<HTMLDivElement | null>(null);
-  const { tools, revisions, open: openPluginUi } = usePluginUi();
+  const { tools, revisions, open: openPluginUi } = usePluginUi({ observeRevisions: !!workbenchView });
   const workbenchItems = useMountedUiSlot("yomni.app-conversations.workbenches");
   const headerItems = useUiSlotDirectory("yomni.app-conversations.header");
   const panelItems = useUiSlotDirectory("yomni.app-conversations.panels");

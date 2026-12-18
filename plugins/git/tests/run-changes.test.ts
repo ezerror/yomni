@@ -466,3 +466,12 @@ it("keeps full review data and patches for hidden test files in worktree and tur
     expect(patch).toContain("+const expected = 2;");
   }
 });
+
+it("keeps the branch name on a normal checkout and handles detached HEAD in review options", async () => {
+  const commands = new ReviewCommands(new WorkspaceChangeReview(storage));
+  const execution = { context: context(), request: {}, command: {} } as PluginCommandExecution;
+  const branch = git("symbolic-ref", "--short", "HEAD").trim();
+  expect((await commands.load({}, execution)).git?.currentBranch).toBe(branch);
+  git("checkout", "--detach", "-q");
+  expect((await commands.load({}, execution)).git?.currentBranch).toBe("HEAD");
+});

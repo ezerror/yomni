@@ -1,7 +1,7 @@
-import { createSlotCaller } from "./slot-reads";
+import { createPluginCallers } from "./slot-reads";
 import { unwrapHostResult, type HostResult } from "@yomni/contracts";
 import { ipcRenderer } from "electron";
-import type { PluginUiHostApi, PluginUiView } from "@yomni/contracts";
+import type { PluginUiHostApi } from "@yomni/contracts";
 import {
   unwrapToolSlotReply,
   type ToolSlotReply,
@@ -24,7 +24,7 @@ export function createPluginUiHostApi(): PluginUiHostApi {
       return () =>
         ipcRenderer.removeListener("composer:add-file-attachment", receive);
     },
-    slotCall: createSlotCaller(ipcRenderer),
+    ...createPluginCallers(ipcRenderer),
     toolSlotOpen: (input) =>
       ipcRenderer
         .invoke("plugins:tool-slot-open", input)
@@ -75,10 +75,5 @@ export function createPluginUiHostApi(): PluginUiHostApi {
     hostRenderer: (input) => ipcRenderer.invoke("plugins:host-renderer", input),
     uiCommand: (request, id, input) =>
       ipcRenderer.invoke("yomni.ui.command.execute", { request, id, input }),
-    uiRequest: (request) =>
-      ipcRenderer
-        .invoke("plugins:ui-request", request)
-        .then(unwrapHostResult<PluginUiView>),
-    uiUnmount: (request) => ipcRenderer.invoke("plugins:ui-unmount", request),
   };
 }

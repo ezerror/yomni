@@ -85,7 +85,7 @@ function ComposerScope({
   restored?: RestoredComposer | undefined;
   rendered: boolean;
 }) {
-  const ui = usePluginUi();
+  const ui = usePluginUi({ observeRevisions: false });
   const slot = useContext(PreparedComposer);
   const prepared = slot?.sessionId === props.sessionId ? slot : undefined;
   const current = useChatComposer(

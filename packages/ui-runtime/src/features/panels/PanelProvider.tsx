@@ -22,7 +22,7 @@ import {
   type ContextType,
   type ReactNode,
 } from "react";
-import { usePluginUi } from "../plugin-ui/PluginUiProvider";
+import { usePluginBinding } from "../plugin-ui/PluginUiProvider";
 import {
   RIGHT_PANEL_COLLAPSE_WIDTH,
   SIDEBAR_COLLAPSE_WIDTH,
@@ -165,7 +165,7 @@ export function RetainedPanelScope({ active, sessionId, children }: {
 }) {
   // Dock publication may precede React visibility effects. Only deliver the
   // selected layout to the pane that owns it during that frame.
-  const current = usePluginUi().sessionId;
+  const current = usePluginBinding().sessionId;
   const selected = sessionId && current ? sessionId === current : active;
   const panels = usePanels();
   const last = useRef(panels);
@@ -208,7 +208,7 @@ export function PanelProvider({
   }) => Promise<boolean>;
 }): React.JSX.Element {
   const platform = useApplicationPlatform();
-  const { descriptors, sessionId, projectId, actions } = usePluginUi();
+  const { descriptors, sessionId, projectId, actions } = usePluginBinding();
   const pageScope = useStableEvent(
     (value: { requestId: string; projectId: string }) => {
       void platform.surfaces

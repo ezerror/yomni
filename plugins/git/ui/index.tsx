@@ -186,7 +186,7 @@ export default function App({
     data?.runId || (snapshot.view.data as Data | undefined)?.runId;
   const [canOpenFile, setCanOpenFile] = useState(false);
   const [canAnnotate, setCanAnnotate] = useState(false);
-  useEffect(() => {
+  useLayoutEffect(() => {
     let alive = true;
     let sequence = 0;
     if (!panelActive) return;
@@ -196,14 +196,15 @@ export default function App({
       // effect has queued resume; inactive panels must not query capabilities.
       await Promise.resolve();
       if (!alive || current !== sequence) return;
-      const [file, annotation] = await Promise.all([
-        yomni.command.isAvailable("yomni.files.open").catch(() => false),
-        yomni.services?.call<boolean>("reviewAnnotations", "available", {}).catch(() => false),
-      ]);
-      if (alive && current === sequence) {
-        setCanOpenFile(file);
-        setCanAnnotate(annotation === true);
-      }
+      // Neither capability depends on the other. A slow annotation
+      // provider must not postpone the open-file control.
+      void yomni.command.isAvailable("yomni.files.open").catch(() => false).then(file => {
+        if (alive && current === sequence) setCanOpenFile(file);
+      });
+      const annotation = await yomni.services?.call<boolean>(
+        "reviewAnnotations", "available", {},
+      ).catch(() => false);
+      if (alive && current === sequence) setCanAnnotate(annotation === true);
     };
     void refresh();
     const stop = yomni.command.onChanged(() => void refresh());
@@ -297,7 +298,7 @@ export default function App({
   };
   const [busy, setBusy] = useState(false),
     [query, setQuery] = useState("");
-  const [panelWidth, setPanelWidth] = useState(800),
+  const [panelWidth, setPanelWidth] = useState(0),
     [tree, setTree] = useState<boolean | undefined>(restored.current?.tree),
     [mode, setMode] = useState<"split" | "unified" | undefined>(
       restored.current?.mode,
@@ -348,11 +349,14 @@ export default function App({
     const initial = snapshot.view.data as Data | undefined;
     if (initial) remember(initial);
   }, [snapshot?.view]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!root.current) return;
-    const observer = new ResizeObserver(([entry]) =>
-      setPanelWidth(entry?.contentRect.width ?? 800),
-    );
+    // Only mount the automatic navigation tree once we know it fits.
+    // Measure on initial attachment, never on every retained tab switch.
+    setPanelWidth(root.current.clientWidth);
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry && entry.contentRect.width > 0) setPanelWidth(entry.contentRect.width);
+    });
     observer.observe(root.current);
     return () => observer.disconnect();
   }, []);

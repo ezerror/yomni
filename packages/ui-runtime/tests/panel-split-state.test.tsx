@@ -64,7 +64,7 @@ vi.mock("../src/features/panels/workspace-storage", () => ({
 }));
 vi.mock("../src/features/plugin-ui/PluginUiProvider", () => {
   const descriptors = [{ id: "example.panel", owner: "example", slot: "yomni.ui.panel", frontend: "panel" }];
-  return { usePluginUi: () => ({ descriptors, projectId: "project", sessionId: hooks.sessionId, actions: {} }) };
+  return { usePluginBinding: () => ({ descriptors, projectId: "project", sessionId: hooks.sessionId, actions: {} }) };
 });
 vi.mock("@yomni/plugin-sdk/application-react-context", () => {
   const platform = {
@@ -79,7 +79,7 @@ vi.mock("@yomni/plugin-sdk/application-react-context", () => {
 });
 
 import { PanelProvider } from "../src/features/panels/PanelProvider";
-import { paneIds } from "../src/features/panels/dock-layout";
+import { initialDockLayout, paneIds } from "../src/features/panels/dock-layout";
 
 function render() {
   hooks.cursor = 0;
@@ -180,4 +180,21 @@ it("reads a hidden layout once without opening its panels and drops discarded re
   hooks.sessionId = "abandoned";
   render();
   expect(hooks.load).toHaveBeenCalledTimes(3);
+});
+
+it("publishes a prepared dock only when selected, without a second render", async () => {
+  const layout = initialDockLayout();
+  layout.visible.right = true;
+  layout.activeTabs["right-root"] = "saved";
+  layout.paneTabs["right-root"] = ["saved"];
+  const first = render();
+  hooks.load.mockResolvedValueOnce({
+    version: 1, layout,
+    tabs: [{ id: "example.panel", key: "saved", instance: "instance", title: "Saved", sessionId: "second" }],
+  });
+  first.prepareLayout("second");
+  await Promise.resolve();
+  expect(render().retained).toHaveLength(0);
+  hooks.sessionId = "second";
+  expect(render().retained).toHaveLength(1);
 });

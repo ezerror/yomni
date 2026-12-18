@@ -88,7 +88,7 @@ vi.mock("@yomni/plugin-sdk/application-clients", async (original) => ({
   scopedPlugins: () => ({ ui: hooks.catalog }),
 }));
 vi.mock("../src/features/plugin-ui/PluginUiProvider", () => ({
-  usePluginUi: () => ({
+  usePluginBinding: () => ({
     codeRevisions: {},
     actions: {},
     resolveProjectId: hooks.resolver,

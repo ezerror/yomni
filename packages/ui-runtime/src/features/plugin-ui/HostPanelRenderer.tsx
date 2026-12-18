@@ -47,7 +47,7 @@ import type {
 } from "@yomni/contracts";
 import { rendererSource } from "./renderer-source";
 import { loadRenderer } from "./HostToolRenderer";
-import { usePluginUi } from "./PluginUiProvider";
+import { usePluginBinding } from "./PluginUiProvider";
 import {
   pluginThemeSnapshot,
   THEME_CHANGE_EVENT,
@@ -161,7 +161,7 @@ export function HostPanelRenderer({
   const platform = useApplicationPlatform();
   const conversationRef = React.useRef(conversation);
   conversationRef.current = conversation;
-  const { codeRevisions, actions, resolveProjectId, accountKey, projectId } = usePluginUi();
+  const { codeRevisions, actions, resolveProjectId, accountKey, projectId } = usePluginBinding();
   const request = domainUiRequest(localRequest, resolveProjectId);
   const scopedPlugins = (projectId?: string, sessionId?: string) =>
     pluginsFor(projectId, sessionId, platform);
