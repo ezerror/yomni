@@ -2,6 +2,7 @@ import {
   useCallback,
   useEffect,
   useReducer,
+  useMemo,
   useRef,
   type SetStateAction,
 } from "react";
@@ -50,7 +51,7 @@ export function useWorkspacePanels(
   const byId = useRef(new Map<string, RecordState>()).current;
   const mainRef = useRef(main);
   mainRef.current = main;
-  const [, render] = useReducer((value: number) => value + 1, 0);
+  const [revision, render] = useReducer((value: number) => value + 1, 0);
   let current = byScope.get(key);
   if (!current) {
     const draftScope = JSON.stringify([account, projectId, ""]);
@@ -175,7 +176,8 @@ export function useWorkspacePanels(
     },
     [current, changed],
   );
-  return {
+  // A catalog refresh must not invalidate the dock and every parked panel.
+  return useMemo(() => ({
     insertBeside(
       scope: string,
       source: PanelTab,
@@ -265,5 +267,5 @@ export function useWorkspacePanels(
       if (modified) changed(state);
       if (retentionChanged) flush(state);
     },
-  };
+  }), [revision, byId, current, changed, flush, setLayout, setTabs]);
 }

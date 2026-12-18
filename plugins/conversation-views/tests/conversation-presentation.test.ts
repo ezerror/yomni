@@ -18,7 +18,6 @@ it("waits for the empty editor without requiring a mounted status bar", async ()
   const ready = vi.fn();
   const preparing = view.prepare(next).then(ready);
   expect(view.getStage()?.active).toBe(next);
-  view.presentTranscript(next);
   await Promise.resolve();
   expect(ready).not.toHaveBeenCalled();
   expect(view.getSnapshot().active).toBe(first);
@@ -31,7 +30,7 @@ it("waits for the empty editor without requiring a mounted status bar", async ()
   expect(view.getSnapshot().active).toBe(next);
 });
 
-it("presents a usable transcript before optional controls without marking the pane reusable", async () => {
+it("waits for the exact pane with its controls even when it has messages", async () => {
   const view = createConversationView();
   const next = {
     ...saved("next"),
@@ -39,21 +38,15 @@ it("presents a usable transcript before optional controls without marking the pa
   };
   const ready = vi.fn();
   const preparing = view.prepare(next).then(ready);
-  const stale = { ...next };
-  view.presentTranscript(stale);
-  expect(view.canPresent(stale)).toBe(false);
+  view.settleChat({ ...next });
   await Promise.resolve();
   expect(ready).not.toHaveBeenCalled();
-  view.presentTranscript(next);
-  await preparing;
-  view.publish(next, true, false);
-  expect(view.getSnapshot().active).toBe(next);
-  expect(view.canPresent(next)).toBe(true);
   expect(view.isReady(next)).toBe(false);
   view.settleChat(next);
-  expect(view.isReady(next)).toBe(true);
+  await preparing;
+  expect(ready).toHaveBeenCalledOnce();
   view.forgetChat(next);
-  expect(view.canPresent(next)).toBe(false);
+  expect(view.isReady(next)).toBe(false);
 });
 
 it("drops a cancelled preparation and ignores readiness from the older snapshot", async () => {
@@ -96,6 +89,22 @@ it("requires a fresh editor when returning from a terminal", async () => {
   view.forgetChat(conversation);
   expect(view.isReady(conversation)).toBe(false);
   detachRestored();
+});
+
+it("publishes the dock with its conversation and resumes deferral after the last dock detaches", () => {
+  vi.stubGlobal("document", { hidden: false });
+  vi.stubGlobal("requestAnimationFrame", vi.fn());
+  const view = createConversationView();
+  const detach = view.attachDock();
+  const second = view.attachDock();
+  detach();
+  const first = saved("first");
+  view.publish(first, true, true);
+  expect(view.getBackground().active).toBe(first);
+  second();
+  view.publish(saved("next"), true, true);
+  expect(view.getBackground().active).toBe(first);
+  expect(requestAnimationFrame).toHaveBeenCalledOnce();
 });
 
 it("publishes the visible conversation before notifying the background workspace", async () => {

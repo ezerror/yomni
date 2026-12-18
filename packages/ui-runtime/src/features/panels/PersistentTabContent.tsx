@@ -201,12 +201,14 @@ export function PersistentTabContent({
   });
   useLayoutEffect(() => {
     const targetName = inMain ? "data-main-panel-target" : "data-panel-target";
-    const target = inMain || panels.workspaceKey === workspaceKey
+    // Leave inactive tabs parked across workspace changes. Their portals and
+    // plugin lifetimes survive, without moving every hidden subtree twice.
+    const target = visible
       ? document.querySelector<HTMLElement>(`[${targetName}="${CSS.escape(instance)}"]`)
       : null;
     const destination = target ?? parking.current;
     if (destination) movePanelHost(host, destination);
-  }, [host, instance, inMain, layoutRevision, panels.mainPanelTree, panels.workspaceKey, workspaceKey, parking]);
+  }, [host, instance, inMain, visible, layoutRevision, panels.mainPanelTree, panels.workspaceKey, parking]);
   useEffect(() => () => host.remove(), [host]);
   if (!loaded && !visible) return null;
   return createPortal(

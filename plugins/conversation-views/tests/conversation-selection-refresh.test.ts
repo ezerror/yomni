@@ -324,6 +324,25 @@ it("prefetches history without mounting the tab and reuses it during selected-ta
   detach();
 });
 
+it("keeps the blank draft editor mounted during a cold staged selection", async () => {
+  const { view, select } = render();
+  const detach = view.attachSurface();
+  const opened = deferred<Conversation>();
+  const stop = view.subscribeStage(() => {
+    const target = view.getStage()?.active;
+    if (target) opened.resolve(target);
+  });
+  const selection = select("target" as SessionId, undefined, false, undefined, true);
+  const target = await opened.promise;
+  expect(render().restoring).toBe(false);
+  expect(view.getSnapshot().active).toBeNull();
+  view.settleChat(target);
+  expect(await selection).toBe(true);
+  expect(view.getSnapshot().active).toBe(target);
+  stop();
+  detach();
+});
+
 it("keeps the displayed conversation until the new editor is prepared", async () => {
   const pending = deferred<boolean>();
   const prepare = (id: SessionId) => id === "target" ? pending.promise : undefined;

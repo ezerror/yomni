@@ -12,6 +12,7 @@ export function createConversationView() {
   let stage: ConversationView | undefined;
   let preparation: { finish(error?: unknown): void } | undefined;
   let surfaceOwners = 0;
+  let dockOwners = 0;
   let backgroundPending = false;
   const listeners = new Set<() => void>();
   const scopedListeners = new Set<() => void>();
@@ -19,7 +20,6 @@ export function createConversationView() {
   const stageListeners = new Set<() => void>();
   const readyListeners = new Set<() => void>();
   const chatReadiness = new Map<string, ConversationWorkflowSnapshot>();
-  const transcripts = new Map<string, ConversationWorkflowSnapshot>();
   const subscribe = (set: Set<() => void>, listener: () => void) => {
     set.add(listener);
     return () => { set.delete(listener); };
@@ -50,6 +50,10 @@ export function createConversationView() {
     getStage: () => stage,
     subscribeStage: (listener: () => void) => subscribe(stageListeners, listener),
     subscribeReady: (listener: () => void) => subscribe(readyListeners, listener),
+    attachDock() {
+      dockOwners++;
+      return () => { dockOwners--; };
+    },
     attachSurface() {
       surfaceOwners++;
       return () => {
@@ -57,25 +61,14 @@ export function createConversationView() {
           clearStage();
           // The shell can keep the status bar mounted while a terminal replaces the chat.
           chatReadiness.clear();
-          transcripts.clear();
         }
       };
     },
     canPrepare: () => surfaceOwners > 0,
     isReady: ready,
-    canPresent: (active: ConversationWorkflowSnapshot) =>
-      transcripts.get(active.id) === active || ready(active),
     getPreparedChat: (id: string) => chatReadiness.get(id),
     cancelPreparation: clearStage,
-    // Only the staged snapshot may advance selection. The editor continues
-    // preparing independently. Window chrome never gates conversation selection.
-    presentTranscript(active: ConversationWorkflowSnapshot) {
-      if (!active.messages.length || (stage?.active !== active && snapshot.active !== active)) return;
-      transcripts.set(active.id, active);
-      if (stage?.active === active) preparation?.finish();
-    },
     forgetChat(active: ConversationWorkflowSnapshot) {
-      if (transcripts.get(active.id) === active) transcripts.delete(active.id);
       if (chatReadiness.get(active.id) === active) chatReadiness.delete(active.id);
     },
     settleChat(active: ConversationWorkflowSnapshot, error?: unknown) {
@@ -85,7 +78,7 @@ export function createConversationView() {
       }
       chatReadiness.set(active.id, active);
       settleIfReady();
-      if (active === snapshot.active && ready(active)) notify(readyListeners);
+      notify(readyListeners);
     },
     prepare(active: ConversationWorkflowSnapshot, signal?: AbortSignal) {
       if (signal?.aborted) return Promise.reject(signal.reason);
@@ -118,7 +111,8 @@ export function createConversationView() {
       if (committedStage) stage = undefined;
       notify(listeners);
       if (committedStage) notify(stageListeners);
-      if (scoped && typeof requestAnimationFrame === "function" && !document.hidden) {
+      // With retained panels, the dock is part of the visible selection.
+      if (scoped && !dockOwners && typeof requestAnimationFrame === "function" && !document.hidden) {
         if (!backgroundPending) {
           backgroundPending = true;
           requestAnimationFrame(() => setTimeout(flushBackground, 0));

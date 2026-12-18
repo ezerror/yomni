@@ -251,10 +251,10 @@ export function PanelProvider({
   );
   const { tabs, setTabs, layout: preferredLayout, setLayout } = workspace;
   const [requestedMainPanel, setMainPanel] = useState("");
-  const mainPanels = detached.flatMap((id) => {
+  const mainPanels = useMemo(() => detached.flatMap((id) => {
     const entry = workspace.retained.find(({ tab }) => tab.instance === id);
     return entry ? [{ id, ...entry }] : [];
-  });
+  }), [detached, workspace.retained]);
   const activeMainPanel =
     mainPanelsEnabled && mainPanels.some(({ id }) => id === requestedMainPanel)
       ? requestedMainPanel
@@ -524,7 +524,7 @@ export function PanelProvider({
       }
     })();
   });
-  const canDetachPanel = (tab: PanelTab) => {
+  const canDetachPanel = useCallback((tab: PanelTab) => {
     const pane = paneForTab(layout, tab.key);
     return (
       mainPanelsEnabled &&
@@ -537,7 +537,7 @@ export function PanelProvider({
           uiDescriptorSlotId(item) === "yomni.app-conversations.panels",
       )
     );
-  };
+  }, [layout, mainPanelsEnabled, descriptors]);
   const detachPanel = useStableEvent((instance: string) => {
     const tab = tabs.find((item) => item.instance === instance);
     if (!tab || !canDetachPanel(tab)) return;
@@ -1010,6 +1010,8 @@ export function PanelProvider({
     }),
     [
       workspace,
+      actions,
+      platform,
       mainPanels,
       activeMainPanel,
       mainPanelTree,

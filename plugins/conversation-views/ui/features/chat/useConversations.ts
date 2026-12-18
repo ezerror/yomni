@@ -546,13 +546,14 @@ export function useConversations(
     refreshVersion.current += 1;
     const cachedEntry = cache.current.get(id);
     const cached = cachedEntry?.conversation;
-    const stageSelection = keepWorkspace && !!activeRef.current && view.canPrepare();
+    const stageSelection = keepWorkspace && view.canPrepare();
     const summary = keepWorkspace ? items.find((item) => item.id === id) : undefined;
     const reusable = !retrying && !signal && !loaded && cached && matchesSummary(cached, summary)
       ? cached : undefined;
     const preparation = stageSelection ? undefined : prepareSelection?.(id, signal);
-    const showCached = !!cached && !preparation && (!stageSelection || view.canPresent(cached));
-    const showRestore = !cached && !activeRef.current;
+    const showCached = !!cached && !preparation && (!stageSelection || view.isReady(cached));
+    // Staging keeps the existing editor (including a draft) on screen.
+    const showRestore = !stageSelection && !cached && !activeRef.current;
     const scoped = keepWorkspace && showCached && !restoring;
     if (!scoped) setRestoring(showRestore);
     if (showCached) {
@@ -652,13 +653,15 @@ export function useConversations(
   }
   async function prefetchOpenTab(id: SessionId, signal: AbortSignal) {
     const current = activeRef.current;
-    if (!current || current.id === id || !view.isReady(current) || view.getStage()) return;
+    if (restoring || selecting.current || current?.id === id ||
+        (current && !view.isReady(current)) || view.getStage()) return;
     const summary = items.find((item) => item.id === id);
-    if (!summary || summary.projectId !== current.projectId) return;
+    if (!summary || summary.projectId !== domainProjectId(projectId) ||
+        summary.archived || summary.deletedAt || summary.hidden) return;
     const version = selectionVersion.current;
     const revision = refreshVersion.current;
     const cached = cache.current.get(id)?.conversation;
-    if (cached && matchesSummary(cached, summary)) return;
+    if (cached && matchesSummary(cached, summary)) return cached;
     const read = { id };
     openTabRead.current = read;
     const conversation = await conversationApi.get(id, signal);
@@ -668,6 +671,7 @@ export function useConversations(
         version !== selectionVersion.current || revision !== refreshVersion.current ||
         scopeRef.current !== selectionKey || view.getStage()) return;
     remember(conversation);
+    return conversation;
   }
   async function createDraft(
     hidden = false,

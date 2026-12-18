@@ -3246,7 +3246,7 @@ export function ChatWorkspace({
             )}
           </>
           }
-          {paneActive && renderConversationTabs && (
+          {renderConversationTabs && (
             <span className="conversation-surface-slot" ref={setSurfaceActionTarget} />
           )}
           {!panels.layout.visible.right && <PanelLayoutControls />}

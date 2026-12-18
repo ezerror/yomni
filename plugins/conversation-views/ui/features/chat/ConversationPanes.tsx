@@ -2,6 +2,8 @@ import {
   createContext,
   memo,
   useContext,
+  useCallback,
+  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -9,7 +11,8 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
-import { RetainedPanelScope, SurfacePreparation } from "@yomni/ui-runtime";
+import { RetainedPanelScope, SurfacePreparation, usePanels } from "@yomni/ui-runtime";
+import type { SessionId } from "@yomni/contracts";
 import { ComposerSlot } from "./ChatComposer";
 import type { ConversationView, ConversationViewStore } from "./conversation-view";
 
@@ -26,22 +29,32 @@ type Entry = {
   content: ReactNode;
 };
 
+function DockSubscription({ view }: { view: ConversationViewStore }) {
+  const hasDock = usePanels().retained.length > 0;
+  useLayoutEffect(() => hasDock ? view.attachDock() : undefined, [hasDock, view]);
+  return null;
+}
+
 export function ConversationPanes({
   view,
   render,
   projectId,
   accountKey,
   recentIds,
+  prefetch,
   canRetain,
 }: {
   view: ConversationViewStore;
   projectId: string;
   accountKey: string;
-  recentIds: readonly string[];
+  recentIds: readonly SessionId[];
+  prefetch(id: SessionId, signal: AbortSignal): Promise<ConversationView["active"] | undefined>;
   canRetain(id: string): boolean;
   render(snapshot: ConversationView, retained: boolean): ReactNode;
 }) {
   const [shown, setShown] = useState(view.getSnapshot);
+  const [failed, setFailed] = useState(() => new Set<string>());
+  const [preview, setPreview] = useState<ConversationView>();
   const staged = useSyncExternalStore(view.subscribeStage, view.getStage);
   const host = useRef<HTMLDivElement>(null);
   const recent = useRef<{
@@ -51,6 +64,34 @@ export function ConversationPanes({
   } | undefined>(undefined);
 
   useLayoutEffect(() => view.attachSurface(), [view]);
+  // Fill spare capacity one pane at a time. Never replace a visited pane,
+  // publish a selection or start work while another pane is still preparing.
+  const candidate = recentIds.find(id =>
+    !failed.has(id) && id !== shown.active?.id && id !== preview?.active?.id &&
+    !recent.current?.entries.some(entry => entry.view.active?.id === id));
+  useEffect(() => {
+    const active = shown.active;
+    if (!candidate || staged || (recent.current?.entries.length ?? 0) >= 4) return;
+    const controller = new AbortController();
+    let idle: number | undefined;
+    const schedule = () => {
+      if (idle !== undefined || (active && !view.isReady(active)) ||
+          (preview?.active && preview.generation === shown.generation + 1 && !view.isReady(preview.active))) return;
+      idle = window.requestIdleCallback(async () => {
+        if (document.hidden || view.getSnapshot() !== shown || view.getStage()) return;
+        const next = await prefetch(candidate, controller.signal).catch(() => undefined);
+        if (next && !controller.signal.aborted && view.getSnapshot() === shown && !view.getStage())
+          setPreview({ active: next, generation: shown.generation + 1 });
+      });
+    };
+    const stop = view.subscribeReady(schedule);
+    schedule();
+    return () => {
+      stop();
+      if (idle !== undefined) window.cancelIdleCallback(idle);
+      controller.abort();
+    };
+  }, [candidate, prefetch, preview, shown, staged, view]);
   useLayoutEffect(() => {
     let frame = 0;
     let timer = 0;
@@ -63,7 +104,7 @@ export function ConversationPanes({
       const panes = host.current?.children;
       const prepared = active && previous?.entries.some((entry) => entry.view.active === active);
       if (!active || !prepared || !previous || !panes ||
-          !view.canPresent(active) || previous.shown.active?.id === active.id) {
+          !view.isReady(active) || previous.shown.active?.id === active.id) {
         setShown(next);
         return;
       }
@@ -96,7 +137,9 @@ export function ConversationPanes({
     return { view: snapshot, content: render(snapshot, !!snapshot.active) };
   };
   const primary = keep(shown);
-  const pending = staged?.active && staged.active.id !== shown.active?.id ? keep(staged) : undefined;
+  const pending = staged?.active && staged.active.id !== shown.active?.id ? keep(staged)
+    : preview?.active && preview.generation === shown.generation + 1 &&
+      !failed.has(preview.active.id) && preview.active.id !== shown.active?.id && canRetain(preview.active.id) ? keep(preview) : undefined;
   // Keep recently displayed transcripts in access order. Reserve a slot for
   // preparation so a cold selection never mounts more than five workspaces.
   const entries = pending ? [primary, pending] : [primary];
@@ -104,21 +147,33 @@ export function ConversationPanes({
     if (entries.length >= 5) break;
     const id = entry.view.active?.id;
     if (!id || id === primary.view.active?.id || id === pending?.view.active?.id ||
-        !canRetain(id)) continue;
+        failed.has(id) || !canRetain(id)) continue;
+    // Cancel speculative work when a different foreground selection wins.
+    if (staged && preview?.active === entry.view.active && entry.view.active && !view.isReady(entry.view.active)) continue;
     entries.push(keep(entry.view));
   }
+  const reportFailure = useCallback((id: string) => {
+    setFailed(previous => new Set(previous).add(id));
+  }, []);
   const panes = new Map(entries.map((entry) => [entry.view.active?.id ?? "", entry]));
   const ids = new Set([...panes.keys(), ...recentIds]);
   useLayoutEffect(() => {
     recent.current = { render, entries, shown };
+    if (shown.active && failed.has(shown.active.id) && view.isReady(shown.active)) {
+      const recovered = new Set(failed);
+      recovered.delete(shown.active.id);
+      setFailed(recovered);
+    }
+    if (preview && pending?.view.active !== preview.active) setPreview(undefined);
   });
   return (
     <div ref={host} className="conversation-panes">
+      <DockSubscription view={view} />
       {[...ids].sort().map((id) => {
         const entry = panes.get(id);
         return (
           <ComposerSlot key={id} sessionId={id} projectId={projectId} accountKey={accountKey}>
-            {entry && <ConversationPane view={view} entry={entry} visible={entry === primary} />}
+            {entry && <ConversationPane view={view} onFailure={reportFailure} entry={entry} visible={entry === primary} />}
           </ComposerSlot>
         );
       })}
@@ -129,15 +184,18 @@ export function ConversationPanes({
 const ConversationPane = memo(function ConversationPane({
   view,
   entry,
+  onFailure,
   visible,
 }: {
   view: ConversationViewStore;
   entry: Entry;
+  onFailure(id: string): void;
   visible: boolean;
 }) {
   const pane = useRef<HTMLDivElement>(null);
   const reading = useRef(false);
   const [prepared, setPrepared] = useState(false);
+  const failedPreparation = useRef(false);
   const preparationReady = useRef(false);
   const [isVisible] = useState(() => () => pane.current?.dataset.conversationVisible === "true");
   const visibility = useMemo(() => ({ visible, isVisible }), [visible, isVisible]);
@@ -154,11 +212,11 @@ const ConversationPane = memo(function ConversationPane({
       if (Math.abs(end - viewport.scrollTop) > 1) viewport.scrollTop = end;
     };
     const check = () => {
-      if (disposed || !root) return;
+      if (disposed || !root || failedPreparation.current) return;
       const viewport = root.querySelector<HTMLElement>(".conversation-scroller .messages");
       const composer = root.querySelector<HTMLElement>(".composer, [data-composer-unavailable]");
       // Centered empty chats intentionally hide the scroller. Measure the
-      // composer instead and still wait for all controls and the status bar.
+      // composer instead and still wait for all its controls.
       if (composer && !snapshot.messages.length && composer.closest(".workspace.new-conversation")) {
         presented = composer.clientHeight > 0;
       } else if (viewport && composer) {
@@ -170,10 +228,7 @@ const ConversationPane = memo(function ConversationPane({
             const range = element.getBoundingClientRect();
             return Math.min(range.bottom, bounds.bottom) - Math.max(range.top, bounds.top) > 2;
           });
-          if (!missing) {
-            presented = true;
-            view.presentTranscript(snapshot);
-          }
+          presented = !missing;
         }
       }
       if (presented && composer && preparationReady.current) {
@@ -241,7 +296,12 @@ const ConversationPane = memo(function ConversationPane({
             preparationReady.current = true;
             setPrepared(true);
           }}
-          onError={(error) => { if (snapshot) view.settleChat(snapshot, error); }}
+          onError={(error) => {
+            if (!snapshot) return;
+            failedPreparation.current = true;
+            view.settleChat(snapshot, error);
+            onFailure(snapshot.id);
+          }}
         >
           <RetainedPanelScope active={visible}>{entry.content}</RetainedPanelScope>
         </SurfacePreparation>

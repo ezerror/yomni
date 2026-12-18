@@ -2618,6 +2618,7 @@ function ProjectApp({
                 <ConversationPanes
                   key={JSON.stringify([accountKey, projectId, conversations.draftGeneration])}
                   view={conversations.view}
+                  prefetch={prefetchOpenTab}
                   projectId={projectId}
                   accountKey={accountKey}
                   canRetain={(id) => conversations.items.some((item) =>

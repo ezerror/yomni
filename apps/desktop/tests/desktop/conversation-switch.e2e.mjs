@@ -175,9 +175,17 @@ try {
               });
               let last;
               let interactive;
+              let prepared;
+              let lastFrame = 0;
+              let maxFrameGap = 0;
+              let stalls = 0;
               const sample = () => {
                 totalFrames++;
                 const elapsed = performance.now() - start;
+                const gap = elapsed - lastFrame;
+                maxFrameGap = Math.max(maxFrameGap, gap);
+                if (gap > 35) stalls++;
+                lastFrame = elapsed;
                 const viewport = transcriptRect();
                 const height = viewport?.height ?? 0;
                 const dock = document.querySelector(
@@ -244,9 +252,11 @@ try {
                 const blanks = [...document.querySelectorAll(
                   `${activeTranscript} .virtual-turn-body[data-rendered=false]`,
                 )].filter(item => visible(item.getBoundingClientRect())).length;
+                const pane = editor?.closest('.conversation-pane[data-conversation-visible="true"]');
+                const toolbar = pane?.querySelector(".topbar");
                 const frame = JSON.stringify([
                   visible(next), next?.y, height, composer?.y, composer?.height,
-                  controls(editor), controls(status), blanks,
+                  controls(editor), controls(status), controls(toolbar), pane?.dataset.conversationPrepared, blanks,
                 ]);
                 if (frame !== previousFrame) stable = elapsed;
                 previousFrame = frame;
@@ -258,6 +268,11 @@ try {
                   first ??= elapsed;
                   if (editor?.querySelector('textarea:enabled:not([readonly]), [contenteditable="true"]'))
                     interactive ??= elapsed;
+                  if (interactive !== undefined && !blanks && status === windowBar &&
+                      (!hadActions || status?.querySelector("button")) &&
+                      pane?.dataset.conversationPrepared === "true" &&
+                      toolbar?.querySelector("button") && toolbar.getBoundingClientRect().height)
+                    prepared ??= elapsed;
                   last ??= next.y;
                   if (Math.abs(last - next.y) > 1) {
                     last = next.y;
@@ -265,12 +280,15 @@ try {
                   }
                 }
                 if (elapsed > 8000 ||
-                    (first !== undefined && elapsed > Math.max(first + 600, (stable ?? 0) + 250))) {
+                    (prepared !== undefined && elapsed > Math.max(prepared + 600, (stable ?? 0) + 250))) {
                   observer.disconnect();
                   resolve({
                     ms: first === undefined ? undefined : stable,
                     firstTargetMs: first,
                     interactiveMs: interactive,
+                    preparedMs: prepared,
+                    maxFrameGapMs: maxFrameGap,
+                    stallsOver35Ms: stalls,
                     commitMs: commit,
                     frames: totalFrames,
                     missingEditorFrames,
@@ -334,6 +352,7 @@ try {
     }
     assert.ok(sample.ms !== undefined, "The target reply must render");
     assert.ok(sample.interactiveMs !== undefined, "The selected editor must be usable with the target reply");
+    assert.ok(sample.preparedMs !== undefined, "The complete editor, toolbar and window actions must be ready together");
     samples.push({ via, firstVisit: index === 0, ...sample });
     await writeFile(
       join(artifacts, "result.json"),
