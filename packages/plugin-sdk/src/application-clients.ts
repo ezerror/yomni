@@ -199,6 +199,14 @@ export function observeServiceEvents<T>(
   open: (signal: AbortSignal) => AsyncIterableIterator<T>,
   listener: (event: T) => void,
 ): () => void {
+  return consumeEvents(open, listener);
+}
+
+function consumeEvents<T>(
+  open: (signal: AbortSignal) => AsyncIterableIterator<T>,
+  listener: (event: T) => void,
+  ended?: () => void,
+) {
   const controller = new AbortController();
   const events = open(controller.signal);
   void (async () => {
@@ -219,6 +227,8 @@ export function observeServiceEvents<T>(
         (!controller.signal.aborted && !isServiceCancellation(error))
       )
         console.warn("Service subscription ended", error);
+    } finally {
+      ended?.();
     }
   })();
   return () => {
@@ -235,17 +245,48 @@ export function affectsPluginDeclarations(
     (event.kind !== "content" && event.kind !== "connections")
   );
 }
+type CatalogChange = import("@yomni/contracts/plugin-catalog").PluginCatalogChange;
+type Observer = (event: CatalogChange) => void;
+const catalogStreams = new WeakMap<FrontendServiceTransport, {
+  listeners: Set<Observer>;
+  stop: () => void;
+}>();
+
 export function observePluginChanges(
-  listener: (
-    event: import("@yomni/contracts/plugin-catalog").PluginCatalogChange,
-  ) => void,
-  platform?: ApplicationPlatform,
+  listener: Observer,
+  platform: ApplicationPlatform = applicationPlatform(),
 ) {
-  return observeServiceEvents(
-    (signal) =>
-      applicationServices(platform).plugins.withScope({ signal }).changes(),
-    listener,
-  );
+  // The transport captures the contribution's binding and authority.
+  const key = platform.services;
+  let stream = catalogStreams.get(key);
+  if (!stream) {
+    const listeners = new Set<Observer>();
+    const stop = consumeEvents(
+      (signal) => applicationServices(platform).plugins.withScope({ signal }).changes(),
+      (event) => {
+        for (const notify of [...listeners]) {
+          if (!listeners.has(notify)) continue;
+          try {
+            notify(event);
+          } catch (error) {
+            console.warn("Plugin catalog observer failed", error);
+          }
+        }
+      },
+      () => {
+        if (catalogStreams.get(key)?.listeners === listeners) catalogStreams.delete(key);
+      },
+    );
+    stream = { listeners, stop };
+    catalogStreams.set(key, stream);
+  }
+  const notify: Observer = (event) => listener(event);
+  stream.listeners.add(notify);
+  return () => {
+    if (!stream.listeners.delete(notify) || stream.listeners.size) return;
+    if (catalogStreams.get(key) === stream) catalogStreams.delete(key);
+    stream.stop();
+  };
 }
 export function observePublicTasks(
   listener: () => void,

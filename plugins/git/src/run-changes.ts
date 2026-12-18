@@ -853,29 +853,36 @@ export class WorkspaceChangeReview {
     const paths = [
       ...new Set([...changes.keys(), ...untracked.split("\0").filter(Boolean)]),
     ];
-    const files: ChangedFile[] = [];
-    for (const path of paths.slice(0, 2000)) {
+    const summarize = async (path: string): Promise<ChangedFile | undefined> => {
       const entry = changes.get(path);
       if (entry && (entry.binary || entry.added !== undefined) && (head || targetRef)) {
         const { status, oldPath, binary, added = 0, removed = 0 } = entry;
-        files.push({
+        return {
           path,
           status: status === "added" || status === "deleted" ? status : "modified",
           added,
           removed,
           ...(binary ? { unavailable: "binary" } : {}),
           ...(status === "renamed" || status === "copied" ? { oldPath, pathChange: status } : {}),
-        });
-      } else {
-        const file = changed(path, null, await workingFile(root, path));
-        if (file) {
-          delete file.before;
-          delete file.after;
-          delete file.beforeImage;
-          delete file.afterImage;
-          files.push(file);
-        }
+        };
       }
+      const file = changed(path, null, await workingFile(root, path));
+      if (file) {
+        delete file.before;
+        delete file.after;
+        delete file.beforeImage;
+        delete file.afterImage;
+      }
+      return file;
+    };
+    // Untracked paths need workspace I/O. Bound memory and keep Git's order
+    // even when individual reads complete out of order.
+    const files: ChangedFile[] = [];
+    const limited = paths.slice(0, 2000);
+    for (let i = 0; i < limited.length; i += 8) {
+      context.signal.throwIfAborted();
+      const batch = await Promise.all(limited.slice(i, i + 8).map(summarize));
+      for (const file of batch) if (file) files.push(file);
     }
     return {
       projectId: context.projectId,

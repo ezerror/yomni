@@ -270,3 +270,17 @@ test("worker transcript exposes only visible user and assistant text from the bo
     /another dispatch/,
   );
 });
+
+test("role display keeps team checks while dispatch still reads the complete record", async (t) => {
+  const { host, execution, chat } = await fixture(t);
+  const reads = [];
+  host.services.workerConversations.call = async (method) => {
+    reads.push(method);
+    return chat;
+  };
+  const display = await execution.binding("project", "lead", "getForDisplay");
+  assert.deepEqual(display.roles.map(({ id }) => id), ["member"]);
+  assert.deepEqual(await execution.binding("project", "lead"), display);
+  assert.deepEqual(reads, ["getForDisplay", "get"]);
+  await assert.rejects(execution.binding("another", "lead", "getForDisplay"), /active conversation/);
+});

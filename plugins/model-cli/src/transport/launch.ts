@@ -18,7 +18,7 @@ import { parseWindowsCmdShim } from "./windows-cli-shim";
 
 function file(path: string) {
   try {
-    return statSync(path).isFile();
+    return statSync(path, { throwIfNoEntry: false })?.isFile() ?? false;
   } catch {
     return false;
   }
@@ -58,7 +58,13 @@ function codexDesktopBins(executable: string, env: NodeJS.ProcessEnv) {
   return locations;
 }
 /** Resolve npm's Windows shims to their Node entrypoint; never concatenate shell commands. */
-export function resolveLaunchCandidates(
+export function resolveLaunchCandidates(executable: string, env: NodeJS.ProcessEnv = process.env) {
+  return [...launchCandidates(executable, env)];
+}
+
+// Discovery can stop at the first supported launcher. Full catalog stamps still
+// enumerate all candidates, in the same precedence order.
+export function* launchCandidates(
   executable: string,
   env: NodeJS.ProcessEnv = process.env,
 ) {
@@ -71,11 +77,12 @@ export function resolveLaunchCandidates(
       ? [resolve(executable)]
       : [...toolchainDirs(env), ...vendorInstallDirs(executable, env), ...codexDesktopBins(executable, env)]
         .filter(Boolean).map((dir) => join(dir, executable));
-  return [
-    ...new Set(
-      bases.flatMap((base) => extensions.map((ext) => base + ext)).filter(file),
-    ),
-  ];
+  for (const base of new Set(bases)) {
+    for (const ext of extensions) {
+      const path = base + ext;
+      if (file(path)) yield path;
+    }
+  }
 }
 
 /** Bind discovery results to the selected launcher and its current entrypoint.
@@ -127,12 +134,13 @@ export function resolveLaunch(
   executable: string,
   env: NodeJS.ProcessEnv = process.env,
 ): Launch {
-  const candidates = resolveLaunchCandidates(executable, env);
-  for (const path of candidates) {
+  let found = false;
+  for (const path of launchCandidates(executable, env)) {
+    found = true;
     const launch = resolveCandidate(path, env);
     if (launch) return launch;
   }
-  throw cliCommandError(executable, !!candidates.length);
+  throw cliCommandError(executable, found);
 }
 
 function resolveCandidate(path: string, env: NodeJS.ProcessEnv): Launch | undefined {

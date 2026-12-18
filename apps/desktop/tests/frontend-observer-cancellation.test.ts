@@ -3,7 +3,10 @@ import type { ServiceHandle } from "@yomni/contracts/plugin";
 import type { FrontendServiceTransport } from "@yomni/contracts/frontend-services";
 import { RemoteHostError } from "@yomni/contracts";
 import { createFrontendServiceHandle } from "../../../packages/plugin-sdk/src/frontend-services";
-import { observeServiceEvents } from "../../../packages/plugin-sdk/src/application-clients";
+import {
+  observePluginChanges,
+  observeServiceEvents,
+} from "../../../packages/plugin-sdk/src/application-clients";
 import { conversationWorkflowClient } from "../../../packages/plugin-sdk/src/conversation-workflow";
 import { applicationUpdatesClient } from "../../../packages/plugin-sdk/src/updates";
 
@@ -117,3 +120,38 @@ it.each(observers)(
     expect(f.close).toHaveBeenCalledExactlyOnceWith("channel");
   },
 );
+
+it("shares catalog reads within one transport and releases only the last listener", async () => {
+  let emit!: (event: { done: false; value: unknown }) => void;
+  const open = vi.fn(async () => ({ id: "stream" }));
+  const close = vi.fn(async () => {});
+  const services = {
+    open,
+    close,
+    next: () =>
+      new Promise((resolve) => {
+        emit = resolve;
+      }),
+  };
+  const listener = vi.fn();
+  const first = observePluginChanges(listener, { services } as never);
+  const second = observePluginChanges(listener, { services } as never);
+  await nextTurn();
+  expect(open).toHaveBeenCalledTimes(1);
+  first();
+  first();
+  expect(close).not.toHaveBeenCalled();
+  emit({ done: false, value: { kind: "content" } });
+  await nextTurn();
+  expect(listener).toHaveBeenCalledTimes(1);
+  const third = observePluginChanges(listener, {
+    services: { ...services },
+  } as never);
+  second();
+  await nextTurn();
+  expect(open).toHaveBeenCalledTimes(2);
+  expect(close).toHaveBeenCalledTimes(1);
+  third();
+  await nextTurn();
+  expect(close).toHaveBeenCalledTimes(2);
+});

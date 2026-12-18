@@ -6,7 +6,7 @@ import type {
   CliInstallation,
   ConnectionAdapterDescriptor,
 } from "@yomni/contracts";
-import { cliCommandError, resolveLaunch, resolveLaunchCandidates } from "./transport/launch";
+import { cliCommandError, resolveLaunch, launchCandidates } from "./transport/launch";
 import { probeCli } from "./transport/probe";
 
 const exec = promisify(execFile);
@@ -64,7 +64,7 @@ export function findCli(
   let fallback: CliInstallation | undefined;
   let found = false;
   if (command) {
-    for (const candidate of resolveLaunchCandidates(command, env)) {
+    for (const candidate of launchCandidates(command, env)) {
       found = true;
       try {
         const launch = resolveLaunch(candidate, env);

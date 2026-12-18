@@ -281,3 +281,45 @@ it.each(["destroyed", "navigation", "contributor"] as const)(
     expect(f.edit).not.toHaveBeenCalled();
   },
 );
+
+it("checks every batched snapshot against its own workspace lease", async () => {
+  const { sender, mounted } = await fixture();
+  const reads = vi
+    .mocked(ipcMain.on)
+    .mock.calls.slice()
+    .reverse()
+    .find(([name]) => name === "plugins:slot-reads")![1];
+  const reply = vi.fn();
+  const input = {
+    slot: WORKSPACE_MODE_SLOT,
+    locale: "en",
+    request: { operation: "snapshot", mount: mounted.id },
+  };
+  reads({ sender, senderFrame: sender.mainFrame, reply } as never, [
+    {
+      id: "write",
+      input: { ...input, request: { operation: "dispose", mount: mounted.id } },
+    },
+    { id: "wrong", input: { ...input, sessionId: "other" } },
+    { id: "right", input },
+  ]);
+  await vi.waitFor(() => expect(reply).toHaveBeenCalledTimes(3));
+  expect(reply).toHaveBeenCalledWith(
+    "plugins:slot-read-result",
+    "write",
+    expect.objectContaining({ ok: false }),
+  );
+  expect(reply).toHaveBeenCalledWith(
+    "plugins:slot-read-result",
+    "wrong",
+    expect.objectContaining({ ok: false }),
+  );
+  expect(reply).toHaveBeenCalledWith(
+    "plugins:slot-read-result",
+    "right",
+    expect.objectContaining({
+      ok: true,
+      value: expect.objectContaining({ revision: mounted.snapshot.revision }),
+    }),
+  );
+});

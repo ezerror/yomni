@@ -1,6 +1,7 @@
+import { approvalFeed } from "./approval-feed";
 import { useTranslation } from "react-i18next";
 import { applicationServices } from "@yomni/plugin-sdk/application-clients";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ToolApprovalRequest } from "@yomni/contracts";
 export function useToolApprovals() {
   const { i18n } = useTranslation("core");
@@ -9,43 +10,12 @@ export function useToolApprovals() {
   const [error, setError] = useState("");
   const [readError, setReadError] = useState("");
   const [busy, setBusy] = useState(false);
-  const revision = useRef(0);
-  useEffect(() => {
-    let stopped = false;
-    let timer: ReturnType<typeof setTimeout>;
-    const poll = async () => {
-      const version = ++revision.current;
-      try {
-        const next = await applicationServices()
-          .tools.approvals()
-          .then((snapshot) => snapshot.pending);
-        if (!stopped && version === revision.current) {
-          setReadError("");
-          // Requests are immutable for their lifetime. Keep the shared snapshot on unchanged polls.
-          setRequests((current) =>
-            current.length === next.length &&
-            current.every((request, index) => request.id === next[index]?.id)
-              ? current
-              : next,
-          );
-        }
-      } catch {
-        if (!stopped)
-          setReadError(
-            zh
-              ? "无法读取待审批操作，请检查工具服务。"
-              : "Check the tools service to reload pending approvals.",
-          );
-      } finally {
-        if (!stopped) timer = setTimeout(() => void poll(), 700);
-      }
-    };
-    void poll();
-    return () => {
-      stopped = true;
-      clearTimeout(timer);
-    };
-  }, [zh]);
+  useEffect(() => approvalFeed(applicationServices().tools).subscribe((next, failed) => {
+    setRequests(next);
+    setReadError(!failed ? "" : zh
+      ? "无法读取待审批操作，请检查工具服务。"
+      : "Check the tools service to reload pending approvals.");
+  }), [zh]);
   const resolve = useCallback(
     async (
       request: ToolApprovalRequest,
@@ -57,8 +27,7 @@ export function useToolApprovals() {
       setError("");
       try {
         await applicationServices().tools.resolveApproval(id, allow, remember);
-        revision.current++;
-        setRequests((items) => items.filter((item) => item.id !== id));
+        approvalFeed(applicationServices().tools).resolved(id);
       } catch {
         setError(
           zh

@@ -1,3 +1,4 @@
+import { isSlotRead, slotReadBatchLimit } from "../../shared/slot-reads";
 import { withNativeWindow } from "../platform/native-window-context";
 import { hostIpcResult } from "./host-ipc-result";
 import type { SandboxDocuments } from "../plugin-surfaces/sandbox-documents";
@@ -237,7 +238,8 @@ export function registerPluginUiIpc(
     const window = BrowserWindow.fromWebContents(contents);
     return Boolean(window && window.isVisible() && !window.isMinimized());
   };
-  const hostOnly = (event: Electron.IpcMainInvokeEvent) => {
+  type SlotEvent = Electron.IpcMainInvokeEvent | Electron.IpcMainEvent;
+  const hostOnly = (event: SlotEvent) => {
     if (
       !BrowserWindow.fromWebContents(event.sender) ||
       event.senderFrame !== event.sender.mainFrame
@@ -273,7 +275,7 @@ export function registerPluginUiIpc(
     }
   >();
   const slotWindows = new WeakSet<Electron.WebContents>();
-  const slotCall = async (event: Electron.IpcMainInvokeEvent, raw: unknown) => {
+  const slotCall = async (event: SlotEvent, raw: unknown) => {
     hostOnly(event);
     const value = slotCallSchema.parse(raw);
     if (
@@ -376,6 +378,27 @@ export function registerPluginUiIpc(
       }
     }
   };
+  ipcMain.on("plugins:slot-reads", (event, batch: unknown) => {
+    if (!Array.isArray(batch) || batch.length > slotReadBatchLimit) return;
+    for (const item of batch) {
+      if (typeof item?.id !== "string") continue;
+      // Each entry still passes host, schema, lease and contribution checks.
+      const unavailable = () => {
+        if (event.sender.isDestroyed() || !event.senderFrame) return;
+        event.reply("plugins:slot-read-result", item.id, {
+          ok: false,
+          error: { code: "UNAVAILABLE", source: "plugin-service", message: "Slot reply unavailable", retryable: true },
+        });
+      };
+      if (!isSlotRead(item.input?.request)) {
+        unavailable();
+        continue;
+      }
+      void hostIpcResult(() => slotCall(event, item.input))
+        .then((result) => event.reply("plugins:slot-read-result", item.id, result))
+        .catch(unavailable);
+    }
+  });
   ipcMain.handle("plugins:slot-call", (event, raw: unknown) =>
     hostIpcResult(() => slotCall(event, raw)),
   );

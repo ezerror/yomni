@@ -1,3 +1,4 @@
+import { approvalFeed } from "../chat/approval-feed";
 import { applicationServices } from "@yomni/plugin-sdk/application-clients";
 import {
   observePluginChanges,
@@ -128,32 +129,13 @@ function useActivitySource() {
     };
   }, []);
   const [approvals, setApprovals] = useState<Set<string>>(new Set());
-  useEffect(() => {
-    let alive = true;
-    let timer: ReturnType<typeof setTimeout>;
-    const poll = async () => {
-      try {
-        const requests = await applicationServices()
-          .tools.approvals()
-          .then((snapshot) => snapshot.pending);
-        if (alive)
-          setApprovals((previous) => {
-            const next = new Set(requests.map((r) => String(r.sessionId)));
-            return next.size === previous.size &&
-              [...next].every((id) => previous.has(id))
-              ? previous
-              : next;
-          });
-      } finally {
-        if (alive) timer = setTimeout(() => void poll().catch(() => {}), 1000);
-      }
-    };
-    void poll().catch(() => {});
-    return () => {
-      alive = false;
-      clearTimeout(timer);
-    };
-  }, []);
+  useEffect(() => approvalFeed(applicationServices().tools).subscribe((requests) => {
+    setApprovals((previous) => {
+      const next = new Set(requests.map((r) => String(r.sessionId)));
+      return next.size === previous.size &&
+        [...next].every((id) => previous.has(id)) ? previous : next;
+    });
+  }), []);
   return {
     ...states,
     ...Object.fromEntries(

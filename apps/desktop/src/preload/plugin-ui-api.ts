@@ -1,3 +1,4 @@
+import { createSlotCaller } from "./slot-reads";
 import { unwrapHostResult, type HostResult } from "@yomni/contracts";
 import { ipcRenderer } from "electron";
 import type { PluginUiHostApi, PluginUiView } from "@yomni/contracts";
@@ -23,8 +24,7 @@ export function createPluginUiHostApi(): PluginUiHostApi {
       return () =>
         ipcRenderer.removeListener("composer:add-file-attachment", receive);
     },
-    slotCall: (input) =>
-      ipcRenderer.invoke("plugins:slot-call", input).then(unwrapHostResult),
+    slotCall: createSlotCaller(ipcRenderer),
     toolSlotOpen: (input) =>
       ipcRenderer
         .invoke("plugins:tool-slot-open", input)

@@ -80,9 +80,9 @@ export class OrchestrationExecution {
     });
   }
 
-  private async conversation(projectId: string, sessionId: string) {
+  private async conversation(projectId: string, sessionId: string, read: "get" | "getForDisplay" = "get") {
     const doc = (await this.service("workerConversations").call(
-      "get",
+      read,
       { args: [sessionId] },
       { projectId, sessionId, signal: this.host.signal },
     )) as ConversationWorkflowSnapshot | null;
@@ -97,8 +97,8 @@ export class OrchestrationExecution {
     return doc;
   }
 
-  async binding(projectId: string, coordinatorSessionId: string) {
-    const doc = await this.conversation(projectId, coordinatorSessionId);
+  async binding(projectId: string, coordinatorSessionId: string, read: "get" | "getForDisplay" = "get") {
+    const doc = await this.conversation(projectId, coordinatorSessionId, read);
     const team = doc.executionBinding;
     if (
       doc.delegationSource ||

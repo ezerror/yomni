@@ -130,9 +130,11 @@ export class OrchestrationService {
     return this.store.mutate(scope.projectId, scope.sessionId, action);
   }
   async roles(scope: TeamScope) {
+    // Listing roles only needs the team binding, never full tool outputs or a history hash.
     const { roles } = await this.execution.binding(
       scope.projectId,
       scope.sessionId,
+      "getForDisplay",
     );
     return roles.map(({ id, name }) => ({ id, name }));
   }
