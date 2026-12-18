@@ -11,6 +11,7 @@ import React, {
   useContext,
   type ButtonHTMLAttributes,
 } from "react";
+import { matchesReviewCheckpoint } from "./review-restore";
 import { RetainedReview } from "./RetainedReview";
 import { ReviewDiff, type AnnotationTarget } from "./diff/ReviewDiff";
 import { Tooltip } from "@yomni/ui/tooltip";
@@ -554,6 +555,25 @@ export default function App({
     const saved = restored.current;
     if (!panelActive || !saved || restoreReady.current) return;
     let alive = true;
+    const restoreScroll = () => {
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          if (!alive) return;
+          const main = root.current?.querySelector<HTMLElement>(
+            ".review-retained:not([inert]) .review-main",
+          );
+          if (main) main.scrollTop = scrollPosition.current;
+        }),
+      );
+    };
+    // The host already read the live review for this opening. Only a
+    // different saved selection needs a second command.
+    const initial = snapshot.view.data as Data | undefined;
+    if (initial && matchesReviewCheckpoint(initial, saved)) {
+      restoreReady.current = true;
+      restoreScroll();
+      return () => { alive = false; };
+    }
     const request = ++sequence.current;
     setBusy(true);
     void Promise.resolve()
@@ -570,15 +590,7 @@ export default function App({
         restoreReady.current = true;
         remember(value);
         setLocal(value);
-        requestAnimationFrame(() =>
-          requestAnimationFrame(() => {
-            if (!alive) return;
-            const main = root.current?.querySelector<HTMLElement>(
-              ".review-retained:not([inert]) .review-main",
-            );
-            if (main) main.scrollTop = scrollPosition.current;
-          }),
-        );
+        restoreScroll();
       })
       .catch((cause) => {
         if (!alive || request !== sequence.current) return;

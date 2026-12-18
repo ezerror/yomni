@@ -2,6 +2,7 @@ import { domainUiRequest } from "../../scope";
 import { usePagePreparation, usePageVisibility } from "../../page-transition";
 import {
   observePublicInteractions as observeInteractions,
+  affectsPluginDeclarations,
   observePluginChanges as observeChanges,
   scopedPlugins as pluginsFor,
 } from "@yomni/plugin-sdk/application-clients";
@@ -214,7 +215,7 @@ export function HostPanelRenderer({
   React.useEffect(
     () =>
       observePluginChanges((event) => {
-        if (event.owner && event.owner !== owner) return;
+        if (!affectsPluginDeclarations(event) || (event.owner && event.owner !== owner)) return;
         void (async () => {
           const missing = removedScope.current;
           if (missing && !records.current.length) {

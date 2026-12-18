@@ -35,23 +35,26 @@ export async function localPluginSource(
   const verify = async () => {
     // Metadata discovery reads no receipt or dependency/revision inventory.
     const installation = await (boundary ??= installationBoundary(root));
-    if (installation) await installation.check();
+    const checked = await installation?.check();
     if (
       verification.development &&
       (await developmentPackageDigest(root)) !== verification.development
     )
       throw new Error("Development deployment changed");
-    if (!verification.revision) return undefined;
-    const files = await readRevisionFiles(root);
-    if (revisionDigest(files) !== verification.revision)
-      throw new Error("Installed revision content changed");
-    return files;
+    if (verification.revision) {
+      const files = await readRevisionFiles(root);
+      if (revisionDigest(files) !== verification.revision)
+        throw new Error("Installed revision content changed");
+    }
+    // Only the exact inspected package can supply the declaration. Bundle
+    // members have a distinct package.json and need their own inspection.
+    return checked?.packageRoot === root ? checked.inspected : undefined;
   };
   const metadataOnly = verification.discovery === "metadata";
   const archive = verification.archive ?? false;
-  if (!metadataOnly) await verify();
+  const verifiedPackage = metadataOnly ? undefined : await verify();
   const inspected =
-    inspectedAtStartup ??
+    inspectedAtStartup ?? verifiedPackage ??
     (await profileStartup("plugin.declaration", () =>
       inspectPluginPackage(root, { validateResources: !metadataOnly, archive }),
     ));
@@ -76,17 +79,12 @@ export async function localPluginSource(
     }
     return readAsset(name, path);
   };
-  const unchanged = async () => {
-    if (
-      JSON.stringify(await inspectPluginPackage(root, { archive })) !==
-      declaration
-    )
+  const validate = async () => {
+    const current = (await verify()) ?? (await inspectPluginPackage(root, { archive }));
+    if (JSON.stringify(current) !== declaration)
       throw new Error("Plugin declaration changed; import the package again");
   };
-  const validate = async () => {
-    await unchanged();
-    await verify();
-  };
+
   const issues = hostCompatibilityIssues(manifest);
   if (issues.length) throw new Error(issues.join("; "));
   if (manifest.kind === "skill")

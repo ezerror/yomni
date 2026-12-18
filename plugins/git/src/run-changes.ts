@@ -764,6 +764,7 @@ export class WorkspaceChangeReview {
     scope: ReviewScope = { kind: "uncommitted" },
     rootHint?: string,
     optionsHint?: GitReviewOptions,
+    headHint?: string,
   ): Promise<ChangeReview> {
     const root = rootHint ?? (await repository(context).catch(() => undefined));
     if (!root) {
@@ -786,7 +787,7 @@ export class WorkspaceChangeReview {
         removed: 0,
       };
     }
-    let head = await headOf(root, context.signal),
+    let head = headHint ?? await headOf(root, context.signal),
       targetRef: string | undefined;
     let comparison: string[] = ["diff"];
     if (!head && scope.kind === "uncommitted") comparison.push("--cached");
@@ -888,6 +889,26 @@ export class WorkspaceChangeReview {
       ...(paths.length > 2000 ? { incomplete: true } : {}),
     };
   }
+  // Reuse only committed text. The working tree and index must be read
+  // again even when two sessions inspect the same path in rapid succession.
+  private readonly baseFiles = new Map<string, Content>();
+
+  private async baseFile(context: ToolContext, root: string, head: string | undefined, path: string) {
+    context.signal.throwIfAborted();
+    if (!head || !/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(head))
+      return headFile(root, head, path, context.signal, true);
+    const key = JSON.stringify([context.projectId, root, head, path]);
+    const cached = this.baseFiles.get(key);
+    if (cached) return cached;
+    const value = await headFile(root, head, path, context.signal, true);
+    context.signal.throwIfAborted();
+    if (value?.text !== undefined && value.text.length <= 256 * 1024) {
+      this.baseFiles.set(key, value);
+      if (this.baseFiles.size > 32) this.baseFiles.delete(this.baseFiles.keys().next().value!);
+    }
+    return value;
+  }
+
   async currentFile(
     context: ToolContext,
     review: ChangeReview,
@@ -901,7 +922,7 @@ export class WorkspaceChangeReview {
     const [before, after] = await Promise.all([
       file.status === "added"
         ? null
-        : headFile(root, review.baseHead, file.oldPath ?? path, context.signal, true),
+        : this.baseFile(context, root, review.baseHead, file.oldPath ?? path),
       file.status === "deleted"
         ? null
         : review.targetRef

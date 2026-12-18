@@ -268,7 +268,7 @@ export function OverflowActionBar({
     };
     // Budgeted bars size themselves to the measured plugin content. Writing
     // that size during ResizeObserver delivery resizes an observed ancestor
-    // and leaves notifications undelivered. Keep first layout synchronous.
+    // and leaves notifications undelivered.
     let frame: number | undefined;
     const schedule = () => {
       if (frame !== undefined) return;
@@ -286,8 +286,15 @@ export function OverflowActionBar({
       const node = nodes.current.get(item.id);
       if (node) observer?.observe(node);
     }
-    measure();
+    // Batch first reads after sibling portals have attached their buttons.
+    // Still measure before paint, even for zero-sized bars that ResizeObserver
+    // will not report. Superseded commits must never measure stale items.
+    let mounted = true;
+    queueMicrotask(() => {
+      if (mounted && container.isConnected) measure();
+    });
     return () => {
+      mounted = false;
       observer?.disconnect();
       if (frame !== undefined) cancelAnimationFrame(frame);
     };

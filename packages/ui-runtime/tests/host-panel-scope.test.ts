@@ -9,7 +9,7 @@ const hooks = vi.hoisted(() => ({
     { deps: unknown[]; stop?: (() => void) | undefined }
   >(),
   pending: [] as (() => void)[],
-  listeners: new Set<(event: { owner?: string }) => void>(),
+  listeners: new Set<(event: { owner?: string; kind?: "content" }) => void>(),
   catalog: vi.fn(),
   resolver: vi.fn<(scope?: string | null) => string | undefined>(),
   open: vi.fn(),
@@ -78,8 +78,9 @@ vi.mock("@yomni/plugin-sdk/application-react-context", () => ({
   useApplicationPlatform: () => hooks.platform,
   ApplicationPlatformProvider: () => null,
 }));
-vi.mock("@yomni/plugin-sdk/application-clients", () => ({
-  observePluginChanges: (listener: (event: { owner?: string }) => void) => {
+vi.mock("@yomni/plugin-sdk/application-clients", async (original) => ({
+  ...(await original<typeof import("@yomni/plugin-sdk/application-clients")>()),
+  observePluginChanges: (listener: (event: { owner?: string; kind?: "content" }) => void) => {
     hooks.listeners.add(listener);
     return () => hooks.listeners.delete(listener);
   },
@@ -328,6 +329,10 @@ it("reopens once when a removed contribution becomes available again", async () 
   render(input);
   await flush();
   render(input);
+  hooks.catalog.mockClear();
+  for (const listener of hooks.listeners) listener({ owner: "fixture", kind: "content" });
+  await flush();
+  expect(hooks.catalog).not.toHaveBeenCalled();
   hooks.catalog.mockResolvedValueOnce([]);
   await catalogChanged();
   expect(hooks.call).toHaveBeenCalledWith("token-1", "close", undefined);

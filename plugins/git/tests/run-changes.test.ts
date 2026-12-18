@@ -55,6 +55,22 @@ afterEach(async () => {
   await rm(root, { recursive: true, force: true });
 });
 
+it("reads new working content and new HEAD across restored panels", async () => {
+  const changes = new WorkspaceChangeReview(storage);
+  const commands = new ReviewCommands(changes);
+  const load = () => commands.load({ path: "file.ts" }, {
+    request: {}, context: context(),
+  } as unknown as PluginCommandExecution);
+  const write = (n: number) => writeFile(join(workspace, "file.ts"), String(n));
+  await write(2);
+  expect((await load()).selected?.after).toBe("2");
+  await write(3);
+  expect((await load()).selected?.after).toBe("3");
+  git("commit", "-qam", "next");
+  await write(4);
+  expect((await load()).selected).toMatchObject({ before: "3", after: "4" });
+});
+
 it("ORCA Git change list reads root, commit and branch comparisons from real Git", async () => {
   const review = new WorkspaceChangeReview(storage);
   const oldPath = "Résumé [old] file.txt";

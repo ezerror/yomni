@@ -160,6 +160,9 @@ const defaultActions: PluginUiActions = {
   importSkill: missing,
 };
 
+// Nested conversation surfaces bind their own ports, but load the same
+// static renderer code when they share the application platform.
+const CodeScope = createContext<{ platform: ReturnType<typeof useApplicationPlatform>; revisions: Record<string, number> } | undefined>(undefined);
 const Context = createContext({
   accountKey: "",
   projectId: "",
@@ -222,9 +225,13 @@ export function PluginUiProvider({
       ? catalogSnapshot.items
       : emptyDescriptors;
   const [revisions, setRevisions] = useState<Record<string, number>>({});
-  const [codeRevisions, setCodeRevisions] = useState<Record<string, number>>(
+  const parentCode = useContext(CodeScope);
+  const [localRevisions, setCodeRevisions] = useState<Record<string, number>>(
     {},
   );
+  const codeScope = useMemo(() => parentCode?.platform === platform
+    ? parentCode : { platform, revisions: localRevisions }, [parentCode, platform, localRevisions]);
+  const codeRevisions = codeScope.revisions;
   const [uiStatus, setUiStatus] = useState({
     scope,
     error: "",
@@ -344,7 +351,7 @@ export function PluginUiProvider({
     open("");
     refresh();
     const unsubscribe = observePluginChanges((event) => {
-      if (event.codeChanged && event.owner) {
+      if (parentCode?.platform !== platform && event.codeChanged && event.owner) {
         const owner = event.owner;
         setCodeRevisions((value) => ({
           ...value,
@@ -373,7 +380,7 @@ export function PluginUiProvider({
       unsubscribe();
       unsubscribeTools();
     };
-  }, [projectId, sessionId, platform, services, resolveProjectId]);
+  }, [projectId, sessionId, platform, services, resolveProjectId, parentCode?.platform]);
   useEffect(() => {
     if (discoverTools && !lastDiscovery.current) refreshToolsRef.current();
     lastDiscovery.current = discoverTools;
@@ -433,5 +440,9 @@ export function PluginUiProvider({
       actions,
     ],
   );
-  return <Context.Provider value={value}>{children}</Context.Provider>;
+  return (
+    <Context.Provider value={value}>
+      <CodeScope.Provider value={codeScope}>{children}</CodeScope.Provider>
+    </Context.Provider>
+  );
 }

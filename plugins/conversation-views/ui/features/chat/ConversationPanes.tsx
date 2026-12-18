@@ -283,6 +283,7 @@ const ConversationPane = memo(function ConversationPane({
   useLayoutEffect(() => {
     if (!visible || !snapshot) return;
     const node = pane.current;
+    if (node && prepared) node.dataset.conversationVisited = "true";
     const frame = requestAnimationFrame(() => {
       const focused = document.activeElement;
       if (focused?.checkVisibility({ visibilityProperty: true }) &&

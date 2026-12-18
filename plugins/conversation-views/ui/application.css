@@ -198,9 +198,10 @@
   pointer-events: none;
 }
 
-/* Only suspend a measured transcript. Staged panes still need real layout
-   to restore their scroll position before the first visible frame. */
-.conversation-pane[data-conversation-visible="false"][data-conversation-geometry="ready"] .conversation-scroller {
+/* Suspend a measured transcript, but let a newly prepared editor and
+   toolbar finish layout before first presentation. */
+.conversation-pane[data-conversation-visible="false"][data-conversation-geometry="ready"] .conversation-scroller,
+.conversation-pane[data-conversation-visible="false"][data-conversation-geometry="ready"][data-conversation-visited] {
   content-visibility: hidden;
 }
 

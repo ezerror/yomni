@@ -88,7 +88,8 @@ export function PanelTabStrip({ activeId, children, listLabel, onOpenList, trail
       setHasOverflow(overflow);
       if (overflow || node.scrollLeft) revealSelectedTab(node, selectedId.current);
     };
-    update();
+    // The initial ResizeObserver delivery includes the attached tabs.
+    // Reading before all sibling portals mount would flush layout twice.
     const observer = new ResizeObserver(update);
     observer.observe(strip);
     observer.observe(node);

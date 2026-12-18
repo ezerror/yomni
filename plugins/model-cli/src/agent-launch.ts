@@ -188,8 +188,13 @@ export class CliAgentLaunchService {
     return (await this.connections.store.agentLaunchPreferences(defaultLaunchPreferences)).overrides.codex?.windowsSandbox;
   }
 
-  async catalog(): Promise<AgentLaunchCatalog> {
-    const { preferences, items } = await this.snapshot();
+  // Only display requests may reuse recent probes. Launch and explicit
+  // refresh paths always resolve the executable against the current machine.
+  private readonly probes = new Map<string, string | undefined>();
+  private probeExpiry = 0;
+
+  async catalog(reuseProbes = false): Promise<AgentLaunchCatalog> {
+    const { preferences, items } = await this.snapshot(reuseProbes);
     const agents = items.map((item) => item.catalog);
     const launchable = agents.filter(
       (agent) =>
@@ -523,13 +528,24 @@ export class CliAgentLaunchService {
     return executables;
   }
 
-  private async snapshot() {
+  private async snapshot(reuseProbes: boolean) {
     const preferences = await this.connections.store.agentLaunchPreferences(
       defaultLaunchPreferences,
     );
     const definitions = await this.definitions(preferences);
+    const now = performance.now();
+    if (!reuseProbes || now >= this.probeExpiry) {
+      this.probes.clear();
+      this.probeExpiry = now + 5000;
+    }
+    const probe = (command: string, adapterId = "") => {
+      const key = JSON.stringify([command, adapterId]);
+      if (!this.probes.has(key))
+        this.probes.set(key, this.connections.findAgentExecutable(command, adapterId));
+      return this.probes.get(key);
+    };
     const items = definitions.map((definition) =>
-      this.entry(definition, preferences),
+      this.entry(definition, preferences, probe),
     );
     return { preferences, items };
   }
@@ -578,6 +594,8 @@ export class CliAgentLaunchService {
   private entry(
     definition: AgentDefinition,
     preferences: AgentLaunchPreferences,
+    probe: (command: string, adapterId?: string) => string | undefined =
+      (command, adapterId) => this.connections.findAgentExecutable(command, adapterId),
   ): LaunchItem {
     const override = preferences.overrides[definition.id];
     const configuredTerminal =
@@ -587,9 +605,9 @@ export class CliAgentLaunchService {
             (entry) =>
               entry.enabled &&
               !entry.launchManaged &&
-              this.connections.findAgentExecutable(entry.executable),
+              probe(entry.executable),
           )?.executable;
-    const detectedExecutable = this.connections.findAgentExecutable(
+    const detectedExecutable = probe(
       definition.executable, definition.adapter?.id,
     );
     const defaultExecutable =
@@ -603,7 +621,7 @@ export class CliAgentLaunchService {
       ? undefined
       : command === definition.executable
         ? detectedExecutable
-        : this.connections.findAgentExecutable(command);
+        : probe(command);
     const adapter = definition.adapter;
     const chatHarnessId =
       definition.chatHarnessId ?? (adapter && this.chatHarnessId?.(adapter.id));
@@ -616,10 +634,10 @@ export class CliAgentLaunchService {
     const terminalDefaultReady = Boolean(terminalExecutable);
     const terminalReady = terminalDefaultReady || Boolean(terminalHarnessId);
     const available = definition.connections?.filter(
-      (entry) => entry.enabled && entry.models[0] && this.connections.findAgentExecutable(entry.executable, adapter?.id),
+      (entry) => entry.enabled && entry.models[0] && probe(entry.executable, adapter?.id),
     );
     const connection = available?.find(entry =>
-      this.connections.findAgentExecutable(entry.executable, adapter?.id) === terminalExecutable,
+      probe(entry.executable, adapter?.id) === terminalExecutable,
     ) ?? (override?.executable ? undefined : available?.[0]);
     const harnessChat = Boolean(terminalProvider && terminalHarnessId);
     const chatReady = !!connection || harnessChat;
@@ -628,7 +646,7 @@ export class CliAgentLaunchService {
       !!detectedExecutable ||
       !!(
         adapter &&
-        this.connections.findAgentExecutable(adapter.executable || command)
+        probe(adapter.executable || command)
       ) ||
       chatReady;
     const surfaces: AgentLaunchSurface[] = [];

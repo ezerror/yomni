@@ -106,20 +106,25 @@ export function gitBytes(
 export async function repository(
   context: Pick<ToolContext, "workspacePath" | "signal">,
 ): Promise<string> {
+  return (await inspectRepository(context, false)).root;
+}
+
+export async function inspectRepository(
+  context: Pick<ToolContext, "workspacePath" | "signal">,
+  readHead = true,
+) {
   if (!context.workspacePath)
     throw new Error("A project workspace is required");
   const workspace = await realpath(context.workspacePath);
-  const root = await realpath(
-    resolve(
-      workspace,
-      (
-        await git(workspace, ["rev-parse", "--show-toplevel"], context.signal)
-      ).trim(),
-    ),
-  );
+  // Git omits unresolved revisions with --revs-only (e.g. an unborn HEAD).
+  const output = (await git(workspace, [
+    "rev-parse", "--show-toplevel", ...(readHead ? ["--revs-only", "HEAD"] : []),
+  ], context.signal)).trimEnd();
+  const match = readHead ? /\r?\n([0-9a-f]{40}|[0-9a-f]{64})$/.exec(output) : null;
+  const root = await realpath(resolve(workspace, match ? output.slice(0, match.index) : output));
   if (relative(workspace, root) !== "")
     throw new Error("Open the repository root as the project workspace");
-  return root;
+  return { root, head: match?.[1] };
 }
 
 export function selectedPaths(paths: unknown, required = false): string[] {

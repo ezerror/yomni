@@ -1,4 +1,4 @@
-import { access, realpath } from "node:fs/promises";
+import { access } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { readPluginInstallation } from "./offline-installation";
 import { inspectBundleMembers } from "./bundle-members";
@@ -21,9 +21,7 @@ export async function installationBoundary(packageRoot: string) {
           generation,
           async check() {
             const result = await readPluginInstallation(directory, generation);
-            const expected = await realpath(
-              join(directory, "node_modules", result.receipt.packageName),
-            );
+            const expected = result.packageRoot;
             const member =
               expected !== packageRoot && result.manifest.bundle
                 ? (

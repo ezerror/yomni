@@ -163,6 +163,20 @@ it("does not hash code or frontend dependencies while retaining declaration chec
     ).resolves.toMatchObject({ body: expect.any(Uint8Array) });
   }));
 
+it("rechecks the package after concurrent frontend reads", () =>
+  fixture(async (_root, packages, cache) => {
+    const root = await unpackBundledPlugins(packages, cache, "0.1.0");
+    const folder = join(root, "test");
+    const source = await localPluginSource(folder);
+    const read = () => source.readFrontend!("panel", "index.html");
+    await Promise.all([read(), read()]);
+    const file = join(folder, "yomni-manifest.json");
+    const declaration = JSON.parse(await readFile(file, "utf8"));
+    declaration.title = "Changed declaration";
+    await writeFile(file, JSON.stringify(declaration));
+    await expect(read()).rejects.toThrow(/declaration changed/i);
+  }));
+
 it("rejects changed declarations without inspecting dependency file contents", () =>
   fixture(async (_root, packages, cache) => {
     const root = await unpackBundledPlugins(packages, cache, "0.1.0");

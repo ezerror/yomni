@@ -88,9 +88,8 @@ export async function readPluginInstallation(
   )
     throw new Error("Plugin installation runtime mismatch");
   assertLinkLayout(receipt.links);
-  const inspected = await inspectPluginPackage(
-    join(directory, "node_modules", receipt.packageName),
-  );
+  const packageRoot = await realpath(join(directory, "node_modules", receipt.packageName));
+  const inspected = await inspectPluginPackage(packageRoot);
   if (
     !isDeepStrictEqual(
       JSON.parse(JSON.stringify(inspected.manifest)),
@@ -107,6 +106,8 @@ export async function readPluginInstallation(
   return {
     receipt,
     manifest: inspected.manifest,
+    inspected,
+    packageRoot,
     directory,
     generation,
     ready: !receipt.blockedScripts.length,

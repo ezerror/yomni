@@ -915,12 +915,13 @@ export class ModelCliOwner {
     return this.invoke(context, async () => {
       if (method === "adapters") return this.connections.adapters();
       if (method === "launchCatalog") {
-        if (launchCatalogInput.parse(raw).refresh) {
+        const { refresh } = launchCatalogInput.parse(raw);
+        if (refresh) {
           this.requireProcess(context);
           await this.refreshDiscovery();
           await this.syncLaunchModels(true, true);
         }
-        return this.launcher.catalog();
+        return this.launcher.catalog(!refresh);
       }
       if (method === "canReplaceInput") {
         const { profileId, retainedMessageIds } = replacementCheckInput.parse(raw);

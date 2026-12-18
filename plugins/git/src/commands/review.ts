@@ -6,7 +6,7 @@ import {
   type ChangeReview,
   type ChangedFile,
 } from "../run-changes";
-import { git, repository } from "../git-backend";
+import { git, inspectRepository } from "../git-backend";
 import { reviewOptions, type ReviewScope } from "../review-scopes";
 import type { ProjectRepositories } from "../project-repositories";
 export interface ReviewInput {
@@ -93,9 +93,12 @@ export class ReviewCommands {
         return undefined;
       };
       const repositoryId = resource.repositoryId;
-      const root = repositoryId && this.repositories
-        ? await this.repositories.resolve(repositoryId,context)
-        : await repository(context).catch(failedGit);
+      const repository = repositoryId && this.repositories
+        ? { root: await this.repositories.resolve(repositoryId, context), head: undefined }
+        : await inspectRepository(context).catch(failedGit);
+      const root = repository?.root;
+      const historyPending = this.changes.history(context);
+      void historyPending.catch(() => {});
       const optionsPending = root
         ? reviewOptions(context, root).catch(failedGit)
         : Promise.resolve(undefined);
@@ -132,7 +135,7 @@ export class ReviewCommands {
                 added: 0,
                 removed: 0,
               })
-            : await this.changes.current(context, scope, root, options);
+            : await this.changes.current(context, scope, root, options, repository?.head);
       if (scope.kind === "turn" && repositoryId) {
         const files=review.files.filter(file=>(file.repositoryId??".")===repositoryId).map(file=>({...file,path:file.repositoryPath??file.path}));
         review={...review,files,added:files.reduce((n,f)=>n+f.added,0),removed:files.reduce((n,f)=>n+f.removed,0)};
@@ -192,7 +195,7 @@ export class ReviewCommands {
           : undefined;
       const [resolvedOptions, history] = await Promise.all([
         options ?? optionsPending,
-        this.changes.history(context),
+        historyPending,
       ]);
       context.signal.throwIfAborted();
       const data = {

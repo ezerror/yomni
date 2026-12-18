@@ -32,6 +32,17 @@ describe("agent launch preferences", () => {
     await rm(root, { recursive: true, force: true });
   });
 
+  it("reuses discovery for display only and rescans on refresh", async () => {
+    const probe = vi.spyOn(connections, "findAgentExecutable").mockReturnValue(undefined);
+    await launcher.catalog(true);
+    expect(probe).toHaveBeenCalled();
+    probe.mockClear();
+    await launcher.catalog(true);
+    expect(probe).not.toHaveBeenCalled();
+    await launcher.catalog();
+    expect(probe).toHaveBeenCalled();
+  });
+
   it("advertises the shared Pi chat harness without treating it as a native CLI connection", async () => {
     const { agents } = await launcher.catalog();
     expect(agents.find(({ id }) => id === "pi")).toMatchObject({

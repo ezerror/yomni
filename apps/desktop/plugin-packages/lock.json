@@ -77,17 +77,17 @@
       "id": "yomni.app-conversations",
       "version": "1.0.0",
       "directory": "app-conversations",
-      "package": "yomni.app-conversations-1.0.0-win32-x64-149-97b5167421a6.yomni.tgz",
+      "package": "yomni.app-conversations-1.0.0-win32-x64-149-459f49b3f3c5.yomni.tgz",
       "packageName": "@yomni/plugin-conversation-views",
-      "sha256": "f342db8b9271731b49337f183e35ad1d8cce725030a779dfae64535b7e8a895c",
-      "generation": "97b5167421a62b240ce49097eaeacbab93a8a128b438b92e97de76d56ea6e445",
+      "sha256": "b21e8c5353dac6ff344a362921cce5e2d9ced37827b87ead8ddc30112870958c",
+      "generation": "459f49b3f3c5086dd1d83813b4ce18c797395ce6f67b7ad0869d434ffe9be2cc",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/conversation-views",
-        "commit": "0a2e95217c1c4471821bb6ef3fbf9a9cb4b4438a",
+        "commit": "296bf70dea7403a44e95e63014a7974d787e77a8",
         "dirty": true
       }
     },
@@ -113,17 +113,17 @@
       "id": "yomni.app-shell",
       "version": "1.0.0",
       "directory": "app-shell",
-      "package": "yomni.app-shell-1.0.0-win32-x64-149-719df18dbd6c.yomni.tgz",
+      "package": "yomni.app-shell-1.0.0-win32-x64-149-884ef4dea082.yomni.tgz",
       "packageName": "@yomni/plugin-workbench",
-      "sha256": "e6cd4a43bf1b44b3871baeef8fe189fc76b3cde7dead30f92ffad90e5c0c1944",
-      "generation": "719df18dbd6cbd8a6739a5ad1df4539ac11f26bdfce98d9d69a181d4004cff11",
+      "sha256": "b0c41a0d6b2b28aad3bc4e19c16b52b97e27efafd59b2cac7a8d22807ff531b0",
+      "generation": "884ef4dea082dff9160c3820fcce7b4a69e46bfc1ab66fe65c7f2fd9e099264f",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/workbench",
-        "commit": "0a2e95217c1c4471821bb6ef3fbf9a9cb4b4438a",
+        "commit": "296bf70dea7403a44e95e63014a7974d787e77a8",
         "dirty": true
       }
     },
@@ -249,7 +249,7 @@
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/composer",
-        "commit": "0a2e95217c1c4471821bb6ef3fbf9a9cb4b4438a",
+        "commit": "296bf70dea7403a44e95e63014a7974d787e77a8",
         "dirty": true
       }
     },
@@ -473,18 +473,18 @@
       "id": "yomni.git",
       "version": "0.1.2",
       "directory": "git",
-      "package": "yomni.git-0.1.2-win32-x64-149-3f1baf503bea.yomni.tgz",
+      "package": "yomni.git-0.1.2-win32-x64-149-d7bae4991879.yomni.tgz",
       "packageName": "@yomni/plugin-git",
-      "sha256": "d250569cfb917ebd16824960756bedc341fae10aecad2cc33fa2491b054eb71f",
-      "generation": "3f1baf503beaf7624b6903b16463d3c3d09dff6020503ea1cd373605d0f9524c",
+      "sha256": "84a3b2321776458430d0ca7ede691d5985b55f30d52b4fcbc53f7139c76607f0",
+      "generation": "d7bae499187935e5f5b1e76226eb608b6f50da837bf50ad5c39dcb07453d8c6e",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/git",
-        "commit": "721f586f47f74dd428d80f47953f64d73b69eb5f",
-        "dirty": false
+        "commit": "296bf70dea7403a44e95e63014a7974d787e77a8",
+        "dirty": true
       }
     },
     {
@@ -689,18 +689,18 @@
       "id": "yomni.model-cli",
       "version": "1.0.0",
       "directory": "model-cli",
-      "package": "yomni.model-cli-1.0.0-win32-x64-149-cef95221cd3e.yomni.tgz",
+      "package": "yomni.model-cli-1.0.0-win32-x64-149-acd1fad2238d.yomni.tgz",
       "packageName": "@yomni/plugin-model-cli",
-      "sha256": "c25f2bdb62d6c6e66a4a9565c6bbecfb3a07ca8b6bd2b699ba2460310d6fefc1",
-      "generation": "cef95221cd3e3c234d518bee9399dd59505faccb69b92ecb5b1481575477aa4e",
+      "sha256": "84b584ab4aadd60429cde1eaebdbd3eb7654d276860913c72c6dc86e742d6191",
+      "generation": "acd1fad2238d18b1738c1988e09b496dbbc4f133e50f4a1aff573a843054b5b8",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/model-cli",
-        "commit": "721f586f47f74dd428d80f47953f64d73b69eb5f",
-        "dirty": false
+        "commit": "296bf70dea7403a44e95e63014a7974d787e77a8",
+        "dirty": true
       }
     },
     {
