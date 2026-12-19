@@ -411,6 +411,10 @@ export class ToolProviderDirectory {
     }
     provider.revision = value.revision;
     if (!provider.staticDefinitions) provider.definitions = value.definitions;
+    // First contact with an empty dynamic provider (or an unchanged
+    // static declaration) establishes its revision, but doesn't alter any
+    // reservations. Publishing it would refresh every open approval menu.
+    if (!changed && !this.problems.has(provider.owner)) return;
     this.reserve();
     this.changed();
   }

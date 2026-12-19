@@ -2682,8 +2682,6 @@ function ProjectApp({
       </div>
     </ApplicationPlatformProvider>
   );
-  const renderNativeConversation: PluginWorkspaceModeProps<React.ReactNode>["renderNativeConversation"] =
-    (presentation) => nativeContent(renderConversationContent(presentation));
   const pluginUiActions = useMemo<Partial<PluginUiActions>>(
     () => ({
       observeRunEvents: runApi.onEvent,
@@ -2721,6 +2719,15 @@ function ProjectApp({
     }),
     [services, drafts],
   );
+  // Mode and sidebar subscribers can ask for the default layout several
+  // times as selection changes. The panes already subscribe to their own
+  // view. Keep their element (and render callback) stable for this render
+  // of the workspace. A new workspace render captures fresh props as usual.
+  const defaultConversation = nativeContent(renderConversationContent());
+  const renderNativeConversation: PluginWorkspaceModeProps<React.ReactNode>["renderNativeConversation"] =
+    (presentation) => presentation
+      ? nativeContent(renderConversationContent(presentation))
+      : defaultConversation;
   let statusView: ReturnType<typeof conversations.view.getSnapshot> | undefined;
   let statusSnapshot: StatusBarConversationScope;
   const getStatusScope = (): StatusBarConversationScope => {

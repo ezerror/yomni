@@ -18,8 +18,12 @@ const host = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const source = process.env.YOMNI_SWITCH_RECORDS;
 if (!source)
   throw Error(
-    "Set YOMNI_SWITCH_RECORDS to a local Yomni records directory containing four imported Codex sessions",
+    "Set YOMNI_SWITCH_RECORDS to a local Yomni records directory containing four tool conversations",
   );
+// Consume each requested size exactly once, even when multiple records match.
+const sizes = process.env.YOMNI_SWITCH_SIZES?.split(",").map(Number);
+if (sizes && (sizes.length !== 4 || sizes.some((n) => !Number.isSafeInteger(n) || n <= 0)))
+  throw Error("Set YOMNI_SWITCH_SIZES to four positive message counts");
 const artifacts = await mkdtemp(join(tmpdir(), "conversation-switch-"));
 const profile = join(artifacts, "profile");
 const configPath = join(artifacts, "config.yml");
@@ -34,8 +38,6 @@ const records = join(
 );
 await mkdir(records, { recursive: true });
 const ids = [];
-// Optionally replay the same session sizes across builds without logging IDs.
-const sizes = process.env.YOMNI_SWITCH_SIZES?.split(",").map(Number);
 
 let app, page;
 try {
@@ -43,15 +45,35 @@ try {
     if (!name.endsWith(".jsonl")) continue;
     const raw = await readFile(join(source, name), "utf8");
 
-    const row = JSON.parse(raw.split("\n", 1)[0]);
-    const messages = row.action?.value?.initial?.messages;
+    // Replay the final message list only. Native sessions can replace
+    // history during an edit and append new messages in later commits.
+    // Do not copy workspace paths, live run events, drafts or credentials.
+    const lines = raw.trimEnd().split("\n");
+    const row = JSON.parse(lines[0]);
+    if (row.action?.kind !== "created") continue;
+    let messages = row.action.value.initial?.messages ?? [];
+    let revision = row.cursor;
+    let deleted = row.action.value.initial?.deletedAt;
+    for (const line of lines.slice(1)) {
+      const { cursor, action } = JSON.parse(line);
+      const update = action?.value;
+      if (action?.kind !== "committed" || update.expectedRevision !== revision)
+        throw Error("Source conversation contains an incomplete revision");
+      revision = cursor;
+      if (update.patch && "deletedAt" in update.patch) deleted = update.patch.deletedAt;
+      if (update.messages) messages = update.messages;
+      else if (update.appendMessages) messages = messages.concat(update.appendMessages);
+    }
     if (
-      !messages?.length ||
+      deleted ||
+      !messages.length ||
       (sizes && !sizes.includes(messages.length)) ||
-      !messages.every((m) => m.id.includes("codex")) ||
-      !messages.some((m) => m.role === "tool")
+      !messages.some((m) => m.role === "tool") ||
+      !(messages.every((m) => m.id.includes("codex")) ||
+        messages.some((m) => m.metadata?.native?.sourceRunId))
     )
       continue;
+    if (sizes) sizes.splice(sizes.indexOf(messages.length), 1);
     const id = crypto.randomUUID();
     row.action.value = {
       id,
@@ -93,50 +115,108 @@ try {
     .last()
     .waitFor();
 
+  // Begin at an interactive workspace, including its independent status
+  // controls. Conversation preload state is reported per selection.
+  await page.locator('.yomni-status-bar:not([data-status-active="false"] *) button')
+    .filter({ visible: true }).first().waitFor();
   const cdp = await page.context().newCDPSession(page);
   const measure = async (order) => {
-    await page.waitForTimeout(450);
+    await page.waitForTimeout(120);
     const result = page.evaluate(
       async ({ ids, order }) => {
+        const id = ids[order.at(-1)];
+        const matches = (visible = false) =>
+          document.querySelector(
+            '.conversation-pane[data-conversation-id="' + id + '"]' +
+              (visible ? '[data-conversation-visible="true"]' : ""),
+          );
+        const status = () =>
+          document.querySelector('.yomni-status-bar:not([data-status-active="false"] *)');
+        const statusBar = status();
+        const visible = (node) =>
+          node?.offsetWidth > 0 && node.checkVisibility({ visibilityProperty: true });
+        const buttons = (root) => [...(root?.querySelectorAll("button") ?? [])].filter(visible);
+        const baselineButtons = buttons(statusBar).length;
+        const rect = (node) => {
+          const { x, y, width, height } = node.getBoundingClientRect();
+          return [x, y, width, height].map(Math.round);
+        };
+        const signature = (nodes) =>
+          nodes.map((node) => [node.ariaLabel, node.disabled, ...rect(node)]);
+        let prepared;
         const start = await new Promise((resolve) => {
           let remaining = order.length;
           function click(e) {
             if (--remaining === 0) {
               document.removeEventListener("click", click, true);
+              prepared = matches()?.dataset.conversationPrepared === "true";
               resolve(e.timeStamp);
             }
           }
           document.addEventListener("click", click, true);
         });
-        const id = ids[order.at(-1)];
+        let viewportReady, firstComplete, stable, state, previous = start, maxGap = 0;
         for (;;) {
           await new Promise(requestAnimationFrame);
-          const pane = document.querySelector(
-            '[data-conversation-visible="true"][data-conversation-id="' +
-              id +
-              '"]',
-          );
-          const viewport = pane?.querySelector(".messages");
-          const bounds = viewport?.getBoundingClientRect();
-          if (
-            bounds &&
-            [...viewport.querySelectorAll("[data-message-id]")].some((el) => {
-              const r = el.getBoundingClientRect();
-              return (
-                r.height &&
-                r.bottom > bounds.top &&
-                r.top < bounds.bottom &&
-                el.checkVisibility({ visibilityProperty: true }) &&
-                el.innerText.trim()
-              );
-            })
-          ) {
-            const ready = Math.round(performance.now() - start);
-            await new Promise(requestAnimationFrame);
-            return [ready, Math.round(performance.now() - start)];
+          const now = performance.now();
+          const elapsed = Math.round(now - start);
+          maxGap = Math.max(maxGap, Math.round(now - previous));
+          previous = now;
+          if (elapsed > 8000) throw Error("The conversation did not settle");
+          const bar = status();
+          const footer = buttons(bar);
+          if (!footer.length || (baselineButtons && bar !== statusBar))
+            throw Error(footer.length ? "Window status bar was replaced" : "Window status controls disappeared during a switch");
+          const pane = matches(true);
+          if (!pane) {
+            if (viewportReady != null) throw Error("Selected conversation disappeared");
+            continue;
           }
-          if (performance.now() - start > 8000)
-            throw Error("No visible messages");
+          const viewport = pane.querySelector(".messages");
+          const bounds = viewport?.getBoundingClientRect();
+          const intersects = (node) => {
+            const r = node.getBoundingClientRect();
+            return Math.min(r.bottom, bounds.bottom) - Math.max(r.top, bounds.top) > 2;
+          };
+          const messages = bounds &&
+            [...viewport.querySelectorAll("[data-message-id]")].filter(
+              (el) => intersects(el) && visible(el) && el.innerText.trim(),
+            );
+          const messageVisible = !!messages?.length;
+          const placeholder =
+            bounds &&
+            [...viewport.querySelectorAll('.virtual-turn-body[data-rendered="false"]')].some(intersects);
+          if (messageVisible && !placeholder) viewportReady ??= Math.round(performance.now() - start);
+          const topbar = pane.querySelector(".topbar");
+          const composer = pane.querySelector(".composer");
+          const editor = composer?.querySelector('textarea:enabled,[contenteditable="true"]');
+          const tools = buttons(topbar);
+          const controls = buttons(composer);
+          if (
+            !messageVisible || placeholder || pane.dataset.conversationPrepared !== "true" ||
+            !visible(editor) || !tools.length || !controls.length
+          ) {
+            if (firstComplete != null) throw Error("Conversation controls or messages disappeared");
+            continue;
+          }
+          const next = JSON.stringify([
+            rect(viewport), rect(topbar), rect(composer), rect(editor), rect(bar),
+            messages.map(rect), signature(tools), signature(controls), signature(footer),
+          ]);
+          // Include the cost of any layout forced by the checks. Observe
+          // subsequent frames so a late toolbar reflow resets the result.
+          const ready = Math.round(performance.now() - start);
+          firstComplete ??= ready;
+          if (state !== next) {
+            stable = ready;
+            state = next;
+          }
+          if (ready >= 550 && ready - stable >= 250) {
+            return {
+              prepared, viewportReady, firstComplete, stable, maxGap,
+              controls: controls.length, toolbar: tools.length, status: footer.length,
+            };
+          }
         }
       },
       { ids, order },
@@ -147,18 +227,30 @@ try {
         .filter({ visible: true })
         .last()
         .click();
-    const [ready, frame] = await result;
-    console.log(order.join(","), ready, frame);
-    return frame;
+    const sample = await result;
+    console.log(order.join(","), JSON.stringify(sample));
+    return sample;
   };
-  console.log("session, visible viewport (ms), next frame (ms)");
   const warm = [];
+  const initial = [];
+  const toolbars = [];
   for (let n = 0; n < 24; n++) {
-    const ms = await measure([n % 4]);
-    if (n >= 4) warm.push(ms);
+    const index = n % 4;
+    const sample = await measure([index]);
+    if (n < 4) initial[index] = sample;
+    else {
+      expect(sample.controls).toBe(initial[index].controls);
+      expect(sample.status).toBe(initial[index].status);
+      // The toolbar grows as new conversation tabs are added in the first pass.
+      toolbars[index] ??= sample.toolbar;
+      expect(sample.toolbar).toBe(toolbars[index]);
+      warm.push(sample);
+    }
   }
-  warm.sort((a, b) => a - b);
-  console.log({ median: (warm[9] + warm[10]) / 2, p95: warm[18] });
+  for (const key of ["viewportReady", "firstComplete", "stable", "maxGap"]) {
+    const values = warm.map((sample) => sample[key]).sort((a, b) => a - b);
+    console.log(key, { median: (values[9] + values[10]) / 2, p95: values[18], max: values[19] });
+  }
   await cdp.send("HeapProfiler.collectGarbage");
   console.log(
     "heap MiB",

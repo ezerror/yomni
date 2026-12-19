@@ -198,6 +198,11 @@
   pointer-events: none;
 }
 
+.conversation-pane[data-conversation-visible="false"][data-conversation-geometry="ready"] {
+  width: attr(data-parked-width px, auto);
+  height: attr(data-parked-height px, auto);
+}
+
 /* Wait for nested controls to commit before shaping an unseen transcript
    at a sequence of provisional widths. Preparation removes this rule before
    checking the real scroll range and the visible turns. */

@@ -49,6 +49,7 @@ export function useWorkspacePanels(
   restoreMain?: (layout: MainPlacement) => void,
 ) {
   const key = JSON.stringify([account, projectId, sessionId]);
+  const restoredLayout = useRef(0);
   const byScope = useRef(new Map<string, RecordState>()).current;
   const byId = useRef(new Map<string, RecordState>()).current;
   const preparedSlots = useMemo(createPreparedPanelSlots, [account, projectId]);
@@ -162,6 +163,7 @@ export function useWorkspacePanels(
         // An explicit user action during startup takes precedence over an old snapshot.
         if (saved && !state.changed) {
           Object.assign(state, saved);
+          restoredLayout.current++;
           if (saved.main) restoreMain?.(saved.main);
           render();
         }
@@ -281,6 +283,17 @@ export function useWorkspacePanels(
         ?.checkpoint;
     },
     workspaceKey: current.id,
+    restoredLayout: restoredLayout.current,
+    // Only the outgoing and incoming layouts can affect this paint. A
+    // parked dock in a third session must not delay plain chat switches.
+    needsDock(sessionId: string) {
+      const scope = JSON.stringify([account, projectId, sessionId]);
+      const state = byScope.get(scope) ?? layouts.get(scope)?.saved;
+      return !!state && !!(
+        state.tabs.length || state.layout.visible.right || state.layout.visible.bottom ||
+        state.main?.ids.length || state.main?.splits.length
+      );
+    },
     tabs: current.tabs,
     setTabs,
     layout: current.layout,
@@ -308,5 +321,5 @@ export function useWorkspacePanels(
       if (modified) changed(state);
       if (retentionChanged) flush(state);
     },
-  }), [revision, byId, current, changed, flush, setLayout, setTabs, prepareLayout, preparedSlots]);
+  }), [revision, byId, byScope, layouts, account, projectId, current, changed, flush, setLayout, setTabs, prepareLayout, preparedSlots]);
 }

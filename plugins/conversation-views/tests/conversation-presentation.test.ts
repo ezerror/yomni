@@ -95,8 +95,9 @@ it("publishes the dock with its conversation and resumes deferral after the last
   vi.stubGlobal("document", { hidden: false });
   vi.stubGlobal("requestAnimationFrame", vi.fn());
   const view = createConversationView();
-  const detach = view.attachDock();
-  const second = view.attachDock();
+  const needsDock = () => true;
+  const detach = view.attachDock(needsDock);
+  const second = view.attachDock(needsDock);
   detach();
   const first = saved("first");
   view.publish(first, true, true);
@@ -180,4 +181,23 @@ it("does not let a superseded read release a newer editor for the same session",
   expect(view.getOpeningEditor()).toBe("first");
   detach();
   expect(view.getOpeningEditor()).toBeUndefined();
+});
+
+it("publishes immediately only when leaving or entering a relevant dock", () => {
+  vi.stubGlobal("document", { hidden: false });
+  vi.stubGlobal("requestAnimationFrame", vi.fn());
+  const view = createConversationView();
+  const detach = view.attachDock(id => id === "docked");
+  const plain = saved("plain");
+  const docked = saved("docked");
+  const next = saved("next");
+  view.publish(plain, true, true);
+  expect(view.getDock().active).toBeNull();
+  view.publish(docked, true, true);
+  expect(view.getDock().active).toBe(docked);
+  view.publish(next, true, true);
+  expect(view.getDock().active).toBe(next);
+  view.publish(plain, true, true);
+  expect(view.getDock().active).toBe(next);
+  detach();
 });

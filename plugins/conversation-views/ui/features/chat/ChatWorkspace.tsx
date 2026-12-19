@@ -318,7 +318,6 @@ export function ChatWorkspace({
   onOpenSettings,
 }: Props): React.JSX.Element {
   const paneVisible = useConversationPaneVisible();
-  const paneActive = useConversationPaneActive();
   const { t, i18n } = useTranslation("core");
   const services = useApplicationServices();
   const platform = useApplicationPlatform();
@@ -359,8 +358,8 @@ export function ChatWorkspace({
     );
   }, [conversation?.id]);
   const panels = usePanels();
-  const activeMainPanel =
-    paneActive && !sidePanel && renderConversationTabs ? panels.activeMainPanel : "";
+  const mainPanel = !sidePanel && renderConversationTabs ? panels.activeMainPanel : "";
+  const activeMainPanel = useConversationPaneActive(!!mainPanel) ? mainPanel : "";
   const activeMainTab = panels.mainPanels.find(({ id }) => id === activeMainPanel)?.tab;
   const [surfaceActionTarget, setSurfaceActionTarget] = useState<HTMLSpanElement | null>(null);
   const [paneActionTarget, setPaneActionTarget] = useState<HTMLDivElement | null>(null);

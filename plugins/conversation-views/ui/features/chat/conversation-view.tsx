@@ -14,7 +14,7 @@ export function createConversationView() {
   let editor: { id: string } | undefined;
   let preparation: { finish(error?: unknown): void } | undefined;
   let surfaceOwners = 0;
-  let dockOwners = 0;
+  const dockOwners = new Set<(sessionId: string) => boolean>();
   let backgroundPending = false;
   const listeners = new Set<() => void>();
   const scopedListeners = new Set<() => void>();
@@ -75,9 +75,10 @@ export function createConversationView() {
     },
     subscribeStage: (listener: () => void) => subscribe(stageListeners, listener),
     subscribeReady: (listener: () => void) => subscribe(readyListeners, listener),
-    attachDock() {
-      dockOwners++;
-      return () => { dockOwners--; };
+    attachDock(needsDock: (sessionId: string) => boolean = () => true) {
+      const owner = (sessionId: string) => needsDock(sessionId);
+      dockOwners.add(owner);
+      return () => { dockOwners.delete(owner); };
     },
     attachSurface() {
       surfaceOwners++;
@@ -139,7 +140,12 @@ export function createConversationView() {
       if (committedStage) notify(stageListeners);
       // A retained dock and its action targets follow the visible selection.
       // Background subscriptions (palette, notices, catalogue) can still wait.
-      if (dockOwners) flushDock();
+      for (const needsDock of dockOwners) {
+        if (needsDock(dock.active?.id ?? "") || needsDock(active?.id ?? "")) {
+          flushDock();
+          break;
+        }
+      }
       if (scoped && typeof requestAnimationFrame === "function" && !document.hidden) {
         if (!backgroundPending) {
           backgroundPending = true;

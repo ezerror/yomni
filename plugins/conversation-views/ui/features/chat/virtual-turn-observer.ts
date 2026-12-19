@@ -11,6 +11,7 @@ type Subscriber = {
   height(value: number): void;
 };
 type Group = {
+  allowed(): boolean;
   near: IntersectionObserver;
   visible?: IntersectionObserver | undefined;
   retained: IntersectionObserver;
@@ -21,10 +22,20 @@ type Group = {
 };
 const groups = new WeakMap<Element, Group>();
 
+// IntersectionObserver may have already delivered the near set while
+// preparing a hidden pane. Resume it only after the selected pane paints.
+const resumed = new WeakSet<Element>();
+export function resumeVirtualTurns(root: Element) {
+  resumed.add(root);
+  const group = groups.get(root);
+  if (group) schedule(group);
+}
+
 function schedule(group: Group) {
-  if (group.frame || !group.pending.size) return;
+  if (group.frame || !group.pending.size || !group.allowed()) return;
   group.frame = requestAnimationFrame(() => {
     group.frame = 0;
+    if (!group.allowed()) return;
     // Only offscreen preloads are spread across frames.
     let selected: Element | undefined,
       distance = Infinity;
@@ -60,6 +71,8 @@ function observerGroup(root: Element): Group {
     entry.visible(true);
   };
   const group: Group = {
+    allowed: () => !pane || (pane.getAttribute("data-conversation-visible") === "true" &&
+      (resumed.has(root) || pane.hasAttribute("data-conversation-reading"))),
     entries: new Map(),
     pending: new Map(),
     frame: 0,
@@ -86,9 +99,7 @@ function observerGroup(root: Element): Group {
               : 0;
             if (distance === 0) {
               show(record.target);
-            } else if (!entry.shown && (!pane || pane.hasAttribute("data-conversation-reading"))) {
-              // Preparing a retained pane only needs its visible turns. Wait for
-              // scrolling before growing its offscreen history in the background.
+            } else if (!entry.shown) {
               group.pending.set(record.target, distance);
             }
           } else group.pending.delete(record.target);

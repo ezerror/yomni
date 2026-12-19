@@ -29,6 +29,17 @@ export class PagePreparation {
     this.committed = false;
   }
 
+  // Measuring a virtual list may mount more controls after the initial
+  // commit. Inspect the current tasks without settling a second time.
+  status() {
+    let pending = !this.committed;
+    for (const task of this.tasks.values()) {
+      if (task.error != null) return { pending: false, error: task.error };
+      if (task.pending) pending = true;
+    }
+    return { pending, error: undefined };
+  }
+
   private schedule() {
     if (this.scheduled || this.settled) return;
     this.scheduled = true;
@@ -36,12 +47,11 @@ export class PagePreparation {
     queueMicrotask(() => {
       this.scheduled = false;
       if (!this.committed || this.settled) return;
-      const tasks = [...this.tasks.values()];
-      const failure = tasks.find((task) => task.error != null);
-      if (failure) {
+      const { pending, error } = this.status();
+      if (error != null) {
         this.settled = true;
-        this.failed(failure.error);
-      } else if (!tasks.some((task) => task.pending)) {
+        this.failed(error);
+      } else if (!pending) {
         this.settled = true;
         this.ready();
       }

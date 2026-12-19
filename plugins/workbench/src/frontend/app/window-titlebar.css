@@ -99,8 +99,6 @@
   :is(.studio-crumb, .yomni-settings-compact-navigation) {
   padding-inline-end: calc(20px + var(--caption-width, 0px));
 }
-body:has(.yomni-chat-overlay-stack > iframe[data-plugin-document])
-  .application-layout
-  * {
+body[data-yomni-overlay-document] .application-layout * {
   -webkit-app-region: no-drag;
 }

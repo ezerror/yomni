@@ -33,7 +33,7 @@ export function SurfacePreparation({
   children,
   visible = true,
 }: {
-  onReady(): void;
+  onReady(readyToPresent: () => boolean): void;
   onError(error: unknown): void;
   children: React.ReactNode;
   visible?: boolean;
@@ -42,7 +42,11 @@ export function SurfacePreparation({
   callbacks.current = { onReady, onError };
   const [preparation] = React.useState(
     () => new PagePreparation(
-      () => callbacks.current.onReady(),
+      () => callbacks.current.onReady((): boolean => {
+        const { pending, error } = preparation.status();
+        if (error != null) callbacks.current.onError(error);
+        return !pending && error == null;
+      }),
       (error) => callbacks.current.onError(error),
     ),
   );

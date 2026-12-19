@@ -71,6 +71,21 @@ export function DockWorkspaceView({ children }: { children: React.ReactNode }) {
   const [rightDragExpanded, setRightDragExpanded] = useState(false);
   const upperRef = useRef<HTMLDivElement>(null);
   const layoutRef = useRef<HTMLDivElement>(null);
+  // A restored width belongs to another layout. Tweening it from the
+  // previous session rewraps the transcript and composer every frame.
+  // Keep the normal easing for a user's own show/hide action.
+  useLayoutEffect(() => {
+    const layout = layoutRef.current;
+    if (!layout) return;
+    layout.setAttribute("data-restoring-layout", "");
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => layout.removeAttribute("data-restoring-layout"));
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      layout.removeAttribute("data-restoring-layout");
+    };
+  }, [panels.workspaceKey, panels.restoredLayout]);
   const parking = useRef<HTMLDivElement>(null);
   const stopDrag = useRef<(() => void) | null>(null);
   useEffect(() => () => stopDrag.current?.(), []);

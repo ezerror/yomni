@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { observeVirtualTurn } from "../ui/features/chat/virtual-turn-observer";
+import { observeVirtualTurn, resumeVirtualTurns } from "../ui/features/chat/virtual-turn-observer";
 
 afterEach(() => {
   vi.useRealTimers();
@@ -39,4 +39,50 @@ it("does not schedule releases for unloaded history and cleans up delayed work o
   unmount();
   expect(disconnect).toHaveBeenCalledTimes(3);
   expect(vi.getTimerCount()).toBe(0);
+});
+
+it("resumes nearby history after a pane paints and cancels work when it is parked again", () => {
+  const callbacks: IntersectionObserverCallback[] = [];
+  vi.stubGlobal("IntersectionObserver", class {
+    constructor(callback: IntersectionObserverCallback) { callbacks.push(callback); }
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  });
+  vi.stubGlobal("ResizeObserver", class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  });
+  let frame!: FrameRequestCallback;
+  const request = vi.fn((callback: FrameRequestCallback) => {
+    frame = callback;
+    return 1;
+  });
+  vi.stubGlobal("requestAnimationFrame", request);
+  vi.stubGlobal("cancelAnimationFrame", vi.fn());
+  let active = false;
+  const pane = { getAttribute: () => String(active), hasAttribute: () => false };
+  const root = { closest: () => pane } as unknown as Element;
+  const visible = vi.fn();
+  const target = {} as Element;
+  const stop = observeVirtualTurn(target, root, visible, vi.fn(), false);
+  callbacks[1]!([{
+    target,
+    isIntersecting: true,
+    boundingClientRect: { top: -500, bottom: -200 },
+    rootBounds: { top: -1000, bottom: 1600 },
+  } as IntersectionObserverEntry], {} as IntersectionObserver);
+  expect(request).not.toHaveBeenCalled();
+  active = true;
+  resumeVirtualTurns(root);
+  expect(request).toHaveBeenCalledOnce();
+  active = false;
+  frame(10);
+  expect(visible).not.toHaveBeenCalled();
+  active = true;
+  resumeVirtualTurns(root);
+  frame(20);
+  expect(visible).toHaveBeenCalledExactlyOnceWith(true);
+  stop();
 });

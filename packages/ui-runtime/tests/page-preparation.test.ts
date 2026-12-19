@@ -64,3 +64,23 @@ it("allows a genuinely empty contribution to commit without a delay", async () =
   await flush();
   expect(ready).toHaveBeenCalledOnce();
 });
+
+it("rechecks newly visible attachments after measuring a virtualized page", async () => {
+  const ready = vi.fn();
+  const page = new PagePreparation(ready, vi.fn());
+  page.commit();
+  await flush();
+  expect(page.status().pending).toBe(false);
+  const attachment = {};
+  page.update(attachment, true);
+  expect(page.status().pending).toBe(true);
+  const error = new Error("Attachment unavailable");
+  page.update(attachment, false, error);
+  expect(page.status().error).toBe(error);
+  page.remove(attachment);
+  await flush();
+  expect(page.status()).toEqual({ pending: false, error: undefined });
+  expect(ready).toHaveBeenCalledOnce();
+  page.detach();
+  expect(page.status().pending).toBe(true);
+});

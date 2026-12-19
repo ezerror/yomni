@@ -5,7 +5,7 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
-  useMemo,
+  use,
   useRef,
   useState,
   useSyncExternalStore,
@@ -14,16 +14,16 @@ import {
 import { RetainedPanelScope, SurfacePreparation, usePanels } from "@yomni/ui-runtime";
 import type { SessionId } from "@yomni/contracts";
 import { alignConversationEnd, isConversationEndScroll } from "./conversation-reading-position";
+import { resumeVirtualTurns } from "./virtual-turn-observer";
 import { ComposerSlot } from "./ChatComposer";
 import type { ConversationView, ConversationViewStore } from "./conversation-view";
 
-const PaneVisibility = createContext<{
-  visible: boolean;
-  isVisible: () => boolean;
-} | undefined>(undefined);
-
-export const useConversationPaneVisible = () => useContext(PaneVisibility)?.isVisible;
-export const useConversationPaneActive = () => useContext(PaneVisibility)?.visible ?? true;
+// Event handlers need the live DOM selection, not a render whenever the
+// pane is parked. Components with visibility effects subscribe separately.
+const PaneVisibility = createContext<(() => boolean) | undefined>(undefined);
+const PaneActive = createContext(true);
+export const useConversationPaneVisible = () => useContext(PaneVisibility);
+export const useConversationPaneActive = (observe = true) => observe ? use(PaneActive) : true;
 
 type Entry = {
   view: ConversationView;
@@ -31,8 +31,12 @@ type Entry = {
 };
 
 function DockSubscription({ view }: { view: ConversationViewStore }) {
-  const hasDock = usePanels().retained.length > 0;
-  useLayoutEffect(() => hasDock ? view.attachDock() : undefined, [hasDock, view]);
+  const { needsDock, retained, visible } = usePanels();
+  const fallback = retained.length > 0 || visible;
+  useLayoutEffect(() => {
+    if (needsDock) return view.attachDock(needsDock);
+    if (fallback) return view.attachDock();
+  }, [needsDock, fallback, view]);
   return null;
 }
 
@@ -135,8 +139,12 @@ export function ConversationPanes({
   const keep = (snapshot: ConversationView): Entry => {
     const previous = recent.current;
     const saved = previous?.entries.find((entry) => entry.view.active?.id === snapshot.active?.id);
-    if (previous?.render === render && saved && saved.view.active === snapshot.active &&
-        !(previous.shown.active?.id === snapshot.active?.id && previous.shown !== snapshot))
+    // A retained entry can be older than the generation that selected it.
+    // Recreate it for a same-session reselection only while it is the
+    // requested foreground, never just because it is being parked again.
+    const reselect = snapshot === shown && previous?.shown !== snapshot &&
+      previous?.shown.active?.id === snapshot.active?.id;
+    if (!reselect && previous?.render === render && saved && saved.view.active === snapshot.active)
       return saved;
     return { view: snapshot, content: render(snapshot, !!snapshot.active) };
   };
@@ -231,11 +239,26 @@ const ConversationPane = memo(function ConversationPane({
   const pane = useRef<HTMLDivElement>(null);
   const reading = useRef(false);
   // Readiness changes geometry and focus only. It does not alter the JSX.
-  const [readiness] = useState(() => Promise.withResolvers<void>());
+  const [readiness] = useState(() => Promise.withResolvers<() => boolean>());
   const failedPreparation = useRef(false);
   const [isVisible] = useState(() => () => pane.current?.dataset.conversationVisible === "true");
-  const visibility = useMemo(() => ({ visible, isVisible }), [visible, isVisible]);
   const snapshot = entry.view.active;
+  useLayoutEffect(() => {
+    const element = pane.current;
+    if (!element) return;
+    // A sibling dock can be wider or narrower. Preserve this pane's last
+    // size while parked so Chromium cannot clamp scrollTop on hidden reflow.
+    const size = new ResizeObserver(([entry]) => {
+      if (!entry || !isVisible()) return;
+      const { width, height } = entry.contentRect;
+      if (width > 0 && height > 0) {
+        element.dataset.parkedWidth = String(width);
+        element.dataset.parkedHeight = String(height);
+      }
+    });
+    size.observe(element);
+    return () => size.disconnect();
+  }, [isVisible]);
   useLayoutEffect(() => {
     // Measure the final viewport once the nested controls have committed.
     if (!snapshot) return;
@@ -246,7 +269,7 @@ const ConversationPane = memo(function ConversationPane({
       if (reading.current || !viewport.closest("[data-prepare-follow-latest]")) return;
       alignConversationEnd(viewport);
     };
-    const check = () => {
+    const check = (ready: () => boolean) => {
       if (disposed || !root || failedPreparation.current) return;
       let presented = false;
       const viewport = root.querySelector<HTMLElement>(".conversation-scroller .messages");
@@ -267,12 +290,14 @@ const ConversationPane = memo(function ConversationPane({
           presented = !missing;
         }
       }
-      if (presented) {
+      // Scroll alignment can bring a previously parked turn into view.
+      // Its own plugin controls must also finish before promotion.
+      if (presented && ready()) {
         root.dataset.conversationGeometry = "ready";
         view.settleChat(snapshot);
         return;
       }
-      frame = requestAnimationFrame(check);
+      frame = requestAnimationFrame(() => check(ready));
     };
     // Child layout effects and scroll restoration run before this microtask.
     void readiness.promise.then(check);
@@ -288,10 +313,16 @@ const ConversationPane = memo(function ConversationPane({
     const node = pane.current;
     let cancelled = false;
     let frame: number | undefined;
+    let idle: number | undefined;
     void readiness.promise.then(() => {
       if (cancelled || !node) return;
       node.dataset.conversationVisited = "true";
       frame = requestAnimationFrame(() => {
+        idle = window.requestIdleCallback(() => {
+          if (!isVisible()) return;
+          const viewport = node.querySelector(".conversation-scroller .messages");
+          if (viewport) resumeVirtualTurns(viewport);
+        });
         const focused = document.activeElement;
         if (focused?.checkVisibility({ visibilityProperty: true }) &&
             focused.closest('input, textarea, [contenteditable="true"], [role="dialog"]')) return;
@@ -301,9 +332,10 @@ const ConversationPane = memo(function ConversationPane({
     });
     return () => {
       cancelled = true;
+      if (idle !== undefined) window.cancelIdleCallback(idle);
       if (frame !== undefined) cancelAnimationFrame(frame);
     };
-  }, [visible, readiness, snapshot?.id]);
+  }, [visible, readiness, snapshot?.id, isVisible]);
   return (
     <div
       ref={pane}
@@ -335,23 +367,25 @@ const ConversationPane = memo(function ConversationPane({
             (event.target as Element).closest(".messages")) reading.current = true;
       }}
     >
-      <PaneVisibility.Provider value={visibility}>
-        <SurfacePreparation
-          visible={visible}
-          onReady={() => {
-            if (pane.current) pane.current.dataset.conversationPrepared = "true";
-            readiness.resolve();
-            if (!snapshot) onDraftReady();
-          }}
-          onError={(error) => {
-            if (!snapshot) return;
-            failedPreparation.current = true;
-            view.settleChat(snapshot, error);
-            onFailure(snapshot.id);
-          }}
-        >
-          <RetainedPanelScope active={visible} sessionId={snapshot?.id}>{entry.content}</RetainedPanelScope>
-        </SurfacePreparation>
+      <PaneVisibility.Provider value={isVisible}>
+        <PaneActive.Provider value={visible}>
+          <SurfacePreparation
+            visible={visible}
+            onReady={(ready = () => true) => {
+              if (pane.current) pane.current.dataset.conversationPrepared = "true";
+              readiness.resolve(ready);
+              if (!snapshot) onDraftReady();
+            }}
+            onError={(error) => {
+              if (!snapshot) return;
+              failedPreparation.current = true;
+              view.settleChat(snapshot, error);
+              onFailure(snapshot.id);
+            }}
+          >
+            <RetainedPanelScope active={visible} sessionId={snapshot?.id}>{entry.content}</RetainedPanelScope>
+          </SurfacePreparation>
+        </PaneActive.Provider>
       </PaneVisibility.Provider>
     </div>
   );
