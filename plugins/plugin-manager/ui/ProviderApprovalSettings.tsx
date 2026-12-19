@@ -1,11 +1,11 @@
 import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
 import { scopedPlugins } from "@yomni/plugin-sdk/application-clients";
 import { observePluginChanges } from "@yomni/plugin-sdk/application-clients";
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@yomni/ui/primitives";
 import { Form, FormItem, SettingsPanel } from "@yomni/ui/settings";
 import type { ProviderDelegationGrant } from "@yomni/contracts";
-import { usePluginUi } from "@yomni/ui-runtime";
+import { usePagePreparation, usePluginUi } from "@yomni/ui-runtime";
 
 export function ProviderApprovalSettings({
   zh,
@@ -13,17 +13,21 @@ export function ProviderApprovalSettings({
   zh: boolean;
 }): React.JSX.Element {
   const platform = useApplicationPlatform();
-  const { projectId, sessionId } = usePluginUi();
-  const [items, setItems] = useState<readonly ProviderDelegationGrant[]>([]);
+  const { projectId, sessionId } = usePluginUi({ select: "scope" });
+  const [items, setItems] = useState<readonly ProviderDelegationGrant[]>();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [revision, setRevision] = useState(0);
   const generation = useRef(0);
-  useEffect(() => {
+  usePagePreparation(items === undefined && !error);
+  useLayoutEffect(() => {
+    setItems(undefined);
+    setError("");
+  }, [platform, projectId, sessionId]);
+  useLayoutEffect(() => {
     const current = ++generation.current;
     let sequence = 0;
     setBusy(false);
-    setItems([]);
     const refresh = async () => {
       const request = ++sequence;
       try {
@@ -37,7 +41,7 @@ export function ProviderApprovalSettings({
           setError("");
         }
       } catch {
-        if (current === generation.current)
+        if (current === generation.current && request === sequence)
           setError(
             zh ? "无法加载委托授权" : "Could not load delegation approvals",
           );
@@ -49,7 +53,7 @@ export function ProviderApprovalSettings({
       ++generation.current;
       stop();
     };
-  }, [projectId, sessionId, zh, revision]);
+  }, [platform, projectId, sessionId, zh, revision]);
   return (
     <SettingsPanel
       title={zh ? "已允许的提供者委托" : "Allowed provider delegations"}
@@ -60,7 +64,7 @@ export function ProviderApprovalSettings({
       }
     >
       <Form>
-        {items.map((item) => (
+        {items?.map((item) => (
           <FormItem
             key={item.id}
             variant="inline"
@@ -76,8 +80,11 @@ export function ProviderApprovalSettings({
                 void scopedPlugins(projectId, sessionId || undefined, platform)
                   .revokeProviderApproval({ id: item.id })
                   .then(() => {
-                    if (current === generation.current)
-                      setRevision((value) => value + 1);
+                    if (current !== generation.current) return;
+                    setItems((items) =>
+                      items?.filter(({ id }) => id !== item.id),
+                    );
+                    setRevision((value) => value + 1);
                   })
                   .catch(() => {
                     if (current === generation.current)
@@ -95,7 +102,7 @@ export function ProviderApprovalSettings({
           </FormItem>
         ))}
       </Form>
-      {!items.length && (
+      {items?.length === 0 && (
         <p className="settings-description">
           {zh ? "没有记住的委托授权" : "No remembered delegation approvals"}
         </p>

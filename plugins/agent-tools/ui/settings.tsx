@@ -1,5 +1,7 @@
 import { useTranslation } from "react-i18next";
-import type { ApprovalMode } from "@yomni/contracts";
+import { useState } from "react";
+import { usePagePreparation } from "@yomni/ui-runtime";
+import type { ApprovalMode, RememberedToolApproval } from "@yomni/contracts";
 import { Select } from "@yomni/ui/primitives";
 import { SettingsPanel, Form, FormItem } from "@yomni/ui/settings";
 import { useApprovalMode } from "./useApprovalMode";
@@ -8,12 +10,18 @@ import { FullAccessConfirmation } from "./FullAccessConfirmation";
 export default function ApprovalSettings() {
   const { i18n } = useTranslation();
   const zh = i18n.language.startsWith("zh");
-  const approval = useApprovalMode();
-  if (!approval.ready && !approval.error) return null;
+  const [grants, setGrants] = useState<readonly RememberedToolApproval[]>([]);
+  const approval = useApprovalMode(setGrants);
+  const loading = !approval.ready && !approval.error;
+  usePagePreparation(loading);
+  if (loading) return null;
   return (
     <SettingsPanel title={zh ? "操作确认" : "Action approvals"}>
       <Form>
-        <FormItem variant="inline" label={zh ? "默认批准模式" : "Default approval mode"}>
+        <FormItem
+          variant="inline"
+          label={zh ? "默认批准模式" : "Default approval mode"}
+        >
           <Select
             label={zh ? "默认批准模式" : "Default approval mode"}
             width="compact"
@@ -31,7 +39,12 @@ export default function ApprovalSettings() {
         </FormItem>
       </Form>
       {approval.error && <p role="alert">{approval.error}</p>}
-      <ToolApprovalSettings />
+      <ToolApprovalSettings
+        grants={grants}
+        onRevoked={(id) =>
+          setGrants((items) => items.filter((item) => item.id !== id))
+        }
+      />
       <FullAccessConfirmation
         open={approval.confirmFull}
         busy={approval.busy}

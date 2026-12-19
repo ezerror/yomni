@@ -4,10 +4,12 @@ import {
 } from "@yomni/plugin-sdk/application-clients";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { ApprovalMode } from "@yomni/contracts";
+import type { ApprovalMode, RememberedToolApproval } from "@yomni/contracts";
 
 /** The public tool owner remains authoritative across every mounted menu and settings page. */
-export function useApprovalMode() {
+export function useApprovalMode(
+  onRemembered?: (items: readonly RememberedToolApproval[]) => void,
+) {
   const { tools } = useApplicationServices();
   const { i18n } = useTranslation();
   const [mode, setMode] = useState<ApprovalMode>("ask");
@@ -33,6 +35,7 @@ export function useApprovalMode() {
           .approvals();
         if (alive.current && current === revision.current) {
           setMode(snapshot.mode);
+          onRemembered?.(snapshot.remembered);
           setReady(true);
           setError("");
         }
@@ -40,7 +43,7 @@ export function useApprovalMode() {
         if (alive.current && current === revision.current) setError(failure());
       }
     },
-    [tools, failure],
+    [tools, failure, onRemembered],
   );
   useEffect(() => {
     alive.current = true;

@@ -2,10 +2,10 @@ import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-cont
 import { scopedPlugins } from "@yomni/plugin-sdk/application-clients";
 import { observePluginChanges } from "@yomni/plugin-sdk/application-clients";
 import { ProviderApprovalSettings } from "./ProviderApprovalSettings";
-import { useEffect, useState, useRef } from "react";
+import { useLayoutEffect, useState, useRef } from "react";
 import { Select } from "@yomni/ui/primitives";
 import { Form, FormItem, SettingsPanel } from "@yomni/ui/settings";
-import { usePluginUi } from "@yomni/ui-runtime";
+import { usePagePreparation, usePluginUi } from "@yomni/ui-runtime";
 import { localizeMetadata } from "@yomni/contracts";
 import { useTranslation } from "react-i18next";
 
@@ -21,14 +21,17 @@ export function DefaultProviderSettings({
 }): React.JSX.Element {
   const { i18n } = useTranslation();
   const platform = useApplicationPlatform();
-  const { projectId, sessionId } = usePluginUi();
-  const [items, setItems] = useState<Snapshot>([]);
+  const { projectId, sessionId } = usePluginUi({ select: "scope" });
+  const [items, setItems] = useState<Snapshot>();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const generation = useRef(0);
-  useEffect(() => {
+  usePagePreparation(items === undefined && !error);
+  useLayoutEffect(() => {
     ++generation.current;
     setBusy(false);
+    setItems(undefined);
+    setError("");
     let alive = true;
     let sequence = 0;
     const refresh = async () => {
@@ -57,8 +60,8 @@ export function DefaultProviderSettings({
       ++generation.current;
       stop();
     };
-  }, [projectId, sessionId, zh]);
-  const localizedItems = items.map((item) =>
+  }, [platform, projectId, sessionId, zh]);
+  const localizedItems = (items ?? []).map((item) =>
     localizeMetadata(item, i18n.language),
   );
   return (
@@ -151,7 +154,7 @@ export function DefaultProviderSettings({
             );
           })}
         </Form>
-        {!items.length && (
+        {items?.length === 0 && (
           <p className="settings-description">
             {zh ? "没有已注册的能力" : "No capabilities registered"}
           </p>

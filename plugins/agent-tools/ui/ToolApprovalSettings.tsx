@@ -9,48 +9,48 @@ import { Dialog, DialogNotice } from "@yomni/ui/dialog";
 import { Form, FormItem } from "@yomni/ui/settings";
 import { useToolLabel } from "@yomni/ui-runtime";
 
-export function ToolApprovalSettings(): React.JSX.Element {
+export function ToolApprovalSettings({
+  grants,
+  onRevoked,
+}: {
+  grants: readonly RememberedToolApproval[];
+  onRevoked(id: string): void;
+}): React.JSX.Element {
   const services = useApplicationServices();
   const { t, i18n } = useTranslation("core");
   const label = useToolLabel();
   const [open, setOpen] = useState(false);
-  const [grants, setGrants] = useState<readonly RememberedToolApproval[]>([]);
   const [projects, setProjects] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const zh = i18n.language.startsWith("zh");
+  // The mode and remembered grants belong to the same scoped snapshot.
+  // An empty list needs no project names.
+  const hasGrants = grants.length > 0;
   useEffect(() => {
+    if (!hasGrants) return;
     let active = true;
-    Promise.all([
-      services.tools.approvals().then((snapshot) => snapshot.remembered),
-      services.projects.list().catch(() => ({ items: [] })),
-    ])
-      .then(([value, snapshot]) => {
-        if (!active) return;
-        setGrants(value);
-        setProjects(
-          Object.fromEntries(snapshot.items.map((p) => [p.id, p.name])),
-        );
-      })
-      .catch(
-        () =>
-          active &&
-          setError(
-            zh
-              ? "请重新打开设置以加载授权记录。"
-              : "Reopen settings to load saved approvals.",
-          ),
-      );
+    void services.projects.list().then(
+      (snapshot) => {
+        if (active)
+          setProjects(
+            Object.fromEntries(snapshot.items.map((p) => [p.id, p.name])),
+          );
+      },
+      () => {
+        if (active) setProjects({});
+      },
+    );
     return () => {
       active = false;
     };
-  }, []);
+  }, [services.projects, hasGrants]);
   async function revoke(id: string): Promise<void> {
     setError("");
     setBusy(true);
     try {
       await services.tools.revokeApproval(id);
-      setGrants((value) => value.filter((grant) => grant.id !== id));
+      onRevoked(id);
     } catch {
       setError(
         zh

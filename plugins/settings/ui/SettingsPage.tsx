@@ -137,6 +137,7 @@ export function SettingsPage(props: SettingsProps) {
   const generalPanels = useApplicationContributions({
     slot: "yomni.settings.general.panels",
     context,
+    preload: true,
     active:
       requestedSection === "general" ||
       (sections.ready &&
