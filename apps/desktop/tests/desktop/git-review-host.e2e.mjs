@@ -308,6 +308,33 @@ try {
     expect(await shown.evaluate((current, prior) => current === prior, viewport)).toBe(true);
   }
   await page.screenshot({ path: join(artifacts, "retained-sessions.png") });
+  // No timeout-based locator here: the frame immediately after a large
+  // wheel step must already contain code where the user is looking.
+  const box = await shown.boundingBox();
+  await page.mouse.move(box.x + box.width * 0.45, box.y + box.height * 0.68);
+  await shown.evaluate((node) => new Promise((resolve) => {
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+  }));
+  const firstScroll = shown.evaluate((node) => new Promise((resolve) => {
+    const before = node.scrollTop;
+    const deadline = performance.now() + 4000;
+    function check() {
+      if (performance.now() > deadline) return resolve(false);
+      if (node.scrollTop < before + 500) return requestAnimationFrame(check);
+      const rect = node.getBoundingClientRect();
+      const center = rect.top + rect.height / 2;
+      const covered = [...node.querySelectorAll("diffs-container")].some((diff) =>
+        [...(diff.shadowRoot?.querySelectorAll("[data-line]") ?? [])].some((line) => {
+          const bounds = line.getBoundingClientRect();
+          return bounds.top <= center && bounds.bottom >= center;
+        }),
+      );
+      resolve(covered);
+    }
+    check();
+  }));
+  await page.mouse.wheel(0, 1500);
+  expect(await firstScroll).toBe(true);
   expect(errors).toEqual([]);
   console.log(
     "PASS: real Electron IPC, captured diff hover, fixed tab reuse, file expansion and scrolling, scope menu, open via real File Manager and return twice, persistent open buttons and diff, panel lifecycle, preview restoration and first-frame session returns",

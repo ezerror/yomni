@@ -9,6 +9,26 @@ export function ReviewNavigation({ target }: { target?: { path: string } }) {
   const virtualizer = useVirtualizer();
   useLayoutEffect(() => {
     const main = marker.current?.closest<HTMLElement>(".review-main");
+    if (!main || !virtualizer) return;
+    // Keep the initial render small. On entry, queue a wider range at the
+    // current position so a fast first wheel tick already has painted rows.
+    // Keyboard, touch and restored scroll use the same budget on first scroll.
+    const expand = (event: Event) => {
+      stop();
+      virtualizer.config.overscrollSize = 1600;
+      if (event.type === "pointerenter" && main.scrollTop === 0)
+        virtualizer.scrollTo({ top: 0 });
+    };
+    function stop() {
+      main?.removeEventListener("pointerenter", expand);
+      main?.removeEventListener("scroll", expand);
+    }
+    main.addEventListener("pointerenter", expand, { passive: true });
+    main.addEventListener("scroll", expand, { passive: true });
+    return stop;
+  }, [virtualizer]);
+  useLayoutEffect(() => {
+    const main = marker.current?.closest<HTMLElement>(".review-main");
     const section = Array.from(
       main?.querySelectorAll<HTMLElement>(".review-section") ?? [],
     ).find((element) => element.dataset.file === target?.path);

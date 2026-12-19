@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { File, FileDiff, type FileDiffOptions } from "@pierre/diffs/react";
-import type { DiffLineAnnotation, SelectedLineRange } from "@pierre/diffs";
+import { DEFAULT_VIRTUAL_FILE_METRICS, type DiffLineAnnotation, type SelectedLineRange } from "@pierre/diffs";
 import type { Attachment } from "@yomni/contracts";
 import { pierreThemeStyles, pierreThemeVariables } from "@yomni/ui/files";
 import { createReviewDiff, type ReviewDiffFile } from "./diff-model";
@@ -66,6 +66,8 @@ function toSelection(
     endLine: Math.max(range.start, range.end),
   };
 }
+
+const reviewMetrics = { ...DEFAULT_VIRTUAL_FILE_METRICS, hunkLineCount: 16 };
 
 /** Converts review snapshots to the renderer's file inputs; no data fetching here. */
 export const ReviewDiff = React.memo(function ReviewDiff({
@@ -195,6 +197,7 @@ export const ReviewDiff = React.memo(function ReviewDiff({
       {fileDiff ? (
         <FileDiff<Row[]>
           key={`${full}:${words}:${whitespace}`}
+          metrics={reviewMetrics}
           fileDiff={fileDiff}
           options={options}
           lineAnnotations={[...rows.values()]}

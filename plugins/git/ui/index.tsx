@@ -107,6 +107,9 @@ const scopeKey = (scope: Data["scope"], runId?: string) =>
     scope?.ref ?? "",
     scope?.kind === "turn" ? (runId ?? "") : "",
   ]);
+// A dock usually shows only 30-45 lines; keep extra rows for a wheel tick
+// and start observing nearby files before they reach this window.
+const reviewWindow = { overscrollSize: 320, intersectionObserverMargin: 1600 };
 const testFilesPreference = "yomni.git.hide-test-files";
 export default function App({
   snapshot,
@@ -1031,6 +1034,7 @@ export default function App({
         >
           <div className={`review-layout${showTree ? " with-tree" : ""}`}>
             <Virtualizer
+              config={reviewWindow}
               className="review-main"
               contentClassName="review-main-content"
             >
