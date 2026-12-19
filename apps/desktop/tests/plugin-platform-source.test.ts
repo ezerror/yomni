@@ -100,7 +100,7 @@ async function fixture() {
       plugins: [{ manifest: { id: manifest.id, name: manifest.name }, toolDefinitions: [] }],
       ui: [],
     })),
-    readCatalog: async () => ({ plugins: [status], errors: [] }),
+    readCatalog: vi.fn(async () => ({ plugins: [status], errors: [] })),
     developmentCatalog: vi.fn((projectId: string) => ({
       services: runtime.services.describe(projectId),
       slots: runtime.slots.describe(),
@@ -352,6 +352,30 @@ it("reviews bundle member authority even when the bundle itself is already grant
   });
   expect(f.setEnabled).toHaveBeenCalledTimes(1);
 });
+it("selects only the requested catalog entries and preserves disabled owners", async () => {
+  const f = await fixture();
+  f.runtime.add({
+    manifest: {
+      ...f.status.manifest,
+      theme: { components: { radius: 4, borderWidth: 1, surface: "flat" } },
+    },
+    load: async () => ({ activate: async () => {} }),
+  });
+  const id = f.status.manifest.id;
+  const found = f.runtime.list().filter((entry) => entry.manifest.id === id);
+  expect(found).toHaveLength(1);
+  expect(f.runtime.available(id)).toBe(false);
+  expect(f.runtime.list({ declares: "theme" })).toEqual(found);
+  expect(f.runtime.list({ id })).toEqual(found);
+  expect(f.runtime.list({ id: "unknown" })).toEqual([]);
+  const scoped = f.client.withScope({ projectId: "alpha", sessionId: "thread" });
+  await expect(scoped.select({ id })).resolves.toEqual({ plugins: [f.status] });
+  expect(f.ports.readCatalog).toHaveBeenCalledWith("alpha", "thread", false, { id });
+  await expect(scoped.select({ declares: "theme" })).resolves.toMatchObject({ plugins: [f.status] });
+  await expect(scoped.select({ id, declares: "theme" })).rejects.toBeTruthy();
+  expect(f.ports.readCatalog).toHaveBeenCalledTimes(2);
+});
+
 it("scopes the presentation directory through the ordinary read service", async () => {
   const f = await fixture();
   const client = f.client.withScope({ projectId: "alpha" });
@@ -364,7 +388,7 @@ it("projects old catalogs only on METHOD and preserves permission and cancellati
   const scope = { projectId: "alpha", sessionId: "thread" };
   let code = "METHOD";
   const call = vi.fn(async (method: string) => {
-    if (method === "presentation") throw Object.assign(new Error(code), { code });
+    if (method === "presentation" || method === "select") throw Object.assign(new Error(code), { code });
     if (method === "list") return { plugins: [{
       manifest: { id: "example", name: "Example", permissions: ["extra"], locales: { zh: { name: "示例" } } },
       toolDefinitions: [{ id: "example.one" }],
@@ -380,9 +404,16 @@ it("projects old catalogs only on METHOD and preserves permission and cancellati
     }],
     ui: [{ id: "example.page", owner: "example" }],
   });
+  await expect(client.select({ id: "example" })).resolves.toMatchObject({
+    plugins: [{ manifest: { id: "example" } }],
+  });
+  await expect(client.select({ declares: "theme" })).resolves.toEqual({ plugins: [] });
   expect(call).toHaveBeenCalledWith("list", {}, scope);
   expect(call).toHaveBeenCalledWith("slotCatalog", expect.any(Object), scope);
   for (code of ["PERMISSION", "CANCELLED"]) {
+    call.mockClear();
+    await expect(client.select({ id: "example" })).rejects.toMatchObject({ code });
+    expect(call).toHaveBeenCalledOnce();
     call.mockClear();
     await expect(client.presentation()).rejects.toMatchObject({ code });
     expect(call).toHaveBeenCalledOnce();

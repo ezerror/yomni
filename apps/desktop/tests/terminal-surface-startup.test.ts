@@ -47,7 +47,7 @@ function fixture() {
     nativeCapabilities: ["terminal"],
   };
   const plugins = {
-    list: () => ({ plugins: [] }),
+    list: vi.fn(() => ({ plugins: [] })),
     uiList: vi.fn(() => [descriptor]),
     configurationDirectory: vi.fn(async () => "root-a"),
     frontend: vi.fn(() => ({})),
@@ -131,6 +131,16 @@ it("a mounted terminal transfers lifecycle ownership and closes only on disposal
   f.service.dispose(f.service.entries.get(id));
   expect(f.port.close).toHaveBeenCalledOnce();
 });
+it("mounts a scoped native view without querying unrelated plugins or resolving its scope twice", async () => {
+  const f = fixture();
+  const context = vi.spyOn(f.service.scopeResolver, "context");
+  const id = await f.service.mount(f.parent, f.request);
+  expect(context).toHaveBeenCalledOnce();
+  expect(f.plugins.list).not.toHaveBeenCalled();
+  expect(f.plugins.uiList).toHaveBeenCalledWith("a", "session-a", f.request.id);
+  f.service.dispose(f.service.entries.get(id));
+});
+
 it("legacy terminal pages without a plugin port keep their native creation path", async () => {
   const f = fixture();
   f.plugins.bindTerminal.mockImplementation(() => {

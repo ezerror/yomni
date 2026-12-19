@@ -10,7 +10,7 @@ import { Check } from "@yomni/ui/icons";
 import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
 
 import { observePluginChanges } from "@yomni/plugin-sdk/application-clients";
-import { readPluginCatalog } from "./catalog";
+import { readThemeCatalog } from "./catalog";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { TypographySettings } from "@yomni/ui/appearance-settings";
@@ -102,7 +102,7 @@ export function ThemeSettings(): React.JSX.Element {
   useEffect(() => {
     let active = true;
     const refresh = () =>
-      void readPluginCatalog(platform, null)
+      void readThemeCatalog(platform, null)
         .then(({ plugins: found }) => {
           if (!active) return;
           setPlugins(

@@ -9,7 +9,7 @@ import {
   affectsPluginDeclarations,
 } from "@yomni/plugin-sdk/application-clients";
 import { observeAccountSession } from "@yomni/plugin-sdk/application-clients";
-import { readPluginCatalog } from "./catalog";
+import { readThemeCatalog } from "./catalog";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { createLatestRefresh } from "@yomni/ui-runtime/latest-refresh";
 import { Menu, type MenuItem } from "@yomni/ui/menu";
@@ -122,7 +122,7 @@ export function AccountMenu({
               setError(accountError(error, i18n.language));
             }
           }),
-        readPluginCatalog(platform, projectId)
+        readThemeCatalog(platform, projectId)
           .then((snapshot) => {
             if (!alive || version !== generation || !isCurrent()) return;
             setThemes(

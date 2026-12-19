@@ -40,7 +40,7 @@ export function useProjects({ resolveInitialScope = false } = {}) {
         }).catch(() => {});
       }
       try {
-        const catalog = await services.plugins.list();
+        const catalog = await services.plugins.select({ id: metadata.yomni.id });
         if (!alive || request !== version || !isCurrent()) return;
         const connection = catalog.plugins
           .find((item) => item.manifest.id === metadata.yomni.id)

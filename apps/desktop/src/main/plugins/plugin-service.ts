@@ -497,6 +497,9 @@ export class PluginService {
       throw new Error("Frontend unavailable");
     return {
       entry: definition.entry,
+      // Bind the view type to the same source as the admitted assets. Opening a
+      // surface does not require materializing the plugin management catalog.
+      ...(source.manifest.lightweight ? { lightweight: true } : {}),
       ...(Object.keys(source.manifest.frontends ?? {}).length > 1
         ? { scopeKey: name }
         : {}),
@@ -2129,7 +2132,10 @@ export class PluginService {
       );
     return this.listInContext(projectId ?? undefined);
   }
-  private listInContext(projectId?: string): {
+  private listInContext(
+    projectId?: string,
+    selection?: import("@yomni/contracts/plugin-catalog").PluginCatalogSelection,
+  ): {
     plugins: PluginStatus[];
     errors: { id: string; message: string }[];
     configurationDiagnostics: {
@@ -2140,7 +2146,7 @@ export class PluginService {
   } {
     const global = this.resolved();
     return {
-      plugins: this.runtime.list().map((item) => {
+      plugins: this.runtime.list(selection).map((item) => {
         const id = item.manifest.id;
         const globalEntry = global?.plugins[id];
         const source = this.sources.get(id);
@@ -2195,25 +2201,29 @@ export class PluginService {
     };
   }
   /** Read prepared state. A new scope is admitted once; explicit rescan stays separate. */
-  async readCatalog(projectId: string, sessionId?: string, refresh = false) {
-    if (refresh) await this.listFresh("");
-    return this.listInContext();
+  async readCatalog(
+    projectId: string,
+    sessionId?: string,
+    refresh = false,
+    selection?: import("@yomni/contracts/plugin-catalog").PluginCatalogSelection,
+  ) {
+    if (refresh) await this.refreshCatalog();
+    return this.listInContext(undefined, selection);
   }
   private catalogRefresh: Promise<void> | undefined;
-  async listFresh(projectId: string, sessionId?: string) {
-    // UI invalidations fan out to several readers. Share only work already in
-    // flight; a subsequent read still refreshes disk state, not a timed cache.
-    // Scope projection and execution-time authorization remain per caller.
-    if (projectId) await this.config.refresh(projectId, sessionId);
-    this.catalogRefresh ??= (async () => {
-      await this.serialize(async () => {
-        await this.refresh();
-        await this.reconcile(false);
-      });
-    })().finally(() => {
+  private refreshCatalog(): Promise<void> {
+    // A rescan is shared, never the projection. Build only the result the
+    // caller actually needs once the new state is available.
+    return this.catalogRefresh ??= this.serialize(async () => {
+      await this.refresh();
+      await this.reconcile(false);
+    }).finally(() => {
       this.catalogRefresh = undefined;
     });
-    await this.catalogRefresh;
+  }
+  async listFresh(projectId: string, sessionId?: string) {
+    if (projectId) await this.config.refresh(projectId, sessionId);
+    await this.refreshCatalog();
     return this.list(projectId, sessionId);
   }
   private compositionWarnings(projectId: string) {

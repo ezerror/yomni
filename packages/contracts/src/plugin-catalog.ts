@@ -71,6 +71,12 @@ export interface PluginPresentationSnapshot {
   readonly ui: readonly PluginUiDescriptor[];
 }
 
+/** Read a subset of the ordinary status rows, including disabled owners.
+ * Filtering changes neither availability nor the caller's permissions. */
+export type PluginCatalogSelection =
+  | { readonly id: string }
+  | { readonly declares: "theme" | "hostInjection" };
+
 export interface PluginCatalogRequest {
   readonly refresh?: boolean;
 }
@@ -153,6 +159,10 @@ export interface PluginFrontendModule {
   readonly scopeKey?: string;
 }
 export interface PluginCatalogOperations {
+  select: {
+    input: PluginCatalogSelection;
+    output: Pick<PluginCatalogSnapshot, "plugins">;
+  };
   presentation: {
     input: Record<string, never>;
     output: PluginPresentationSnapshot;

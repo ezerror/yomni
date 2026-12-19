@@ -9,6 +9,7 @@ export default function ModelSettings(navigation: ModelSettingsNavigation) {
     <ModelSettingsPage
       {...navigation}
       profiles={api.profiles}
+      profilesReady={api.ready}
       onChanged={api.refresh}
     />
   );

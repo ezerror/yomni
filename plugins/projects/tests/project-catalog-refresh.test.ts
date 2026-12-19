@@ -37,7 +37,7 @@ vi.mock("@yomni/plugin-sdk/application-clients", async () => ({
     typeof import("../../../packages/plugin-sdk/src/application-clients")
   >("../../../packages/plugin-sdk/src/application-clients")),
   useApplicationServices: () => ({
-    plugins: { list: state.catalog },
+    plugins: { select: state.catalog },
     projects: { list: state.projects, snapshot: state.snapshot, changes: state.changes },
   }),
   observePluginChanges(listener: (event: PluginUiChange) => void) {

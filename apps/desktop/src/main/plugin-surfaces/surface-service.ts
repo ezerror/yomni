@@ -1442,17 +1442,6 @@ export class SurfaceService {
       delete prepared.pendingNativeMount;
       return prepared.id;
     }
-    const scope = await this.dataScope(request);
-    const slot =
-      "kind" in request
-        ? "yomni.ui.settings"
-        : this.plugins
-            .uiList(scope.projectId ?? "", request.sessionId)
-            .find((item) => item.id === request.id)?.slot;
-    if (slot === "yomni.ui.workbench")
-      throw new Error(
-        "Workbenches render directly in the host; frontend surfaces are unsupported",
-      );
     // Each mount owns its view. Sharing a live settings view lets an old
     // React effect's cleanup close a newer mount during page transitions.
     return this.create(parent, request);
@@ -1465,18 +1454,18 @@ export class SurfaceService {
     const settings = "kind" in request;
     const scope = await this.dataScope(request);
     const projectId = scope.projectId ?? "";
-    const descriptor = settings
-      ? this.plugins
-          .settingsList(request.projectId, request.sessionId)
-          .map((item) => ({
-            ...item,
-            owner: item.id,
-            slot: "yomni.ui.settings" as const,
-          }))
+    const setting = settings
+      ? this.plugins.settingsList(request.projectId, request.sessionId)
           .find((item) => item.id === request.id)
-      : this.plugins
-          .uiList(projectId, request.sessionId)
+      : undefined;
+    const descriptor = settings
+      ? setting && { ...setting, owner: setting.id, slot: "yomni.ui.settings" as const }
+      : this.plugins.uiList(projectId, request.sessionId, request.id)
           .find((item) => item.id === request.id);
+    if (descriptor?.slot === "yomni.ui.workbench")
+      throw new Error(
+        "Workbenches render directly in the host; frontend surfaces are unsupported",
+      );
     if (!descriptor?.frontend) throw new Error("Custom frontend unavailable");
     if (
       descriptor.slot === "yomni.tool.result" &&
@@ -1529,13 +1518,7 @@ export class SurfaceService {
         descriptor.owner,
         projectId,
         assets,
-        this.plugins
-          .list(projectId, request.sessionId)
-          .plugins.some(
-            (plugin) =>
-              plugin.manifest.id === descriptor.owner &&
-              !!plugin.manifest.lightweight,
-          )
+        assets.lightweight
           ? {
               id,
               parent,

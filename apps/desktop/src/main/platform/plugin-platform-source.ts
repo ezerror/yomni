@@ -143,6 +143,14 @@ const descriptions: Record<string, readonly Definition[]> = {
       "read",
     ],
     [
+      "select",
+      "Read matching plugins",
+      "Read plugin status by identifier or manifest declaration",
+      "读取匹配的插件",
+      "按标识或清单声明读取插件状态",
+      "read",
+    ],
+    [
       "presentation",
       "Read plugin presentation data",
       "Read display names, declared tools and active user interfaces",
@@ -681,6 +689,19 @@ export function pluginPlatformSource(ports: PluginPlatformPorts): PluginSource {
                       context.sessionId,
                       input.refresh,
                     );
+                  }),
+                  select: read(async (raw, context) => {
+                    const selection = z.union([
+                      z.object({ id }).strict(),
+                      z.object({ declares: z.enum(["theme", "hostInjection"]) }).strict(),
+                    ]).parse(raw);
+                    const { plugins: matches } = await plugins.readCatalog(
+                      context.projectId ?? "",
+                      context.sessionId,
+                      false,
+                      selection,
+                    );
+                    return { plugins: matches };
                   }),
                   presentation: read((raw, context) => {
                     empty.parse(raw);

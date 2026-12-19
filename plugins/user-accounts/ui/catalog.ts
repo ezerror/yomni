@@ -1,8 +1,6 @@
 import type { ApplicationPlatform } from "@yomni/contracts/platform-window";
 import { scopedPlugins } from "@yomni/plugin-sdk/application-clients";
-export const readPluginCatalog = (
+export const readThemeCatalog = (
   platform: ApplicationPlatform,
   projectId?: string | null,
-  sessionId?: string,
-  options?: { refresh?: boolean },
-) => scopedPlugins(projectId, sessionId, platform).list(options);
+) => scopedPlugins(projectId, undefined, platform).select({ declares: "theme" });

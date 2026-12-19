@@ -101,6 +101,22 @@ export class PluginCatalogClient {
       };
     }
   }
+  async select(
+    input: Input<PluginCatalogOperations["select"]>,
+  ): Promise<Output<PluginCatalogOperations["select"]>> {
+    try {
+      return await this.invoke("catalog", "select", input);
+    } catch (error) {
+      if ((error as { code?: string } | null)?.code !== "METHOD") throw error;
+      // The old catalog still enforces the same scoped read permission.
+      const { plugins } = await this.list();
+      return {
+        plugins: plugins.filter(({ manifest }) => "id" in input
+          ? manifest.id === input.id
+          : !!manifest[input.declares]),
+      };
+    }
+  }
   list(
     input: Input<PluginCatalogOperations["list"]> = {},
   ): Promise<Output<PluginCatalogOperations["list"]>> {

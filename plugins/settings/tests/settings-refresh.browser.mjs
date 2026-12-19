@@ -21,7 +21,6 @@ await mkdir(artifacts, { recursive: true });
 const shell = `
   import React from "react";
   export {PageTransition} from "./packages/ui-runtime/src/page-transition";
-  export const hostSettingsStyle="";
   export const UiProvider=({children})=><>{children}</>;
   export const SettingsWorkspace=({sidebar,children})=><main>{sidebar}{children}</main>;
   export const SettingsNavigation=({entries,onSelect})=><nav>{entries.map(entry=>
@@ -31,12 +30,11 @@ const shell = `
   export const ThemeSettings=()=>null;
   export const PluginFrontend=()=>null;
   export const PluginSettingsItemSlot=()=>null;
-  export const useApplicationContributions=()=>({
-    items:[{id:"fixture.models",handle:"models",content:{props:{sectionId:"models"},title:"Models"}}],
+  export const useApplicationContributions=({slot})=>({
+    ready:true,
+    items:slot==="yomni.settings.sections"?[{id:"fixture.models",handle:"models",content:{props:{sectionId:"models"},title:"Models"}}]:[],
     error:"",render:(_items,props)=><div data-models-page data-initial-page={props.initialPage}>Models body</div>,
   });
-  export const Box=()=>null,Bell=Box,Palette=Box,Plug=Box,
-    SlidersHorizontal=Box,Users=Box,Folder=Box,Globe2=Box,ShieldCheck=Box;
 `;
 const compiled = await build({
   stdin: {
@@ -58,8 +56,9 @@ const compiled = await build({
       function platform(owner){
         if(!platforms.has(owner))platforms.set(owner,{services:{
           call(alias,method,input,options){
-            if(alias!=="pluginCatalog"||!["list","settings"].includes(method))
+            if(alias!=="pluginCatalog"||!["select","settings"].includes(method))
               throw new Error("Unexpected call: "+alias+"."+method);
+            if(method==="select" && input.declares!=="theme")throw new Error("Expected a theme selection");
             return new Promise((resolve,reject)=>requests.push({
               id:requests.length+1,owner,alias,method,scope:options?.scope,
               resolve,reject,settled:false,
@@ -162,7 +161,7 @@ const compiled = await build({
         builder.onResolve(
           {
             filter:
-              /^(?:@yomni\/ui-runtime|@yomni\/ui\/(?:settings-workspace|provider|icons)|@yomni\/plugin-sdk\/react|\.\/(?:GeneralSettings|ThemeSettings|SettingsNavigation))$/,
+              /^(?:@yomni\/ui-runtime|@yomni\/ui\/(?:settings-workspace|provider)|\.\/(?:GeneralSettings|ThemeSettings|SettingsNavigation))$/,
           },
           () => ({ path: "settings-shell", namespace: "settings-shell" }),
         );
@@ -225,7 +224,7 @@ try {
         method: "settings",
         scope: { projectId: "project-a", sessionId: "session-a" },
       },
-      { method: "list", scope: { projectId: "project-a" } },
+      { method: "select", scope: { projectId: "project-a" } },
     ],
   );
   await settle([1, 2], "Initial page");

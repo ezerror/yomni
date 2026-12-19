@@ -39,7 +39,7 @@ vi.mock("@yomni/plugin-sdk/application-clients", async () => ({
     projects: { list: state.projects },
     tools: { approvals: state.approvals },
   }),
-  scopedPlugins: () => ({ list: state.list, hostInjection: state.assets }),
+  scopedPlugins: () => ({ presentation: state.list, select: state.list, hostInjection: state.assets }),
   observePluginChanges(listener: (event: PluginUiChange) => void) {
     state.changes.add(listener);
     return () => state.changes.delete(listener);
@@ -94,6 +94,7 @@ it("keeps injection and interaction declarations across content updates while re
     if (stop) state.stops.push(stop);
   }
   await flush();
+  expect(state.list).toHaveBeenCalledWith({ declares: "hostInjection" });
   expect(state.list).toHaveBeenCalledTimes(2);
   change({ kind: "content", owner: "files", sessionId: "session" });
   change({ kind: "content", owner: "task" });

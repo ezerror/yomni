@@ -165,7 +165,7 @@ export async function resolveThemePlugin(
   platform: ApplicationPlatform,
 ): Promise<typeof activeThemePlugin> {
   if (!id) return null;
-  const { plugins } = await applicationServices(platform).plugins.list();
+  const { plugins } = await applicationServices(platform).plugins.select({ id });
   const match = plugins.find(
     (item) => item.manifest.id === id && isAvailableThemePlugin(item),
   );

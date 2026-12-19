@@ -1651,8 +1651,15 @@ export class PluginRuntime {
       toolDefinitions: manifest.tools ?? [],
     }));
   }
-  list() {
-    return [...this.entries.values()].map((entry) => ({
+  list(selection?: import("@yomni/contracts/plugin-catalog").PluginCatalogSelection) {
+    // Discard unrelated owners before expanding management metadata.
+    const entries = selection && "id" in selection
+      ? (this.entries.has(selection.id) ? [this.entries.get(selection.id)!] : [])
+      : [...this.entries.values()];
+    const selected = selection && "declares" in selection
+      ? entries.filter(({ source }) => !!source.manifest[selection.declares])
+      : entries;
+    return selected.map((entry) => ({
       manifest: entry.source.manifest,
       state: entry.state,
       toolDefinitions: entry.source.manifest.tools ?? [],

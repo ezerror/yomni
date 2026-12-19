@@ -47,7 +47,7 @@ import {
   THEME_CHANGE_EVENT,
 } from "@yomni/ui-runtime/theme";
 import { createLatestRefresh } from "@yomni/ui-runtime/latest-refresh";
-import { readPluginCatalog } from "./catalog";
+import { readThemeCatalog } from "./catalog";
 import { GeneralSettings } from "./GeneralSettings";
 import { ThemeSettings } from "./ThemeSettings";
 import {
@@ -166,7 +166,7 @@ export function SettingsPage(props: SettingsProps) {
       try {
         const [found, catalog] = await Promise.all([
           scopedPlugins(projectId, sessionId, platform).settings(),
-          readPluginCatalog(platform, projectId),
+          readThemeCatalog(platform, projectId),
         ]);
         if (!isCurrent()) return;
         setPages(found);

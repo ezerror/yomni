@@ -44,7 +44,7 @@ vi.mock("@yomni/plugin-sdk/application-clients", async () => ({
     typeof import("../../../packages/plugin-sdk/src/application-clients")
   >("../../../packages/plugin-sdk/src/application-clients")),
   useApplicationServices: () => ({ userAccounts: { session: state.session } }),
-  scopedPlugins: () => ({ list: state.catalog, commands: state.commands }),
+  scopedPlugins: () => ({ select: state.catalog, commands: state.commands }),
   scopedCommands: () => ({}),
   observePluginChanges(listener: (event: PluginUiChange) => void) {
     state.pluginListeners.add(listener);

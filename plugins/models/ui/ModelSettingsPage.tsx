@@ -73,6 +73,7 @@ import "./model-connections.css";
 
 interface Props extends ModelSettingsNavigation {
   profiles: readonly ModelProfile[];
+  profilesReady: boolean;
   onChanged(): Promise<void>;
 }
 
@@ -99,6 +100,7 @@ function ModelConnections({
   currentModel,
   onCurrentModelChange,
   profiles,
+  profilesReady,
   onChanged,
   onNavigateSettings,
 }: Props) {
@@ -141,14 +143,16 @@ function ModelConnections({
   const [editorBusy, setEditorBusy] = useState(false);
   const [pending, setPending] = useState<() => void>();
   const [error, setError] = useState("");
-  const [loading, setLoading] = useState(true);
+  const [sources, setSources] = useState<"initial" | "ready" | "refreshing">("initial");
+  const initial = !profilesReady || sources === "initial";
+  const loading = initial || sources === "refreshing";
   const [reload, setReload] = useState(0);
   const local = useLocalEmbeddingControls(
     selection === "local:embeddings" || filter === "embedding",
   );
   useEffect(() => {
     let active = true;
-    setLoading(true);
+    setSources((value) => value === "initial" ? value : "refreshing");
     setError("");
     void services.connections
       .discover({ version: false })
@@ -171,7 +175,7 @@ function ModelConnections({
             ? "部分连接未能加载，请重试。"
             : "Some connections could not be loaded. Retry.",
         );
-      setLoading(false);
+      setSources("ready");
     });
     return () => {
       active = false;
@@ -287,9 +291,14 @@ function ModelConnections({
       (filter === "all" || row.purpose === filter) &&
       matchesProvider(row, query),
   );
-  const visible = sourceOrder.flatMap((source) =>
-    matching.filter((row) => row.category === source),
-  );
+  // A local embedding row always exists, even before API, account and CLI
+  // results arrive. Mounting it as a provisional selection starts unrelated
+  // editors and requests. Retain the real selection on later refreshes.
+  const visible = initial
+    ? []
+    : sourceOrder.flatMap((source) =>
+        matching.filter((row) => row.category === source),
+      );
   const current = selection
     ? visible.find((row) => row.key === selection)
     : visible[0];

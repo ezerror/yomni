@@ -59,7 +59,7 @@ function useActivitySource() {
     };
     const definitions = createLatestRefresh(async (isCurrent) => {
       const projects = await applicationServices().projects.list();
-      const snapshot = await scopedPlugins(projects.activeId).list();
+      const snapshot = await scopedPlugins(projects.activeId).presentation();
       if (alive && isCurrent())
         interactions.current = new Set(
           snapshot.plugins.flatMap((p) =>

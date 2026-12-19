@@ -103,6 +103,10 @@ describe("local plugin service", () => {
         ),
       );
       expect(values.every((v) => v.plugins[0]?.effectiveEnabled)).toBe(true);
+      expect((await service.readCatalog("one", undefined, false, { id: manifest.id })).plugins)
+        .toEqual(values[0]!.plugins);
+      expect((await service.readCatalog("one", undefined, false, { declares: "theme" })).plugins)
+        .toEqual([]);
       const snapshot = service.presentationCatalog("one");
       expect(snapshot.plugins[0]).toEqual({
         manifest: { id: manifest.id, name: manifest.name },

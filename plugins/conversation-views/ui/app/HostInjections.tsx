@@ -48,7 +48,7 @@ export function HostInjections({
     const refresh = createLatestRefresh(async (isCurrent) => {
       const current = ++generation;
       const snapshot = await scopedPlugins(projectId, undefined)
-        .list()
+        .select({ declares: "hostInjection" })
         .catch(() => null);
       if (disposed || current !== generation || !isCurrent() || !snapshot)
         return;
