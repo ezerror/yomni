@@ -63,6 +63,9 @@ try {
         page.getByText("使用：File Manager · 文件管理器", { exact: true }),
       ).toBeVisible();
       await expect(page.locator("dialog")).toHaveCSS("border-radius", "20px");
+      await expect(page.getByRole("button", { name: "允许一次", exact: true })).toHaveCSS(
+        "border-radius", "999px",
+      );
       await page.screenshot({
         path: resolve(
           artifacts,
@@ -87,22 +90,25 @@ try {
       "width",
       "16px",
     );
-    await expect(
-      page.getByRole("button", { name: "允许", exact: true }),
-    ).toHaveCSS("border-radius", "999px");
-    const primaryBackground = await page
+    // React dialogs use the compact control token. Native public dialogs
+    // have their own pill actions, checked above in both hosts.
+    const [primaryBackground, radius] = await page
       .locator(".yomni-dialog")
       .evaluate((node) => {
         const probe = document.createElement("span");
         probe.style.background = "var(--yomni-ink)";
+        probe.style.borderRadius = "var(--yomni-ui-radius, 8px)";
         node.append(probe);
-        const value = getComputedStyle(probe).backgroundColor;
+        const style = getComputedStyle(probe);
+        const value = [style.backgroundColor, style.borderRadius];
         probe.remove();
         return value;
       });
-    await expect(
-      page.getByRole("button", { name: "允许", exact: true }),
-    ).toHaveCSS("background-color", primaryBackground);
+    const allow = page.getByRole("button", { name: "允许", exact: true });
+    await expect(allow).toHaveCSS("border-radius", radius);
+    await expect.poll(() =>
+      allow.evaluate((node) => getComputedStyle(node, "::before").backgroundColor),
+    ).toBe(primaryBackground);
     await page.screenshot({ path: resolve(artifacts, `react-${theme}.png`) });
   }
   console.log(

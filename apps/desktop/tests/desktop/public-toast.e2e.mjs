@@ -9,7 +9,8 @@ const bundle = await build({
     contents: `
 import {mountPublicInteractions} from "./../../packages/plugin-sdk/src/public-interaction-view";
 let changed;
-let items=[{id:"one",kind:"toast",text:"Copied"},{id:"two",kind:"toast",text:"Other"}];
+let items=[];
+window.present=()=>{items=[{id:"one",kind:"toast",text:"Copied"},{id:"two",kind:"toast",text:"Other"}];changed();};
 window.responses=[];
 mountPublicInteractions({list:async()=>items,respond:async(id,value)=>{window.responses.push({id,value});items=items.filter(item=>item.id!==id);changed();},action:async()=>{},onChanged:listener=>{changed=listener;return()=>{};}});
 `,
@@ -45,6 +46,15 @@ try {
   });
   const page = await browser.newPage();
   await page.goto(`http://127.0.0.1:${server.address().port}`);
+  const presenter = page.locator("[data-yomni-interactions]");
+  await expect(presenter.locator("[aria-live=polite]")).toBeAttached();
+  await expect(presenter.locator("style")).toHaveCount(0);
+  expect(await page.evaluate(async () => {
+    window.present();
+    await new Promise(requestAnimationFrame);
+    const toast = document.querySelector(".yomni-toast-wrap");
+    return !!toast?.offsetHeight && getComputedStyle(toast).position === "relative";
+  })).toBe(true);
   // Plugin styles share this root and can include generic button hover rules.
   await page.addStyleTag({
     content:
