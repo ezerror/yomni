@@ -12,6 +12,7 @@ import { urlAttributes } from "html-url-attributes";
 import type { Element, Root, RootContent } from "hast";
 import type { MarkdownComponents } from "@yomni/ui/markdown";
 import type { MarkdownBlock } from "./markdown-parse";
+import { useTranscriptReveal } from "./transcript-reveal";
 import { requestMarkdown, cancelMarkdown } from "./markdown-worker-client";
 import "./markdown-document.css";
 
@@ -142,8 +143,9 @@ export function MarkdownDocument({
     const id = owner.current;
     return () => cancelMarkdown(id);
   }, []);
-  if (failed) return <div className="markdown-plain-fallback">{content}</div>;
   const current = content.startsWith(display.source) ? display : undefined;
+  useTranscriptReveal(failed || !!current?.blocks.length);
+  if (failed) return <div className="markdown-plain-fallback">{content}</div>;
   return (
     <div
       className="markdown-document"

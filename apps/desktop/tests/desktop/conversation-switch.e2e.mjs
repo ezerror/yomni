@@ -452,9 +452,62 @@ try {
     await page.screenshot({ path: join(artifacts, "search.png") });
     await page.keyboard.press("Escape");
     await expect(search).toBeHidden();
+    if (!longHistory) await verifyDeferredReply(page, write, project, sidebar, message);
   }
   await draftOwner.dispose();
   await page.screenshot({ path: join(artifacts, "conversation.png") });
 } finally {
   await app.close();
+}
+
+
+// Hold a real worker request until the next reply is on screen. A late
+// re-alignment after a blank or displaced frame must not satisfy this test.
+async function verifyDeferredReply(page, write, project, sidebar, message) {
+  const earlier = "Previous answer, parsed asynchronously. **Content**.\n\n".repeat(60);
+  const marker = crypto.randomUUID();
+  const conversation = await write("create", project.id);
+  await page.evaluate(() => {
+    const send = Worker.prototype.postMessage;
+    Worker.prototype.postMessage = function (value, ...rest) {
+      if (value?.content?.startsWith?.("Previous answer, parsed asynchronously.")) {
+        window.releaseEarlier = () => send.call(this, value, ...rest);
+        Worker.prototype.postMessage = send;
+        return;
+      }
+      return send.call(this, value, ...rest);
+    };
+  });
+  for (const [role, content, id = crypto.randomUUID()] of [
+    ["user", "First question"],
+    ["assistant", earlier],
+    ["user", "Last question"],
+    ["assistant", "Latest answer.\n\n".repeat(55), marker],
+  ]) {
+    await write("appendMessage", conversation.id, {
+      id, role, content, createdAt: new Date().toISOString(),
+    }, project.id);
+  }
+  await write("update", conversation.id, { title: "Deferred Markdown" });
+  await sidebar(conversation.id).click();
+  const reply = message(marker);
+  await expect(reply).toBeInViewport();
+  await page.waitForFunction(() => !!window.releaseEarlier);
+  const motion = await reply.evaluate(async (node) => {
+    const pane = node.closest(".messages");
+    const y = () => node.getBoundingClientRect().top;
+    const start = y();
+    if (!pane.querySelector(".markdown-render-pending")) throw Error("Missing pending document");
+    window.releaseEarlier();
+    const limit = performance.now() + 5000;
+    let drift = 0, settled = 0;
+    while (settled < 3) {
+      if (performance.now() > limit) throw Error("Markdown never settled");
+      await new Promise(requestAnimationFrame);
+      drift = Math.max(drift, Math.abs(y() - start));
+      if (pane.querySelector(".markdown-render-block")) settled++;
+    }
+    return drift;
+  });
+  expect(motion).toBeLessThan(2);
 }

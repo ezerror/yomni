@@ -5,6 +5,7 @@ import { scopedComposer as scopedComposerForPlatform } from "@yomni/plugin-sdk/a
 import { AGENT_SESSION_HISTORY_DRAG_TYPE, AGENT_SESSION_HISTORY_PANEL } from "@yomni/contracts/model-cli";
 import { reportOperationError } from "../errors/operation-error-events";
 import { conversationLink } from "@yomni/contracts/application-ui";
+import { TranscriptReveal } from "./transcript-reveal";
 import { MessageLinkContext } from "./message-link-context";
 import { retractEarlySend } from "./retract-early-send";
 import type { ComposerDraft } from "@yomni/plugin-sdk/composer-ui";
@@ -3515,6 +3516,7 @@ export function ChatWorkspace({
                         }
                   }
                 >
+                  <TranscriptReveal.Provider value={onTranscriptPendingChange}>
                   <MessageLinkContext.Provider value={linkForMessage}>
                   <ConversationMessages
                     workMode={conversation?.workMode}
@@ -3572,6 +3574,7 @@ export function ChatWorkspace({
                     }
                   />
                   </MessageLinkContext.Provider>
+                  </TranscriptReveal.Provider>
                 </MessageFollowUp.Provider>
                 <ToolApprovals
                   {...(conversation ? { sessionId: conversation.id } : {})}

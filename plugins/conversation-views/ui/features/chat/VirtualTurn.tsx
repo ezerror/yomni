@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useTranscriptReveal } from "./transcript-reveal";
 import { observeVirtualTurn } from "./virtual-turn-observer";
 import "./virtual-turn.css";
 /** Keep a lightweight navigation anchor when the turn is outside the viewport. */
@@ -22,6 +23,7 @@ export function VirtualTurn({
   const [interacted, setInteracted] = useState(false);
   const height = useRef(estimate);
   const rendered = pinned || visible || interacted;
+  useTranscriptReveal(rendered);
   const renderedRef = useRef(rendered);
   renderedRef.current = rendered;
   const pinnedRef = useRef(pinned || interacted);
