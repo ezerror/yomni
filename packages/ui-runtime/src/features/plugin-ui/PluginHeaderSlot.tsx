@@ -1,5 +1,6 @@
 import { usePluginUi, useMountedUiSlot } from "./PluginUiProvider";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { HeaderWorkspace, workspaceObserver } from "./header-workspace";
 import "./plugin-ui.css";
 import { HostPanelRenderer } from "./HostPanelRenderer";
 import { useTranslation } from "react-i18next";
@@ -12,7 +13,6 @@ export function PluginHeaderSlot({ workMode = "coding" }: { workMode?: import("@
   const labels = useActionBarLabels("header");
   const descriptors = useMountedUiSlot("yomni.app-conversations.header");
   const names = useSlotOwnerNames(descriptors, projectId, sessionId);
-  const binding = useRef<{ scope: string; path: string } | undefined>(undefined);
   const [generation, setGeneration] = useState(0);
   const scope = JSON.stringify([projectId, sessionId]);
   // Receiving descriptors is not a workspace change. Only include owners
@@ -20,25 +20,21 @@ export function PluginHeaderSlot({ workMode = "coding" }: { workMode?: import("@
   const revision = JSON.stringify([revisions["*"], ...descriptors
     .filter(item => revisions[item.owner] !== undefined)
     .map(item => [item.owner, revisions[item.owner]])]);
+  // Opening a panel already resolves its workspace. Start a new read only
+  // for an invalidation after that binding, even if admission is still pending.
+  const binding = useMemo(() => ({
+    actions,
+    revision,
+    observe: workspaceObserver(() => setGeneration(value => value + 1)),
+  }), [scope, generation]);
   useEffect(() => {
-    if (binding.current?.scope !== scope) binding.current = undefined;
-    if (!sessionId) return;
+    if (!sessionId || (revision === binding.revision && actions === binding.actions)) return;
     let alive = true;
-    const update = async () => {
-      const result = await actions.resolveWorkspace(projectId, sessionId);
-      if (!alive) return;
-      const path = result.path ?? "";
-      const previous = binding.current;
-      binding.current = { scope, path };
-      if (previous && previous.path !== path) setGeneration(value => value + 1);
-    };
-    void update().catch(() => {});
-    return () => {
-      alive = false;
-    };
-  }, [scope, actions, revision]);
-  // The host resolves the actual workspace when opening the panel. Only
-  // a later path change requires a remount.
+    void actions.resolveWorkspace(projectId, sessionId).then((result) => {
+      if (alive) binding.observe(result.path);
+    }).catch(() => {});
+    return () => { alive = false; };
+  }, [binding, actions, revision, projectId, sessionId]);
   if (!sessionId) return null;
   return (
     <OverflowActionBar
@@ -48,17 +44,21 @@ export function PluginHeaderSlot({ workMode = "coding" }: { workMode?: import("@
       widthBudget={200}
       items={descriptors
         .filter((item) => item.hostRenderer && (!item.workModes || item.workModes.includes(workMode)))
-        .map((item) => ({
-          id: item.id,
-          label: names.get(item.owner),
-          children: (
-            <HostPanelRenderer
-              key={`${scope}:${generation}:${item.id}`}
-              owner={item.owner}
-              request={{ id: item.id, sessionId, locale: i18n.language }}
-            />
-          ),
-        }))}
+        .map((item) => {
+          const request = { id: item.id, sessionId, locale: i18n.language };
+          return {
+            id: item.id,
+            label: names.get(item.owner),
+            children: (
+              <HeaderWorkspace.Provider
+                key={`${scope}:${generation}:${item.id}`}
+                value={{ request, observe: binding.observe }}
+              >
+                <HostPanelRenderer owner={item.owner} request={request} />
+              </HeaderWorkspace.Provider>
+            ),
+          };
+        })}
     />
   );
 }

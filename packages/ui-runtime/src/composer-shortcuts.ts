@@ -89,7 +89,12 @@ export function useComposerShortcuts(
 ) {
   const [state, sync] = useState(() => ({ key, value: stored(key) }));
   useEffect(() => {
-    const refresh = () => sync({ key, value: stored(key) });
+    const refresh = () => {
+      const value = stored(key);
+      sync((current) => current.key === key && JSON.stringify(current.value) === JSON.stringify(value)
+        ? current
+        : { key, value });
+    };
     const external = (e: StorageEvent) => {
       if (!e.key || e.key === key) refresh();
     };

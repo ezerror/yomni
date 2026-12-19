@@ -744,9 +744,9 @@ export default function App({
   const presented = useRef(panelActive);
   useLayoutEffect(() => {
     presented.current = panelActive;
-    if (!panelActive) return;
     let current = true;
-    // The parent reattaches the portal in its layout effect.
+    // The parent moves the portal in its layout effect. Restore on both
+    // edges so the parked virtualizer keeps the same visible file and rows.
     queueMicrotask(() => {
       if (!current) return;
       const main = root.current?.querySelector<HTMLElement>(

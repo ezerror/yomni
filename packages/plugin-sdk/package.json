@@ -373,6 +373,11 @@
       "import": "./dist/projects.js",
       "require": "./dist/projects.cjs"
     },
+    "./settings-design": {
+      "types": "./dist/types/settings-design.d.ts",
+      "import": "./dist/settings-design.js",
+      "require": "./dist/settings-design.cjs"
+    },
     "./slot-react": {
       "types": "./dist/types/slot-react.d.ts",
       "import": "./dist/slot-react.js",

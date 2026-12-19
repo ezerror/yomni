@@ -1,3 +1,4 @@
+import { HeaderWorkspace } from "./header-workspace";
 import { preparePluginDependencies } from "@yomni/ui/plugin-module";
 import { domainUiRequest } from "../../scope";
 import { usePreparationReport } from "../../preparation-context";
@@ -173,6 +174,7 @@ export function HostPanelRenderer({
   const conversationRef = React.useRef(conversation);
   conversationRef.current = conversation;
   const { codeRevisions, actions, resolveProjectId, accountKey, projectId } = usePluginUi({ select: "scope" });
+  const header = React.useContext(HeaderWorkspace);
   const request = domainUiRequest(localRequest, resolveProjectId);
   const scopedPlugins = (projectId?: string, sessionId?: string) =>
     pluginsFor(projectId, sessionId, platform);
@@ -337,6 +339,7 @@ export function HostPanelRenderer({
           return;
         }
         unbound = onBound?.();
+        if (header?.request === localRequest) header.observe(opened.workspacePath);
         const panelServices = createFrontendServiceTransport(
           (operation, input) => {
             const current = records.current.find(

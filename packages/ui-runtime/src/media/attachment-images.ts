@@ -17,9 +17,12 @@ export async function boundedImageCanvas(
     const canvas = document.createElement("canvas");
     canvas.width = Math.max(1, Math.round(image.width * scale));
     canvas.height = Math.max(1, Math.round(image.height * scale));
-    const context = canvas.getContext("2d");
+    // Both thumbnail and preview consumers immediately encode the pixels.
+    // Keep that readback on the CPU instead of stalling on a GPU round trip.
+    const context = canvas.getContext("2d", { willReadFrequently: true });
     if (!context)
       throw new Error("Image preview is unavailable. Try opening it again.");
+    if (scale < 1) context.imageSmoothingQuality = "high";
     context.drawImage(image, 0, 0, canvas.width, canvas.height);
     return canvas;
   } finally {

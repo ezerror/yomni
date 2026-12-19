@@ -1,7 +1,6 @@
 import { composerShortcutKey, useInputPreferences } from "@yomni/ui-runtime/preference-storage";
 import { composerInlineToken, visibleComposerText } from "@yomni/plugin-sdk/composer-ui";
 import { connectorTarget } from "./connector-actions";
-import { useComposerProjectTools } from "./ComposerProjectTools";
 import { scopedComposer as scopedComposerForPlatform } from "@yomni/plugin-sdk/application-clients";
 import { AGENT_SESSION_HISTORY_DRAG_TYPE, AGENT_SESSION_HISTORY_PANEL } from "@yomni/contracts/model-cli";
 import { reportOperationError } from "../errors/operation-error-events";
@@ -361,15 +360,28 @@ export function ChatWorkspace({
   const mainPanel = !sidePanel && renderConversationTabs ? panels.activeMainPanel : "";
   const activeMainPanel = useConversationPaneActive(!!mainPanel) ? mainPanel : "";
   const activeMainTab = panels.mainPanels.find(({ id }) => id === activeMainPanel)?.tab;
-  const [surfaceActionTarget, setSurfaceActionTarget] = useState<HTMLSpanElement | null>(null);
+  // The tab strip can render its portal on the first pass. Attaching its
+  // destination must not cause the whole transcript to render again.
+  const [surfaceActionTarget] = useState(() => {
+    const target = document.createElement("span");
+    target.className = "conversation-surface-slot";
+    return target;
+  });
+  const attachSurfaceAction = useCallback((node: HTMLSpanElement | null) => {
+    if (node) node.append(surfaceActionTarget);
+    else surfaceActionTarget.remove();
+  }, [surfaceActionTarget]);
   const [paneActionTarget, setPaneActionTarget] = useState<HTMLDivElement | null>(null);
   const { tools, revisions, open: openPluginUi } = usePluginUi({ select: "tools", observeRevisions: !!workbenchView });
   const workbenchItems = useMountedUiSlot("yomni.app-conversations.workbenches");
   const headerItems = useUiSlotDirectory("yomni.app-conversations.header", {
     active: !!conversation?.scheduledSource,
   });
-  const panelItems = useUiSlotDirectory("yomni.app-conversations.panels");
   const stageItems = useMountedUiSlot("yomni.app-conversations.stage");
+  const stageDescriptor = sidePanel ? undefined : stageItems.find((item) => item.stage);
+  const panelItems = useUiSlotDirectory("yomni.app-conversations.panels", {
+    active: !!conversation?.scheduledSource?.presentation?.panel || !!stageDescriptor,
+  });
   const [workbenchHasContent, setWorkbenchHasContent] = useState(false);
   const workbenchWorkspace = useRef<string | undefined>(undefined);
   const [workbenchBinding, setWorkbenchBinding] = useState<{
@@ -749,7 +761,6 @@ export function ChatWorkspace({
     );
   const [taskTranscript, setTaskTranscript] = useState(false);
   useEffect(() => setTaskTranscript(false), [conversation?.id]);
-  const stageDescriptor = sidePanel ? undefined : stageItems.find((item) => item.stage);
   const [stageMode, setStageMode] = useState(
     () => localStorage.getItem("yomni.conversation-stage") === "on",
   );
@@ -1551,7 +1562,7 @@ export function ChatWorkspace({
   }, [activeFindMatch]);
   useEffect(() => {
     setSubmission(undefined);
-    setUnconfirmed([]);
+    setUnconfirmed((previous) => previous.length ? [] : previous);
   }, [projectId, draftGeneration, conversation?.id]);
   const scopedDetail = useMemo(
     () =>
@@ -2744,16 +2755,6 @@ export function ChatWorkspace({
     };
   }, [contextPreviewOpen, previewKey]);
   useEffect(() => setContextPreviewOpen(false), [previewScope]);
-  const projectTools = useComposerProjectTools({
-    enabled: !sidePanel && !workbenchView && !activeComposerDraft && !stageMode && !!onOpenConnectors,
-    disabled: pending,
-    connectors: services.connectors,
-    projectId: domainProjectId(projectId),
-    sessionId: workspaceSessionId,
-    preferenceKey: composerShortcutKey(accountKey, projectId),
-    manage: (page) => onOpenConnectors?.(page),
-    references,
-  });
   const headerProject =
     centered && showComposerContextBar && !!renderConversationTabs && !activeMainPanel && !immersive;
   const usePaneActions = Boolean(
@@ -3242,7 +3243,7 @@ export function ChatWorkspace({
           </>
           }
           {renderConversationTabs && (
-            <span className="conversation-surface-slot" ref={setSurfaceActionTarget} />
+            <span style={{ display: "contents" }} ref={attachSurfaceAction} />
           )}
           {!panels.layout.visible.right && <PanelLayoutControls />}
         </>)}
@@ -4082,9 +4083,16 @@ export function ChatWorkspace({
               )}
             <ChatComposer
               workMode={conversation?.workMode}
-              renderReferenceTools={projectTools.toolbar}
-              inlineChoices={projectTools.inlineChoices}
-              describeReference={projectTools.describeReference}
+              projectTools={{
+                enabled: !sidePanel && !workbenchView && !activeComposerDraft && !stageMode && !!onOpenConnectors,
+                disabled: pending,
+                connectors: services.connectors,
+                projectId: domainProjectId(projectId),
+                sessionId: workspaceSessionId,
+                preferenceKey: composerShortcutKey(accountKey, projectId),
+                manage: (page) => onOpenConnectors?.(page),
+                references,
+              }}
               preparationRef={composerPreparation}
               restored={{ sessionId: restoredSessionId, contribution: restoredComposer }}
               retainScopes={reserveComposerSpace && !sidePanel && !paneVisible}

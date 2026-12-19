@@ -263,6 +263,45 @@ try {
   await expect(
     page.locator('[data-conversation-visible="true"]'),
   ).toHaveAttribute("data-conversation-id", ids[3]);
+
+  // A full-page visit used to destroy the editor. Even after the editor was
+  // retained, hidden intersection records could discard the visible turns.
+  await measure([2]);
+  const current = page.locator('[data-conversation-visible="true"]');
+  const editor = current.locator('.composer textarea:enabled, .composer [contenteditable="true"]').first();
+  await editor.click();
+  await page.keyboard.insertText("retention check");
+  await page.waitForTimeout(500);
+  const original = await editor.evaluateHandle((input) => {
+    const pane = input.closest(".conversation-pane");
+    const viewport = pane.querySelector(".messages");
+    const rect = viewport.getBoundingClientRect();
+    const controls = [...viewport.querySelectorAll("button")].filter((button) => {
+      const bounds = button.getBoundingClientRect();
+      return bounds.width && bounds.bottom > rect.top && bounds.top < rect.bottom;
+    });
+    return { input, pane, viewport, controls };
+  });
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent("yomni.open-settings")));
+  await page.locator(".settings-content").waitFor({ state: "visible" });
+  await page.locator(".workbench-home").waitFor({ state: "hidden" });
+  await page.waitForTimeout(500);
+  const checkReturn = original.evaluate(async ({ pane, viewport, input, controls }) => {
+    const deadline = performance.now() + 5000;
+    while (performance.now() < deadline) {
+      await new Promise(requestAnimationFrame);
+      if (![pane, viewport, input, ...controls].every((node) => node.isConnected)) return "unmounted";
+      if (!pane.offsetHeight) continue;
+      if (!input.offsetHeight || !viewport.offsetHeight) return "empty frame";
+      if (!(input.value ?? input.textContent).includes("retention check")) return "draft lost";
+      if (controls.some((button) => !button.offsetHeight)) return "missing control";
+      return "ready";
+    }
+    return "timeout";
+  });
+  await page.locator(".studio-close:visible").click();
+  expect(await checkReturn).toBe("ready");
+  await original.dispose();
 } finally {
   try {
     await app?.close();

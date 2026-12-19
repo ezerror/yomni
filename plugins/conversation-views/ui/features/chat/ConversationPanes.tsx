@@ -48,6 +48,7 @@ export function ConversationPanes({
   recentIds,
   prefetch,
   canRetain,
+  covered = false,
 }: {
   view: ConversationViewStore;
   projectId: string;
@@ -55,6 +56,7 @@ export function ConversationPanes({
   recentIds: readonly SessionId[];
   prefetch(id: SessionId, signal: AbortSignal): Promise<ConversationView["active"] | undefined>;
   canRetain(id: string): boolean;
+  covered?: boolean;
   render(snapshot: ConversationView, retained: boolean): ReactNode;
 }) {
   const [draftReady, setDraftReady] = useState(false);
@@ -74,7 +76,7 @@ export function ConversationPanes({
   useLayoutEffect(() => view.attachSurface(), [view]);
   // Fill spare capacity one pane at a time. Never replace a visited pane,
   // publish a selection or start work while another pane is still preparing.
-  const candidate = recentIds.find(id =>
+  const candidate = covered ? undefined : recentIds.find(id =>
     !failed.has(id) && id !== shown.active?.id && id !== preview?.active?.id &&
     !recent.current?.entries.some(entry => entry.view.active?.id === id));
   useEffect(() => {
@@ -144,7 +146,10 @@ export function ConversationPanes({
     // requested foreground, never just because it is being parked again.
     const reselect = snapshot === shown && previous?.shown !== snapshot &&
       previous?.shown.active?.id === snapshot.active?.id;
-    if (!reselect && previous?.render === render && saved && saved.view.active === snapshot.active)
+    // A page on top may change its own route repeatedly. Keep the existing
+    // elements while covered, but still honour snapshot changes and eviction.
+    // The next foreground render receives the current callbacks and props.
+    if (!reselect && (covered || previous?.render === render) && saved && saved.view.active === snapshot.active)
       return saved;
     return { view: snapshot, content: render(snapshot, !!snapshot.active) };
   };
@@ -283,7 +288,7 @@ const ConversationPane = memo(function ConversationPane({
         if (viewport.clientHeight > 0 &&
             (!snapshot.messages.length || viewport.querySelector('[data-message-id]:not(.virtual-turn-body[data-rendered="false"] *)'))) {
           const bounds = viewport.getBoundingClientRect();
-          const missing = [...viewport.querySelectorAll('.virtual-turn-body[data-rendered="false"]')].some((element) => {
+          const missing = [...viewport.querySelectorAll('.virtual-turn-body[data-rendered="false"], .markdown-render-pending')].some((element) => {
             const range = element.getBoundingClientRect();
             return Math.min(range.bottom, bounds.bottom) - Math.max(range.top, bounds.top) > 2;
           });

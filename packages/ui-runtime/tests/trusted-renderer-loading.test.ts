@@ -245,3 +245,36 @@ it("keeps identical styles alive until the last outlet in each root is released"
   next.unmount();
   shadow.unmount();
 });
+
+it("overlaps admitted factory imports with public dependencies without binding early", async () => {
+  const header = "// yomni-shared-imports-v1 __yomniTrustedRenderer.uiFull.Button\n";
+  const source = header + `export function createYomniFrontendModule(__yomniModulePlatform) {
+const __yomniModuleStyles = [];
+    __yomniModulePlatform.onBind();
+    return { default: globalThis.__yomniTrustedRenderer.uiFull.Button };
+  }`;
+  const loading = Promise.withResolvers<{ Button: typeof Button }>();
+  vi.spyOn(uiLoaders, "loadUiComponents").mockReturnValueOnce(loading.promise);
+  const transport = blobTransport(source);
+  const onBind = vi.fn();
+  const pending = loadTrustedComponent(source, "default", { onBind } as unknown as ApplicationPlatform);
+  expect(transport).toHaveBeenCalledOnce();
+  await Promise.resolve();
+  expect(onBind).not.toHaveBeenCalled();
+  loading.resolve({ Button });
+  expect(await pending).toBe(Button);
+  expect(onBind).toHaveBeenCalledOnce();
+});
+
+it("keeps top-level component reads behind their import barrier even with a header", async () => {
+  const source = "// yomni-shared-imports-v1 __yomniTrustedRenderer.uiFull.Select\n" +
+    "export default globalThis.__yomniTrustedRenderer.uiFull.Select;";
+  const loading = Promise.withResolvers<{ Select: typeof Select }>();
+  vi.spyOn(uiLoaders, "loadUiComponents").mockReturnValueOnce(loading.promise);
+  const transport = blobTransport(source);
+  const pending = loadTrustedComponent(source);
+  expect(transport).not.toHaveBeenCalled();
+  loading.resolve({ Select });
+  expect(await pending).toBe(Select);
+  expect(transport).toHaveBeenCalledOnce();
+});

@@ -17,6 +17,7 @@ const hooks = vi.hoisted(() => ({
   load: vi.fn(),
   theme: { mode: "light", colors: {} },
   platform: {} as Record<string, unknown>,
+  header: undefined as undefined | { request: object; observe(path?: string): void },
   preparation: [] as { pending: boolean; error?: unknown }[],
 }));
 function unused() {}
@@ -37,7 +38,8 @@ vi.mock("react", async (original) => {
   };
   return {
     ...(await original<typeof import("react")>()),
-    useContext: (context: unknown) => context === PreparationContext ? testPage : undefined,
+    useContext: (context: unknown) => context === PreparationContext ? testPage :
+      context === HeaderWorkspace ? hooks.header : undefined,
     useCallback: (callback: unknown) => callback,
     useMemo(factory: () => unknown, deps: unknown[]) {
       const index = hooks.cursor++;
@@ -135,6 +137,7 @@ vi.mock("../src/theme", () => ({
   THEME_PACK_CHANGE_EVENT: "theme-pack",
 }));
 import { Button } from "@yomni/ui/primitives";
+import { HeaderWorkspace, workspaceObserver } from "../src/features/plugin-ui/header-workspace";
 import { PreparationContext } from "../src/preparation-context";
 const testPage = {
   update(_token: object, pending: boolean, error?: unknown) {
@@ -194,6 +197,7 @@ beforeEach(() => {
   hooks.values = [];
   hooks.effects.clear();
   hooks.preparation = [];
+  hooks.header = undefined;
   hooks.resolver
     .mockReset()
     .mockImplementation((scope) =>
@@ -222,6 +226,51 @@ afterEach(async () => {
   await flush();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+});
+
+it("takes the bound header's workspace only from its own live admission", async () => {
+  const input = request("project-a");
+  const observe = vi.fn();
+  hooks.header = { request: input, observe };
+  hooks.open.mockResolvedValueOnce({ token: "first", view, slot: "panel", workspacePath: "/one" });
+  render(input);
+  await flush();
+  expect(observe).toHaveBeenCalledWith("/one");
+  hooks.open.mockResolvedValueOnce({ token: "other", view, slot: "panel", workspacePath: "/two" });
+  render(request("project-b"));
+  await flush();
+  expect(observe).toHaveBeenCalledTimes(1);
+});
+
+it("ignores a stale header admission after a scope switch", async () => {
+  const input = request("project-a");
+  const observe = vi.fn();
+  hooks.header = { request: input, observe };
+  let admit!: () => void;
+  hooks.open.mockImplementationOnce(() => new Promise(resolve => {
+    admit = () => resolve({ token: "token-1", slot: "panel", view, workspacePath: "/old" });
+  }));
+  render(input);
+  await flush();
+  render(request("project-b"));
+  admit();
+  await flush();
+  expect(observe).not.toHaveBeenCalled();
+  expect(hooks.call).toHaveBeenCalledWith("token-1", "close", undefined);
+});
+
+it("rebinds once for a changed workspace in either arrival order, including unbound scopes", () => {
+  for (const [first, next] of [[undefined, "/one"], ["/one", undefined], ["/two", "/one"]]) {
+    const rebind = vi.fn();
+    const observe = workspaceObserver(rebind);
+    observe(first);
+    observe(first ?? "");
+    expect(rebind).not.toHaveBeenCalled();
+    observe(next);
+    observe(first);
+    observe(next);
+    expect(rebind).toHaveBeenCalledTimes(1);
+  }
 });
 
 it("passes the actual open failure once to the requesting panel without printing it in the page", async () => {

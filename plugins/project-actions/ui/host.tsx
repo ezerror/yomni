@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import type { PluginHostEntryProps } from "@yomni/contracts";
-import { useSlots } from "@yomni/plugin-sdk/react";
+import { useSlots } from "@yomni/plugin-sdk/slot-react";
 import { ContributionDisclosure } from "@yomni/ui/chat";
 import {
   Button,

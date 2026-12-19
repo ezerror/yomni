@@ -92,13 +92,15 @@ export class ReviewCommands {
         }
         return undefined;
       };
+      // Session history is independent of repository discovery. Neither read
+      // authorizes Git commands before the workspace root has been verified.
+      const historyPending = this.changes.history(context);
+      void historyPending.catch(() => {});
       const repositoryId = resource.repositoryId;
       const repository = repositoryId && this.repositories
         ? { root: await this.repositories.resolve(repositoryId, context), head: undefined }
         : await inspectRepository(context).catch(failedGit);
       const root = repository?.root;
-      const historyPending = this.changes.history(context);
-      void historyPending.catch(() => {});
       const optionsPending = root
         ? reviewOptions(context, root).catch(failedGit)
         : Promise.resolve(undefined);

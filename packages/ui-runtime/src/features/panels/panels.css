@@ -268,8 +268,28 @@
   height: 100%;
   min-height: 0;
 }
-.panel-portal-host {
+.panel-portal-host[data-panel-parking] {
+  display: block;
+  position: fixed;
+  inset: 0 auto auto 0;
+  width: 0;
+  height: 0;
+  overflow: clip;
+  contain: strict;
+  visibility: hidden;
+  pointer-events: none;
+}
+.panel-portal-host > .panel-mounted-content {
   display: none;
+}
+/* Moving a host to parking appends it. Bound live layout to recent DOM
+   panels even if many more workspaces still own suspended tabs. */
+.panel-portal-host > .panel-mounted-content[data-panel-width]:nth-last-child(-n+8 of [data-panel-width]) {
+  display: block;
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: attr(data-panel-width px, auto);
+  height: attr(data-panel-height px, auto);
 }
 [data-panel-drop="true"] {
   background-color: var(--yomni-soft);

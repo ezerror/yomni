@@ -106,9 +106,26 @@ async function importPluginModule(
   source: string,
   shared: SharedModules,
 ): Promise<Record<string, unknown>> {
-  if (source.startsWith("// yomni-shared-imports-v1 ") && source.includes("\n"))
-    await preparePluginDependencies(source);
-  else await loadDependencies(source, shared);
+  const headerEnd = source.indexOf("\n");
+  const generated = headerEnd >= 0 && source.startsWith("// yomni-shared-imports-v1 ");
+  const dependencies = generated
+    ? preparePluginDependencies(source)
+    : loadDependencies(source, shared);
+  // Admission has completed. A compiled entry only declares a factory, so
+  // parsing it can overlap public imports. Legacy modules may read the public
+  // namespace at top level and must still wait before evaluation.
+  if (generated && source.startsWith(
+    "export function createYomniFrontendModule(__yomniModulePlatform) {\nconst __yomniModuleStyles = [];\n",
+    headerEnd + 1,
+  )) {
+    const [module] = await Promise.all([importNamespace(source), dependencies]);
+    return module;
+  }
+  await dependencies;
+  return importNamespace(source);
+}
+
+async function importNamespace(source: string): Promise<Record<string, unknown>> {
   const url = URL.createObjectURL(
     new Blob([source], { type: "text/javascript" }),
   );

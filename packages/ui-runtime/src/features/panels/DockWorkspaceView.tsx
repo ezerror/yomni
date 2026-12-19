@@ -317,7 +317,7 @@ export function DockWorkspaceView({ children }: { children: React.ReactNode }) {
           </>
         )}
       </div>
-      <div ref={parking} className="panel-portal-host" data-panel-parking />
+      <div ref={parking} className="panel-portal-host" inert data-panel-parking />
       <DockContents parking={parking} />
     </div>
   );

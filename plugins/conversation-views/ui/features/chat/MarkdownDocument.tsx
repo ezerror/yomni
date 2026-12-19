@@ -145,7 +145,11 @@ export function MarkdownDocument({
   if (failed) return <div className="markdown-plain-fallback">{content}</div>;
   const current = content.startsWith(display.source) ? display : undefined;
   return (
-    <div className="markdown-document" aria-busy={current?.source !== content}>
+    <div
+      className="markdown-document"
+      aria-busy={current?.source !== content}
+      data-defer-blocks={content.length > 8192 || undefined}
+    >
       {current?.blocks.length ? (
         current.blocks.map((block, index) => (
           <Block

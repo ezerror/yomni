@@ -39,14 +39,36 @@ function StagePanelTarget({ id }: { id: string }) {
 
 type PluginPanelProps = { tab: PanelTab; active: boolean; workspaceKey: string };
 
-function PluginPanelSlot({ preparing, ...props }: PluginPanelProps & { preparing: boolean }) {
+function PluginPanelSlot({ host, preparing, ...props }: PluginPanelProps & { host: HTMLElement; preparing: boolean }) {
   const descriptors = useMountedUiSlot("yomni.app-conversations.panels", {
     ...(props.tab.projectId !== undefined ? { projectId: props.tab.projectId } : {}),
     sessionId: props.tab.sessionId,
   });
-  if (!preparing) return <PluginPanelContent {...props} descriptors={descriptors} />;
   const { tab } = props;
   const descriptor = descriptors.find(item => item.id === tab.id);
+  // A zero-sized parked viewport makes a virtualizer discard all its visible
+  // rows. Keep the last real bounds for pure DOM panels. Native surfaces and
+  // terminals still need their normal hide and suspend behavior.
+  const retainSize = !!descriptor?.hostRenderer && !descriptor.nativeCapabilities?.length && !tab.frontend;
+  useLayoutEffect(() => {
+    if (!retainSize) {
+      delete host.dataset.panelWidth;
+      delete host.dataset.panelHeight;
+      return;
+    }
+    if (!props.active) return;
+    const observer = new ResizeObserver(([entry]) => {
+      if (!entry || host.parentElement?.hasAttribute("data-panel-parking")) return;
+      const { width, height } = entry.contentRect;
+      if (width > 0 && height > 0) {
+        host.dataset.panelWidth = String(width);
+        host.dataset.panelHeight = String(height);
+      }
+    });
+    observer.observe(host);
+    return () => observer.disconnect();
+  }, [host, props.active, retainSize]);
+  if (!preparing) return <PluginPanelContent {...props} descriptors={descriptors} />;
   // A saved, visible tab may prepare its authorized source and public
   // libraries, but never open a port or evaluate plugin code before selection.
   if (!descriptor?.hostRenderer || !descriptor.restoreVersion || tab.frontend ||
@@ -245,6 +267,7 @@ export function PersistentTabContent({
         />
       ) : (
         <PluginPanelSlot
+          host={host}
           preparing={preparing}
           tab={tab}
           active={visible}

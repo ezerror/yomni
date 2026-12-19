@@ -86,3 +86,54 @@ it("resumes nearby history after a pane paints and cancels work when it is parke
   expect(visible).toHaveBeenCalledExactlyOnceWith(true);
   stop();
 });
+
+it("retains initial turns during a slow hidden mount before geometry is available", () => {
+  vi.useFakeTimers();
+  const callbacks: IntersectionObserverCallback[] = [];
+  vi.stubGlobal("IntersectionObserver", class {
+    constructor(callback: IntersectionObserverCallback) { callbacks.push(callback); }
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  });
+  let resize!: ResizeObserverCallback;
+  vi.stubGlobal("ResizeObserver", class {
+    constructor(callback: ResizeObserverCallback) { resize = callback; }
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  });
+  let active = false;
+  const pane = { getAttribute: () => String(active), hasAttribute: () => false };
+  let covered = false;
+  const root = { closest: (selector: string) =>
+    selector === "[hidden]" && !covered ? null : pane } as unknown as Element;
+  const target = {} as Element;
+  const show = vi.fn();
+  const height = vi.fn();
+  const stop = observeVirtualTurn(target, root, show, height, true);
+  const outside = () => {
+    for (const callback of callbacks)
+      callback([{ target, isIntersecting: false } as IntersectionObserverEntry], {} as IntersectionObserver);
+    vi.advanceTimersByTime(350);
+  };
+  const measure = (blockSize: number) => resize(
+    [{ target, borderBoxSize: [{ blockSize }] } as unknown as ResizeObserverEntry],
+    {} as ResizeObserver,
+  );
+  measure(0);
+  outside();
+  expect(height).not.toHaveBeenCalled();
+  expect(show).not.toHaveBeenCalled();
+  active = true;
+  measure(450);
+  covered = true;
+  measure(0);
+  outside();
+  expect(height).toHaveBeenCalledExactlyOnceWith(450);
+  expect(show).not.toHaveBeenCalled();
+  covered = false;
+  outside();
+  expect(show).toHaveBeenCalledExactlyOnceWith(false);
+  stop();
+});

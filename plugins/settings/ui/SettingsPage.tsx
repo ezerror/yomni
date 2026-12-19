@@ -6,7 +6,7 @@ import {
   observePluginChanges,
   affectsPluginDeclarations,
 } from "@yomni/plugin-sdk/application-clients";
-import { hostSettingsStyle } from "@yomni/plugin-sdk/react";
+import { hostSettingsStyle } from "@yomni/plugin-sdk/settings-design";
 import {
   localizeMetadata,
   type PluginSlotItem,

@@ -14,6 +14,7 @@ import {
   type ComposerDraft,
   type ComposerDraftController,
 } from "@yomni/plugin-sdk/composer-ui";
+import { createStatusSelections } from "../features/chat/status-selections";
 import { createConversationTabStore } from "../features/chat/conversation-tab-store";
 import {
   ConversationTabs,
@@ -86,7 +87,6 @@ import {
   type SidebarNavigationGroup,
 } from "@yomni/ui";
 import type { PluginUiDescriptor } from "@yomni/contracts";
-import "@yomni/ui-runtime/styles.css";
 import {
   useRunStreamStore,
   useRunningSessions,
@@ -1041,30 +1041,12 @@ function ProjectApp({
   const [, refreshModel] = useState(0);
   const statusScope = (sessionId: string) =>
     JSON.stringify([accountKey, projectId, sessionId, conversations.draftGeneration]);
-  const [statusSelections, setStatusSelections] = useState(
-    () => new Map<string, { profileId: string; remoteWorkspace: boolean | undefined }>(),
+  const [statusSelections] = useState(() =>
+    createStatusSelections(conversations.view.subscribeDock),
   );
   const updateStatusSelection = useStableEvent(
     (sessionId: string, profileId: string, remoteWorkspace: boolean | undefined) => {
-      const scope = statusScope(sessionId);
-      const cached = statusSelections.get(scope);
-      if (cached?.profileId === profileId && cached.remoteWorkspace === remoteWorkspace)
-        return;
-      setStatusSelections((previous) => {
-        const current = previous.get(scope);
-        if (
-          current?.profileId === profileId &&
-          current.remoteWorkspace === remoteWorkspace
-        ) return previous;
-        const next = new Map(previous);
-        next.delete(scope);
-        next.set(scope, { profileId, remoteWorkspace });
-        if (next.size > 6) {
-          const oldest = next.keys().next();
-          if (!oldest.done) next.delete(oldest.value);
-        }
-        return next;
-      });
+      statusSelections.update(statusScope(sessionId), profileId, remoteWorkspace);
     },
   );
   const [settingsPage, setSettingsPage] = useState("");
@@ -1282,12 +1264,16 @@ function ProjectApp({
     () => new Map(conversations.items.map((item) => [item.id, item.title])),
     [conversations.items],
   );
-  const retainProjectConversations = () =>
+  // WorkbenchPages keeps the chat mounted behind another page. Changing the
+  // chat root there would discard the draft editor and reopen its plugin ports
+  // twice (on entry and return). Only navigation needs a foreground surface.
+  const usesProjectConversationPanes = () =>
     (!modes.active ||
       (modes.active.item.content.layout === "shared" &&
         modes.active.item.content.conversationSource === "project")) &&
-    !customMode && !conversationNavigationPending && workbench === "home" &&
-    settings === null && !sourceTarget && !attentionTarget;
+    !customMode && !conversationNavigationPending && !sourceTarget && !attentionTarget;
+  const retainProjectConversations = () =>
+    usesProjectConversationPanes() && workbench === "home" && settings === null;
   async function activateConversationTab(tab: ConversationTab): Promise<boolean> {
     if (sourceTarget) setSourceTarget(undefined);
     if (attentionTarget) setAttentionTarget(undefined);
@@ -2626,7 +2612,7 @@ function ProjectApp({
         >
           <PanelDock>
             <div className="workbench-chat">
-              {retainProjectConversations() && !presentation.contextKey && !presentation.pending && !presentation.hidden ? (
+              {usesProjectConversationPanes() && !presentation.contextKey && !presentation.pending && !presentation.hidden ? (
                 <ConversationPanes
                   key={JSON.stringify([accountKey, projectId, conversations.draftGeneration])}
                   view={conversations.view}
@@ -2636,6 +2622,7 @@ function ProjectApp({
                   canRetain={(id) => conversations.items.some((item) =>
                     item.id === id && !item.deletedAt && item.projectId === domainProjectId(projectId)
                   )}
+                  covered={pageTarget.kind !== "home"}
                   recentIds={conversations.items.filter((item) =>
                     item.projectId === domainProjectId(projectId) && !item.deletedAt && !item.hidden && !item.archived
                   ).slice(0, 5).map((item) => item.id)}
@@ -2729,14 +2716,16 @@ function ProjectApp({
       ? nativeContent(renderConversationContent(presentation))
       : defaultConversation;
   let statusView: ReturnType<typeof conversations.view.getSnapshot> | undefined;
+  let statusModel: ReturnType<typeof statusSelections.get>;
   let statusSnapshot: StatusBarConversationScope;
   const getStatusScope = (): StatusBarConversationScope => {
     // Keep action targets aligned with the visible dock.
     const current = conversations.view.getDock();
-    if (current !== statusView) {
+    const sessionId = scopedUiSession(domainProjectId(projectId) ?? "", current.active);
+    const model = statusSelections.get(statusScope(sessionId));
+    if (current !== statusView || model !== statusModel) {
       statusView = current;
-      const sessionId = scopedUiSession(domainProjectId(projectId) ?? "", current.active);
-      const model = statusSelections.get(statusScope(sessionId));
+      statusModel = model;
       statusSnapshot = {
         sessionId: sessionId || undefined,
         profileId: model?.profileId ?? (sessionId ? undefined : selection.profileId),
@@ -2756,7 +2745,7 @@ function ProjectApp({
         projectId: domainProjectId(projectId),
         ...getStatusScope(),
         conversationScope: {
-          subscribe: conversations.view.subscribeDock,
+          subscribe: statusSelections.subscribe,
           getSnapshot: getStatusScope,
         },
         onOpenSettings: setSettings,

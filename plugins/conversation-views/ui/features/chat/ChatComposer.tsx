@@ -17,6 +17,7 @@ import {
 } from "@yomni/ui-runtime";
 import { useTranslation } from "react-i18next";
 import type { ChatComposerProps } from "@yomni/plugin-sdk/composer-ui";
+import { useComposerProjectTools } from "./ComposerProjectTools";
 import { domainProjectId } from "../../app/project-scope";
 
 export interface ComposerPreparation {
@@ -155,13 +156,24 @@ export function ChatComposer({
   preparationRef,
   retainScopes,
   restored,
-  ...props
+  projectTools,
+  ...input
 }: ChatComposerProps & {
+  projectTools: Parameters<typeof useComposerProjectTools>[0];
   editorKey: string;
   preparationRef?: Ref<ComposerPreparation> | undefined;
   retainScopes: boolean;
   restored?: RestoredComposer | undefined;
 }) {
+  // Connector discovery and shortcut changes belong to the editor. They
+  // do not invalidate the transcript, title bar or workbench.
+  const tools = useComposerProjectTools(projectTools);
+  const props: ChatComposerProps = {
+    ...input,
+    renderReferenceTools: tools.toolbar,
+    inlineChoices: tools.inlineChoices,
+    describeReference: tools.describeReference,
+  };
   const scope = JSON.stringify([
     props.accountKey,
     domainProjectId(props.projectId),

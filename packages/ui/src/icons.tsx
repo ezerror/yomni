@@ -253,6 +253,8 @@ export interface AppIconProps extends SVGProps<SVGSVGElement> {
   alt?: string;
 }
 export type AppIcon = ReturnType<typeof createIcon>;
+// Each wrapper only configures the new component. Named imports can omit unrelated glyphs.
+/* @__NO_SIDE_EFFECTS__ */
 function createIcon(Glyph: LucideIcon, name: string) {
   const Icon = forwardRef<SVGSVGElement, AppIconProps>(function AppIcon(
     {

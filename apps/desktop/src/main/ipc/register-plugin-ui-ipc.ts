@@ -566,7 +566,7 @@ export function registerPluginUiIpc(
     )
       throw new Error("Invalid host panel request");
     const { reconnectOnly, ...scopeRequest } = request;
-    const admitted = await bindUiRequest(scopeRequest);
+    const admitted = await bindUiRequest(scopeRequest, requestSignal?.(event.sender));
     const projectId = admitted.context.projectId ?? "";
     const descriptor = plugins
       .uiList(projectId, request.sessionId, request.id)

@@ -190,6 +190,7 @@ try {
   await page.screenshot({ path: join(artifacts, "message-navigation.png") });
   const reviewTab = page.locator(".panel-region-right .panel-tab").filter({ hasText: "轮次 ·" });
   for (let attempt = 0; attempt < 2; attempt++) {
+    const reviewRow = await third.elementHandle();
     await third.getByRole("button", { name: "打开文件", exact: true }).click();
 
     await expect(page.locator(".panel-region-right .panel-tab")).toHaveCount(2);
@@ -198,7 +199,36 @@ try {
         ".panel-region-right .file-manager-root .file-editor-pane:not([hidden]) .editor-host:visible",
       ),
     ).toContainText("file2line0");
+    // Do not let an eventual locator assertion mask an empty first frame.
+    // Parking can suspend the plugin, but its visible diff must stay measured.
+    const parked = await reviewRow.evaluate((row) => {
+      const host = row.getRootNode().host;
+      const parking = host.closest("[data-panel-parking]");
+      const code = row.querySelector("diffs-container")?.shadowRoot?.querySelector("[data-line]");
+      return {
+        inert: !!parking?.inert,
+        clipped: !!parking && !parking.offsetWidth && !parking.offsetHeight &&
+          getComputedStyle(parking).overflow === "clip",
+        measured: row.offsetWidth > 0 && !!code?.offsetHeight,
+      };
+    });
+    expect(parked).toEqual({ inert: true, clipped: true, measured: true });
+    const firstFrame = reviewRow.evaluate(async (row) => {
+      const limit = performance.now() + 4000;
+      while (performance.now() < limit) {
+        await new Promise(requestAnimationFrame);
+        if (row.getRootNode().host?.closest("[data-panel-target]") &&
+            row.checkVisibility({ visibilityProperty: true })) {
+          const body = row.querySelector("diffs-container")?.shadowRoot;
+          return !!body?.querySelector("[data-line]")?.offsetHeight &&
+            body.querySelector("code")?.innerText.includes("file2line0");
+        }
+      }
+      return false;
+    });
     await reviewTab.click();
+    expect(await firstFrame).toBe(true);
+    await reviewRow.dispose();
     await expect.poll(() => third.evaluate(offset)).toBeLessThan(12);
     await expect(third.locator(".review-diff")).toContainText("file2line0");
     await expect(

@@ -1,8 +1,13 @@
+/* Keep moderately sized replies measurable when a parked pane is shown.
+   Only large documents need a per-block placeholder in addition to turns. */
 .markdown-render-block {
+  contain: content;
+}
+.markdown-document[data-defer-blocks] > .markdown-render-block {
   content-visibility: auto;
   contain-intrinsic-block-size: auto 80px;
 }
-.markdown-render-block:has(.markdown-mermaid) {
+.markdown-document[data-defer-blocks] > .markdown-render-block:has(.markdown-mermaid) {
   content-visibility: visible;
 }
 .markdown-render-pending {

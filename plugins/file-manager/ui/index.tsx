@@ -13,7 +13,7 @@ import { conflictText } from "./state/conflict-messages";
 import { useLiveFiles } from "./state/use-live-files";
 import { restoredFiles, useWorkspaceFiles } from "./state/workspace-files";
 import type { PanelWorkspaceApi } from "@yomni/contracts";
-import { useSlots } from "@yomni/plugin-sdk/react";
+import { useSlots } from "@yomni/plugin-sdk/slot-react";
 import { resolveMenuInput } from "@yomni/plugin-sdk/slots";
 import React from "react";
 import type { PluginFrontendApi, PluginSurfaceSnapshot } from "@yomni/contracts";

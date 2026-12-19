@@ -61,8 +61,12 @@ function observerGroup(root: Element): Group {
   const cached = groups.get(root);
   if (cached) return cached;
   const pane = root.closest(".conversation-pane");
-  const suspended = () => pane?.getAttribute("data-conversation-visible") === "false" &&
-    pane.hasAttribute("data-conversation-geometry") && !!root.closest(".conversation-scroller");
+  // Both the first hidden layout and a parked layout can report zero height
+  // and no intersections. Do not discard the initial viewport while its
+  // editor or a nested contribution is still preparing.
+  // A settings or workbench page also hides the selected pane's ancestor.
+  const suspended = () => (pane?.getAttribute("data-conversation-visible") === "false" ||
+    !!root.closest("[hidden]")) && !!root.closest(".conversation-scroller");
   const show = (target: Element) => {
     const entry = group.entries.get(target);
     if (!entry || entry.shown) return;
