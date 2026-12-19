@@ -245,8 +245,18 @@
 .yomni-sidebar-navigation-button[data-contains-active] {
   background: var(--yomni-soft);
 }
+/* Keep :has() on the row. A descendant selector here makes Chromium
+   reconsider unrelated SVGs and menu buttons on every subtree insertion. */
+.yomni-sidebar-navigation-menu:is(
+    :hover,
+    :has(> :focus-visible),
+    :has(> .yomni-menu-trigger[aria-expanded="true"])
+  ) {
+  --sidebar-navigation-action-opacity: 1;
+  --sidebar-navigation-action-events: auto;
+}
 .yomni-sidebar-navigation-button[aria-expanded] > svg:last-child {
-  opacity: 0;
+  opacity: var(--sidebar-navigation-action-opacity, 0);
 }
 .yomni-sidebar-navigation
   .yomni-sidebar-navigation-menu.yomni-menu-host
@@ -259,24 +269,8 @@
   height: 24px;
   min-height: 24px;
   padding: 0;
-  opacity: 0;
-  pointer-events: none;
-}
-.yomni-sidebar-navigation-menu:is(
-    :hover,
-    :has(> :focus-visible),
-    :has(> .yomni-menu-trigger[aria-expanded="true"])
-  )
-  > .yomni-menu-trigger,
-.yomni-sidebar-navigation-menu:is(
-    :hover,
-    :has(> :focus-visible),
-    :has(> .yomni-menu-trigger[aria-expanded="true"])
-  )
-  > .yomni-sidebar-navigation-button[aria-expanded]
-  > svg:last-child {
-  opacity: 1;
-  pointer-events: auto;
+  opacity: var(--sidebar-navigation-action-opacity, 0);
+  pointer-events: var(--sidebar-navigation-action-events, none);
 }
 .yomni-sidebar-navigation-children {
   margin-left: 15px;

@@ -283,15 +283,6 @@
 .app-sidebar .conversation-list-heading-text {
   padding: 5px 32px 5px 8px;
 }
-.app-sidebar .conversation-list-heading > .yomni-menu-trigger {
-  opacity: 0;
-}
-.app-sidebar .conversation-list-heading:hover > .yomni-menu-trigger,
-.app-sidebar
-  .conversation-list-heading:has(:focus-visible)
-  > .yomni-menu-trigger {
-  opacity: 1;
-}
 .app-sidebar .conversation-group {
   display: flex;
   flex-direction: column;
@@ -453,13 +444,7 @@
   transform: none;
   width: 24px;
   height: 24px;
-  opacity: 0;
-}
-.app-sidebar .yomni-animated-sidebar-group-heading:hover .yomni-menu-trigger,
-.app-sidebar
-  .yomni-animated-sidebar-group-heading:has(:focus-visible)
-  .yomni-menu-trigger {
-  opacity: 1;
+  opacity: var(--sidebar-heading-actions, 0);
 }
 .app-sidebar :is(.project-row, .conversation-row) {
   position: relative;
@@ -550,22 +535,15 @@
   transform: translateY(-50%);
 }
 
-/* Pointer focus must not keep row actions visible after the mouse leaves. */
+/* Scope keyboard/pointer state to the heading. The icons and triggers
+   inherit it without invalidating matching elements in unrelated panels. */
+.app-sidebar .yomni-animated-sidebar-group-heading:is(:hover, :has(:focus-visible)),
+.app-sidebar .conversation-list-heading:is(:hover, :has(:focus-visible)) {
+  --sidebar-heading-actions: 1;
+}
 .app-sidebar :is(.project-picker, .workspace-sidebar-group) .yomni-animated-sidebar-group-actions,
 .app-sidebar .conversation-list-heading > .yomni-menu-trigger {
-  opacity: 0;
-}
-.app-sidebar
-  .yomni-animated-sidebar-group-heading:hover
-  .yomni-animated-sidebar-group-actions,
-.app-sidebar
-  .yomni-animated-sidebar-group-heading:has(:focus-visible)
-  .yomni-animated-sidebar-group-actions,
-.app-sidebar .conversation-list-heading:hover > .yomni-menu-trigger,
-.app-sidebar
-  .conversation-list-heading:has(:focus-visible)
-  > .yomni-menu-trigger {
-  opacity: 1;
+  opacity: var(--sidebar-heading-actions, 0);
 }
 
 .app-sidebar-work-scroll .conversation-list {
@@ -584,24 +562,7 @@
 
 .app-sidebar .sidebar-group-toggle > svg,
 .app-sidebar :is(.project-picker, .workspace-sidebar-group) .yomni-animated-sidebar-group-label > span[aria-hidden="true"] {
-  opacity: 0;
-}
-.app-sidebar .conversation-list-heading:hover .sidebar-group-toggle > svg,
-.app-sidebar
-  .conversation-list-heading:has(:focus-visible)
-  .sidebar-group-toggle
-  > svg,
-.app-sidebar
-  :is(.project-picker, .workspace-sidebar-group)
-  .yomni-animated-sidebar-group-heading:hover
-  .yomni-animated-sidebar-group-label
-  > span[aria-hidden="true"],
-.app-sidebar
-  :is(.project-picker, .workspace-sidebar-group)
-  .yomni-animated-sidebar-group-heading:has(:focus-visible)
-  .yomni-animated-sidebar-group-label
-  > span[aria-hidden="true"] {
-  opacity: 1;
+  opacity: var(--sidebar-heading-actions, 0);
 }
 
 .app-sidebar .project-conversations [data-conversation-style="cards"] .conversation-sort-item {
@@ -896,8 +857,8 @@
   inset-inline-end: calc(
     var(--sidebar-row-control-inset) + var(--sidebar-row-visible-status)
   );
-  opacity: 0;
-  pointer-events: none;
+  opacity: var(--sidebar-action-opacity, 0);
+  pointer-events: var(--sidebar-action-events, none);
 }
 .app-sidebar .yomni-sidebar-title-row > .yomni-menu-trigger {
   inset-inline-end: calc(
@@ -910,8 +871,10 @@
     :hover,
     :has(:focus-visible),
     :has(> .yomni-menu-trigger[aria-expanded="true"])
-  )
-  > :is(.yomni-sidebar-group-action, .conversation-pin, .yomni-menu-trigger),
+  ) {
+  --sidebar-action-opacity: 1;
+  --sidebar-action-events: auto;
+}
 .app-sidebar
   .yomni-sidebar-title-row
   > .conversation-pin[data-project-pinned="true"] {

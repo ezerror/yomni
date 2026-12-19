@@ -116,6 +116,14 @@ try {
   ).toBeVisible();
   await expect(zone("bottom")).toHaveCSS("display", "none");
   await capture("bottom-empty-light");
+  // The default sidebar folds contributed tools behind More tools.
+  const disclosure = zone("top").locator(".yomni-navigation-disclosure");
+  await expect(disclosure).toHaveAttribute("aria-expanded", "false");
+  await disclosure.click();
+  await expect(disclosure).toHaveAttribute("aria-expanded", "true");
+  await expect(
+    zone("top").locator('[data-workbench-id*="scheduler"]').first(),
+  ).toBeVisible();
   const initialIds = await zone("top")
     .locator("[data-workbench-id]")
     .evaluateAll((nodes) => nodes.map((node) => node.dataset.workbenchId));
@@ -137,8 +145,8 @@ try {
     group().getByRole("button", { name: "自动化", exact: true });
   await expect(heading()).toHaveAttribute("aria-expanded", "true");
   const newChat = page
-    .locator(".app-sidebar")
-    .getByRole("button", { name: "新对话", exact: true });
+    .locator(".app-sidebar .app-sidebar-new")
+    .and(page.getByRole("button", { name: "新对话", exact: true }));
   assert.equal(await newChat.getAttribute("draggable"), null);
   assert(
     await newChat.evaluate(
@@ -171,7 +179,15 @@ try {
   await expect(zone("bottom").locator("[data-navigation-group]")).toHaveCount(
     1,
   );
-  await expect(zone("bottom")).toHaveCSS("border-top-width", "1px");
+  // Chromium rounds the 1 CSS px divider down to a physical pixel at 150% scale.
+  const divider = await zone("bottom").evaluate((node) => ({
+    width: parseFloat(getComputedStyle(node).borderTopWidth),
+    scale: window.devicePixelRatio,
+  }));
+  assert.equal(
+    Math.round(divider.width * divider.scale),
+    Math.max(1, Math.floor(divider.scale)),
+  );
   await drop(entry("plugins"), zone("bottom"), 0.98);
   await expect(
     zone("bottom").locator('[data-workbench-id="plugins"]'),
@@ -193,6 +209,11 @@ try {
   await entry(first).click();
   await expect(entry(first)).toHaveAttribute("aria-current", "page");
   await newChat.click();
+  // A fresh profile has no project to select. Return to the sidebar.
+  const picker = page.getByRole("dialog", { name: "选择项目" });
+  await expect(picker).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(picker).toBeHidden();
   await expect(page.locator(".workspace.new-conversation")).toBeVisible();
   await capture("bottom-expanded-light");
   result.checks.push(

@@ -1173,8 +1173,12 @@
 .atlas-step button:enabled:active {
   transform: scale(0.94);
 }
+.atlas-step:has(span) {
+  --atlas-number-width: 3ch;
+  --atlas-number-align: right;
+}
 .atlas-step input[type="number"] {
-  width: 5ch;
+  width: var(--atlas-number-width, 5ch);
   min-width: 0;
   border: 0;
   padding: 0;
@@ -1182,7 +1186,7 @@
   background: none;
   color: inherit;
   font: inherit;
-  text-align: center;
+  text-align: var(--atlas-number-align, center);
   font-variant-numeric: tabular-nums;
   appearance: textfield;
 }
@@ -1190,10 +1194,6 @@
 .atlas-step input::-webkit-outer-spin-button {
   appearance: none;
   margin: 0;
-}
-.atlas-step:has(span) input[type="number"] {
-  width: 3ch;
-  text-align: right;
 }
 .atlas-step input:invalid {
   color: var(--yomni-error);
