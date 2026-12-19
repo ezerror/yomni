@@ -230,10 +230,15 @@ export function HostPanelRenderer({
       window.removeEventListener(THEME_PACK_CHANGE_EVENT, update);
     };
   }, []);
-  React.useEffect(
+  // Changes can arrive between the initial view read and registration by
+  // the loaded workbench. Count them on the existing scoped subscription.
+  const viewChanges = React.useRef(0);
+  React.useLayoutEffect(
     () =>
       observePluginChanges((event) => {
-        if (!affectsPluginDeclarations(event) || (event.owner && event.owner !== owner)) return;
+        if (event.owner && event.owner !== owner) return;
+        viewChanges.current++;
+        if (!affectsPluginDeclarations(event)) return;
         void (async () => {
           const missing = removedScope.current;
           if (missing && !records.current.length) {
@@ -312,12 +317,14 @@ export function HostPanelRenderer({
       const binding = splitMessage ? { ...mainBinding, presentation: "message" as const } : mainBinding;
       // Resolve static code alongside the port. Only the admitted project is
       // used to bind a component, even if the initial scope guess was stale.
+      const initialVersion = viewChanges.current;
       const opening = platform.ui.hostPanelOpen(request);
       const project = request.projectId ?? resolveProjectId(projectId);
       if (project)
         void rendererSource(platform, request.id, project, revision, binding)
           .then(preparePluginDependencies).catch(() => {});
       const opened = await opening;
+      let awaitingListener = (request.presentation ?? opened.slot) === "workbench";
       let unbound: (() => void) | undefined;
       let presentation: ReturnType<typeof retainPresentation> | undefined;
       let released = false;
@@ -551,10 +558,26 @@ export function HostPanelRenderer({
                 "snapshot",
               )) as PluginSurfaceSnapshot["view"],
             }),
-            onChanged: (listener) =>
-              observePluginChanges((event) => {
-                if (!event.owner || event.owner === owner) listener();
-              }),
+            onChanged: (listener) => {
+              const stop = observePluginChanges((event) => {
+                if (event.owner && event.owner !== owner) return;
+                awaitingListener = false;
+                listener();
+              });
+              if (!awaitingListener) return stop;
+              // Cover only the opening gap. A real event supersedes this
+              // replay, and an interrupted mount must not consume it.
+              let subscribed = true;
+              queueMicrotask(() => {
+                if (!subscribed || !awaitingListener || released) return;
+                awaitingListener = false;
+                if (viewChanges.current !== initialVersion) listener();
+              });
+              return () => {
+                subscribed = false;
+                stop();
+              };
+            },
             listModels: () =>
               platform.ui.hostPanelCall(
                 opened.token,

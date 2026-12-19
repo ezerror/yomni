@@ -59,7 +59,7 @@ import type { ScheduledJob } from "../src/store";
 import type { Recurrence } from "../src/recurrence";
 import uiCss from "@yomni/ui/host-styles.css";
 import schedulerCss from "./style.css";
-import { useScheduleSnapshot } from "./use-schedule-snapshot";
+import { useHostSurfaceSnapshot } from "@yomni/plugin-sdk/slot-react";
 
 const Navigation = createContext<PluginHostWorkbenchApi | null>(null);
 function errorText(cause: unknown, zh: boolean): string {
@@ -126,7 +126,7 @@ function Scheduler({
   active,
   overlayRoot,
 }: PluginHostWorkbenchProps) {
-  const { snapshot, failed, accept } = useScheduleSnapshot(
+  const { snapshot, failed, accept } = useHostSurfaceSnapshot(
     api,
     initialSnapshot,
     active,

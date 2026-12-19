@@ -172,6 +172,7 @@ function detailBody(item: NotificationRecord) {
 
 export default function InboxWorkbench(props: PluginHostWorkbenchProps) {
   const [snapshot, setSnapshot] = useState(props.snapshot);
+  const seed = useRef(data(props.snapshot) && props.active ? props.api : null);
   const [failed, setFailed] = useState(false);
   const [busyAction, setBusyAction] = useState<string>();
   const busy = busyAction !== undefined;
@@ -229,7 +230,11 @@ export default function InboxWorkbench(props: PluginHostWorkbenchProps) {
     if (props.active)
       void props.api
         .ready()
-        .then(refresh)
+        .then(() => {
+          if (!alive) return;
+          if (seed.current !== props.api) void refresh();
+          seed.current = null;
+        })
         .catch(() => {
           if (alive) setFailed(true);
         });

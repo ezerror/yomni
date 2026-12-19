@@ -42,7 +42,7 @@ import {
 import type { FlowRecord, WorkflowDefinition } from "../src/store";
 import { WorkflowCanvas, type WorkflowModelOption } from "./canvas";
 import { workflowError, workflowStatus, workflowText } from "./i18n";
-import { useWorkflowSnapshot } from "./use-workflow-snapshot";
+import { useHostSurfaceSnapshot } from "@yomni/plugin-sdk/slot-react";
 import { WorkflowTheme } from "./workflow-theme";
 import { WorkflowThumbnail } from "./workflow-thumbnail";
 import css from "./workbench.css";
@@ -99,7 +99,7 @@ export default function WorkflowWorkbench({
   active,
   overlayRoot,
 }: PluginHostWorkbenchProps) {
-  const { snapshot, failed, accept } = useWorkflowSnapshot(
+  const { snapshot, failed, accept } = useHostSurfaceSnapshot(
     api,
     initial,
     active,

@@ -34,7 +34,7 @@ export type OriginalPreview =
 
 export function useKnowledge(yomni: WorkbenchApi, initial?: PluginSurfaceSnapshot) {
   // The port already read the library. Paint it during preparation and
-  // subscribe before refreshing to cover changes during module loading.
+  // subscribe to any changes buffered during module loading.
   const [snapshot, setSnapshot] = useState(initial);
   const snapshotRef = useRef(initial);
   const initialData = initial?.view.data as WorkbenchView | undefined;
@@ -123,7 +123,9 @@ export function useKnowledge(yomni: WorkbenchApi, initial?: PluginSurfaceSnapsho
     });
     void yomni
       .ready()
-      .then(refresh)
+      .then(() => {
+        if (alive && !snapshotRef.current?.view.data) void refresh();
+      })
       .catch(() =>
         setNotice(
           t("Cannot connect to knowledge. Reopen this page and try again."),

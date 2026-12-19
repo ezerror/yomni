@@ -9,7 +9,7 @@ import { normalizeGraph, type WorkflowGraph } from "../src/graph";
 import { WorkflowCanvas, type WorkflowModelOption } from "./canvas";
 import { Button, CollectionState, DialogNotice } from "@yomni/ui";
 import { workflowError, workflowText } from "./i18n";
-import { useWorkflowSnapshot } from "./use-workflow-snapshot";
+import { useHostSurfaceSnapshot } from "@yomni/plugin-sdk/slot-react";
 import { WorkflowTheme } from "./workflow-theme";
 
 interface Props {
@@ -33,7 +33,7 @@ export default function WorkflowCanvasHost({
   active,
   overlayRoot,
 }: Props) {
-  const { snapshot, failed, accept } = useWorkflowSnapshot(
+  const { snapshot, failed, accept } = useHostSurfaceSnapshot(
     api,
     initial,
     active,

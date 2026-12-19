@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ReactElement } from "react";
-import type { PluginSlotItem, PluginSlotSnapshot } from "@yomni/contracts";
+import type { PluginSlotItem, PluginSlotSnapshot, PluginSurfaceSnapshot } from "@yomni/contracts";
 
 interface Effect {
   deps?: readonly unknown[];
@@ -59,6 +59,7 @@ vi.mock("react", async (original) => {
   return {
     ...react,
     useState: state,
+    useCallback: (callback: unknown) => callback,
     useReducer: (reduce: (previous: any) => any, initial: unknown) => {
       const [value, update] = state(initial);
       return [value, () => update(reduce)];
@@ -83,7 +84,7 @@ vi.mock("react", async (original) => {
       effect(setup, deps, true),
   };
 });
-import { useSlots } from "@yomni/plugin-sdk/slot-react";
+import { useHostSurfaceSnapshot, useSlots } from "@yomni/plugin-sdk/slot-react";
 
 const stores: HookStore[] = [];
 function store() {
@@ -204,6 +205,40 @@ beforeEach(() => {
 afterEach(() => {
   for (const value of stores.splice(0)) dispose(value);
   vi.unstubAllGlobals();
+});
+
+it("uses a workbench seed once, respects later actions and refreshes on resume", async () => {
+  const hook = store();
+  const view = (title: string): PluginSurfaceSnapshot => ({
+    slot: "workbench", locale: "en", view: { title, children: [], data: { title } },
+  });
+  const queued = deferred<PluginSurfaceSnapshot>();
+  const load = vi.fn().mockReturnValueOnce(queued.promise).mockResolvedValue(view("resumed"));
+  const changes = new Set<() => void>();
+  const api = {
+    ready: async () => {},
+    snapshot: load,
+    onChanged(listener: () => void) {
+      changes.add(listener);
+      return () => { changes.delete(listener); };
+    },
+    onThemeChanged: () => () => {},
+  };
+  const open = (active = true) => render(hook, () => useHostSurfaceSnapshot(api, view("initial"), active));
+  const first = open();
+  await flush();
+  expect(load).not.toHaveBeenCalled();
+  for (const changed of changes) changed();
+  first.accept(view("saved"));
+  queued.resolve(view("stale"));
+  await flush();
+  expect(open().snapshot.view.title).toBe("saved");
+  open(false);
+  expect(changes.size).toBe(0);
+  open();
+  await flush();
+  expect(load).toHaveBeenCalledTimes(2);
+  expect(open().snapshot.view.title).toBe("resumed");
 });
 
 it("waits past the snapshot, shares one load per mount/handle, and commits an already prepared component", async () => {

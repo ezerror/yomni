@@ -5,6 +5,9 @@ import type {
   PluginSlotItem,
   PluginSlotSnapshot,
 } from "@yomni/contracts";
+
+export { useHostSurfaceSnapshot } from "./host-surface-snapshot";
+
 function unavailableMessage() {
   return document.documentElement.lang.startsWith("zh")
     ? "此插件界面暂不可用，请启用或重新加载插件。"

@@ -335,6 +335,40 @@ it.each(["independent", "recent", "project-a"])(
   },
 );
 
+it.each([true, false])("replays only matching changes while a workbench loads (changed=%s)", async (changed) => {
+  const input = request("project");
+  hooks.open.mockResolvedValueOnce({ token: "book", view, slot: "workbench" });
+  let finish!: () => void;
+  hooks.load.mockReturnValueOnce(new Promise(resolve => {
+    finish = () => resolve(ReadyPanel);
+  }));
+  render(input);
+  await flush();
+  const notify = (owner: string) => {
+    for (const listener of hooks.listeners) listener({ owner, kind: "content" });
+  };
+  notify("another");
+  if (changed) {
+    notify("fixture");
+    notify("fixture");
+  }
+  finish();
+  await flush();
+  const api = nodes(render(input)).find(node => node.props.active)!.props.entry.api;
+  const discarded = vi.fn(), listener = vi.fn();
+  api.onChanged(discarded)();
+  const stop = api.onChanged(listener);
+  await flush();
+  expect(discarded).not.toHaveBeenCalled();
+  expect(listener).toHaveBeenCalledTimes(changed ? 1 : 0);
+  notify("fixture");
+  stop();
+  notify("fixture");
+  await flush();
+  expect(listener).toHaveBeenCalledTimes(changed ? 2 : 1);
+  expect(hooks.open).toHaveBeenCalledTimes(1);
+});
+
 async function catalogChanged() {
   for (const listener of hooks.listeners) listener({ owner: "fixture" });
   await flush();

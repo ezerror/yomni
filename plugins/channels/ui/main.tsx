@@ -39,7 +39,7 @@ import {
 } from "@yomni/ui/icons";
 import uiCss from "@yomni/ui/host-styles.css";
 import css from "./style.css";
-import { useSnapshot } from "./use-snapshot";
+import { useHostSurfaceSnapshot } from "@yomni/plugin-sdk/slot-react";
 import { ChannelIcon } from "./channel-icon";
 import type { ChannelAccount, ChannelKind } from "../src/types";
 import type { PublicAccount } from "../src/store";
@@ -100,7 +100,7 @@ function errorMessage(zh: boolean): string {
     : "Check the credentials, model and plugin access, then try again.";
 }
 export default function ChannelsWorkbench(props: PluginHostWorkbenchProps) {
-  const { snapshot, failed, accept } = useSnapshot(
+  const { snapshot, failed, accept } = useHostSurfaceSnapshot(
     props.api,
     props.snapshot,
     props.active,
