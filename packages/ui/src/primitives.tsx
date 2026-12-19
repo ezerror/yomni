@@ -148,16 +148,68 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(function 
 
 export interface SelectOption { value: string; label: string; description?: string; icon?: ReactNode; disabled?: boolean; }
 export interface SelectProps { label?: string; value?: string; defaultValue?: string; onValueChange?: (value: string) => void; options?: readonly SelectOption[]; children?: ReactNode; placeholder?: string; disabled?: boolean; open?: boolean; defaultOpen?: boolean; onOpenChange?: (open: boolean) => void; width?: "full" | "compact"; className?: string; }
+function optionLabel(option: SelectOption) {
+  return (
+    <span className="yomni-select-item-label">
+      {option.icon && <span className="yomni-select-item-icon" aria-hidden>{option.icon}</span>}
+      <span className="yomni-select-item-text">{option.label}</span>
+    </span>
+  );
+}
 export function Select({ label, value, defaultValue, onValueChange, options, children, placeholder, disabled, open, defaultOpen, onOpenChange, width = "full", className }: SelectProps) {
   const { portal, locale } = useUi();
-  return <RSelect.Root value={value} defaultValue={defaultValue} onValueChange={onValueChange} disabled={disabled} open={open} defaultOpen={defaultOpen} onOpenChange={onOpenChange}>
-    {children ?? <>
-    <RSelect.Trigger className={cx("yomni-select-trigger", "yomni-control-select", width === "compact" && "yomni-select-trigger-compact", className)} aria-label={label}><RSelect.Value placeholder={placeholder ?? (locale === "en" ? "Select" : "请选择")} /><RSelect.Icon><ChevronDown size={15} aria-hidden /></RSelect.Icon></RSelect.Trigger>
-    <RSelect.Portal container={portal ?? undefined}><RSelect.Content className="yomni-select-content" position="popper" sideOffset={5} collisionPadding={8}>
-      <RSelect.Viewport>{options?.map((option) => <RSelect.Item key={option.value} value={option.value} disabled={option.disabled} className="yomni-select-item"><RSelect.ItemText><span className="yomni-select-item-label">{option.icon && <span className="yomni-select-item-icon" aria-hidden>{option.icon}</span>}<span className="yomni-select-item-text">{option.label}</span></span></RSelect.ItemText>{option.description && <small>{option.description}</small>}<RSelect.ItemIndicator><Check size={14} aria-hidden /></RSelect.ItemIndicator></RSelect.Item>)}</RSelect.Viewport>
-    </RSelect.Content></RSelect.Portal>
-    </>}
-  </RSelect.Root>;
+  // Radix normally mounts every closed list into a detached document fragment.
+  // A controlled option list already knows its display value. Mount the collection
+  // on focus for typeahead or with the first pointer open. Externally managed
+  // open state keeps its normal mount and exit animation lifecycle.
+  const [interacted, setInteracted] = useState(false);
+  const direct = children == null && value !== undefined && !!options;
+  const selected = direct ? options.find((item) => item.value === value) : undefined;
+  const deferred = direct && !interacted && open === undefined && !defaultOpen;
+  return (
+    <RSelect.Root
+      value={value}
+      defaultValue={defaultValue}
+      onValueChange={onValueChange}
+      disabled={disabled}
+      open={open}
+      defaultOpen={defaultOpen}
+      onOpenChange={!deferred ? onOpenChange : (next) => {
+        if (next) setInteracted(true);
+        onOpenChange?.(next);
+      }}
+    >
+      {children ?? (
+        <>
+          <RSelect.Trigger
+            className={cx("yomni-select-trigger", "yomni-control-select", width === "compact" && "yomni-select-trigger-compact", className)}
+            aria-label={label}
+            onFocus={deferred ? () => setInteracted(true) : undefined}
+          >
+            <RSelect.Value placeholder={placeholder ?? (locale === "en" ? "Select" : "请选择")}>
+              {selected && optionLabel(selected)}
+            </RSelect.Value>
+            <RSelect.Icon><ChevronDown size={15} aria-hidden /></RSelect.Icon>
+          </RSelect.Trigger>
+          {!deferred && (
+            <RSelect.Portal container={portal ?? undefined}>
+              <RSelect.Content className="yomni-select-content" position="popper" sideOffset={5} collisionPadding={8}>
+                <RSelect.Viewport>
+                  {options?.map((option) => (
+                    <RSelect.Item key={option.value} value={option.value} disabled={option.disabled} className="yomni-select-item">
+                      <RSelect.ItemText>{optionLabel(option)}</RSelect.ItemText>
+                      {option.description && <small>{option.description}</small>}
+                      <RSelect.ItemIndicator><Check size={14} aria-hidden /></RSelect.ItemIndicator>
+                    </RSelect.Item>
+                  ))}
+                </RSelect.Viewport>
+              </RSelect.Content>
+            </RSelect.Portal>
+          )}
+        </>
+      )}
+    </RSelect.Root>
+  );
 }
 export function SelectTrigger({ children, className, ...props }: { children: ReactNode; className?: string; "aria-label"?: string }) { return <RSelect.Trigger {...props} className={cx("yomni-select-trigger", "yomni-control-select", className)}>{children}<RSelect.Icon><ChevronDown size={15} aria-hidden /></RSelect.Icon></RSelect.Trigger>; }
 export function SelectValue({ placeholder, className }: { placeholder?: string; className?: string }) { return <RSelect.Value placeholder={placeholder} className={className} />; }
