@@ -235,6 +235,7 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
           id: "yomni.memory.panel",
           scope: "conversation",
           frontend: "memory",
+          restoreVersion: 1,
           launcher: {
             title: "Memory",
             icon: "box",
@@ -266,22 +267,18 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
               };
             const view = state(project);
             const currentTransfer = transfer.view(transferScope(project, context.sessionId));
-            if (
-              runtime.engine &&
-              Date.now() - (loadedAt.get(project) ?? 0) > 5_000
-            ) {
-              await refresh(
-                project,
-                AbortSignal.any([host.signal, AbortSignal.timeout(8_000)]),
-              );
-            }
+            const config = store.config;
+            const [modelList, hasKey] = await Promise.all([
+              models.list().catch(() => []),
+              host.localData?.hasSecret(`engine-key-${config.mode}`),
+              runtime.engine && Date.now() - (loadedAt.get(project) ?? 0) > 5_000
+                ? refresh(project, AbortSignal.any([host.signal, AbortSignal.timeout(8_000)]))
+                : undefined,
+            ]);
             const data: MemoryView = {
-              config: store.config,
-              models: await models.list().catch(() => []),
-              hasKey:
-                (await host.localData?.hasSecret(
-                  `engine-key-${store.config.mode}`,
-                )) ?? false,
+              config,
+              models: modelList,
+              hasKey: hasKey ?? false,
               status: runtime.status,
               pending: Object.values(store.sources).filter(
                 (source) =>
