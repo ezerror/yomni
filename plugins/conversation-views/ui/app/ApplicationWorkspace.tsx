@@ -2352,6 +2352,19 @@ function ProjectApp({
       true,
     ),
   );
+  const scopeConversationPane = (sessionId: string, pane: React.ReactNode) => (
+    <PluginUiProvider
+      accountKey={accountKey}
+      projectId={projectId}
+      resolveProjectId={domainProjectId}
+      sessionId={sessionId}
+      discoverTools={runningSessions.has(sessionId)}
+      actions={pluginUiActions}
+      openConversation={openScopedConversation}
+    >
+      {pane}
+    </PluginUiProvider>
+  );
   const renderConversationPane = (
     { active, generation }: ConversationView,
     presentation: NativeConversationPresentation<React.ReactNode>,
@@ -2555,19 +2568,7 @@ function ProjectApp({
         onOpenSettings={() => { setSettingsPage(""); setSettings("models"); }}
       />
     );
-    return retained ? (
-      <PluginUiProvider
-        accountKey={accountKey}
-        projectId={projectId}
-        resolveProjectId={domainProjectId}
-        sessionId={sessionId}
-        discoverTools={runningSessions.has(sessionId)}
-        actions={pluginUiActions}
-        openConversation={openScopedConversation}
-      >
-        {pane}
-      </PluginUiProvider>
-    ) : pane;
+    return retained ? scopeConversationPane(sessionId, pane) : pane;
   };
   const renderConversationContent = (
     presentation: NativeConversationPresentation<React.ReactNode> = {},
@@ -2657,6 +2658,7 @@ function ProjectApp({
                     item.id === id && !item.deletedAt && item.projectId === domainProjectId(projectId)
                   )}
                   covered={pageTarget.kind !== "home"}
+                  scopePane={scopeConversationPane}
                   recentIds={conversations.items.filter((item) =>
                     item.projectId === domainProjectId(projectId) && !item.deletedAt && !item.hidden && !item.archived
                   ).slice(0, 5).map((item) => item.id)}

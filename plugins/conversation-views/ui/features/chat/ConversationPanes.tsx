@@ -11,7 +11,7 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
-import { RetainedPanelScope, SurfacePreparation, usePanels } from "@yomni/ui-runtime";
+import { RetainedPanelScope, SurfacePreparation, usePagePreparation, usePanels } from "@yomni/ui-runtime";
 import type { SessionId } from "@yomni/contracts";
 import { alignConversationEnd, isConversationEndScroll } from "./conversation-reading-position";
 import { resumeVirtualTurns } from "./virtual-turn-observer";
@@ -48,6 +48,7 @@ type PaneProps = {
   prefetch(id: SessionId, signal: AbortSignal): Promise<ConversationView["active"] | undefined>;
   canRetain(id: string): boolean;
   covered?: boolean;
+  scopePane(sessionId: string, pane: ReactNode): ReactNode;
   render(snapshot: ConversationView, retained: boolean): ReactNode;
 };
 
@@ -93,6 +94,7 @@ function ScopedPanes({
   projectId,
   accountKey,
   recentIds,
+  scopePane,
   prefetch,
   canRetain,
   covered = false,
@@ -116,7 +118,7 @@ function ScopedPanes({
   useLayoutEffect(() => view.attachSurface(), [view]);
   // Fill spare capacity one pane at a time. Never replace a visited pane,
   // publish a selection or start work while another pane is still preparing.
-  const candidate = covered || outgoing || entering ? undefined : recentIds.find(id =>
+  const candidate = covered || outgoing || entering || openingEditor ? undefined : recentIds.find(id =>
     !failed.has(id) && id !== shown.active?.id && id !== preview?.active?.id &&
     !recent.current?.entries.some(entry => entry.view.active?.id === id));
   useEffect(() => {
@@ -244,7 +246,9 @@ function ScopedPanes({
             projectId={projectId}
             accountKey={accountKey}
             view={view}
-            entry={entry}
+            entry={entry ?? (openingEditor === id
+              ? { opening: id, content: scopePane(id, <WaitingForTranscript />) }
+              : undefined)}
             visible={entry === primary}
             onFailure={reportFailure}
             onDraftReady={onDraftReady}
@@ -255,6 +259,16 @@ function ScopedPanes({
   );
 }
 
+// The navigation summary already verified this project. Open its catalog
+// and dock alongside the editor, but keep the destination hidden until the
+// transcript and all controls in the same preparation boundary have committed.
+function WaitingForTranscript() {
+  usePagePreparation(true);
+  return null;
+}
+
+type PaneEntry = Entry | { view?: undefined; opening: string; content: ReactNode };
+
 // Keep the slot context stable for parked editors when only the selected
 // conversation changes. Slot invalidations still reach their own subscribers.
 const PaneSlot = memo(function PaneSlot({
@@ -264,7 +278,7 @@ const PaneSlot = memo(function PaneSlot({
   accountKey: string;
   sessionId: string;
   view: ConversationViewStore;
-  entry: Entry | undefined;
+  entry: PaneEntry | undefined;
   visible: boolean;
   onFailure(id: string): void;
   onDraftReady(): void;
@@ -284,7 +298,7 @@ const ConversationPane = memo(function ConversationPane({
   visible,
 }: {
   view: ConversationViewStore;
-  entry: Entry;
+  entry: PaneEntry;
   onDraftReady(): void;
   onFailure(id: string): void;
   visible: boolean;
@@ -293,10 +307,11 @@ const ConversationPane = memo(function ConversationPane({
   const reading = useRef(false);
   // Readiness changes geometry and focus only. It does not alter the JSX.
   const [readiness] = useState(() => Promise.withResolvers<() => boolean>());
-  const failedPreparation = useRef(false);
+  const failedPreparation = useRef<unknown>(null);
   const [isVisible] = useState(() => () =>
     pane.current?.dataset.conversationVisible === "true" && !pane.current.parentElement?.inert);
-  const snapshot = entry.view.active;
+  const snapshot = entry.view?.active;
+  const sessionId = entry.view ? snapshot?.id : entry.opening;
   useLayoutEffect(() => {
     const element = pane.current;
     if (!element) return;
@@ -316,6 +331,13 @@ const ConversationPane = memo(function ConversationPane({
   useLayoutEffect(() => {
     // Measure the final viewport once the nested controls have committed.
     if (!snapshot) return;
+    // Preparation can fail before the transcript arrives. Relay that result
+    // to the selection as soon as it has a snapshot to settle.
+    if (failedPreparation.current != null) {
+      view.settleChat(snapshot, failedPreparation.current);
+      onFailure(snapshot.id);
+      return;
+    }
     let frame: number | undefined;
     let disposed = false;
     const root = pane.current;
@@ -324,7 +346,7 @@ const ConversationPane = memo(function ConversationPane({
       alignConversationEnd(viewport);
     };
     const check = (ready: () => boolean) => {
-      if (disposed || !root || failedPreparation.current) return;
+      if (disposed || !root || failedPreparation.current != null) return;
       let presented = false;
       const viewport = root.querySelector<HTMLElement>(".conversation-scroller .messages");
       const composer = root.querySelector<HTMLElement>(".composer, [data-composer-unavailable]");
@@ -361,7 +383,7 @@ const ConversationPane = memo(function ConversationPane({
       if (pane.current) delete pane.current.dataset.conversationGeometry;
       view.forgetChat(snapshot);
     };
-  }, [readiness, snapshot, view]);
+  }, [readiness, snapshot, view, onFailure]);
   useLayoutEffect(() => {
     if (!visible || !snapshot) return;
     const node = pane.current;
@@ -395,7 +417,7 @@ const ConversationPane = memo(function ConversationPane({
       ref={pane}
       className="conversation-pane"
       data-conversation-visible={visible}
-      data-conversation-id={snapshot?.id}
+      data-conversation-id={sessionId}
       data-conversation-prepared="false"
       onScrollCapture={(event) => {
         const viewport = event.target;
@@ -431,13 +453,15 @@ const ConversationPane = memo(function ConversationPane({
               if (!snapshot) onDraftReady();
             }}
             onError={(error) => {
+              failedPreparation.current = error;
               if (!snapshot) return;
-              failedPreparation.current = true;
               view.settleChat(snapshot, error);
               onFailure(snapshot.id);
             }}
           >
-            <RetainedPanelScope active={visible} sessionId={snapshot?.id}>{entry.content}</RetainedPanelScope>
+            <RetainedPanelScope active={visible} sessionId={sessionId}>
+              {entry.content}
+            </RetainedPanelScope>
           </SurfacePreparation>
         </PaneActive.Provider>
       </PaneVisibility.Provider>
