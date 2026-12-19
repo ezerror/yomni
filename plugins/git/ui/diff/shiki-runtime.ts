@@ -2,8 +2,7 @@
 // The diff renderer already supplies resolved languages and themes to the core.
 export * from "shiki/core";
 export { createHighlighterCore as createHighlighter } from "shiki/core";
-export { createJavaScriptRegexEngine } from "shiki/engine/javascript";
-export { createOnigurumaEngine } from "shiki/engine/oniguruma";
+export { createJavaScriptRegexEngine, createOnigurumaEngine } from "./js-engine";
 
 export const bundledLanguages = {
   javascript: () => import("shiki/langs/javascript.mjs"),

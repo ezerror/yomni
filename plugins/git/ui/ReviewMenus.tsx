@@ -18,14 +18,17 @@ export type ReviewTurnItem = {
   recordedAt: number;
   files: number;
 };
-export function reviewTurnTime(value: number, locale: string) {
+function turnTimeFormat(locale: string) {
   return new Intl.DateTimeFormat(locale, {
     month: "short",
     day: "numeric",
     hour: "numeric",
     minute: "2-digit",
     second: "2-digit",
-  }).format(value);
+  });
+}
+export function reviewTurnTime(value: number, locale: string) {
+  return turnTimeFormat(locale).format(value);
 }
 type ScopeProps = {
   git: GitOptions;
@@ -52,6 +55,11 @@ export function ReviewScopeMenu({
   runId?: string;
   onSelectTurn: (runId: string) => void;
 }) {
+  const turnFormat = React.useMemo(() => turnTimeFormat(locale), [locale]);
+  const commitFormat = React.useMemo(
+    () => new Intl.DateTimeFormat(locale, { month: "short", day: "numeric" }),
+    [locale],
+  );
   const names = {
     turn: t("review.scope.lastTurn"),
     uncommitted: t("review.scope.uncommitted"),
@@ -75,7 +83,7 @@ export function ReviewScopeMenu({
       label: t("review.scope.history"),
       submenuWidth: 260,
       children: turns.map((turn) => ({
-        label: reviewTurnTime(turn.recordedAt, locale),
+        label: turnFormat.format(turn.recordedAt),
         shortcut: t(
           turn.files === 1 ? "review.summary.edited_one" : "review.summary.edited_other",
         ).replace("$", String(turn.files)),
@@ -93,10 +101,7 @@ export function ReviewScopeMenu({
       label: item.label,
       checked: scope?.kind === "commit" && scope.ref === item.ref,
       shortcut: item.date
-        ? new Intl.DateTimeFormat(locale, {
-            month: "short",
-            day: "numeric",
-          }).format(new Date(item.date))
+        ? commitFormat.format(new Date(item.date))
         : undefined,
       onSelect: () => onSelect("commit", item.ref),
     })),

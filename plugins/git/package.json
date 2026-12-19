@@ -17,6 +17,7 @@
     "test:ui": "npm run build && node tests/review-interaction.e2e.mjs && node tests/review-panel.e2e.mjs && node ../../apps/desktop/tests/desktop/git-review-host.e2e.mjs"
   },
   "devDependencies": {
+    "@shikijs/langs-precompiled": "4.5.0",
     "@yomni/contracts": "0.1.0",
     "@yomni/plugin-build": "0.1.0",
     "@yomni/plugin-sdk": "0.1.0",
@@ -40,6 +41,8 @@
   "yomniBuild": {
     "frontendAliases": {
       "shiki": "./ui/diff/shiki-runtime.ts",
+      "shiki/wasm": "./ui/diff/js-engine.ts",
+      "shiki/engine/oniguruma": "./ui/diff/js-engine.ts",
       "@pierre/theming/themes": "./ui/diff/review-themes.ts"
     }
   },

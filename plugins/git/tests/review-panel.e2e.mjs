@@ -552,6 +552,37 @@ try {
   await expect(
     page.locator(".review-retained:not([inert]) [data-content]"),
   ).toContainText("const added = 2;");
+  // Exercise both precompiled grammars through the shipped worker. Plaintext
+  // can appear before it responds, so verify the final colored code as well.
+  for (const [path, line, keyword] of [
+    ["types.ts", "type Value = { title: string };", "type"],
+    ["greeting.tsx", "const view = <div title={name}>Hello</div>;", "div"],
+  ]) {
+    const file = { ...additionsOnly, path, after: additionsOnly.before + "\n" + line };
+    await page.evaluate((data) => window.mountReview(data), {
+      ...empty,
+      files: [file],
+      selected: file,
+    });
+    const code = page
+      .locator(".review-retained:not([inert]) diffs-container [data-line]")
+      .filter({ hasText: line })
+      .first();
+    await expect(code).toBeVisible();
+    await expect
+      .poll(() =>
+        code.evaluate(
+          (node, expected) =>
+            [...node.querySelectorAll("span")].some(
+              (token) =>
+                token.textContent.trim() === expected &&
+                getComputedStyle(token).color !== getComputedStyle(node).color,
+            ),
+          keyword,
+        ),
+      )
+      .toBe(true);
+  }
   const beforeHtml = Array.from(
     { length: 70 },
     (_, i) => `<div class="row">Existing line ${i + 1}</div>`,

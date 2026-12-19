@@ -26,6 +26,11 @@ await cp(
 await mkdir("dist/third-party/shiki", { recursive: true });
 await cp(join(await dependencyDirectory("shiki"), "LICENSE"), "dist/third-party/shiki/LICENSE.txt");
 
+await cp(
+  join(await dependencyDirectory("@shikijs/langs-precompiled"), "LICENSE"),
+  "dist/third-party/shiki/langs-precompiled-LICENSE.txt",
+);
+
 async function dependencyDirectory(name) {
   let directory = dirname(fileURLToPath(import.meta.resolve(name)));
   while (true) {

@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { build } from "esbuild";
 
-export function frontendRaw() {
+export function frontendRaw(moduleAliases) {
   return {
     name: "plugin-frontend-raw",
     setup(builder) {
@@ -14,6 +14,9 @@ export function frontendRaw() {
       builder.onLoad({ filter: /.*/, namespace: "plugin-inline-worker" }, async (args) => {
         const worker = await build({
           entryPoints: [args.path], bundle: true, write: false, format: "esm",
+          // The nested worker build inherits only the plugin's own module
+          // substitutions. Never forward DOM or shared renderer bindings.
+          plugins: moduleAliases ? [moduleAliases] : [],
           platform: "browser", conditions: ["worker"], target: "es2022", minify: true, metafile: true,
           define: { "process.env.NODE_ENV": '"production"' }, logLevel: "silent",
         });

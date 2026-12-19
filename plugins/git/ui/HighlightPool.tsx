@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from "react";
 import { WorkerPoolContext } from "@pierre/diffs/react";
 import { WorkerPoolManager } from "@pierre/diffs/worker";
-// @ts-expect-error Build-time text import; never loads code from the network.
-import workerSource from "@pierre/diffs/worker/worker-portable.js?raw";
+// @ts-expect-error The plugin builder embeds a self-contained local module worker.
+import ReviewWorker from "./diff/highlight-worker?worker&inline";
 
 /** A panel owns its workers and plaintext caches; disposal drops both. */
 export function HighlightPool({ children }: { children: React.ReactNode }) {
@@ -12,16 +12,7 @@ export function HighlightPool({ children }: { children: React.ReactNode }) {
         {
           poolSize: 2,
           totalASTLRUCacheSize: 80,
-          workerFactory: () => {
-            const url = URL.createObjectURL(
-              new Blob([workerSource], { type: "text/javascript" }),
-            );
-            try {
-              return new Worker(url, { type: "module" });
-            } finally {
-              URL.revokeObjectURL(url);
-            }
-          },
+          workerFactory: () => new ReviewWorker(),
         },
         {
           theme: { light: "pierre-light", dark: "pierre-dark" },

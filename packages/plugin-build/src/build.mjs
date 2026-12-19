@@ -556,14 +556,14 @@ async function buildFrontend(
         minify: true,
         plugins: hostModule
           ? [
-              frontendRaw(),
+              frontendRaw(moduleAliases),
               moduleAliases,
               dependencyCheck,
               moduleContext,
               hostImports,
               hostStyles,
             ]
-          : [frontendRaw(), moduleAliases, dependencyCheck, reactSingleton],
+          : [frontendRaw(moduleAliases), moduleAliases, dependencyCheck, reactSingleton],
         define: { "process.env.NODE_ENV": '"production"' },
         logLevel: "silent",
       });

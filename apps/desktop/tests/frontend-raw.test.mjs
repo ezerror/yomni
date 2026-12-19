@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { once } from "node:events";
 import { Worker } from "node:worker_threads";
 import { runInNewContext } from "node:vm";
+import { frontendAliases } from "../../../packages/plugin-build/src/frontend-aliases.mjs";
 import { frontendRaw } from "../../../packages/plugin-build/src/frontend-raw.mjs";
 
 test("compiler remains an executable Node CLI on Windows and Unix", async () => {
@@ -64,13 +65,16 @@ test("inline workers select worker exports while keeping browser/default fallbac
       for (const [name, contents] of Object.entries(files))
         await writeFile(join(directory, name), contents);
     }
+    await writeFile(join(root, "engine.js"), 'export default "local-engine";');
+    const aliases = frontendAliases(root, { "optional-engine": "./engine.js" });
     await writeFile(
       join(root, "entry.worker.js"),
       `
       import { choice } from "conditioned";
+      import engine from "optional-engine";
       import browser from "browser-fallback";
       import standard from "default-fallback";
-      self.onmessage = ({ data }) => self.postMessage({ choice, browser, standard, data, hasDocument: typeof document !== "undefined" });
+      self.onmessage = ({ data }) => self.postMessage({ choice, browser, standard, engine, data, hasDocument: typeof document !== "undefined" });
     `,
     );
     const result = await build({
@@ -84,7 +88,7 @@ test("inline workers select worker exports while keeping browser/default fallbac
       format: "cjs",
       platform: "browser",
       logLevel: "silent",
-      plugins: [frontendRaw()],
+      plugins: [frontendRaw(aliases), aliases],
     });
     let workerSource;
     let revoked = false;
@@ -125,6 +129,7 @@ test("inline workers select worker exports while keeping browser/default fallbac
       browser: "browser-fallback",
       standard: "default-fallback",
       data: { fixture: "ordered worker input" },
+      engine: "local-engine",
       hasDocument: false,
     });
   } finally {
