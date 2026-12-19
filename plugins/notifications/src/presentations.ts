@@ -52,6 +52,10 @@ export class NotificationPresentations {
       )
     );
   }
+  isCurrent(clientId: string, projectId: string | undefined) {
+    const view = this.views.get(clientId);
+    return !!view && view.focused && view.visible && view.projectId === projectId;
+  }
   context(value: NotificationViewContext) {
     this.views.set(value.clientId, structuredClone(value));
     if (value.focused && value.visible && value.sessionId)

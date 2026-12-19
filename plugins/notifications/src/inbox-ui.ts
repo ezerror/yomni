@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { PluginUiRenderer } from "@yomni/contracts";
 import type { PluginContext } from "@yomni/contracts/plugin";
-import type { NotificationsOwner } from "./owner";
+import { clientIdSchema, type NotificationsOwner } from "./owner";
 import { snoozePresets } from "../shared/inbox-state";
 
 const actionInput = z
@@ -11,6 +11,16 @@ const actionInput = z
     value: z.union([z.boolean(), z.string().max(40000), z.null()]).optional(),
   })
   .strict();
+
+const openInput = actionInput
+  .pick({ id: true, version: true })
+  .extend({ clientId: clientIdSchema });
+
+async function projects(host: PluginContext, signal: AbortSignal) {
+  return (await host.services?.projects?.call("list", {}, { signal })) as
+    | { items: { id: string; name: string }[] }
+    | undefined;
+}
 
 export function inboxUi(
   owner: NotificationsOwner,
@@ -29,12 +39,34 @@ export function inboxUi(
       "yomni.notifications.read",
       "yomni.notifications.manage",
     ],
-    actions: ["refresh", "read", "readAll", "respond", "snooze", "resume"],
+    actions: ["refresh", "open", "read", "readAll", "respond", "snooze", "resume"],
     actionLimits: { maxValueChars: 50000, timeoutMs: 30000 },
     viewLimits: { maxChars: 6000000, maxValues: 100000 },
-    async act(action, context) {
+    async act(action, context, request) {
       if (action.id === "refresh") return owner.requests.recheck();
       if (action.id === "readAll") return owner.readAll();
+      if (action.id === "open") {
+        const { id, version, clientId } = openInput.parse(
+          JSON.parse(action.value ?? "{}"),
+        );
+        const item = owner.service.snapshot().items.find((item) => item.id === id);
+        if (!item?.target || !("sessionId" in item.target) || (item.version ?? 1) !== version)
+          throw new Error("This item changed. Refresh the Inbox and try again.");
+        // A removed project can leave its history behind. Do not consume an
+        // unread notice for a destination that can no longer be selected.
+        if (item.projectId && item.projectId !== request.projectId) {
+          const catalog = await projects(host, context.signal);
+          if (!catalog?.items.some(({ id }) => id === item.projectId))
+            throw new Error("Check your projects, then refresh the Inbox.");
+        }
+        await owner.open(id, clientId, {
+          version,
+          sourceProject: request.projectId,
+          targetProject: item.projectId,
+          signal: context.signal,
+        });
+        return;
+      }
       const value = actionInput.parse(JSON.parse(action.value ?? "{}"));
       if (action.id === "snooze" || action.id === "resume")
         return owner.service.setSnooze(
@@ -61,13 +93,9 @@ export function inboxUi(
     },
     async render(request) {
       const snapshot = owner.service.snapshot();
-      const projects = (await host.services?.projects
-        ?.call("list", {}, { signal: host.signal })
-        .catch(() => undefined)) as
-        | { items: { id: string; name: string }[] }
-        | undefined;
+      const catalog = await projects(host, host.signal).catch(() => undefined);
       const labels = new Map(
-        projects?.items.map((project) => [project.id, project.name]),
+        catalog?.items.map((project) => [project.id, project.name]),
       );
       const sources = new Map(
         host

@@ -1,3 +1,4 @@
+import { presenterClient } from "./presenter-client";
 import { useEffect, useId, useRef, useState } from "react";
 import type {
   NotificationRecord,
@@ -84,6 +85,7 @@ const copy = {
     approve: "Approve once",
     reject: "Reject",
     cancel: "Cancel request",
+    openFailed: "Couldn’t open the conversation. Check your projects, then refresh the Inbox.",
     failure:
       "The operation did not finish. Your item is still here. Refresh or open the conversation to continue.",
     loading: "Loading inbox",
@@ -131,6 +133,7 @@ const copy = {
     approve: "允许一次",
     reject: "拒绝",
     cancel: "取消请求",
+    openFailed: "无法打开对话。请检查所属项目是否仍可用，然后刷新收件箱。",
     failure: "操作未完成，事项仍保留。请刷新或打开原对话继续处理。",
     loading: "正在加载收件箱",
   },
@@ -172,7 +175,7 @@ export default function InboxWorkbench(props: PluginHostWorkbenchProps) {
   const [failed, setFailed] = useState(false);
   const [busyAction, setBusyAction] = useState<string>();
   const busy = busyAction !== undefined;
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<false | "open" | "action">(false);
   const [tab, setTab] = useState<InboxTab>("now");
   const [query, setQuery] = useState("");
   const [project, setProject] = useState("all");
@@ -310,6 +313,7 @@ export default function InboxWorkbench(props: PluginHostWorkbenchProps) {
           ? JSON.stringify({
               id: item.id,
               version: item.version ?? 1,
+              ...(id === "open" ? { clientId: presenterClient(document) } : {}),
               ...(value !== undefined ? { value } : {}),
             })
           : undefined,
@@ -318,7 +322,7 @@ export default function InboxWorkbench(props: PluginHostWorkbenchProps) {
       return true;
     } catch {
       moveFocusFrom.current = undefined;
-      if (mounted.current) setError(true);
+      if (mounted.current) setError(id === "open" ? "open" : "action");
       return false;
     } finally {
       operation.current = false;
@@ -353,15 +357,7 @@ export default function InboxWorkbench(props: PluginHostWorkbenchProps) {
           : item.resolvedAt
             ? t.processed
             : "";
-  const open = async (item: NotificationRecord) => {
-    if (!item.target || !("sessionId" in item.target)) return;
-    try {
-      await props.api.openConversation(item.target.sessionId);
-      await act("read", item);
-    } catch {
-      if (mounted.current) setError(true);
-    }
-  };
+  const open = (item: NotificationRecord) => act("open", item);
   const filterCount = Number(project !== "all") + Number(source !== "all");
   const hasConversation = !!selected?.target && "sessionId" in selected.target;
   const liveQuestions =
@@ -553,7 +549,7 @@ export default function InboxWorkbench(props: PluginHostWorkbenchProps) {
           }
         >
           {(error || failed) && (
-            <DialogNotice tone="error">{t.failure}</DialogNotice>
+            <DialogNotice tone="error">{error === "open" ? t.openFailed : t.failure}</DialogNotice>
           )}
           <div className="inbox-body" ref={body}>
             <InboxLayout

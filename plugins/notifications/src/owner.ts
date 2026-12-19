@@ -59,6 +59,13 @@ const viewSchema = z
   })
   .strict();
 
+interface InboxSelection {
+  version: number;
+  sourceProject: string | undefined;
+  targetProject: string | undefined;
+  signal: AbortSignal;
+}
+
 export class NotificationsOwner {
   private readonly nativeOperation = AsyncResource.bind(
     <T>(operation: () => T) => operation(),
@@ -297,21 +304,42 @@ export class NotificationsOwner {
   async open(
     id: string,
     clientId?: string,
+    inbox?: InboxSelection,
   ): Promise<NotificationNavigation | undefined> {
-    const item = this.service.snapshot().items.find((item) => item.id === id);
-    if (!item?.target) return;
-    await this.service.mutate((next) => {
-      const value = next.items.find((item) => item.id === id);
-      if (value) value.read = true;
-    });
-    if (clientId) this.presentations.close(clientId);
-    const navigation = {
-      ...(clientId ? { clientId } : {}),
-      ...(item.projectId ? { projectId: item.projectId } : {}),
-      target: item.target,
+    const checkView = () => {
+      if (!inbox) return;
+      inbox.signal.throwIfAborted();
+      this.host.signal.throwIfAborted();
+      if (!clientId || !this.presentations.isCurrent(clientId, inbox.sourceProject))
+        throw new Error("Open the Inbox in the current window and try again.");
     };
+    // A queued change can replace a notification between the click and the
+    // write. Validate the version and read the target in the same transaction.
+    const selected = await this.readTarget(id, inbox, checkView);
+    if (!selected) return;
+    checkView();
+    const navigation = clientId ? { ...selected, clientId } : selected;
+    if (clientId) this.presentations.close(clientId);
     for (const callback of this.navigations) callback(navigation);
     return navigation;
+  }
+  private async readTarget(id: string, inbox: InboxSelection | undefined, checkView: () => void) {
+    let target: NotificationNavigation | undefined;
+    await this.service.mutate((next) => {
+      checkView();
+      const item = next.items.find((item) => item.id === id);
+      if (inbox && (
+        !item?.target || !("sessionId" in item.target) ||
+        item.projectId !== inbox.targetProject || (item.version ?? 1) !== inbox.version
+      )) throw new Error("This item changed. Refresh the Inbox and try again.");
+      if (!item?.target) return;
+      item.read = true;
+      target = {
+        ...(item.projectId ? { projectId: item.projectId } : {}),
+        target: structuredClone(item.target),
+      };
+    });
+    return target;
   }
   async change(
     id: string,

@@ -1,3 +1,4 @@
+import { bindPresenter } from "./presenter-client";
 import { useEffect, useRef } from "react";
 import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
 import {
@@ -224,6 +225,7 @@ export function NotificationPresenter({
       update,
     );
     void scoped.overlay(clientId).then(update).catch(report);
+    const unbind = bindPresenter(document, clientId);
     const stopNavigation = observeServiceEvents(
       (observerSignal) =>
         scoped.navigations({
@@ -275,6 +277,7 @@ export function NotificationPresenter({
     i18n.on("languageChanged", refresh);
     return () => {
       active = false;
+      unbind();
       controller.abort(
         new DOMException("Notification view closed", "AbortError"),
       );
