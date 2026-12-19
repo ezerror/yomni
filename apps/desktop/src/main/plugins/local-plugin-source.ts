@@ -32,9 +32,10 @@ export async function localPluginSource(
   let boundary:
     | Promise<Awaited<ReturnType<typeof installationBoundary>>>
     | undefined;
+  const installationForSource = () => (boundary ??= installationBoundary(root));
   const verify = async () => {
     // Metadata discovery reads no receipt or dependency/revision inventory.
-    const installation = await (boundary ??= installationBoundary(root));
+    const installation = await installationForSource();
     const checked = await installation?.check();
     if (
       verification.development &&
@@ -61,18 +62,21 @@ export async function localPluginSource(
   const { manifest } = inspected;
   const declaration = JSON.stringify(inspected);
   const readAsset = frontendAssets(root, manifest, archive);
-  let archiveReadCheck: Promise<void> | undefined;
+  let frontendReadCheck: Promise<void> | undefined;
   const readFrontend: NonNullable<PluginSource["readFrontend"]> = async (
     name,
     path,
   ) => {
-    // A managed installation discovered as metadata has not yet been verified.
-    // Recheck every demand so a prior asset read cannot hide subsequent tampering.
-    if (archive && inspectedAtStartup) {
-      // The parallel imports of one locked archive share an in-flight check.
-      // Discard it on settlement so subsequent requests verify again.
-      await (archiveReadCheck ??= validate().finally(() => {
-        archiveReadCheck = undefined;
+    // Parallel module imports within one immutable installation can share the
+    // in-flight declaration check. Never retain a settled check, even on error.
+    if (
+      (archive && inspectedAtStartup) ||
+      (!verification.development &&
+        !verification.revision &&
+        (await installationForSource()))
+    ) {
+      await (frontendReadCheck ??= validate().finally(() => {
+        frontendReadCheck = undefined;
       }));
     } else {
       await validate();

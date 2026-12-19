@@ -598,6 +598,10 @@ export class PluginRuntime {
   private bindings: import("@yomni/contracts").ServiceBindings = {};
   private wanted: ReadonlySet<string> = new Set();
   private startup: ReadonlySet<string> | undefined;
+  private readonly startupActivations = new WeakMap<
+    PluginRuntimeEntry,
+    Promise<void>
+  >();
   private deferredStartup:
     | {
         pending: Set<string>;
@@ -1944,6 +1948,15 @@ export class PluginRuntime {
   demand(id: string): Promise<void> {
     // An active provider needs no lifecycle mutation or catalog invalidation.
     if (this.available(id)) return Promise.resolve();
+    // A startup dependency can already be loading in another mutation.
+    // Join that exact activation without waiting for unrelated startup roots.
+    const entry = this.entries.get(id);
+    const starting = entry && this.startupActivations.get(entry);
+    if (starting && !this.mutationContext.getStore()?.active)
+      return starting.then(() => {
+        if (this.entries.get(id) !== entry || !this.available(id))
+          throw new Error("Plugin unavailable: " + id);
+      });
     return this.mutate(async () => {
       if (!this.wanted.has(id) || !this.enabled(id))
         throw new Error("Plugin is not enabled: " + id);
@@ -2320,7 +2333,25 @@ export class PluginRuntime {
       entry.calls.delete(call);
     }
   }
-  private async start(
+  private start(
+    id: string,
+    wanted: ReadonlySet<string>,
+    visiting: Set<string>,
+  ): Promise<void> {
+    const entry = this.entries.get(id);
+    if (
+      !this.deferredStartup ||
+      entry?.state !== "inactive" ||
+      this.startupActivations.has(entry)
+    )
+      return this.startEntry(id, wanted, visiting);
+    const starting = this.startEntry(id, wanted, visiting).finally(() => {
+      this.startupActivations.delete(entry);
+    });
+    this.startupActivations.set(entry, starting);
+    return starting;
+  }
+  private async startEntry(
     id: string,
     wanted: ReadonlySet<string>,
     visiting: Set<string>,

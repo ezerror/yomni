@@ -1,7 +1,8 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   mkdir,
   mkdtemp,
+  readFile,
   rename,
   rm,
   symlink,
@@ -14,7 +15,7 @@ import { localPluginSource } from "../src/main/plugins/local-plugin-source";
 import { scanPluginDirectories } from "../src/main/plugins/plugin-directory";
 import { inspectPluginPackage } from "../src/main/plugins/packages/inspect-package";
 import { developmentPackageDigest } from "../src/main/plugins/packages/development-package";
-import { currentInstallationRuntime } from "../src/main/plugins/packages/offline-installation";
+import * as offline from "../src/main/plugins/packages/offline-installation";
 import { packageDigest } from "../src/main/plugins/packages/package-digest";
 import {
   readRevisionFiles,
@@ -79,7 +80,7 @@ async function managed(blockedScripts: string[] = []) {
     version: model.version,
     npmSha256: "a".repeat(64),
     pnpm: "11.28.5",
-    ...currentInstallationRuntime(),
+    ...offline.currentInstallationRuntime(),
     lockSha256: "b".repeat(64),
     links: [],
     manifest,
@@ -195,6 +196,42 @@ describe("metadata-only plugin discovery", () => {
     await expect(source.load()).rejects.toThrow("not ready");
     await expect(source.verify!()).rejects.toThrow("not ready");
     expect(globals[marker]).toBeUndefined();
+  });
+
+  it("checks one managed installation for parallel assets and still validates each path", async () => {
+    const { directory, installation } = await managed();
+    await writeFile(join(directory, "ui/style.css"), "body{}");
+    const source = await localPluginSource(directory, { discovery: "metadata" });
+    const check = vi.spyOn(offline, "readPluginInstallation");
+    try {
+      const [html, style, invalid] = await Promise.allSettled(
+        ["index.html", "style.css", "../index.cjs"].map((path) =>
+          source.readFrontend!("panel", path),
+        ),
+      );
+      expect(html).toMatchObject({
+        status: "fulfilled",
+        value: { mime: "text/html" },
+      });
+      expect(style).toMatchObject({
+        status: "fulfilled",
+        value: { mime: "text/css" },
+      });
+      expect(invalid).toMatchObject({ status: "rejected" });
+      expect(check).toHaveBeenCalledOnce();
+      const file = join(installation, "receipt.json");
+      const receipt = await readFile(file);
+      await writeFile(file, "{}");
+      const read = () => source.readFrontend!("panel", "index.html");
+      await expect(Promise.all([read(), read()])).rejects.toThrow(
+        "receipt integrity",
+      );
+      await writeFile(file, receipt);
+      await expect(read()).resolves.toMatchObject({ mime: "text/html" });
+      expect(check).toHaveBeenCalledTimes(3);
+    } finally {
+      check.mockRestore();
+    }
   });
 
   it("rechecks a managed receipt after a successful frontend read", async () => {

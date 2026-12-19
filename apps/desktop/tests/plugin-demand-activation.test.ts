@@ -645,6 +645,46 @@ it("keeps a failed presentation resource check closed during startup and on dema
   await f.runtime.close();
 });
 
+it("does not make a startup caller wait for unrelated work after its owner activates", async () => {
+  const f = presentationFixture();
+  const order: string[] = [];
+  const other = "example.background";
+  f.allowed.add(other);
+  f.add(other, {}, {
+    activate: async () => {
+      order.push("background");
+    },
+  });
+  await f.start();
+  const first = f.runtime.demand("example.view");
+  await f.entered.promise;
+  const background = f.runtime.demand(other);
+  const joined = f.runtime.demand("example.view").then(() => {
+    expect(f.runtime.available("example.view")).toBe(true);
+    order.push("ready");
+  });
+  f.release.resolve();
+  await Promise.all([first, background, joined]);
+  expect(order).toEqual(["ready", "background"]);
+  expect(f.view).toHaveBeenCalledOnce();
+  await f.runtime.close();
+});
+
+it("rejects startup waiters when a required provider is revoked mid-activation", async () => {
+  const f = presentationFixture();
+  await f.start();
+  const first = f.runtime.demand("example.view");
+  await f.entered.promise;
+  const joined = f.runtime.demand("example.view");
+  f.allowed.delete("example.provider");
+  f.release.resolve();
+  const results = await Promise.allSettled([first, joined]);
+  expect(results.map((r) => r.status)).toEqual(["rejected", "rejected"]);
+  expect(f.runtime.available("example.view")).toBe(false);
+  expect(f.view).toHaveBeenCalledOnce();
+  await f.runtime.close();
+});
+
 it("serializes concurrent demands so one selected revision loads and activates once", async () => {
   const f = harness();
   const entered = gate();
