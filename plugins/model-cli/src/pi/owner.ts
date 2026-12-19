@@ -10,14 +10,14 @@ import { DiagnosticsClient } from "@yomni/plugin-sdk";
 import { AttachmentClient } from "@yomni/plugin-sdk/attachments";
 import { AgentToolsClient } from "@yomni/plugin-sdk/agent-tools";
 import { NativePiRuntime } from "./native-runtime";
-import { PiPackageStore } from "./package-store";
+import { PiPackageStore, type PiExecutable } from "./package-store";
 
 export class PiOwner {
   readonly packages: PiPackageStore;
   readonly assets: string;
   constructor(
     private readonly host: PluginContext,
-    executable: (signal: AbortSignal) => Promise<string | undefined>,
+    executable: PiExecutable,
     readonly storage = host.storagePath,
     cliHome?: () => string,
   ) {

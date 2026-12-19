@@ -517,6 +517,23 @@ export class CliAgentLaunchService {
     return (await this.selectedItem(adapterId))?.terminalExecutable;
   }
 
+  // A single model list asks for each harness in parallel. Read the current
+  // preferences and connections once, sharing only the in-flight display
+  // inventory. The resolved paths are never redeemed as launch tickets.
+  private displaying?: Promise<LaunchItem[]>;
+
+  async displayExecutable(id: string, managed = false) {
+    if (!this.displaying) {
+      const request = this.snapshot(true).then(({ items }) => items).finally(() => {
+        if (this.displaying === request) delete this.displaying;
+      });
+      this.displaying = request;
+    }
+    const item = (await this.displaying).find(({ catalog }) => catalog.id === id);
+    if (managed && (!item?.catalog.enabled || !item.terminalProvider)) return undefined;
+    return item?.terminalExecutable;
+  }
+
   async managedTerminalExecutables(): Promise<ReadonlyMap<string, string>> {
     const preferences = await this.connections.store.agentLaunchPreferences(
       defaultLaunchPreferences,
@@ -532,6 +549,7 @@ export class CliAgentLaunchService {
   }
 
   private async snapshot(reuseProbes: boolean) {
+    if (!reuseProbes) delete this.displaying;
     const preferences = await this.connections.store.agentLaunchPreferences(
       defaultLaunchPreferences,
     );

@@ -1,21 +1,26 @@
 import { nativePiHome, writePiChatExtensions } from "./chat-extensions";
 import { piUnavailable } from "./executable";
 
+export type PiExecutable = (
+  signal: AbortSignal,
+  use: "display" | "launch",
+) => Promise<string | undefined>;
+
 export class PiPackageStore {
   private readonly sessions = new Set<string>();
 
   constructor(
     readonly home: string,
-    private readonly executable: (signal: AbortSignal) => Promise<string | undefined>,
+    private readonly executable: PiExecutable,
     private readonly cliHome = nativePiHome,
   ) {}
 
   async available(signal: AbortSignal) {
-    return Boolean(await this.executable(signal));
+    return Boolean(await this.executable(signal, "display"));
   }
 
   async entry(signal: AbortSignal) {
-    const executable = await this.executable(signal);
+    const executable = await this.executable(signal, "launch");
     if (!executable) throw new Error(piUnavailable);
     return executable;
   }

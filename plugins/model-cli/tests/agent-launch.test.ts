@@ -52,6 +52,34 @@ describe("agent launch preferences", () => {
     expect(scan).toHaveBeenCalledTimes(2);
   });
 
+  it("reads one inventory for concurrent harness labels but rechecks launch and changes", async () => {
+    const preferences = vi.spyOn(connections.store, "agentLaunchPreferences");
+    const probe = vi.spyOn(connections, "findAgentExecutable")
+      .mockImplementation(command => (command === "codex" || command === "pi") ? command : undefined);
+    expect(await Promise.all([
+      launcher.displayExecutable("codex"),
+      launcher.displayExecutable("claude"),
+      launcher.displayExecutable("pi", true),
+    ])).toEqual(["codex", undefined, "pi"]);
+    expect(preferences).toHaveBeenCalledTimes(1);
+
+    probe.mockReturnValue(undefined);
+    expect(await launcher.displayExecutable("codex")).toBe("codex");
+    expect(await launcher.harnessExecutable("codex")).toBeUndefined();
+    expect(await launcher.displayExecutable("pi", true)).toBe("pi");
+    await launcher.catalog();
+    expect(await launcher.displayExecutable("codex")).toBeUndefined();
+    expect(await launcher.displayExecutable("pi", true)).toBeUndefined();
+  });
+
+  it("never advertises a disabled managed terminal after its settings change", async () => {
+    vi.spyOn(connections, "findAgentExecutable").mockReturnValue(process.execPath);
+    const { preferences } = await launcher.catalog(true);
+    expect(await launcher.displayExecutable("pi", true)).toBe(process.execPath);
+    await launcher.save({ ...preferences, overrides: { pi: { enabled: false } } });
+    expect(await launcher.displayExecutable("pi", true)).toBeUndefined();
+  });
+
   it("advertises the shared Pi chat harness without treating it as a native CLI connection", async () => {
     const { agents } = await launcher.catalog();
     expect(agents.find(({ id }) => id === "pi")).toMatchObject({

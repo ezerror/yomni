@@ -39,7 +39,7 @@ export const activate: PluginModule["activate"] = async (host) => {
   workspaceServices(host);
   const piOwner: PiOwner = new PiOwner(
     host,
-    (signal) => owner.findManagedTerminalExecutable("pi", signal),
+    (signal, use) => owner.findManagedTerminalExecutable("pi", signal, use),
     await piStoragePath(host.storagePath),
   );
   const owner = new ModelCliOwner(host, piOwner);

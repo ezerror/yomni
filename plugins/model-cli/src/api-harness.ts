@@ -52,7 +52,7 @@ export function apiHarnessServices(host: PluginContext, owner: ModelCliOwner) {
       methods: {
         describe: {
           call: async () => {
-            const executable = await owner.harnessExecutable(adapter);
+            const executable = await owner.harnessExecutable(adapter, "display");
             const models = executable
               ? await owner.harnessModels(adapter, executable)
               : undefined;

@@ -473,7 +473,12 @@ export class ModelCliOwner {
     for (const value of this.active.get(id) ?? [])
       value.abort(new Error("The CLI connection is disabled or removed"));
   }
-  async findManagedTerminalExecutable(id: string, signal: AbortSignal) {
+  async findManagedTerminalExecutable(id: string, signal: AbortSignal, use: "display" | "launch") {
+    if (use === "display") {
+      const executable = await this.launcher.displayExecutable(id, true);
+      signal.throwIfAborted();
+      return executable;
+    }
     await this.refreshDiscovery();
     signal.throwIfAborted();
     return this.managedTerminalExecutables.get(id);
@@ -1212,8 +1217,10 @@ export class ModelCliOwner {
     const input = runInput.parse(raw) as unknown as ModelCliRunInput;
     yield* this.runSelected(input, context);
   }
-  harnessExecutable(adapter: ApiHarnessId) {
-    return this.launcher.harnessExecutable(adapter);
+  harnessExecutable(adapter: ApiHarnessId, use: "display" | "launch" = "launch") {
+    return use === "display"
+      ? this.launcher.displayExecutable(adapter)
+      : this.launcher.harnessExecutable(adapter);
   }
   async *runNative({ dependencies, request }: AgentRunInvocation, context: ServiceCallContext) {
     const connection = dependencies.nativeConnection;
