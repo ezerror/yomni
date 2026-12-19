@@ -45,7 +45,7 @@ for (const key of [
 ])
   delete env[key];
 const report = { artifacts, plugins, checks: [], screenshots: [], errors: [] };
-let app, page, nativePid;
+let app, page, nativePid, child;
 const call = (alias, method, input) =>
   nativeContributionCall(
     page,
@@ -89,18 +89,28 @@ try {
     timeout: 60000,
   });
   nativePid = await app.evaluate(() => process.pid);
-  app
-    .process()
-    .stderr.on(
-      "data",
-      (data) => void appendFile(join(artifacts, "stderr.log"), data),
-    );
+  child = app.process();
+  child.stderr.on(
+    "data",
+    (data) => void appendFile(join(artifacts, "stderr.log"), data),
+  );
   page = await workbenchPage(app);
   page.on("pageerror", (error) => report.errors.push(error.message));
   await prepareAccount(page, auth.credentials);
   await expect(page.locator(".composer textarea")).toBeVisible({
     timeout: 45000,
   });
+  const disclosure = page.locator(
+    ".app-sidebar-workbenches .yomni-navigation-disclosure",
+  );
+  await expect(disclosure).toHaveAttribute("aria-expanded", "false");
+  await disclosure.click();
+  await expect(disclosure).toHaveAttribute("aria-expanded", "true");
+  await expect(
+    page
+      .locator('.app-sidebar-workbenches [data-workbench-id*="scheduler"]')
+      .first(),
+  ).toBeVisible();
   const initialIds = await ids(".app-sidebar-workbenches");
   assert(initialIds.length >= 4, JSON.stringify(initialIds));
   const savedOrder = [...initialIds].reverse();
@@ -148,7 +158,7 @@ try {
   await openSettings();
   const icons = {};
   for (const [name, icon] of Object.entries({
-    Models: "cpu",
+    "Models & accounts": "blocks",
     Plugins: "blocks",
     Connectors: "network",
     "Browser settings": "compass",
@@ -171,7 +181,7 @@ try {
   report.icons = icons;
   await call("appearance", "setMode", { mode: "light" });
   await capture("settings-icons-light");
-  await nav("Appearance").click();
+  await nav("Appearance & motion").click();
   await capture("appearance-icon-accent");
   assert.equal(
     await page
@@ -194,16 +204,25 @@ try {
   );
   await expect(nav("电脑操控")).toBeVisible({ timeout: 30000 });
   await expect(nav("智能体")).toHaveCount(0);
+  const selectedColor = () =>
+    nav("常规").evaluate((node) => getComputedStyle(node).color);
+  const darkColor = await selectedColor();
   await resizeNativeWorkbench(app, page, 800, 780);
-  await nav("常规").click();
+  const drawer = page.locator(".studio-crumb [aria-label=设置导航]");
+  await drawer.click();
+  await expect(drawer).toHaveAttribute("aria-expanded", "true");
+  await expect(nav("常规")).toBeVisible();
+  assert.equal(await selectedColor(), darkColor);
   await capture("settings-icons-chinese-dark");
   const connectionsPath = join(artifacts, "connections-icons-chinese-dark.png");
   await page
     .locator('[data-sidebar-group="models"]')
     .screenshot({ path: connectionsPath, animations: "disabled" });
   report.screenshots.push(connectionsPath);
+  await page.keyboard.press("Escape");
+  await expect(drawer).toHaveAttribute("aria-expanded", "false");
   report.checks.push(
-    "Distinct declared setting icons, icon-blue default accent, English and Chinese navigation without the legacy Agents page, dark/light and narrow views verified.",
+    "Declared setting icons, icon-blue default accent, English and Chinese navigation without the legacy Agents page, dark/light and narrow views verified.",
   );
   assert.deepEqual(report.errors, []);
   report.passed = true;
@@ -234,7 +253,7 @@ try {
         if (error.code !== "ESRCH") throw error;
       }
     }
-    if (app.process().exitCode === null) app.process().kill();
+    if (child?.exitCode === null && child.signalCode === null) child.kill();
   }
   await auth.close();
 }

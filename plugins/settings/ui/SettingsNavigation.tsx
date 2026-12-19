@@ -12,6 +12,7 @@ import { Button, Select, StudioSearch } from "@yomni/ui/primitives";
 import { ArrowLeft, Plus } from "@yomni/ui/icons";
 import { YomniLogo } from "@yomni/ui/yomni-logo";
 import { Menu } from "@yomni/ui/menu";
+import { UiProvider } from "@yomni/ui/provider";
 import { Dialog } from "@yomni/ui/dialog";
 import { Tooltip } from "@yomni/ui/tooltip";
 import { useSettingsNavigation } from "./use-settings-navigation";
@@ -368,9 +369,9 @@ export function SettingsNavigation({
             }
           }}
         >
-          <div className="desktop-settings-ui yomni-scope yomni-settings-codex">
+          <UiProvider className="desktop-settings-ui yomni-settings-codex" inheritTheme>
             {navigation}
-          </div>
+          </UiProvider>
         </Dialog>
       ) : (
         navigation
