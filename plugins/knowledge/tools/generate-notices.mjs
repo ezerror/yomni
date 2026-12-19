@@ -4,7 +4,9 @@ import { dirname, resolve, join, relative, sep } from "node:path";
 
 const root = resolve(import.meta.dirname, "..");
 const result = await build({
-  absWorkingDir: root, entryPoints: ["ui/index.tsx", "ui/import-document.ts"], bundle: true, platform: "browser", format: "esm",
+  absWorkingDir: root, bundle: true, platform: "browser", format: "esm",
+  // Include the separately bundled readers from build-document-assets.mjs.
+  entryPoints: ["ui/index.tsx", "mammoth", "xlsx", "pdfjs-dist/legacy/build/pdf.mjs"],
   conditions: ["style"], write: false, outdir: "artifacts/notices", metafile: true, jsx: "automatic",
   loader: { ".woff2": "file", ".woff": "file", ".ttf": "file", ".otf": "file" },
   define: { "process.env.NODE_ENV": '"production"' }, logLevel: "silent",

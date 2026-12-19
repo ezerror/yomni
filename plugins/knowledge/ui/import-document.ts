@@ -1,7 +1,5 @@
-import mammoth from "mammoth";
+import type { DocumentReaders } from "./document-readers.ts";
 import { strFromU8, unzipSync } from "fflate";
-import * as XLSX from "xlsx";
-import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 
 type Section = { label: string; text: string };
 export interface ImportedText {
@@ -48,37 +46,12 @@ function buildSections(sections: Section[], warning?: string): ImportedText {
     throw new Error("提取文字超过文档上限，请拆分文件后导入");
   return { content, sections: positions, ...(warning ? { warning } : {}) };
 }
-let worker: Promise<void> | undefined;
-let readWorker:
-  | (() => Promise<{ bytes: Uint8Array; mime: string }>)
-  | undefined;
-export function setPdfWorkerReader(
-  read: () => Promise<{ bytes: Uint8Array; mime: string }>,
-) {
-  readWorker = read;
-}
-async function preparePdfWorker() {
-  if (!worker && readWorker)
-    worker = (async () => {
-      const asset = await readWorker!();
-      const url = URL.createObjectURL(
-        new Blob([asset.bytes as BlobPart], { type: "text/javascript" }),
-      );
-      try {
-        (
-          globalThis as typeof globalThis & { pdfjsWorker?: unknown }
-        ).pdfjsWorker = await import(url);
-      } finally {
-        URL.revokeObjectURL(url);
-      }
-    })().catch((error) => {
-      worker = undefined;
-      throw error;
-    });
-  await worker;
-}
-async function pdf(bytes: Uint8Array, locale: string): Promise<ImportedText> {
-  await preparePdfWorker();
+async function pdf(
+  readers: DocumentReaders,
+  bytes: Uint8Array,
+  locale: string,
+): Promise<ImportedText> {
+  const { getDocument } = await readers.pdf();
   const loading = getDocument({ data: bytes, useSystemFonts: true });
   try {
     const document = await loading.promise;
@@ -111,11 +84,12 @@ async function pdf(bytes: Uint8Array, locale: string): Promise<ImportedText> {
   }
 }
 export async function renderPdfPage(
+  readers: DocumentReaders,
   bytes: Uint8Array,
   number: number,
   canvas: HTMLCanvasElement,
 ) {
-  await preparePdfWorker();
+  const { getDocument } = await readers.pdf();
   // PDF.js may transfer the input buffer; retain the caller's copy for paging.
   const loading = getDocument({ data: bytes.slice(), useSystemFonts: true });
   try {
@@ -137,15 +111,17 @@ export async function renderPdfPage(
   }
 }
 export async function extractImportedText(
+  readers: DocumentReaders,
   file: File,
   locale = "en",
 ): Promise<ImportedText> {
   const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
   const data = await file.arrayBuffer();
   const bytes = new Uint8Array(data);
-  if (ext === "pdf") return pdf(bytes, locale);
+  if (ext === "pdf") return pdf(readers, bytes, locale);
   if (ext === "docx") {
     unpack(bytes);
+    const mammoth = await readers.word();
     return buildSections([
       textSection(
         locale.startsWith("zh") ? "文档" : "Document",
@@ -197,6 +173,7 @@ export async function extractImportedText(
   }
   if (["xlsx", "xlsm", "xls", "csv", "tsv"].includes(ext)) {
     if (ext === "xlsx" || ext === "xlsm") unpack(bytes);
+    const XLSX = await readers.sheet();
     const workbook = XLSX.read(data, {
       type: "array",
       cellHTML: false,

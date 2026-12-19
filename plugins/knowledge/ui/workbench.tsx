@@ -41,8 +41,6 @@ import { BLOCK_FORMAT_VERSION } from "../src/blocks.ts";
 import { descendants, folderPath } from "../src/tree.ts";
 import type { LibraryArea } from "../src/libraries.ts";
 import type { DocumentSummary } from "../src/view.ts";
-import { DocumentContext } from "./editor/blocks.tsx";
-import { BlockEditor, EditorBoundary } from "./editor/block-editor.tsx";
 import { PdfPreview } from "./pdf-preview.tsx";
 import { useKnowledge } from "./use-knowledge.ts";
 import { RetrievalSettings } from "./retrieval-settings.tsx";
@@ -50,6 +48,8 @@ import { FileDialog, type FileOperation } from "./file-dialog.tsx";
 import type { PluginHostWorkbenchProps } from "@yomni/contracts";
 import { KnowledgeIndexSummary } from "./index-status.tsx";
 import { droppedFiles } from "./dropped-files.ts";
+
+type EditorModule = typeof import("./editor/block-editor.tsx");
 
 const dragType = "application/x-yomni-knowledge";
 type DragItem = {
@@ -74,7 +74,7 @@ export function App({
   const c = useKnowledge(api, snapshot),
     data = c.data;
   const t = c.t;
-  const [mode, setMode] = useState<"browse" | "editor" | "search">("browse");
+  const [mode, setMode] = useState<"browse" | "search" | EditorModule>("browse");
   const [operation, setOperation] = useState<FileOperation>();
   const [settings, setSettings] = useState(false),
     [previewOpen, setPreviewOpen] = useState(false);
@@ -139,22 +139,32 @@ export function App({
   };
   const openFolder = (id: string) => perform("openFolder", id);
   const selectLibrary = (id: string) => perform("selectLibrary", id);
-  const openDocument = async (
+  // Resolve the editor alongside the requested document. Browsing a library
+  // never needs to initialise the block schema, editor menus or extensions.
+  const showEditor = async (opening: Promise<boolean>) => {
+    const [opened, editor] = await Promise.all([
+      opening,
+      import("./editor/block-editor.tsx").catch(() => undefined),
+    ]);
+    if (!opened) return;
+    if (!editor) {
+      c.setNotice(t("Cannot open this document. Refresh the folder and try again."));
+      return;
+    }
+    setMode(editor);
+    setPreviewOpen(false);
+  };
+  const openDocument = (
     id: string,
     libraryId = data?.libraryId,
     blockId?: string,
-  ) => {
-    if (await c.navigate(id, libraryId, blockId)) {
-      setMode("editor");
-      setPreviewOpen(false);
-    }
-  };
-  const createDocument = async (
+  ) => showEditor(c.navigate(id, libraryId, blockId));
+  const createDocument = (
     libraryId = data?.libraryId,
     parentId = data?.folderId ?? "",
-  ) => {
-    if (
-      await c.run(async () => {
+  ) =>
+    showEditor(
+      c.run(async () => {
         if (libraryId !== data?.libraryId)
           await c.act("selectLibrary", libraryId);
         await c.act("openFolder", parentId);
@@ -165,10 +175,8 @@ export function App({
             content: "",
           }),
         );
-      }, t("Cannot create a document. Reopen the folder and try again."))
-    )
-      setMode("editor");
-  };
+      }, t("Cannot create a document. Reopen the folder and try again.")),
+    );
   const makeLibrary = (area: LibraryArea = data?.area ?? "project") =>
     setOperation({ kind: "library", action: "create", area });
   const makeFolder = (
@@ -542,11 +550,13 @@ export function App({
       await c.act("search", c.query);
     }, t("Search failed. Try again shortly."));
   };
-  const editing =
-    mode === "editor" &&
+  const editor =
+    typeof mode === "object" &&
     data?.selected &&
     c.draft &&
-    c.draft.id === data.selected.id;
+    c.draft.id === data.selected.id
+      ? mode
+      : undefined;
   const colors = Object.fromEntries(
     Object.entries(c.snapshot?.theme?.colors ?? {}).map(([key, value]) => [
       "--yomni-" + key,
@@ -982,7 +992,7 @@ export function App({
                 <Plus size={14} /> {t("New library")}
               </Button>
             </div>
-          ) : editing ? (
+          ) : editor ? (
             <div className="knowledge-editor-layout" data-preview={previewOpen}>
               <section
                 className="knowledge-editor"
@@ -1083,7 +1093,7 @@ export function App({
                     />
                   </div>
                 </div>
-                <DocumentContext.Provider
+                <editor.DocumentContext.Provider
                   value={{
                     documents: data.documents,
                     open: (id) => {
@@ -1091,7 +1101,7 @@ export function App({
                     },
                   }}
                 >
-                  <EditorBoundary
+                  <editor.EditorBoundary
                     t={t}
                     key={c.draft!.id + ":" + c.revision + ":" + c.locale}
                     onError={(message) => {
@@ -1099,7 +1109,7 @@ export function App({
                       c.setNotice(message);
                     }}
                   >
-                    <BlockEditor
+                    <editor.BlockEditor
                       title={
                         <Input
                           label={t("Title")}
@@ -1132,8 +1142,8 @@ export function App({
                         })
                       }
                     />
-                  </EditorBoundary>
-                </DocumentContext.Provider>
+                  </editor.EditorBoundary>
+                </editor.DocumentContext.Provider>
                 <footer className="knowledge-editor-footer">
                   <span>
                     {c.draft!.content.length.toLocaleString()} {t("characters")}
@@ -1419,7 +1429,7 @@ export function App({
         />
         {c.preview?.kind === "pdf" && (
           <PdfPreview
-            parser={c.parser}
+            readers={c.readers}
             bytes={c.preview.bytes}
             onClose={() => c.setPreview(undefined)}
           />

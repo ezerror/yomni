@@ -1,11 +1,12 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { WorkbenchApi } from "./host-api.ts";
 import type { PluginSurfaceSnapshot } from "@yomni/contracts";
 import type { WorkbenchView } from "../src/view.ts";
 import type { KnowledgeDocument } from "../src/store.ts";
 import { BLOCK_FORMAT_VERSION, validateBlocks } from "../src/blocks.ts";
 import { knowledgeText } from "./i18n.ts";
-import type { ImportedText } from "./import-document.ts";
+import { extractImportedText, type ImportedText } from "./import-document.ts";
+import { documentReaders } from "./document-readers.ts";
 import { documentTitle, documentFilename } from "./document-title.ts";
 
 export type Draft = Pick<
@@ -288,11 +289,7 @@ export function useKnowledge(yomni: WorkbenchApi, initial?: PluginSurfaceSnapsho
     if (ok && blockId) setFocusBlock({ id: blockId, request: Date.now() });
     return ok;
   };
-  const parser = async () => {
-    const module = await import("./import-document.ts");
-    module.setPdfWorkerReader(() => yomni.readAsset("pdf.worker.js"));
-    return module;
-  };
+  const readers = useMemo(() => documentReaders(yomni), [yomni]);
   const importFiles = async (
     files: readonly File[],
     libraryId = data?.libraryId,
@@ -387,9 +384,11 @@ export function useKnowledge(yomni: WorkbenchApi, initial?: PluginSurfaceSnapsho
         let extracted: ImportedText = { content: "", sections: [] };
         if (!image) {
           try {
-            extracted = await (
-              await parser()
-            ).extractImportedText(file, snapshotRef.current?.locale ?? "en");
+            extracted = await extractImportedText(
+              readers,
+              file,
+              snapshotRef.current?.locale ?? "en",
+            );
           } catch {
             /* Keep the original even when its contents cannot be indexed. */
           }
@@ -682,9 +681,8 @@ export function useKnowledge(yomni: WorkbenchApi, initial?: PluginSurfaceSnapsho
         setPreview({
           kind: "text",
           text: (
-            await (
-              await parser()
-            ).extractImportedText(
+            await extractImportedText(
+              readers,
               new File([original], doc.original.filename, {
                 type: doc.original.mime,
               }),
@@ -704,7 +702,7 @@ export function useKnowledge(yomni: WorkbenchApi, initial?: PluginSurfaceSnapsho
     locale: snapshot?.locale?.startsWith("zh")
       ? ("zh-CN" as const)
       : ("en" as const),
-    parser,
+    readers,
     snapshot,
     data,
     draft,

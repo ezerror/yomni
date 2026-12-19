@@ -1,3 +1,5 @@
+import { renderPdfPage } from "./import-document.ts";
+import type { DocumentReaders } from "./document-readers.ts";
 import { useKnowledgeText } from "./i18n.ts";
 import React, { useEffect, useRef, useState } from "react";
 import { Button, Dialog } from "@yomni/ui";
@@ -6,11 +8,11 @@ import { Button, Dialog } from "@yomni/ui";
 export function PdfPreview({
   bytes,
   onClose,
-  parser: loadParser,
+  readers,
 }: {
   bytes: Uint8Array;
   onClose(): void;
-  parser(): Promise<typeof import("./import-document.ts")>;
+  readers: DocumentReaders;
 }) {
   const t = useKnowledgeText();
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -23,9 +25,8 @@ export function PdfPreview({
     setBusy(true);
     setError(false);
     void (async () => {
-      const parser = await loadParser();
       if (!canvas.current) return;
-      const count = await parser.renderPdfPage(bytes, page, canvas.current);
+      const count = await renderPdfPage(readers, bytes, page, canvas.current);
       if (active) setPages(count);
     })()
       .catch(() => {
@@ -37,7 +38,7 @@ export function PdfPreview({
     return () => {
       active = false;
     };
-  }, [bytes, page]);
+  }, [bytes, page, readers]);
   return (
     <Dialog
       open

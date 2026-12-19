@@ -16,10 +16,10 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit && tsc -p tsconfig.ui.json --noEmit",
-    "build": "yomni-plugin-build . && node tools/copy-pdf-worker.mjs",
+    "build": "yomni-plugin-build . && node tools/build-document-assets.mjs",
     "pack": "yomni-plugin pack .",
     "test": "node --experimental-transform-types --test tests/*.test.mjs",
-    "test:ui": "npm run build && node tests/ui.e2e.mjs && node tests/browser-layout.e2e.mjs && node tests/drive.e2e.mjs && node tests/editor.e2e.mjs && node tests/index-status.e2e.mjs && node tests/drive-interactions.e2e.mjs",
+    "test:ui": "npm run build && node tests/ui.e2e.mjs && node tests/browser-layout.e2e.mjs && node tests/drive.e2e.mjs && node tests/editor.e2e.mjs && node tests/index-status.e2e.mjs && node tests/drive-interactions.e2e.mjs && node tests/document-readers.e2e.mjs",
     "test:desktop": "npm run build && node tests/desktop.e2e.mjs && node tests/drive-desktop.e2e.mjs && node tests/editor-desktop.e2e.mjs && node tests/index-status-desktop.e2e.mjs && node tests/drive-interactions-desktop.e2e.mjs",
     "notices": "node tools/generate-notices.mjs",
     "test:upgrade": "node tests/upgrade.e2e.mjs",

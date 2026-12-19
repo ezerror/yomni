@@ -55,6 +55,8 @@ import {
   YomniSuggestionMenu,
 } from "./editor-menus.tsx";
 
+export { DocumentContext } from "./blocks.tsx";
+
 export interface BlockEditorProps {
   title?: React.ReactNode;
   content: string;
