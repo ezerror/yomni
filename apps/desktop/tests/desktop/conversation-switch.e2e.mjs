@@ -71,6 +71,9 @@ try {
     ({ path }) => path === projectPath,
   );
   assert.ok(project);
+  // A non-default policy makes a late approval trigger observable, even when
+  // the toolbar has the expected number of buttons from the first frame.
+  await call("toolsManagement", "setApprovalMode", { projectId: project.id, access: "review" });
   const conversations = [];
   const longHistory = process.env.YOMNI_SWITCH_LONG === "1";
   const multipleTurns = longHistory || matched || process.env.YOMNI_SWITCH_MULTITURN === "1";
@@ -155,6 +158,7 @@ try {
               const windowBar = document.querySelector(".yomni-status-bar:not([data-status-active=false] *)");
               const hadActions = !!windowBar?.querySelector("button");
               let missingBarFrames = 0;
+              let wrongPolicyFrames = 0;
               const composerRect = () =>
                 document.querySelector(".workbench-chat .composer-with-accessory:not([data-conversation-visible=false] *)")
                   ?.getBoundingClientRect();
@@ -267,6 +271,9 @@ try {
                 if (!hasVisibleMessage || blanks) frames.push(elapsed);
                 if (visible(next)) {
                   first ??= elapsed;
+                  const policy = editor?.querySelector(".approval-project-trigger");
+                  if (policy?.dataset.mode !== "review" || !policy.checkVisibility({ visibilityProperty: true }))
+                    wrongPolicyFrames++;
                   if (editor?.querySelector('textarea:enabled:not([readonly]), [contenteditable="true"]'))
                     interactive ??= elapsed;
                   if (interactive !== undefined && !blanks && status === windowBar &&
@@ -294,6 +301,7 @@ try {
                     frames: totalFrames,
                     missingEditorFrames,
                     missingBarFrames,
+                    wrongPolicyFrames,
                     composerMovementPx,
                     blankFrames: frames,
                     heightRangePx: Number((maxHeight - minHeight).toFixed(2)),
@@ -391,6 +399,10 @@ try {
     assert.ok(
       samples.every(({ missingBarFrames }) => missingBarFrames === 0),
       "Changing conversations must preserve the window status bar and its actions",
+    );
+    assert.ok(
+      samples.every(({ wrongPolicyFrames }) => wrongPolicyFrames === 0),
+      "Every visible target frame must show the project's actual approval mode",
     );
     assert.ok(
       samples.every(({ missingEditorFrames }) => missingEditorFrames === 0),

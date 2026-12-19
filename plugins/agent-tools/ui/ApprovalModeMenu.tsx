@@ -19,7 +19,8 @@ import {
   ShieldCheck,
 } from "@yomni/ui/icons";
 import { Tooltip } from "@yomni/ui/tooltip";
-import { useEffect, useRef, useState } from "react";
+import { usePagePreparation } from "@yomni/ui-runtime";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { FullAccessConfirmation } from "./FullAccessConfirmation";
 import { useApprovalMode } from "./useApprovalMode";
@@ -34,11 +35,12 @@ export function ApprovalModeMenu({
   projectId?: string;
   running?: boolean;
 }) {
-  if (projectId && !launchApprovalMode)
+  if (launchApprovalMode) return <LaunchMode mode={launchApprovalMode} />;
+  if (projectId)
     return (
       <ProjectMenu key={projectId} projectId={projectId} running={!!running} />
     );
-  return <DefaultMenu launchApprovalMode={launchApprovalMode} />;
+  return <DefaultMenu />;
 }
 
 function useDefaultOptions() {
@@ -231,20 +233,24 @@ function ProjectMenu({
   const base = useProjectAccessOptions();
   const smart = defaults.find(o => o.id === "smart")!;
   const options = [base[0], { ...smart, id: "smart" as const, summary: smart.detail }, ...base.slice(1)];
-  const [access, setAccess] = useState<ProjectAccess>();
-  const [fallback, setFallback] = useState<ApprovalMode>("ask");
+  const [policy, setPolicy] = useState<{
+    access: ProjectAccess | undefined;
+    fallback: ApprovalMode;
+  }>();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
-  useEffect(() => {
+  // An inherited policy is a real response, distinct from a pending read.
+  usePagePreparation(!policy && !failed);
+  useLayoutEffect(() => {
+    const controller = new AbortController();
     let live = true,
       revision = 0;
     const read = async () => {
       const ticket = ++revision;
       try {
-        const snapshot = await tools.projectApprovals(projectId);
+        const snapshot = await tools.withScope({ signal: controller.signal }).projectApprovals(projectId);
         if (!live || ticket !== revision) return;
-        setAccess(snapshot.projectAccess);
-        setFallback(snapshot.mode);
+        setPolicy({ access: snapshot.projectAccess, fallback: snapshot.mode });
         setFailed(false);
       } catch {
         if (live && ticket === revision) setFailed(true);
@@ -257,6 +263,7 @@ function ProjectMenu({
     void read();
     return () => {
       live = false;
+      controller.abort();
       stop();
     };
   }, [projectId, tools]);
@@ -265,7 +272,7 @@ function ProjectMenu({
     setFailed(false);
     try {
       await tools.setProjectAccess(projectId, value);
-      setAccess(value);
+      setPolicy({ access: value, fallback: policy?.fallback ?? "ask" });
       return true;
     } catch {
       setFailed(true);
@@ -274,8 +281,8 @@ function ProjectMenu({
       setBusy(false);
     }
   };
-  const current = options.find((o) => o.id === access);
-  const inherited = defaults.find((o) => o.id === fallback)!;
+  const current = options.find((o) => o.id === policy?.access);
+  const inherited = defaults.find((o) => o.id === (policy?.fallback ?? "ask"))!;
   const heading = zh ? "项目权限" : "Project permissions";
   return (
     <PermissionMenu
@@ -301,11 +308,33 @@ function ProjectMenu({
   );
 }
 
-function DefaultMenu({
-  launchApprovalMode,
-}: {
-  launchApprovalMode: ApprovalMode | undefined;
-}) {
+// A launched agent retains its original approval mode. It never consumes
+// the current global preference or its change notifications.
+function LaunchMode({ mode }: { mode: ApprovalMode }) {
+  const zh = useTranslation().i18n.language.startsWith("zh");
+  const active = useDefaultOptions().find((item) => item.id === mode)!;
+  const Icon = active.icon;
+  const description = zh
+    ? "沿用启动智能体时的权限设置"
+    : "Uses the agent’s permissions at launch";
+  return (
+    <Tooltip content={active.title + " · " + description}>
+      <button
+        type="button"
+        aria-disabled="true"
+        aria-label={active.title}
+        className="approval-mode-readonly"
+        data-mode={mode}
+      >
+        <Icon size={14} />
+        <span>{active.title}</span>
+        <Lock size={12} aria-hidden="true" />
+      </button>
+    </Tooltip>
+  );
+}
+
+function DefaultMenu() {
   const zh = useTranslation().i18n.language.startsWith("zh");
   const {
     mode,
@@ -317,31 +346,9 @@ function DefaultMenu({
     cancelFull,
     approveFull,
   } = useApprovalMode();
+  usePagePreparation(!ready && !error);
   const options = useDefaultOptions();
-  const active = options.find(
-    (item) => item.id === (launchApprovalMode ?? mode),
-  )!;
-  const Icon = active.icon;
-  if (launchApprovalMode) {
-    const description = zh
-      ? "沿用启动智能体时的权限设置"
-      : "Uses the agent’s permissions at launch";
-    return (
-      <Tooltip content={active.title + " · " + description}>
-        <button
-          type="button"
-          aria-disabled="true"
-          aria-label={active.title}
-          className="approval-mode-readonly"
-          data-mode={launchApprovalMode}
-        >
-          <Icon size={14} />
-          <span>{active.title}</span>
-          <Lock size={12} aria-hidden="true" />
-        </button>
-      </Tooltip>
-    );
-  }
+  const active = options.find((item) => item.id === mode)!;
   if (!ready) return error ? <small role="alert">{error}</small> : null;
   return (
     <>

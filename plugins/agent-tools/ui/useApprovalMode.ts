@@ -2,7 +2,7 @@ import {
   useApplicationServices,
   observeServiceEvents,
 } from "@yomni/plugin-sdk/application-clients";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ApprovalMode, RememberedToolApproval } from "@yomni/contracts";
 
@@ -45,7 +45,7 @@ export function useApprovalMode(
     },
     [tools, failure, onRemembered],
   );
-  useEffect(() => {
+  useLayoutEffect(() => {
     alive.current = true;
     const controller = new AbortController();
     const stop = observeServiceEvents(

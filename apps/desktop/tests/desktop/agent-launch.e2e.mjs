@@ -263,7 +263,8 @@ try {
   await resizeNativeWorkbench(app, page, 760, 780);
   await setAppearance("dark");
   await screenshot("settings-dark-narrow");
-  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await page.getByRole("button", { name: "Close settings", exact: true }).click();
+  await expect(page.getByRole("group", { name: "Open agents in" })).toBeHidden();
 
   await openLauncher();
   await launcher()
@@ -306,8 +307,8 @@ try {
   await composer().fill("Run the local Codex fixture");
   await composer().press("Enter");
   const approval = page
-    .getByRole("region", { name: "Approve tool execution" })
-    .getByRole("button", { name: "Allow", exact: true });
+    .getByRole("region", { name: "Permission request", exact: true })
+    .getByRole("button", { name: "Allow once", exact: true });
   await expect(approval).toBeVisible();
   await approval.click();
   await expect(page.getByText("native answer", { exact: true })).toBeVisible();
