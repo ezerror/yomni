@@ -112,7 +112,7 @@ async function fixture(ports: Partial<ChannelRuntimePorts> = {}) {
     store,
     {
       projects: async () => [],
-      models: async () => [],
+      options: async () => ({ models: [] }),
       create,
       start,
       stop,

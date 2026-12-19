@@ -269,6 +269,9 @@ async function workerFile() {
     format: "cjs",
     bundle: true,
     packages: "external",
+    // This worker runs outside the workspace. Resolve lazy imports through
+    // the same package-bound require as its other external dependencies.
+    supported: { "dynamic-import": false },
     banner: {
       js: `require = require("node:module").createRequire(${JSON.stringify(fileURLToPath(new URL("../package.json", import.meta.url)))});`,
     },

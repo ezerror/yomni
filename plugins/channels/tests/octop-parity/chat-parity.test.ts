@@ -111,7 +111,7 @@ async function runtimeFixture(
     store,
     {
       projects: async () => [],
-      models: async () => [],
+      options: async () => ({ models: [] }),
       create: async () => "session",
       start: async (_account, _session, text) => {
         prompts.push(text);

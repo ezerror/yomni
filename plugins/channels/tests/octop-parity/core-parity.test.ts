@@ -96,7 +96,7 @@ async function fixture(
     store,
     {
       projects: async () => [],
-      models: async () => [],
+      options: async () => ({ models: [] }),
       create: async () => "session",
       start,
       snapshot: async () => ({

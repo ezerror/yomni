@@ -47,7 +47,7 @@ import type { ChannelDefinition, ChannelField } from "../src/catalog";
 import type { ChannelRuntimeStatus, ChannelRuntimePorts } from "../src/runtime";
 import type { ChannelDraft } from "../src/ui";
 
-type Models = Awaited<ReturnType<ChannelRuntimePorts["models"]>>;
+type Models = Awaited<ReturnType<ChannelRuntimePorts["options"]>>["models"];
 interface Setup {
   status: string;
   qrImage?: string;

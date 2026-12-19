@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import { connect, type IClientOptions, type MqttClient } from "mqtt";
+import type { IClientOptions, MqttClient } from "mqtt";
 import type { ChannelAdapterFactory, ChannelMessage } from "../types";
 import { adapterScope, field, object } from "./enterprise-common";
 import { resolveMqttConnection } from "./mqtt-connection";
@@ -119,6 +119,8 @@ export const createMqttAdapter: ChannelAdapterFactory = (account, host) => {
       if (field(account, "tls_keyfile"))
         options.key = await readFile(field(account, "tls_keyfile"));
     }
+    const { connect } = await import("mqtt");
+    scope.signal.throwIfAborted();
     const value = connect(url, options);
     if (!probe) {
       // Reset even when sessionPresent=true: a completed slot may already name

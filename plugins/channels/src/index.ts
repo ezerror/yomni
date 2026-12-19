@@ -4,11 +4,7 @@ import type { AgentPluginCapabilities } from "@yomni/plugin-sdk/agent";
 
 import { join } from "node:path";
 import type { PluginModule } from "@yomni/plugin-sdk";
-import type {
-  ProjectSnapshot,
-  ServiceHandle,
-  ConversationExecutorCatalog,
-} from "@yomni/contracts";
+import type { ProjectSnapshot, ServiceHandle } from "@yomni/contracts";
 import { adapterFactories } from "./adapters";
 import { ChannelStore } from "./store";
 import {
@@ -72,21 +68,10 @@ export const activate: PluginModule<DomainPluginContext>["activate"] = async (
         )) as ProjectSnapshot
       ).items.map(({ id, name }) => ({ id, name }));
     },
-    async models(projectId) {
-      return (
-        (await runs.call("options", {}, scope(projectId))) as {
-          models: Awaited<ReturnType<ChannelRuntimePorts["models"]>>;
-        }
-      ).models;
-    },
-    async executors(projectId) {
-      return (
-        (
-          (await runs.call("options", {}, scope(projectId))) as {
-            executors?: ConversationExecutorCatalog;
-          }
-        ).executors?.items ?? []
-      );
+    options(projectId) {
+      return runs.call("options", {}, scope(projectId)) as ReturnType<
+        ChannelRuntimePorts["options"]
+      >;
     },
     async create(projectId, title) {
       const created = (await conversations.call(

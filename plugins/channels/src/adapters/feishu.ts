@@ -1,11 +1,5 @@
 import { randomUUID } from "node:crypto";
-import {
-  Domain,
-  EventDispatcher,
-  LoggerLevel,
-  WSClient,
-  registerApp,
-} from "@larksuiteoapi/node-sdk";
+import type { WSClient } from "@larksuiteoapi/node-sdk";
 import type {
   ChannelAdapterFactory,
   ChannelAttachment,
@@ -133,7 +127,13 @@ export const createFeishuAdapter: ChannelAdapterFactory = (account, host) => {
   const scope = adapterScope(host);
   const platform = () =>
     field(account, "platform") === "lark" ? "lark" : "feishu";
-  const domain = () => (platform() === "lark" ? Domain.Lark : Domain.Feishu);
+  // Loading the channel catalogue does not need the long-connection SDK.
+  const connection = async () => {
+    const { Domain, EventDispatcher, LoggerLevel, WSClient } =
+      await import("@larksuiteoapi/node-sdk");
+    const domain = platform() === "lark" ? Domain.Lark : Domain.Feishu;
+    return { domain, EventDispatcher, LoggerLevel, WSClient };
+  };
   const base = () =>
     `${platform() === "lark" ? "https://open.larksuite.com" : "https://open.feishu.cn"}/open-apis`;
   let accessToken = "";
@@ -239,6 +239,9 @@ export const createFeishuAdapter: ChannelAdapterFactory = (account, host) => {
   return {
     async probe() {
       await validate();
+      const { domain, EventDispatcher, LoggerLevel, WSClient } =
+        await connection();
+      scope.signal.throwIfAborted();
       const controller = new AbortController();
       const signal = AbortSignal.any([
         scope.signal,
@@ -257,7 +260,7 @@ export const createFeishuAdapter: ChannelAdapterFactory = (account, host) => {
       const value = new WSClient({
         appId: required(account, "app_id"),
         appSecret: required(account, "app_secret", "secret"),
-        domain: domain(),
+        domain,
         loggerLevel: LoggerLevel.fatal,
         autoReconnect: false,
         handshakeTimeoutMs: 20000,
@@ -280,10 +283,14 @@ export const createFeishuAdapter: ChannelAdapterFactory = (account, host) => {
     async start() {
       if (ws) return;
       await validate();
+      const { domain, EventDispatcher, LoggerLevel, WSClient } =
+        await connection();
+      scope.signal.throwIfAborted();
+      if (ws) return;
       ws = new WSClient({
         appId: required(account, "app_id"),
         appSecret: required(account, "app_secret", "secret"),
-        domain: domain(),
+        domain,
         loggerLevel: LoggerLevel.fatal,
         source: "yomni",
         handshakeTimeoutMs: 20000,
@@ -397,6 +404,8 @@ export const createFeishuAdapter: ChannelAdapterFactory = (account, host) => {
     },
     async setup(request) {
       if (request.action === "begin") {
+        const { registerApp } = await import("@larksuiteoapi/node-sdk");
+        scope.signal.throwIfAborted();
         for (const previous of sessions.values()) previous.controller.abort();
         sessions.clear();
         const token = randomUUID();

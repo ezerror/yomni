@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
-import {
+import type {
   WSClient,
-  type WsFrame,
-  type WeComMediaType,
+  WsFrame,
+  WeComMediaType,
 } from "@wecom/aibot-node-sdk";
 import type {
   ChannelAdapterFactory,
@@ -69,14 +69,17 @@ export const createWecomAdapter: ChannelAdapterFactory = (account, host) => {
   let client: WSClient | undefined;
   const sessions = new Map<string, { scode: string; expires: number }>();
   const streams = new Map<string, string>();
-  const create = () =>
-    new WSClient({
+  const create = async () => {
+    const { WSClient } = await import("@wecom/aibot-node-sdk");
+    scope.signal.throwIfAborted();
+    return new WSClient({
       botId: required(account, "bot_id"),
       secret: required(account, "secret"),
       wsUrl: field(account, "websocket_url", "ws_url") || undefined,
       maxReconnectAttempts: -1,
       logger: { debug() {}, info() {}, warn() {}, error() {} },
     });
+  };
   const authenticate = (value: WSClient): Promise<void> =>
     new Promise((resolve, reject) => {
       const timeout = setTimeout(
@@ -107,7 +110,7 @@ export const createWecomAdapter: ChannelAdapterFactory = (account, host) => {
     });
   return {
     async probe() {
-      const value = create();
+      const value = await create();
       try {
         await authenticate(value);
       } finally {
@@ -116,8 +119,12 @@ export const createWecomAdapter: ChannelAdapterFactory = (account, host) => {
     },
     async start() {
       if (client) return;
-      client = create();
-      const value = client;
+      const value = await create();
+      if (client || scope.signal.aborted) {
+        value.disconnect();
+        return;
+      }
+      client = value;
       scope.signal.addEventListener("abort", () => value.disconnect(), {
         once: true,
       });

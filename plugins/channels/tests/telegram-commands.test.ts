@@ -161,7 +161,7 @@ async function runtimeFixture() {
   let creates = 0;
   const ports: ChannelRuntimePorts = {
     projects: async () => [],
-    models: async () => [],
+    options: async () => ({ models: [] }),
     create: async () => `session-${++creates}`,
     start: async (_account, sessionId, text) => {
       starts.push({ sessionId, text });

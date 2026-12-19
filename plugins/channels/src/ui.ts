@@ -2,7 +2,11 @@ import type { PluginUiRenderer } from "@yomni/plugin-sdk";
 import type { ChannelAccount, ChannelSetupResult } from "./types";
 import { channelCatalog, definition, normalizeFields } from "./catalog";
 import type { ChannelRuntime } from "./runtime";
-import { toDataURL } from "qrcode";
+
+async function setupCode(url: string) {
+  const { toDataURL } = await import("qrcode");
+  return toDataURL(url, { width: 220, margin: 2 });
+}
 
 export interface ChannelDraft extends ChannelAccount {
   draftId?: string;
@@ -48,7 +52,7 @@ export function channelsUi(runtime: ChannelRuntime): PluginUiRenderer[] {
         if (action.id === "refresh") return;
         if (["save", "probe", "setup.begin"].includes(action.id)) {
           const draft = JSON.parse(action.value || "{}") as ChannelDraft;
-          await runtime.ports.models(draft.projectId);
+          await runtime.ports.options(draft.projectId);
           draft.fields = normalizeFields(draft.kind, draft.fields ?? {});
           const previous = (await runtime.store.accounts()).find(
             (account) => account.id === draft.id,
@@ -75,8 +79,9 @@ export function channelsUi(runtime: ChannelRuntime): PluginUiRenderer[] {
             });
             if (setupGenerations.get(account.id) !== generation) return;
             const qrImage = result.qrUrl
-              ? await toDataURL(result.qrUrl, { width: 220, margin: 2 })
+              ? await setupCode(result.qrUrl)
               : undefined;
+            if (setupGenerations.get(account.id) !== generation) return;
             setups.set(account.id, { result, qrImage, account });
             return;
           }
@@ -112,17 +117,18 @@ export function channelsUi(runtime: ChannelRuntime): PluginUiRenderer[] {
             action: action.id === "setup.cancel" ? "cancel" : "poll",
             token: setup.result.token,
           });
-          if (
-            action.id !== "setup.cancel" &&
-            (setupGenerations.get(key) !== generation ||
-              setups.get(key) !== setup)
-          )
+          if (action.id === "setup.cancel") {
+            if (setupGenerations.get(key) === (generation ?? 0) + 1)
+              setups.delete(key);
             return;
+          }
+          const current = () =>
+            setupGenerations.get(key) === generation && setups.get(key) === setup;
+          if (!current()) return;
           const qrImage = result.qrUrl
-            ? await toDataURL(result.qrUrl, { width: 220, margin: 2 })
+            ? await setupCode(result.qrUrl)
             : setup.qrImage;
-          setups.set(key, { ...setup, result, qrImage });
-          if (action.id === "setup.cancel") setups.delete(key);
+          if (current()) setups.set(key, { ...setup, result, qrImage });
           return;
         }
         const account = (await runtime.store.accounts()).find(
@@ -150,34 +156,25 @@ export function channelsUi(runtime: ChannelRuntime): PluginUiRenderer[] {
         )
           ? context.projectId!
           : projects[0]?.id;
-        const modelResults = await Promise.allSettled(
-          projects.map(
-            async (project) =>
-              [project.id, await runtime.ports.models(project.id)] as const,
-          ),
+        // The runs service resolves both selectors from the same scoped snapshot.
+        const results = await Promise.allSettled(
+          projects.map(async ({ id }) => ({
+            id,
+            options: await runtime.ports.options(id),
+          })),
+        );
+        const available = results.flatMap((result) =>
+          result.status === "fulfilled" ? [result.value] : [],
         );
         const modelsByProject = Object.fromEntries(
-          modelResults.flatMap((result) =>
-            result.status === "fulfilled" ? [result.value] : [],
-          ),
+          available.map(({ id, options }) => [id, options.models]),
+        );
+        const executorsByProject = Object.fromEntries(
+          available.map(({ id, options }) => [id, options.executors?.items ?? []]),
         );
         const models = selectedProject
           ? (modelsByProject[selectedProject] ?? [])
           : [];
-        const executorResults = await Promise.allSettled(
-          projects.map(
-            async (project) =>
-              [
-                project.id,
-                (await runtime.ports.executors?.(project.id)) ?? [],
-              ] as const,
-          ),
-        );
-        const executorsByProject = Object.fromEntries(
-          executorResults.flatMap((result) =>
-            result.status === "fulfilled" ? [result.value] : [],
-          ),
-        );
         // Credential-bearing setup results stay backend-only.
         const setupViews = Object.fromEntries(
           [...setups].map(([key, value]) => [

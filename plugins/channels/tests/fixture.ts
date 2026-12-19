@@ -48,15 +48,19 @@ export async function createFixture(
         { id: "default", name: "Yomni" },
         { id: "work", name: "Work" },
       ],
-      models: async () => [profile as any],
-      executors: async () => [
-        {
-          id: "research",
-          name: "Research assistant",
-          kind: "agent",
-          reference: { source: "fixture", id: "research" },
+      options: async () => ({
+        models: [profile as any],
+        executors: {
+          items: [
+            {
+              id: "research",
+              name: "Research assistant",
+              kind: "agent",
+              reference: { source: "fixture", id: "research" },
+            },
+          ],
         },
-      ],
+      }),
       create: async () => "fixture-session",
       start: async () => ({ runId: "run" }),
       snapshot: async () => ({ status: "completed", text: "Fixture reply" }),

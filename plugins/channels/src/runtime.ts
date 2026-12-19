@@ -46,15 +46,15 @@ export interface ChannelRunSnapshot {
 export interface ChannelRuntimePorts {
   projectSignal?(projectId: string): AbortSignal;
   projects(): Promise<{ id: string; name: string }[]>;
-  models(projectId: string): Promise<
-    {
+  options(projectId: string): Promise<{
+    models: {
       profileId: string;
       name: string;
       models: string[];
       efforts?: Record<string, ModelSelection["reasoningEffort"][]>;
-    }[]
-  >;
-  executors?(projectId: string): Promise<ConversationExecutorCatalog["items"]>;
+    }[];
+    executors?: Pick<ConversationExecutorCatalog, "items">;
+  }>;
   create(projectId: string, title: string): Promise<string>;
   start(
     account: ChannelAccount,
