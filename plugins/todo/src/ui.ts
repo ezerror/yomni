@@ -60,6 +60,7 @@ export function todoUi(
         ).length;
         return {
           title: w.title,
+          hidden: todos.length === 0,
           data: { todos },
           badge: `${completed}/${todos.length} ${w.complete}`,
           children: [],

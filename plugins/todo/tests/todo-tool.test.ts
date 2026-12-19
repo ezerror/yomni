@@ -48,6 +48,11 @@ it("TODO persists scoped lists, serializes writes and rejects unknown IDs", asyn
       runId: "r",
       signal: new AbortController().signal,
     };
+    const view = () => {
+      const panel = registered!.renderers!.find((item) => item.id === "yomni.todo.panel")!;
+      return panel.render({ id: panel.id, sessionId: context.sessionId, locale: "en" }, context);
+    };
+    expect(await view()).toMatchObject({ hidden: true, data: { todos: [] } });
     await Promise.all([
       execute({ action: "add", content: "first" }, context),
       execute({ action: "add", content: "second" }, context),
@@ -56,6 +61,7 @@ it("TODO persists scoped lists, serializes writes and rejects unknown IDs", asyn
       todos: { id: string; status: string }[];
     };
     expect(result.todos).toHaveLength(2);
+    expect(await view()).toMatchObject({ hidden: false, data: result });
     expect(host.invalidateUi).toHaveBeenCalledWith("s");
     await expect(
       execute({ action: "add", content: ["valid", " "] }, context),
@@ -144,6 +150,12 @@ it("TODO persists scoped lists, serializes writes and rejects unknown IDs", asyn
     ).toMatchObject({
       todos: [{ status: "completed" }, { status: "pending" }],
     });
+    await restarted.invoke(
+      "todo_manage",
+      { action: "delete", todoId: result.todos.map((item) => item.id) },
+      context,
+    );
+    expect(await view()).toMatchObject({ hidden: true, data: { todos: [] } });
   } finally {
     await rm(root, { recursive: true, force: true });
   }

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { PluginUiDescriptor, PluginUiView } from "@yomni/contracts";
-import { HostToolRenderer, usePrepareToolSource } from "./HostToolRenderer";
+import { HostToolRenderer } from "./HostToolRenderer";
 import { PluginView } from "./PluginView";
 import { usePluginView } from "./usePluginView";
 
@@ -20,7 +20,8 @@ export function ComposerContribution({
   onRead?: ((id: string, result: Promise<PluginUiView>) => void) | undefined;
   onAction?: ((action: Promise<boolean>) => void) | undefined;
 }) {
-  usePrepareToolSource(item);
+  // Resolve visibility before loading a module. Hidden contributions stay
+  // subscribed to view changes and can still appear on the next update.
   const { view, busy, error, act } = usePluginView(
     item.id,
     undefined,

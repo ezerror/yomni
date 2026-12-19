@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -452,7 +453,10 @@ try {
     await page.screenshot({ path: join(artifacts, "search.png") });
     await page.keyboard.press("Escape");
     await expect(search).toBeHidden();
-    if (!longHistory) await verifyDeferredReply(page, write, project, sidebar, message);
+    if (!longHistory) {
+      await verifyDeferredReply(page, write, project, sidebar, message);
+      await verifyCompletedTasks(page, write, profile, project, sidebar, beta);
+    }
   }
   await draftOwner.dispose();
   await page.screenshot({ path: join(artifacts, "conversation.png") });
@@ -510,4 +514,52 @@ async function verifyDeferredReply(page, write, project, sidebar, message) {
     return drift;
   });
   expect(motion).toBeLessThan(2);
+}
+
+async function verifyCompletedTasks(page, write, profile, project, sidebar, previous) {
+  const session = await write("create", project.id);
+  const tasks = Array.from({ length: 8 }, (_, index) => ({
+    id: crypto.randomUUID(), content: `Completed item ${index + 1}`, status: "completed",
+  }));
+  const store = join(profile, "data/plugins/storage/yomni.todo");
+  await mkdir(store, { recursive: true });
+  const key = createHash("sha256").update(session.id).digest("hex");
+  await writeFile(join(store, `${key}.json`), JSON.stringify(tasks));
+  await write("appendMessage", session.id, {
+    id: crypto.randomUUID(), role: "user", content: "Check tasks", createdAt: new Date().toISOString(),
+  }, project.id);
+  await write("appendMessage", session.id, {
+    id: crypto.randomUUID(), role: "assistant", content: "All tasks finished", createdAt: new Date().toISOString(),
+  }, project.id);
+  await write("update", session.id, { title: "Finished tasks" });
+
+  // Watch from before the click. A later effect closing the list or a
+  // successful retry after exposing just the reply would miss the first frame.
+  await page.evaluate((id) => {
+    window.firstTaskFrame = new Promise((resolve) => {
+      const inspect = () => {
+        const pane = document.querySelector(`[data-conversation-id="${id}"][data-conversation-visible=true]`);
+        if (!pane?.querySelector("[data-message-id]")?.getBoundingClientRect().height) {
+          requestAnimationFrame(inspect);
+          return;
+        }
+        const list = pane.querySelector(".yomni-reference-todo");
+        resolve(list?.offsetHeight ? list.querySelector("button")?.getAttribute("aria-expanded") : "missing");
+      };
+      requestAnimationFrame(inspect);
+    });
+  }, session.id);
+  await sidebar(session.id).click();
+  const active = page.locator("[data-conversation-visible=true] .yomni-reference-todo");
+  await expect(active).toBeVisible();
+  expect(await page.evaluate(() => window.firstTaskFrame)).toBe("false");
+  const disclosure = active.locator("button").first();
+  await disclosure.click();
+  await expect(disclosure).toHaveAttribute("aria-expanded", "true");
+  await expect(active.locator("li")).toHaveCount(tasks.length);
+  await sidebar(previous.id).click();
+  await expect(page.locator(
+    `[data-conversation-id="${previous.id}"][data-conversation-visible=true] .composer`,
+  )).toBeInViewport();
+  await expect(active).toHaveCount(0);
 }

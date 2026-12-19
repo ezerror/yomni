@@ -10,10 +10,14 @@ import type {
   PluginToolRendererProps,
   PluginUiDescriptor,
 } from "@yomni/contracts";
+import { usePagePreparation } from "../../page-transition";
 import { usePluginUi } from "./PluginUiProvider";
 
 type Renderer = React.ComponentType<PluginToolRendererProps>;
 const caches = new WeakMap<object, Map<string, Promise<Renderer>>>();
+// Source and factory results stay bound to the existing scoped promise.
+// A completed module can be rendered immediately on a later mount.
+const resolved = new WeakMap<Promise<Renderer>, Renderer | null>();
 class RendererBoundary extends React.Component<
   { fallback: React.ReactNode; children: React.ReactNode },
   { failed: boolean }
@@ -52,7 +56,14 @@ export function loadRenderer(
       )) as Renderer;
     })();
     modules.set(key, pending);
-    void pending.catch(() => modules.delete(key));
+    const request = pending;
+    void request.then(
+      component => resolved.set(request, component),
+      () => {
+        resolved.set(request, null);
+        modules.delete(key);
+      },
+    );
   }
   return pending;
 }
@@ -69,6 +80,11 @@ export function usePrepareToolSource(descriptor: PluginUiDescriptor) {
       revisions: codeRevisions, account: accountKey, owner,
     }).catch(() => {});
   }, [platform, project, hostRenderer, id, owner, accountKey, codeRevisions]);
+}
+
+function PendingRenderer({ children }: React.PropsWithChildren) {
+  usePagePreparation(true);
+  return <>{children}</>;
 }
 
 export function HostToolRenderer({
@@ -90,12 +106,13 @@ export function HostToolRenderer({
         key={`${projectId}:${descriptor.id}:${revision}`}
         fallback={fallback}
       >
-        <React.Suspense fallback={fallback}>
+        <React.Suspense fallback={<PendingRenderer>{fallback}</PendingRenderer>}>
           <StaticRenderer
             id={descriptor.id}
             owner={descriptor.owner}
             projectId={resolveProjectId(projectId)}
             revision={revision}
+            fallback={fallback}
             props={{ ...props, data: snapshot }}
           />
         </React.Suspense>
@@ -110,17 +127,32 @@ function StaticRenderer({
   projectId,
   revision,
   props,
+  fallback,
 }: {
   id: string;
   owner: string;
   projectId: string | undefined;
   revision: number;
   props: PluginToolRendererProps;
+  fallback: React.ReactNode;
 }) {
   const platform = useApplicationPlatform();
   const { codeRevisions, accountKey } = usePluginUi({ select: "scope" });
-  const renderer = React.use(loadRenderer(id, projectId, revision, platform, {
+  // A Suspense retry can wait for unrelated boundaries even after the
+  // module has arrived. Subscribe to this request only. Nested lazy views
+  // still have their own boundary and participate in page preparation.
+  const request = React.useMemo(() => loadRenderer(id, projectId, revision, platform, {
     revisions: codeRevisions, account: accountKey, owner,
-  }));
-  return React.createElement(renderer, props);
+  }), [id, projectId, revision, platform, codeRevisions, accountKey, owner]);
+  const subscribe = React.useCallback((notify: () => void) => {
+    if (resolved.has(request)) return () => {};
+    let alive = true;
+    const complete = () => { if (alive) notify(); };
+    void request.then(complete, complete);
+    return () => { alive = false; };
+  }, [request]);
+  const read = () => resolved.get(request);
+  const renderer = React.useSyncExternalStore(subscribe, read, read);
+  usePagePreparation(renderer === undefined);
+  return renderer ? React.createElement(renderer, props) : fallback;
 }
