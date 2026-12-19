@@ -88,15 +88,23 @@ export class VectorIndex {
     this.changed();
     if (model) void this.schedule(project);
   }
-  async snapshot(project: string): Promise<VectorSnapshot> {
+  // Stores replace a document on write. Retain only a count for its lifetime,
+  // not a second copy of its text on every progress notification.
+  private readonly chunkCounts = new WeakMap<KnowledgeDocument, number>();
+
+  async snapshot(project: string, loaded?: readonly KnowledgeDocument[]): Promise<VectorSnapshot> {
     const runtime = await this.load(project);
     const available = await this.models?.listEmbeddings().catch(() => []) ?? [];
     if (runtime.status === "pending" && !runtime.running) void this.schedule(project);
-    const documents = await this.store.list(project);
+    const documents = loaded ?? await this.store.list(project);
     const details: Record<string, DocumentIndexProgress> = {};
     const counts: Record<IndexStatus, number> = { disabled: 0, pending: 0, indexing: 0, ready: 0, failed: 0, empty: 0 };
     for (const document of documents) {
-      const total = knowledgeChunks(document).length;
+      let total = this.chunkCounts.get(document);
+      if (total === undefined) {
+        total = knowledgeChunks(document).length;
+        this.chunkCounts.set(document, total);
+      }
       const cached = runtime.state.documents[document.id];
       const valid = cached?.version === document.version;
       const progress = runtime.progress[document.id];

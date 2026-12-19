@@ -16,7 +16,7 @@ import type { KnowledgeMatch } from "./search.ts";
 import { VectorIndex, type Embeddings } from "./vector-index.ts";
 import { OriginalStore } from "./originals.ts";
 import { AttachmentStore } from "./attachments.ts";
-import { FolderStore, folderDescendants } from "./folders.ts";
+import { FolderStore, folderDescendants, folderDocumentCounts } from "./folders.ts";
 import { localOcr } from "./ocr.ts";
 import { LibraryStore, type LibraryArea } from "./libraries.ts";
 import { SelectionStore } from "./selections.ts";
@@ -148,7 +148,7 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
       for (const library of available) {
         const documents = await store.list(library.id);
         if (!documents.length) continue;
-        await vectors.snapshot(library.id);
+        await vectors.snapshot(library.id, documents);
         matches.push(
           ...(await vectors.search(library.id, documents, query, 12)).map(
             (match, rank) => ({
@@ -282,35 +282,28 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
               current.folderId = "";
               delete current.selectedId;
             }
-            const tree = await Promise.all(
-              available.map(async (library) => {
-                const items = await folders.list(library.id),
-                  documents = await store.list(library.id);
+            const loaded = await Promise.all(
+              available.map(async ({ id, name, area }) => {
+                const [items, documents] = await Promise.all([
+                  folders.list(id),
+                  store.list(id),
+                ]);
                 return {
-                  id: library.id,
-                  name: library.name,
-                  area: library.area,
-                  count: documents.length,
-                  folders: items,
-                  folderCounts: Object.fromEntries(
-                    items.map((folder) => {
-                      const ids = folderDescendants(items, folder.id);
-                      return [
-                        folder.id,
-                        documents.filter((doc) => ids.has(doc.folderId ?? ""))
-                          .length,
-                      ];
-                    }),
-                  ),
+                  documents,
+                  library: {
+                    id,
+                    name,
+                    area,
+                    count: documents.length,
+                    folders: items,
+                    folderCounts: folderDocumentCounts(items, documents),
+                  },
                 };
               }),
             );
-            const items = current.libraryId
-                ? await folders.list(current.libraryId)
-                : [],
-              documents = current.libraryId
-                ? await store.list(current.libraryId)
-                : [];
+            const selectedLibrary = loaded.find(({ library }) => library.id === current.libraryId);
+            const items = selectedLibrary?.library.folders ?? [],
+              documents = selectedLibrary?.documents ?? [];
             if (
               current.folderId &&
               !items.some((item) => item.id === current.folderId)
@@ -323,7 +316,7 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
               area: current.area,
               libraryId: current.libraryId,
               folderId: current.folderId,
-              libraries: tree,
+              libraries: loaded.map(({ library }) => library),
               folders: items,
               documents: documents.map(
                 ({
@@ -352,7 +345,7 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
               matches: current.matches,
               maxDocumentChars: MAX_DOCUMENT_CHARS,
               vector: current.libraryId
-                ? await vectors.snapshot(current.libraryId)
+                ? await vectors.snapshot(current.libraryId, selectedLibrary?.documents)
                 : {
                     model: "",
                     modelAvailable: false,

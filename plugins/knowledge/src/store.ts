@@ -27,7 +27,7 @@ const projectDirectory = (root: string, project: string) =>
 
 /** The document files are authoritative. Search data is derived at query time. */
 export class KnowledgeStore {
-  private readonly cache = new Map<string, Map<string, KnowledgeDocument>>();
+  private readonly cache = new Map<string, Promise<Map<string, KnowledgeDocument>>>();
   private writes: Promise<unknown> = Promise.resolve();
 
   constructor(readonly root: string) {}
@@ -47,39 +47,57 @@ export class KnowledgeStore {
     return next;
   }
 
-  async list(project: string): Promise<KnowledgeDocument[]> {
-    let documents = this.cache.get(project);
-    if (!documents) {
-      documents = new Map();
-      const directory = projectDirectory(this.root, project);
-      let files: string[];
-      try {
-        files = (await readdir(directory)).filter((name) => validId(name.replace(/\.json$/, "")) && name.endsWith(".json"));
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-        files = [];
-      }
-      for (const name of files) {
-        const document = JSON.parse(await readFile(join(directory, name), "utf8")) as KnowledgeDocument;
-        if (document.project === project && document.id === name.slice(0, -5))
-          documents.set(document.id, document);
-      }
-      this.cache.set(project, documents);
+  private async load(project: string) {
+    const documents = new Map<string, KnowledgeDocument>();
+    const directory = projectDirectory(this.root, project);
+    let files: string[];
+    try {
+      files = (await readdir(directory)).filter(name => name.endsWith(".json") && validId(name.slice(0, -5)));
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+      return documents;
     }
+    // Bound open handles, and retain directory order when timestamps tie.
+    const batchSize = 12;
+    for (let i = 0; i < files.length; i += batchSize) {
+      const batch = files.slice(i, i + batchSize);
+      const rows = await Promise.all(batch.map(async name => {
+        const document = JSON.parse(await readFile(join(directory, name), "utf8")) as KnowledgeDocument;
+        if (document.project === project && document.id === name.slice(0, -5)) return document;
+      }));
+      for (const row of rows) if (row) documents.set(row.id, row);
+    }
+    return documents;
+  }
+
+  private documents(project: string) {
+    let pending = this.cache.get(project);
+    if (!pending) {
+      pending = this.load(project);
+      this.cache.set(project, pending);
+      void pending.catch(() => {
+        if (this.cache.get(project) === pending) this.cache.delete(project);
+      });
+    }
+    return pending;
+  }
+
+  async list(project: string): Promise<KnowledgeDocument[]> {
+    const documents = await this.documents(project);
     return [...documents.values()].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   }
 
   async get(project: string, id: string) {
-    return (await this.list(project)).find((document) => document.id === id);
+    return (await this.documents(project)).get(id);
   }
 
   async create(project: string, title = "未命名文档", content = "", blocks?: unknown, source?: Pick<KnowledgeDocument, "original" | "sourceSections">, id = randomUUID()) {
     return this.lock(async () => {
       const validated = blocks === undefined ? undefined : validateBlocks(blocks);
       if (validated) content = blocksToMarkdown(validated);
-      const documents = await this.list(project);
-      if (!validId(id) || documents.some((document) => document.id === id)) throw new Error("文档标识无效");
-      if (documents.length >= MAX_DOCUMENTS) throw new Error("此知识库已达到文档数量上限");
+      const documents = await this.documents(project);
+      if (!validId(id) || documents.has(id)) throw new Error("文档标识无效");
+      if (documents.size >= MAX_DOCUMENTS) throw new Error("此知识库已达到文档数量上限");
       const cleanTitle = title.trim().slice(0, 160) || "未命名文档";
       if (content.length > MAX_DOCUMENT_CHARS) throw new Error("文档内容过长");
       const now = new Date().toISOString();
@@ -94,7 +112,7 @@ export class KnowledgeStore {
         document.blockFormatVersion = BLOCK_FORMAT_VERSION;
       }
       await this.persist(document);
-      this.cache.get(project)!.set(document.id, document);
+      documents.set(document.id, document);
       return document;
     });
   }
@@ -105,6 +123,7 @@ export class KnowledgeStore {
       const validated = blocks === undefined ? undefined : validateBlocks(blocks);
       if (validated) content = blocksToMarkdown(validated);
       if (content.length > MAX_DOCUMENT_CHARS) throw new Error("文档内容过长");
+      const documents = await this.documents(project);
       const current = await this.readCurrent(project, id);
       if (!current) throw new Error("文档不存在");
       if (current.version !== version) throw new Error("文档已在其他位置修改，请重新加载后再保存");
@@ -124,7 +143,7 @@ export class KnowledgeStore {
         delete next.blockFormatVersion;
       }
       await this.persist(next);
-      this.cache.get(project)!.set(id, next);
+      documents.set(id, next);
       return next;
     });
   }
@@ -132,17 +151,19 @@ export class KnowledgeStore {
   async remove(project: string, id: string, version: number) {
     return this.lock(async () => {
       if (!validId(id)) throw new Error("文档不存在");
+      const documents = await this.documents(project);
       const current = await this.readCurrent(project, id);
       if (!current) throw new Error("文档不存在");
       if (current.version !== version) throw new Error("文档已在其他位置修改，请重新加载后再删除");
       await unlink(join(projectDirectory(this.root, project), `${id}.json`));
-      this.cache.get(project)!.delete(id);
+      documents.delete(id);
     });
   }
 
   async move(project: string, id: string, version: number, folderId?: string) {
     return this.lock(async () => {
       if (!validId(id)) throw new Error("文档不存在");
+      const documents = await this.documents(project);
       const current = await this.readCurrent(project, id);
       if (!current) throw new Error("文档不存在");
       if (current.version !== version) throw new Error("文档已在其他位置修改，请重新加载后再保存");
@@ -150,7 +171,7 @@ export class KnowledgeStore {
       if (folderId) next.folderId = folderId;
       else delete next.folderId;
       await this.persist(next);
-      this.cache.get(project)!.set(id, next);
+      documents.set(id, next);
       return next;
     });
   }

@@ -22,6 +22,25 @@ export function folderDescendants(
   }
   return result;
 }
+/** Count a document once in its folder and in each ancestor. */
+export function folderDocumentCounts(
+  folders: readonly KnowledgeFolder[],
+  documents: readonly { folderId?: string }[],
+) {
+  const parents = new Map(folders.map(folder => [folder.id, folder.parentId]));
+  const counts = new Map(folders.map(folder => [folder.id, 0]));
+  for (const document of documents) {
+    const seen = new Set<string>();
+    let id = document.folderId;
+    while (id && parents.has(id) && !seen.has(id)) {
+      seen.add(id);
+      counts.set(id, counts.get(id)! + 1);
+      id = parents.get(id);
+    }
+  }
+  return Object.fromEntries(counts);
+}
+
 export class FolderStore {
   private writes: Promise<unknown> = Promise.resolve();
   constructor(private readonly root: string) {}

@@ -28,6 +28,25 @@ async function fixture() {
 }
 const model = { id: "vector", label: "Vector", provider: "Local" };
 
+test("a reopened library counts the current version through concurrent reads, edits and removal", async () => {
+  const f = await fixture();
+  try {
+    const doc = await f.store.create("project", "title", "one");
+    const reopened = new KnowledgeStore(f.root);
+    const index = new VectorIndex(f.root, reopened, undefined, () => {});
+    const [list, progress] = await Promise.all([reopened.list("project"), index.snapshot("project")]);
+    assert.equal(list[0].id, doc.id);
+    assert.equal(progress.summary.totalChunks, 1);
+    const changed = await reopened.save("project", doc.id, doc.version, "title", "x".repeat(3500));
+    assert.equal((await index.snapshot("project")).documents[doc.id].totalChunks, 3);
+    await reopened.remove("project", doc.id, changed.version);
+    assert.equal((await index.snapshot("project")).summary.totalChunks, 0);
+    assert.equal((await index.snapshot("another")).summary.total, 0);
+  } finally {
+    await f.close();
+  }
+});
+
 test("progress advances only after successful batches, preserves partial failure, and retries without re-embedding ready documents", async () => {
   const f = await fixture();
   const gates = [];
