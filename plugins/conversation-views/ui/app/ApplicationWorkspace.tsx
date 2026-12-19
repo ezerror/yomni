@@ -1405,7 +1405,13 @@ function ProjectApp({
       }
     },
   );
+  const previousModeId = useRef(modeId);
   useEffect(() => {
+    const previous = previousModeId.current;
+    previousModeId.current = modeId;
+    // The first slot snapshot can arrive after the user has opened a page.
+    // Only leaving an existing mode should return them to its home view.
+    if (!previous || previous === modeId) return;
     setSettings(null);
     setWorkbench("home");
   }, [modeId]);

@@ -1,6 +1,7 @@
 {
   "title": "Agent tools",
   "category": "system",
+  "declarativeUi": true,
   "permissions": [
     "yomni.agent-tools.read",
     "yomni.agent-tools.execute",
@@ -19,6 +20,7 @@
     "yomni.run-state.tool-wait"
   ],
   "requiresHost": {
+    "yomni.ui.declarativeMount": 1,
     "yomni.ui.named-slots": 1,
     "yomni.context.withCallPolicy": 1,
     "yomni.context.catalog": 1,
