@@ -17,6 +17,7 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import * as host from "../src/adapters/host";
 import { ReviewCommands } from "../src/commands/review";
 import type { PluginCommandExecution, ServiceHandle } from "@yomni/plugin-sdk";
 import { WorkspaceChangeReview } from "../src/run-changes";
@@ -69,6 +70,50 @@ it("reads new working content and new HEAD across restored panels", async () => 
   git("commit", "-qam", "next");
   await write(4);
   expect((await load()).selected).toMatchObject({ before: "3", after: "4" });
+});
+
+it("keeps exact, empty, oversized and binary bases separate in a small overview", async () => {
+  const unusual = process.platform === "win32" ? "[x] 文件.txt" : "[x] 文件\tname\nfile.txt";
+  const files = [unusual, "empty.txt", "large.txt", "binary.dat", "max.txt"];
+  const max = "a".repeat(1024 * 1024);
+  const bases = ["first\nsecond", "", max + "k", Buffer.from([0, 97, 10, 0]), max];
+  for (const [i, path] of files.entries()) await writeFile(join(workspace, path), bases[i]!);
+  git("add", ".");
+  git("commit", "-qm", "varied bases");
+  for (const path of files) await writeFile(join(workspace, path), "changed");
+  const commands = new ReviewCommands(new WorkspaceChangeReview(storage));
+  const load = () => commands.load({}, { context: context(), request: {} } as PluginCommandExecution);
+  const first = await load();
+  const byName = new Map(first.overview?.map(file => [file.path, file]));
+  expect(byName.get(unusual)).toMatchObject({ before: bases[0], after: "changed" });
+  expect(byName.get("empty.txt")?.before).toBe("");
+  expect(byName.get("large.txt")?.unavailable).toBe("large");
+  expect(byName.get("binary.dat")?.unavailable).toBe("binary");
+  expect(byName.get("max.txt")?.before).toBe(max);
+  await writeFile(join(workspace, unusual), "updated");
+  expect((await load()).overview?.find(f => f.path === unusual)).toMatchObject({
+    before: bases[0], after: "updated",
+  });
+});
+
+it("falls back to checked blobs if the host cannot send batch requests", async () => {
+  const original = host.execute;
+  const calls = vi.spyOn(host, "execute").mockImplementation((id, input) => {
+    if (id === "yomni.process.send-input") throw new Error("Unsupported command");
+    return original(id, input);
+  });
+  try {
+    await writeFile(join(workspace, "file.ts"), "new");
+    await writeFile(join(workspace, "keep.txt"), "next");
+    const commands = new ReviewCommands(new WorkspaceChangeReview(storage));
+    const result = await commands.load({}, { context: context(), request: {} } as PluginCommandExecution);
+    expect(calls.mock.calls.some(([id]) => id === "yomni.process.send-input")).toBe(true);
+    expect(result.overview?.map(({ before, after }) => [before, after])).toEqual([
+      ["const value = 1;\n", "new"], ["keep\n", "next"],
+    ]);
+  } finally {
+    calls.mockRestore();
+  }
 });
 
 it("respects Git line-ending conversion without rewriting the compared text", async () => {

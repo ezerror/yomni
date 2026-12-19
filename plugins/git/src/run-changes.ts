@@ -23,7 +23,7 @@ import type {
   ToolContext,
 } from "@yomni/plugin-sdk/agent";
 import type { ServiceHandle } from "@yomni/plugin-sdk";
-import { git, gitBytes, repository, selectedPaths } from "./git-backend";
+import { git, gitBlobs, gitBytes, repository, selectedPaths } from "./git-backend";
 import { parseGitChangeList } from "./git-change-list";
 import { turnReflogCursor, turnRevisionBases } from "./turn-revisions";
 import { workspaceChangePath } from "./workspace-change-path";
@@ -41,6 +41,8 @@ const TURN_PATH_LIMIT = 120;
 const TURN_CONTENT_LIMIT = 8 * 1024 * 1024;
 const digest = (value: string | Buffer) =>
   createHash("sha256").update(value).digest("hex");
+type OverviewBlobs = Promise<Awaited<ReturnType<typeof gitBlobs>> | undefined>;
+const isCommit = (head: string) => /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(head);
 type Content = {
   hash: string;
   text?: string;
@@ -925,14 +927,41 @@ export class WorkspaceChangeReview {
   // again even when two sessions inspect the same path in rapid succession.
   private readonly baseFiles = new Map<string, Content>();
 
-  private async baseFile(context: ToolContext, root: string, head: string | undefined, path: string) {
+  overviewBlobs(
+    context: ToolContext,
+    root: string,
+    head: string | undefined,
+    files: ChangedFile[],
+  ): OverviewBlobs | undefined {
+    if (!head || !isCommit(head)) return;
+    const paths = new Set<string>();
+    for (const file of files) {
+      if (file.status === "added") continue;
+      const path = file.oldPath ?? file.path;
+      // Images retain their larger, per-file byte allowance.
+      if (contentLimit(path) !== FILE_LIMIT) continue;
+      if (!this.baseFiles.has(JSON.stringify([context.projectId, root, head, path]))) paths.add(path);
+    }
+    if (!paths.size) return;
+    // Older Git or host versions can lack filtered batches or pipe input.
+    // Fall back to individual size-checked reads, never a partial batch.
+    return gitBlobs(root, head, [...paths], FILE_LIMIT, context.signal).catch(() => undefined);
+  }
+
+  private async baseFile(
+    context: ToolContext, root: string, head: string | undefined, path: string,
+    batch?: OverviewBlobs,
+  ) {
     context.signal.throwIfAborted();
-    if (!head || !/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(head))
+    if (!head || !isCommit(head))
       return headFile(root, head, path, context.signal, true);
     const key = JSON.stringify([context.projectId, root, head, path]);
     const cached = this.baseFiles.get(key);
     if (cached) return cached;
-    const value = await headFile(root, head, path, context.signal, true);
+    const blob = batch && (await batch)?.get(path);
+    context.signal.throwIfAborted();
+    if (blob === "large") return { hash: head + ":" + path, unavailable: "large" };
+    const value = blob ? content(blob) : await headFile(root, head, path, context.signal, true);
     context.signal.throwIfAborted();
     if (value?.text !== undefined && value.text.length <= 256 * 1024) {
       this.baseFiles.set(key, value);
@@ -946,6 +975,7 @@ export class WorkspaceChangeReview {
     review: ChangeReview,
     path: string,
     rootHint?: string,
+    batch?: OverviewBlobs,
   ) {
     const file = review.files.find((file) => file.path === path);
     if (!file) throw new Error("File is not in this review");
@@ -954,7 +984,7 @@ export class WorkspaceChangeReview {
     const [before, after] = await Promise.all([
       file.status === "added"
         ? null
-        : this.baseFile(context, root, review.baseHead, file.oldPath ?? path),
+        : this.baseFile(context, root, review.baseHead, file.oldPath ?? path, batch),
       file.status === "deleted"
         ? null
         : review.targetRef

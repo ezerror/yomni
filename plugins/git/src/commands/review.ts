@@ -146,25 +146,30 @@ export class ReviewCommands {
         resourcePath = artifactPage(review.files) ?? review.files.find(file => file.status !== "deleted" && /\.(md|markdown)$/i.test(file.path))?.path;
       }
       const requested = input.path ?? resourcePath;
-      const path = review.files.some((file) => file.path === requested)
-        ? requested
-        : review.files[0]?.path;
+      const initial = review.files.find(file => file.path === requested) ?? review.files[0];
+      const path = initial?.path;
+      const small = review.files.length <= 8;
       // Materialize each file at most once in this request.
       const pending = new Map<
         string,
         ReturnType<WorkspaceChangeReview["currentFile"]>
       >();
+      const batch = root && !review.runId
+        ? this.changes.overviewBlobs(
+            context, root, review.baseHead, small ? review.files : initial ? [initial] : [],
+          )
+        : undefined;
       const loadFile = (path: string) => {
         let file = pending.get(path);
         if (!file) {
-          file = this.changes.currentFile(context, review, path, root);
+          file = this.changes.currentFile(context, review, path, root, batch);
           pending.set(path, file);
         }
         return file;
       };
       const [selectedFile, contents] = await Promise.all([
         path ? loadFile(path) : undefined,
-        review.files.length <= 8
+        small
           ? review.runId
             ? review.files
             : Promise.all(review.files.map((file) => loadFile(file.path)))

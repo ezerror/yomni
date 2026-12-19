@@ -789,6 +789,11 @@
           "reason": "运行有界的 Git 查询"
         },
         {
+          "id": "yomni.process.send-input",
+          "reason": "向本次审查的 Git 进程发送同一版本的文件列表",
+          "optional": true
+        },
+        {
           "id": "yomni.process.read",
           "reason": "读取 Git 输出，包括图片原始字节"
         },

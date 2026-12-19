@@ -15,10 +15,12 @@ async function runGit(
   args: string[],
   signal: AbortSignal,
   binary: boolean,
+  input?: string,
 ): Promise<Buffer> {
   signal.throwIfAborted();
   const resource = (await execute("yomni.process.start", {
     mode: "pipe",
+    ...(input ? { stdin: true } : {}),
     lifetime: "request",
     executable: "git",
     args: [
@@ -49,6 +51,10 @@ async function runGit(
     encoded = "";
   const limit = binary ? 16 * 1024 * 1024 : 2 * 1024 * 1024;
   try {
+    if (input) {
+      signal.throwIfAborted();
+      await execute("yomni.process.send-input", { processId: resource.processId, data: input });
+    }
     for (;;) {
       signal.throwIfAborted();
       const result = (await execute("yomni.process.read", {
@@ -101,6 +107,46 @@ export function gitBytes(
   signal: AbortSignal,
 ): Promise<Buffer> {
   return runGit(cwd, args, signal, true);
+}
+
+/** A bounded overview of plain files. Git limits the body before sending it.
+ * The NUL protocol keeps whitespace, embedded newlines and binary data intact. */
+export async function gitBlobs(
+  root: string,
+  head: string,
+  paths: string[],
+  limit: number,
+  signal: AbortSignal,
+) {
+  const objects = paths.map(path => head + ":" + path);
+  // -Z frames both input and output, so file names cannot supply extra requests.
+  const bytes = await runGit(
+    root,
+    ["cat-file", "--batch", "-Z", "--filter=blob:limit=" + (limit + 1)],
+    signal,
+    true,
+    objects.join("\0") + "\0",
+  );
+  const results = new Map<string, Buffer | "large">();
+  let offset = 0;
+  for (const [index, path] of paths.entries()) {
+    const end = bytes.indexOf(0, offset);
+    if (end < 0) throw new Error("Truncated Git batch header");
+    const header = bytes.toString("utf8", offset, end);
+    offset = end + 1;
+    if (header === objects[index] + " excluded") {
+      results.set(path, "large");
+      continue;
+    }
+    const match = /^(?:[0-9a-f]{40}|[0-9a-f]{64}) blob (\d+)$/.exec(header);
+    if (!match) throw new Error("Unexpected Git batch header");
+    const size = Number(match[1]);
+    if (size > limit || bytes[offset + size] !== 0) throw new Error("Invalid Git batch body");
+    results.set(path, bytes.subarray(offset, offset + size));
+    offset += size + 1;
+  }
+  if (offset !== bytes.length) throw new Error("Unexpected Git batch trailer");
+  return results;
 }
 
 export async function repository(
