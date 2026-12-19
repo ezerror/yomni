@@ -14,6 +14,7 @@ import {
   type ComposerDraft,
   type ComposerDraftController,
 } from "@yomni/plugin-sdk/composer-ui";
+import { createConversationTabStore } from "../features/chat/conversation-tab-store";
 import {
   ConversationTabs,
   type ConversationTab,
@@ -1201,7 +1202,8 @@ function ProjectApp({
   const [workbench, setWorkbench] = useState("home");
   const showConversationTabs =
     workbench === "home" && !pageSettings && !customMode;
-  const [conversationTabs, setConversationTabs] = useState<ConversationTab[]>([]);
+  const [conversationTabs] = useState(createConversationTabStore);
+  const setConversationTabs = conversationTabs.update;
   const [tabTransition, setTabTransition] = useState(false);
   const [agentTerminalDraft, setAgentTerminalDraft] = useState<{
     sessionId: import("@yomni/contracts").SessionId;
@@ -1224,7 +1226,6 @@ function ProjectApp({
     conversations.restoring ||
     contextRestoring;
   const activeConversation = conversations.active;
-  const activeTabId = activeConversation?.id;
   const activeTabTitle =
     activeConversation?.recordRevision === undefined &&
     activeConversation?.messages.length === 0
@@ -1277,16 +1278,10 @@ function ProjectApp({
       }),
     [services],
   );
-  const tabsWithTitles = useMemo(() => {
-    const titles = new Map(
-      conversations.items.map((item) => [item.id, item.title]),
-    );
-    return conversationTabs.map((tab) =>
-      tab.sessionId && tab.id !== activeTabId && titles.has(tab.sessionId)
-        ? { ...tab, title: titles.get(tab.sessionId) }
-        : tab,
-    );
-  }, [conversationTabs, conversations.items, activeTabId]);
+  const tabTitles = useMemo(
+    () => new Map(conversations.items.map((item) => [item.id, item.title])),
+    [conversations.items],
+  );
   const retainProjectConversations = () =>
     (!modes.active ||
       (modes.active.item.content.layout === "shared" &&
@@ -1317,7 +1312,7 @@ function ProjectApp({
   function selectSidebarConversation(id: import("@yomni/contracts").SessionId) {
     const item = conversations.items.find((entry) => entry.id === id);
     const tab = !inSection && showConversationTabs && !tabsPending && !tabTransitionLock.current
-      ? conversationTabs.find((entry) => entry.sessionId === id && entry.projectId === projectId)
+      ? conversationTabs.getSnapshot().find((entry) => entry.sessionId === id && entry.projectId === projectId)
       : undefined;
     if (item && !item.deletedAt && !item.archived && !item.hidden && !tabTransitionLock.current &&
         (tab || (retainProjectConversations() && conversations.view.canPrepare() &&
@@ -1384,8 +1379,9 @@ function ProjectApp({
         } else if (tab && action === "close") {
           let next: ConversationTab | undefined;
           if (tab.id === activeTabId) {
-            const index = conversationTabs.findIndex(({ id }) => id === tab.id);
-            next = conversationTabs[index + 1] ?? conversationTabs[index - 1];
+            const tabs = conversationTabs.getSnapshot();
+            const index = tabs.findIndex(({ id }) => id === tab.id);
+            next = tabs[index + 1] ?? tabs[index - 1];
             onCancelNavigation();
             setSourceTarget(undefined);
             setAttentionTarget(undefined);
@@ -1752,29 +1748,43 @@ function ProjectApp({
     key: number;
   }>();
   const prefetchOpenTab = useStableEvent(conversations.prefetchOpenTab);
-  const nextOpenTab = retainProjectConversations() && showConversationTabs && !tabsPending && !tabTransition
-    ? conversationTabs.find((tab) => tab.projectId === projectId && tab.sessionId && tab.id !== activeTabId)?.sessionId
-    : undefined;
+  const prefetchTabs = retainProjectConversations() && showConversationTabs && !tabsPending && !tabTransition;
   useEffect(() => {
-    if (!nextOpenTab) return;
+    if (!prefetchTabs) return;
     const view = conversations.view;
-    const controller = new AbortController();
-    let idle: number | undefined;
+    let cancel: (() => void) | undefined;
+    let selected: string | undefined;
     const schedule = () => {
       const active = view.getSnapshot().active;
-      if (!active || active.id !== activeTabId || !view.isReady(active) || idle !== undefined) return;
-      idle = window.requestIdleCallback(() => {
-        if (!document.hidden) void prefetchOpenTab(nextOpenTab, controller.signal).catch(() => {});
+      const next = active && conversationTabs.getSnapshot().find(
+        (tab) => tab.projectId === projectId && tab.sessionId && tab.id !== active.id,
+      )?.sessionId;
+      if (next === selected) return;
+      cancel?.();
+      cancel = undefined;
+      selected = undefined;
+      if (!next || !active || !view.isReady(active)) return;
+      selected = next;
+      const controller = new AbortController();
+      const idle = window.requestIdleCallback(() => {
+        if (!document.hidden) void prefetchOpenTab(next, controller.signal).catch(() => {});
       });
+      cancel = () => {
+        window.cancelIdleCallback(idle);
+        controller.abort();
+      };
     };
-    const stop = view.subscribeReady(schedule);
+    const stopReady = view.subscribeReady(schedule);
+    const stopTabs = conversationTabs.subscribe(schedule);
+    const stopSelection = view.subscribeScoped(schedule);
     schedule();
     return () => {
-      stop();
-      if (idle !== undefined) window.cancelIdleCallback(idle);
-      controller.abort();
+      stopReady();
+      stopTabs();
+      stopSelection();
+      cancel?.();
     };
-  }, [conversations.view, activeTabId, nextOpenTab, prefetchOpenTab]);
+  }, [conversations.view, conversationTabs, projectId, prefetchTabs, prefetchOpenTab]);
   const [sidebarManuallyCollapsed, setSidebarManuallyCollapsed] =
     useState(false);
   const [sidebarDragWidth, setSidebarDragWidth] = useState<number | null>(null);
@@ -2343,9 +2353,11 @@ function ProjectApp({
                 <ConversationTabs
                   surfaceCommands={surfaceCommands}
                   activeId={selectedTabId}
-                  tabs={retained && active && !terminalSetupSessions.has(active.id) && !tabsWithTitles.some((tab) => tab.id === active.id)
-                    ? [...tabsWithTitles, { id: active.id, sessionId: active.id, projectId, title: active.title }]
-                    : tabsWithTitles}
+                  tabStore={conversationTabs}
+                  titles={tabTitles}
+                  preview={retained && active && !terminalSetupSessions.has(active.id)
+                    ? { id: active.id, sessionId: active.id, projectId, title: active.title }
+                    : undefined}
                   projectIds={listProjects}
                   profiles={api.enabledProfiles}
                   preferredModel={composerSelection}
@@ -2712,8 +2724,8 @@ function ProjectApp({
   let statusView: ReturnType<typeof conversations.view.getSnapshot> | undefined;
   let statusSnapshot: StatusBarConversationScope;
   const getStatusScope = (): StatusBarConversationScope => {
-    // Keep action targets aligned with the dock, which follows the background view.
-    const current = conversations.view.getBackground();
+    // Keep action targets aligned with the visible dock.
+    const current = conversations.view.getDock();
     if (current !== statusView) {
       statusView = current;
       const sessionId = scopedUiSession(domainProjectId(projectId) ?? "", current.active);
@@ -2737,7 +2749,7 @@ function ProjectApp({
         projectId: domainProjectId(projectId),
         ...getStatusScope(),
         conversationScope: {
-          subscribe: conversations.view.subscribeBackground,
+          subscribe: conversations.view.subscribeDock,
           getSnapshot: getStatusScope,
         },
         onOpenSettings: setSettings,
@@ -3092,8 +3104,9 @@ function ProjectApp({
         />
           );
         }} />
-        <ConversationRegion view={conversations.view} background={retainProjectConversations()} render={({ generation }, children) => (
+        <ConversationRegion view={conversations.view} background={retainProjectConversations() && "dock"} render={({ active, generation }, children) => (
         <PanelProvider
+          sessionId={scopedUiSession(domainProjectId(projectId) ?? "", active)}
           accountKey={accountKey}
           mainPanelsEnabled={showConversationTabs}
           mainPanelResetKey={JSON.stringify([

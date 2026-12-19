@@ -37,7 +37,7 @@ import {
   RefreshCw,
   Check,
 } from "@yomni/ui/icons";
-import css from "@yomni/ui/styles.css";
+import css from "@yomni/ui/host-styles.css";
 import capsuleCss from "@yomni/ui/capsule-toolbar.css";
 import menuCss from "@yomni/ui/menu.css";
 import tooltipCss from "@yomni/ui/tooltip.css";

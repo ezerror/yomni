@@ -43,7 +43,6 @@
 @keyframes yomni-settings-reveal {
   from {
     opacity: 0.45;
-    translate: 0 3px;
   }
 }
 @media (prefers-reduced-motion: no-preference) {

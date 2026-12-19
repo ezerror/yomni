@@ -1640,6 +1640,17 @@ export class PluginRuntime {
     }
     this.catalogChanged();
   }
+  /** The same declarations as list(), without evaluating management extensions. */
+  presentationPlugins(): import("@yomni/contracts/plugin-catalog").PluginPresentationSnapshot["plugins"] {
+    return Array.from(this.entries.values(), ({ source: { manifest } }) => ({
+      manifest: {
+        id: manifest.id,
+        name: manifest.name,
+        ...(manifest.locales ? { locales: manifest.locales } : {}),
+      },
+      toolDefinitions: manifest.tools ?? [],
+    }));
+  }
   list() {
     return [...this.entries.values()].map((entry) => ({
       manifest: entry.source.manifest,
@@ -2814,6 +2825,11 @@ export class PluginRuntime {
               throw new Error("Surface lacks command permission");
           }
         }
+        if (
+          ui.messageRenderer !== undefined &&
+          !Object.hasOwn(entry.source.manifest.hostRenderers ?? {}, ui.messageRenderer)
+        )
+          throw new Error("Message renderer must be a declared host module");
         if (
           ui.hostRenderer &&
           (!Object.hasOwn(

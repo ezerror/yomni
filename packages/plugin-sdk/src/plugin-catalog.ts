@@ -84,6 +84,23 @@ export class PluginCatalogClient {
       this.scope,
     ) as AsyncIterableIterator<PluginCatalogChange>;
   }
+  async presentation(): Promise<Output<PluginCatalogOperations["presentation"]>> {
+    try {
+      return await this.invoke("catalog", "presentation", {});
+    } catch (error) {
+      // Only an older version of the service lacks this method. Never
+      // reinterpret a denied or cancelled read as an invitation to retry.
+      if ((error as { code?: string } | null)?.code !== "METHOD") throw error;
+      const [{ plugins }, ui] = await Promise.all([this.list(), this.uiDirectory()]);
+      return {
+        plugins: plugins.map(({ manifest: { id, name, locales }, toolDefinitions }) => ({
+          manifest: { id, name, ...(locales ? { locales } : {}) },
+          toolDefinitions,
+        })),
+        ui,
+      };
+    }
+  }
   list(
     input: Input<PluginCatalogOperations["list"]> = {},
   ): Promise<Output<PluginCatalogOperations["list"]>> {

@@ -9,7 +9,7 @@ import { defaultPanel } from "./default-panel";
 
 export function useBottomPanelToggle() {
   const panels = usePanels();
-  const { descriptors } = usePluginUi();
+  const { descriptors } = usePluginUi({ select: "binding" });
   const { i18n } = useTranslation();
   const expandedPane = visibleExpandedPane(panels.layout);
   const active =

@@ -1,10 +1,12 @@
+import uiStylesCss from "@yomni/ui/host-styles.css";
 import * as React from "react";
 import { createRoot } from "react-dom/client";
 import * as uiFull from "@yomni/ui";
 import type { PluginSurfaceSnapshot } from "@yomni/contracts";
 
-globalThis.__yomniTrustedRenderer = { react: React, uiFull };
-const { default: Workbench } = await import("/workbench.js");
+globalThis.__yomniTrustedRenderer = { react: React, uiStylesCss, uiFull };
+const { createYomniFrontendModule } = await import("/workbench.js");
+const { default: Workbench } = createYomniFrontendModule();
 const listeners = new Set<() => void>();
 const stream = new EventSource("/changes");
 stream.onmessage = () => listeners.forEach((listener) => listener());

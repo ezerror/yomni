@@ -9,7 +9,7 @@ export function PluginMessageAttachments({
 }: {
   items: readonly PluginMessageAttachment[];
 }) {
-  const { descriptors, projectId, sessionId } = usePluginUi();
+  const { descriptors, projectId, sessionId } = usePluginUi({ select: "binding" });
   const { i18n } = useTranslation();
   if (!projectId || !sessionId) return null;
   const seen = new Set<string>();
@@ -37,6 +37,7 @@ export function PluginMessageAttachments({
       <HostPanelRenderer
         key={key}
         owner={owner}
+        messageRenderer={descriptor.messageRenderer}
         errorFallback={
           i18n.language.startsWith("zh")
             ? "插件内容暂时不可用。"

@@ -6,6 +6,7 @@ import { observeSlotDeclarations } from "./slot-declarations";
 import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
 import type { PluginSlotItem } from "@yomni/contracts";
 import { loadContributionComponent } from "./contribution-platform";
+import { usePreparationReport } from "./preparation-context";
 import { usePagePreparation } from "./page-transition";
 
 function PreparedContribution({
@@ -20,28 +21,7 @@ function PreparedContribution({
   scope: string;
 }) {
   const identity = JSON.stringify([scope, items.map((item) => item.handle)]);
-  const [preparation, setPreparation] = React.useState<{
-    identity: string;
-    pending: boolean;
-    error?: unknown;
-  }>();
-  const current = preparation?.identity === identity ? preparation : undefined;
-  usePagePreparation(
-    items.length > 0 && (current?.pending ?? true),
-    current?.error,
-  );
-  const onPreparation = React.useCallback(
-    (pending: boolean, error?: unknown) => {
-      setPreparation((previous) =>
-        previous?.identity === identity &&
-        previous.pending === pending &&
-        previous.error === error
-          ? previous
-          : { identity, pending, error },
-      );
-    },
-    [identity],
-  );
+  const onPreparation = usePreparationReport(identity, items.length > 0);
   return <>{render(items, ownerProps, { onPreparation })}</>;
 }
 

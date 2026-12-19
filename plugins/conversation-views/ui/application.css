@@ -198,8 +198,13 @@
   pointer-events: none;
 }
 
-/* Suspend a measured transcript, but let a newly prepared editor and
-   toolbar finish layout before first presentation. */
+/* Wait for nested controls to commit before shaping an unseen transcript
+   at a sequence of provisional widths. Preparation removes this rule before
+   checking the real scroll range and the visible turns. */
+.conversation-pane[data-conversation-visible="false"][data-conversation-prepared="false"] {
+  display: none;
+}
+
 .conversation-pane[data-conversation-visible="false"][data-conversation-geometry="ready"] .conversation-scroller,
 .conversation-pane[data-conversation-visible="false"][data-conversation-geometry="ready"][data-conversation-visited] {
   content-visibility: hidden;

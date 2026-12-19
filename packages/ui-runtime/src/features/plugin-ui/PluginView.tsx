@@ -42,7 +42,7 @@ interface Props {
   act(action: string, value?: string): Promise<boolean>;
 }
 export function PluginView({ nodes, busy, act }: Props): React.JSX.Element {
-  const { openConversation } = usePluginUi();
+  const { openConversation } = usePluginUi({ select: "scope" });
   const panels = usePanels();
   return (
     <div className="plugin-view">
@@ -597,7 +597,7 @@ function SkillImport({
   label: string;
   path: string;
 }): React.JSX.Element {
-  const { actions } = usePluginUi();
+  const { actions } = usePluginUi({ select: "scope" });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   return (
@@ -686,7 +686,7 @@ function PluginForm({
 }
 
 function OpenUiSlot({ target, label }: { target: string; label: string }) {
-  const { open } = usePluginUi();
+  const { open } = usePluginUi({ select: "scope" });
   const panels = usePanels();
   const panel = useUiSlotDirectory("yomni.app-conversations.panels").find(
     (item) => item.id === target,

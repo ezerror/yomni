@@ -100,10 +100,11 @@ it("publishes the dock with its conversation and resumes deferral after the last
   detach();
   const first = saved("first");
   view.publish(first, true, true);
-  expect(view.getBackground().active).toBe(first);
+  expect(view.getDock().active).toBe(first);
+  expect(view.getBackground().active).toBeNull();
   second();
   view.publish(saved("next"), true, true);
-  expect(view.getBackground().active).toBe(first);
+  expect(view.getDock().active).toBe(first);
   expect(requestAnimationFrame).toHaveBeenCalledOnce();
 });
 
@@ -130,9 +131,53 @@ it("publishes the visible conversation before notifying the background workspace
   expect(view.getBackground().active).toBe(next);
 });
 
+it("moves a visible dock and status actions synchronously without waking other subscriptions", async () => {
+  vi.useFakeTimers();
+  let paint: FrameRequestCallback | undefined;
+  vi.stubGlobal("document", { hidden: false });
+  vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => { paint = callback; });
+  const view = createConversationView();
+  const release = view.attachDock();
+  const first = saved("first");
+  view.publish(first, true, false);
+  const background = vi.fn();
+  const seen: string[] = [];
+  view.subscribeDock(() => seen.push(view.getDock().active!.id));
+  view.subscribeBackground(background);
+  view.publish(saved("second"), true, true);
+  view.publish(saved("third"), true, true);
+  expect(seen).toEqual(["second", "third"]);
+  expect(background).not.toHaveBeenCalled();
+  expect(view.getBackground().active).toBe(first);
+  paint?.(performance.now());
+  await vi.runOnlyPendingTimersAsync();
+  expect(background).toHaveBeenCalledOnce();
+  expect(view.getBackground().active?.id).toBe("third");
+  expect(seen).toEqual(["second", "third"]);
+  release();
+  view.publish(first, true, true);
+  expect(view.getDock().active?.id).toBe("third");
+  paint?.(performance.now());
+  await vi.runOnlyPendingTimersAsync();
+  expect(view.getDock().active).toBe(first);
+});
+
 it("reuses a loaded view when the durable and run revisions are unchanged", () => {
   const loaded = { ...saved("saved"), recordRevision: 4, runRevision: 2 };
   expect(reconcileConversation(loaded, { ...loaded })).toBe(loaded);
   const updated = { ...loaded, runRevision: 3 };
   expect(reconcileConversation(loaded, updated)).not.toBe(loaded);
+});
+
+it("does not let a superseded read release a newer editor for the same session", () => {
+  const view = createConversationView();
+  const detach = view.attachSurface();
+  const release = view.openEditor("first");
+  view.cancelPreparation();
+  expect(view.getOpeningEditor()).toBeUndefined();
+  view.openEditor("first");
+  release();
+  expect(view.getOpeningEditor()).toBe("first");
+  detach();
+  expect(view.getOpeningEditor()).toBeUndefined();
 });

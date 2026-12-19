@@ -352,6 +352,11 @@
     translate 0.32s var(--studio-ease);
   animation: atlasRise 0.3s var(--studio-ease);
 }
+/* The collection already reveals the group. Per-tile motion would restart
+   on every incremental list update and move its controls a second time. */
+.yomni-workbench-reveal .atlas-tile {
+  animation: none;
+}
 .atlas-tile:hover {
   background-color: var(--studio-wash);
   border-color: var(--studio-edge);

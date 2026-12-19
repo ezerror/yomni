@@ -31,7 +31,7 @@
     }
   },
   "requiresHost": {
-    "yomni.ui.workbench.hostRenderer": 2,
+    "yomni.ui.workbench.hostRenderer": 4,
     "yomni.ui.workbench.openConversation": 1,
     "yomni.ui.named-slots": 1
   },

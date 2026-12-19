@@ -1,7 +1,7 @@
 import type { ModelProfile } from "@yomni/contracts";
-import type { AgentLaunchCatalog } from "@yomni/contracts/model-cli";
+import type { AgentConnection, AgentLaunchCatalog } from "@yomni/contracts/model-cli";
 import { expect, it } from "vitest";
-import { projectLaunchAvailability } from "../ui/agent-launch-availability";
+import { needsLaunchDiscovery, projectLaunchAvailability } from "../ui/agent-launch-availability";
 
 const piHarness = "yomni.pi-agent.runtime";
 const profile: ModelProfile = {
@@ -101,4 +101,23 @@ it("enables a bundled terminal when a profile can use its runtime", () => {
   expect(projectLaunchAvailability(managed, []).agents[0]?.terminalReady).toBe(
     false,
   );
+});
+
+it("discovers new local engines without inspecting known connections on each visit", () => {
+  const agent = { ...catalog.agents[0]!, installed: true, adapterId: "native" };
+  const installed = { ...catalog, agents: [agent] };
+  const row: AgentConnection = {
+    id: "linked", name: "linked", adapterId: "native",
+    authentication: "cli", executable: agent.executable,
+    models: ["one"], enabled: true, updatedAt: "",
+  };
+  expect(needsLaunchDiscovery(installed, [])).toBe(true);
+  expect(needsLaunchDiscovery(installed, [row])).toBe(false);
+  expect(needsLaunchDiscovery(installed, [{ ...row, models: [] }])).toBe(true);
+  expect(needsLaunchDiscovery(installed, [{ ...row, executable: "other" }])).toBe(true);
+  expect(needsLaunchDiscovery(installed, [{ ...row, authentication: "isolated-cli" }])).toBe(true);
+  expect(needsLaunchDiscovery(installed, [{ ...row, executable: "/bin/native", launchManaged: true }])).toBe(false);
+  for (const change of [{ installed: false }, { enabled: false }, { custom: true }]) {
+    expect(needsLaunchDiscovery({ ...installed, agents: [{ ...agent, ...change }] }, [])).toBe(false);
+  }
 });

@@ -34,7 +34,7 @@ import css from "./terminal.css";
 // @ts-expect-error Host renderer bundles CSS as text.
 import xtermCss from "@xterm/xterm/css/xterm.css";
 // @ts-expect-error Shared styles are embedded into the terminal ShadowRoot.
-import uiCss from "@yomni/ui/styles.css";
+import uiCss from "@yomni/ui/host-styles.css";
 // @ts-expect-error The host overlay mirrors shared menu styles from the terminal.
 import menuCss from "@yomni/ui/menu.css";
 import type {

@@ -37,7 +37,17 @@ vi.mock("react", async (original) => {
   };
   return {
     ...(await original<typeof import("react")>()),
-    useContext: () => undefined,
+    useContext: (context: unknown) => context === PreparationContext ? testPage : undefined,
+    useCallback: (callback: unknown) => callback,
+    useMemo(factory: () => unknown, deps: unknown[]) {
+      const index = hooks.cursor++;
+      const previous = hooks.values[index] as { deps: unknown[]; value: unknown } | undefined;
+      if (previous && deps.every((d, i) => Object.is(d, previous.deps[i])))
+        return previous.value;
+      const value = factory();
+      hooks.values[index] = { deps, value };
+      return value;
+    },
     useRef(initial: unknown) {
       const index = hooks.cursor++;
       if (!(index in hooks.values)) hooks.values[index] = { current: initial };
@@ -88,7 +98,7 @@ vi.mock("@yomni/plugin-sdk/application-clients", async (original) => ({
   scopedPlugins: () => ({ ui: hooks.catalog }),
 }));
 vi.mock("../src/features/plugin-ui/PluginUiProvider", () => ({
-  usePluginBinding: () => ({
+  usePluginUi: () => ({
     codeRevisions: {},
     actions: {},
     resolveProjectId: hooks.resolver,
@@ -101,7 +111,7 @@ vi.mock("../src/features/plugin-ui/HostPanelErrorBoundary", () => ({
   HostPanelErrorBoundary: () => null,
 }));
 vi.mock("../src/features/plugin-ui/host-panel-overlay", () => ({
-  createHostPanelOverlay: vi.fn(),
+  createHostPanelOverlay: vi.fn(() => ({ dispose: vi.fn() })),
 }));
 vi.mock("@yomni/plugin-sdk/public-interaction-view", () => ({
   mountPublicInteractions: vi.fn(),
@@ -125,6 +135,13 @@ vi.mock("../src/theme", () => ({
   THEME_PACK_CHANGE_EVENT: "theme-pack",
 }));
 import { Button } from "@yomni/ui/primitives";
+import { PreparationContext } from "../src/preparation-context";
+const testPage = {
+  update(_token: object, pending: boolean, error?: unknown) {
+    hooks.preparation.push({ pending, error });
+  },
+  remove: vi.fn(),
+};
 import { HostPanelRenderer } from "../src/features/plugin-ui/HostPanelRenderer";
 
 const ReadyPanel = () => null;
@@ -147,6 +164,8 @@ function render(
     owner: "fixture",
     onOpenFailure,
   });
+  const pending = nodes(tree).find(node => node.type === "div" && node.props.hidden && node.props.ref);
+  if (pending) pending.props.ref.current = { attachShadow: () => ({}) };
   for (const effect of hooks.pending) effect();
   return tree;
 }
@@ -421,7 +440,6 @@ it("waits for the current panel's portal commit after the Native lease and compo
   expect(panel.props.entry.renderer).toBe(ReadyPanel);
   expect(hooks.preparation.at(-1)).toEqual({ pending: true, error: undefined });
   panel.props.onCommit(panel.props.entry.key);
-  render(input);
   expect(hooks.preparation.at(-1)).toEqual({
     pending: false,
     error: undefined,

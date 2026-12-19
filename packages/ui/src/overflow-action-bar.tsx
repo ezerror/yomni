@@ -170,6 +170,11 @@ export function OverflowActionBar({
     minInlineSize: item.minInlineSize,
     priority: (item.grow ? 2 : 0) + (placementOf(item.id) === "pinned" ? 1 : 0),
   }));
+  // With every fixed-size control inline, let the browser size the row as
+  // soon as its plugins mount. Waiting for a resize callback here moves the
+  // surrounding toolbar a frame after the controls become visible.
+  const intrinsic = !vertical && !stacked && !expanded && widthBudget !== undefined &&
+    !overflow.length && available.every(item => !item.grow && item.minInlineSize === undefined);
   const measurementKey = JSON.stringify(measurementInputs);
   const expandedId = expanded?.id;
 
@@ -215,14 +220,21 @@ export function OverflowActionBar({
   useLayoutEffect(() => {
     const container = bar.current;
     if (!container || !row.current || expandedId) return;
-    const measure = () => {
+    const measure = (initial = false) => {
+      let emptySlots = initial;
       const candidates = measurementInputs.map((item) => {
         const node = nodes.current.get(item.id);
+        // Empty plugin outlets have no intrinsic extent. Their first child
+        // will deliver a size through the observer when it mounts.
+        const empty = !node || !node.hasChildNodes() || node.hasAttribute("data-empty-content") ||
+          (node.childNodes.length === 1 && node.firstElementChild?.hasAttribute("hidden"));
+        const size = vertical || stacked
+          ? empty ? 0 : node.offsetHeight
+          : item.minInlineSize ?? (empty ? 0 : node.offsetWidth);
+        if (size || !empty) emptySlots = false;
         return {
           id: item.id,
-          size: Math.ceil(
-            vertical || stacked ? node?.offsetHeight ?? 0 : item.minInlineSize ?? node?.offsetWidth ?? 0,
-          ),
+          size: Math.ceil(size),
           priority: item.priority,
         };
       });
@@ -248,6 +260,7 @@ export function OverflowActionBar({
         } else {
           container.style.removeProperty("--action-bar-size");
         }
+        if (emptySlots) return;
         const bounds = container.getBoundingClientRect();
         const size = vertical ? bounds.height : bounds.width;
         if (!size) return;
@@ -260,6 +273,10 @@ export function OverflowActionBar({
         );
       }
       if (empty.length) next = new Set([...next, ...empty.map((item) => item.id)]);
+      if (next.size === candidates.length) {
+        setVisible(undefined);
+        return;
+      }
       setVisible((previous) =>
         previous?.size === next.size && [...next].every((id) => previous.has(id))
           ? previous
@@ -280,7 +297,7 @@ export function OverflowActionBar({
     const sizesItself = !stacked && (vertical || widthBudget !== undefined);
     const observer = typeof ResizeObserver === "undefined"
       ? null
-      : new ResizeObserver(sizesItself ? schedule : measure);
+      : new ResizeObserver(sizesItself ? schedule : () => measure());
     observer?.observe(container);
     for (const item of measurementInputs) {
       const node = nodes.current.get(item.id);
@@ -289,8 +306,8 @@ export function OverflowActionBar({
     // Fixed bars receive their initial measurement from ResizeObserver before
     // paint. Self-sizing bars must establish their budget even at zero size.
     let mounted = true;
-    if (!observer || sizesItself || stacked || collapseEmpty) queueMicrotask(() => {
-      if (mounted && container.isConnected) measure();
+    if (!observer || sizesItself) queueMicrotask(() => {
+      if (mounted && container.isConnected) measure(!!observer && sizesItself);
     });
     return () => {
       mounted = false;
@@ -379,6 +396,7 @@ export function OverflowActionBar({
     <div
       className={`yomni-overflow-action-bar ${className ?? ""}`}
       data-orientation={orientation}
+      style={intrinsic ? { inlineSize: "max-content", maxInlineSize: `min(100%, ${widthBudget}px)` } : undefined}
       data-stacked={stacked || undefined}
       data-collapse-empty={collapseEmpty || undefined}
       data-expanded-item={!!expanded || undefined}

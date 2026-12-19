@@ -6,6 +6,7 @@ import type {
   PluginUiContribution,
 } from "@yomni/contracts";
 import { UiRegistry } from "../../../packages/plugin-host/src/ui-registry";
+import { composerInputs } from "../ui/features/chat/composer-inputs";
 import { usePluginComposerModes } from "../ui/features/chat/usePluginComposerModes";
 
 const ui = vi.hoisted(() => ({
@@ -240,4 +241,22 @@ it("rejects localized routing fields rather than translating slash aliases or ac
       new AbortController().signal,
     ),
   ).toThrow();
+});
+
+it("shares only an input's current read and drops errors and stale completions", async () => {
+  const controls = composerInputs([]);
+  const other = composerInputs([]);
+  const view = { title: "Review", children: [], data: { enabled: true } };
+  const first = Promise.withResolvers<typeof view>();
+  const retry = Promise.withResolvers<typeof view>();
+  controls.onRead("review", first.promise);
+  expect(controls.reading("review")).toBe(first.promise);
+  expect(other.reading("review")).toBeUndefined();
+  controls.onRead("review", retry.promise);
+  first.resolve(view);
+  await first.promise;
+  expect(controls.reading("review")).toBe(retry.promise);
+  retry.reject(new Error("disabled"));
+  await expect(retry.promise).rejects.toThrow("disabled");
+  expect(controls.reading("review")).toBeUndefined();
 });

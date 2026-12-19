@@ -6,6 +6,7 @@ type SharedModules = {
   react?: typeof React;
   uiFull?: Partial<typeof import("./index.js")>;
   uiMarkdownCss?: string;
+  uiStylesCss?: string;
   uiMarkdown?: typeof import("./markdown.js");
   uiToolExecution?: typeof import("./tool-execution.js");
   reactDom?: unknown;
@@ -47,7 +48,7 @@ async function loadDependencies(
     ),
   ];
   const markdown = /__yomniTrustedRenderer\.uiMarkdown\b/.test(imports);
-  const [components, tools, markdownModule, markdownCss] = await Promise.all([
+  const [components, tools, markdownModule, markdownCss, stylesCss] = await Promise.all([
     !references.length
       ? undefined
       : references.every((match) => match[1])
@@ -60,6 +61,11 @@ async function loadDependencies(
     /__yomniTrustedRenderer\.uiMarkdownCss/.test(imports)
       ? import("./markdown.css?raw")
       : undefined,
+    // Resolve imports and font URLs from the application stylesheet once.
+    // Each renderer still chooses where to insert it in its own shadow tree.
+    /__yomniTrustedRenderer\.uiStylesCss/.test(imports)
+      ? import("./styles.css?inline")
+      : undefined,
     markdown ? import("katex/dist/katex.min.css") : undefined,
   ]);
   // Concurrent component requests accumulate in the same public namespace.
@@ -67,6 +73,7 @@ async function loadDependencies(
   if (tools) shared.uiToolExecution = tools;
   if (markdownModule) shared.uiMarkdown = markdownModule;
   if (markdownCss) shared.uiMarkdownCss = markdownCss.default;
+  if (stylesCss) shared.uiStylesCss = stylesCss.default;
 }
 
 // Generated import headers describe only public libraries. Start fetching
@@ -112,6 +119,29 @@ async function importPluginModule(
   }
 }
 
+// React can mount the same module several times in one document (retained
+// editors, tools, etc.). Give each outlet its normal style position, but
+// parse and apply identical text only once per DOM root. Hand it to the next
+// live outlet when the first unmounts. Never share nodes across shadow roots.
+const styleOwners = new WeakMap<Node, Map<string, Set<HTMLStyleElement>>>();
+
+function mountStyles(element: HTMLStyleElement, css: string) {
+  const root = element.getRootNode();
+  let styles = styleOwners.get(root);
+  if (!styles) styleOwners.set(root, (styles = new Map()));
+  let owners = styles.get(css);
+  if (!owners) styles.set(css, (owners = new Set()));
+  if (owners.size === 0) element.textContent = css;
+  owners.add(element);
+  return () => {
+    const first = owners.values().next().value === element;
+    owners.delete(element);
+    if (!owners.size) styles.delete(css);
+    else if (first) owners.values().next().value!.textContent = css;
+    element.textContent = "";
+  };
+}
+
 export async function loadPluginComponent(
   source: string,
   name = "default",
@@ -150,11 +180,16 @@ export async function loadPluginComponent(
     : "";
   if (!styles) return component;
   const Component = component as React.ElementType;
+  const attach = (element: HTMLStyleElement | null) => {
+    if (element) return mountStyles(element, styles);
+  };
   return function StyledPluginComponent(props: Record<string, unknown>) {
     return React.createElement(
       React.Fragment,
       null,
-      React.createElement("style", null, styles),
+      typeof document === "undefined"
+        ? React.createElement("style", null, styles)
+        : React.createElement("style", { ref: attach }),
       React.createElement(Component, props),
     );
   };

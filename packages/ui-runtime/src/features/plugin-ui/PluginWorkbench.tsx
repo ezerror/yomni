@@ -21,7 +21,7 @@ export function PluginWorkbench({
 }) {
   const platform = useApplicationPlatform();
   const { i18n } = useTranslation();
-  const { revisions, resolveProjectId } = usePluginUi();
+  const { revisions, resolveProjectId } = usePluginUi({ select: "updates" });
   const [snapshot, setSnapshot] = useState<{
     key: string;
     view: PluginUiView;

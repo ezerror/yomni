@@ -48,7 +48,7 @@
     "yomni.plugin.declarations": 1,
     "yomni.extension.conversation.before-composer": 1,
     "yomni.extension.ui.panel": 1,
-    "yomni.ui.workbench.hostRenderer": 2,
+    "yomni.ui.workbench.hostRenderer": 4,
     "yomni.ui.workbench.openConversation": 1,
     "yomni.conversations.executors": 1,
     "yomni.context.services": 1,

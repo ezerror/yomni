@@ -42,7 +42,7 @@ export function ProcessActivity({
   turnId?: string | undefined;
   finalStarted?: boolean;
 }) {
-  const { tools } = usePluginUi();
+  const { tools } = usePluginUi({ select: "tools" });
   const { t, i18n } = useTranslation("core");
   const label = useLabel();
   const pendingApproval = usePendingToolCalls();

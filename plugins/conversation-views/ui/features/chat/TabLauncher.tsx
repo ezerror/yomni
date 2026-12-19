@@ -115,7 +115,7 @@ function AgentChatOptions({
   onSettings(): void;
 }) {
   const { t } = useTranslation("core");
-  const { projectId } = usePluginUi();
+  const { projectId } = usePluginUi({ select: "scope" });
   const [model, setModel] = useState(initialModel);
   const [pending, setPending] = useState(false);
   const selected = profiles.find(
@@ -218,7 +218,7 @@ export function TabLauncher({
   const panels = usePanels();
   const { connections } = useApplicationServices();
   const descriptors = useUiSlotDirectory("yomni.app-conversations.panels");
-  const { projectId, sessionId } = usePluginUi();
+  const { projectId, sessionId } = usePluginUi({ select: "scope" });
   const [query, setQuery] = useState("");
   const [configuration, setConfiguration] = useState<string>();
   const [agentCatalog, setAgentCatalog] = useState<AgentLaunchCatalog | null>();

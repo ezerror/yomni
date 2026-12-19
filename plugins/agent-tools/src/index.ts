@@ -53,7 +53,7 @@ export const activate: PluginModule["activate"] = async (host) => {
         events: {
           changed: {
             requiredPermissions: ["yomni.notifications.read"],
-            subscribe: (emit) => owner.subscribe(() => emit({})),
+            subscribe: (emit) => owner.approvals.subscribeRequests(() => emit({})),
           },
         },
       },

@@ -63,7 +63,9 @@ import { nativeDetailTurn } from "./native-detail-turn";
 import { modelRunError } from "./model-run-error";
 import { MessageChangeError } from "./message-deletion-error";
 import {
+  alignConversationEnd,
   conversationReadingPosition,
+  isConversationEndScroll,
   rememberConversationReadingPosition,
   restoreConversationReadingPosition,
 } from "./conversation-reading-position";
@@ -362,9 +364,11 @@ export function ChatWorkspace({
   const activeMainTab = panels.mainPanels.find(({ id }) => id === activeMainPanel)?.tab;
   const [surfaceActionTarget, setSurfaceActionTarget] = useState<HTMLSpanElement | null>(null);
   const [paneActionTarget, setPaneActionTarget] = useState<HTMLDivElement | null>(null);
-  const { tools, revisions, open: openPluginUi } = usePluginUi({ observeRevisions: !!workbenchView });
+  const { tools, revisions, open: openPluginUi } = usePluginUi({ select: "tools", observeRevisions: !!workbenchView });
   const workbenchItems = useMountedUiSlot("yomni.app-conversations.workbenches");
-  const headerItems = useUiSlotDirectory("yomni.app-conversations.header");
+  const headerItems = useUiSlotDirectory("yomni.app-conversations.header", {
+    active: !!conversation?.scheduledSource,
+  });
   const panelItems = useUiSlotDirectory("yomni.app-conversations.panels");
   const stageItems = useMountedUiSlot("yomni.app-conversations.stage");
   const [workbenchHasContent, setWorkbenchHasContent] = useState(false);
@@ -806,21 +810,23 @@ export function ChatWorkspace({
       `${composerDockHeight.current}px`,
     );
     applyHeight();
-    const observer = new ResizeObserver(() => {
-      const height = element.offsetHeight;
+    const observer = new ResizeObserver(([entry]) => {
+      const size = entry?.borderBoxSize?.[0]?.blockSize;
+      const height = size === undefined ? element.offsetHeight : Math.round(size);
       if (
-        height > 0 &&
+        height > 0 && height !== composerDockHeight.current &&
         element.classList.contains("conversation-composer-reserved") &&
         element.querySelector('.composer:not([data-editor-active="false"] *)')
       ) {
         composerDockHeight.current = height;
         applyHeight();
       }
-      setComposerHeight(height + 28);
+      // Only the immersive stage needs this measurement in React.
+      if (immersive) setComposerHeight(height + 28);
     });
     observer.observe(element);
     composerResize.current = observer;
-  }, []);
+  }, [immersive]);
   const setPlacement = (value: "immersive" | "sidebar") => {
     if (value === "sidebar" && stagePanel) {
       panels.open(
@@ -1271,21 +1277,18 @@ export function ChatWorkspace({
   const { follow } = useInputPreferences();
   const scrollToPending = useCallback(() => {
     const element = messagesRef.current;
-    if (
-      element &&
-      follow &&
-      !readingHistory.current &&
-      stickToBottom.current &&
-      element.scrollHeight - element.scrollTop - element.clientHeight > 1
-    )
-      element.scrollTop = element.scrollHeight;
+    if (element && follow && !readingHistory.current && stickToBottom.current)
+      alignConversationEnd(element);
   }, [follow]);
+  const isFollowingOutput = useCallback((element: HTMLElement) =>
+    follow && !readingHistory.current && stickToBottom.current && isConversationEndScroll(element),
+  [follow]);
   const isCurrentTranscript = useStableEvent(
     (sessionId: string | undefined) => sessionId === conversation?.id,
   );
   const onTranscriptPendingChange = useCallback(() => {
-    if (isCurrentTranscript(conversation?.id)) scrollToPending();
-  }, [conversation?.id, isCurrentTranscript, scrollToPending]);
+    if ((!paneVisible || paneVisible()) && isCurrentTranscript(conversation?.id)) scrollToPending();
+  }, [conversation?.id, paneVisible, isCurrentTranscript, scrollToPending]);
   const stream = streams[conversation?.id ?? ""] ?? emptyStream;
   const terminalOutputsBySession = useMemo(
     () => new Map<string | undefined, ConversationTerminalOutputStore>(),
@@ -1650,19 +1653,12 @@ export function ChatWorkspace({
     const content = element?.querySelector(".standard-conversation");
     if (!element || !content) return;
     if (retainedReading.current && !running) return;
-    // Wait for the other workbench regions in this commit to finish their DOM
-    // writes. The scroll still settles before Chromium presents the frame.
-    let current = true;
-    queueMicrotask(() => {
-      if (current) scrollToPending();
-    });
+    // Initial delivery runs after the first layout and before paint. Reading
+    // scrollHeight in a separate microtask forces a second layout during mount.
     const observer = new ResizeObserver(scrollToPending);
     observer.observe(content);
     observer.observe(element);
-    return () => {
-      current = false;
-      observer.disconnect();
-    };
+    return () => observer.disconnect();
   }, [conversation?.id, scrollToPending, running]);
   useEffect(() => {
     const viewport = messagesRef.current;
@@ -3369,6 +3365,7 @@ export function ChatWorkspace({
           navigation={!stageActive && !immersive ? "rail" : undefined}
           navigationActions={changeActions}
           followOutput={false}
+          isFollowingOutput={isFollowingOutput}
           busy={running}
           data-prepare-follow-latest={paneVisible && !readingPosition ? "" : undefined}
           onFollowChange={(following) => {
@@ -3409,6 +3406,7 @@ export function ChatWorkspace({
               const element = event.currentTarget;
               if (element === messagesRef.current && (!paneVisible || paneVisible())) {
                 stickToBottom.current =
+                  isFollowingOutput(element) ||
                   element.scrollHeight -
                     element.scrollTop -
                     element.clientHeight <

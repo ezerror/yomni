@@ -1,3 +1,4 @@
+import { hostStyles } from "../../../tools/test-host-styles.mjs";
 import assert from "node:assert/strict";
 import { EventEmitter, on } from "node:events";
 import { createServer } from "node:http";
@@ -123,6 +124,7 @@ const snapshot = async () => ({
   view: await ui.render(request, context),
 });
 const driver = await build({
+  plugins: [hostStyles],
   entryPoints: [join(root, "tests/browser-host.tsx")],
   bundle: true,
   write: false,

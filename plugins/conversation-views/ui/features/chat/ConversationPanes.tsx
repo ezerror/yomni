@@ -13,6 +13,7 @@ import {
 } from "react";
 import { RetainedPanelScope, SurfacePreparation, usePanels } from "@yomni/ui-runtime";
 import type { SessionId } from "@yomni/contracts";
+import { alignConversationEnd, isConversationEndScroll } from "./conversation-reading-position";
 import { ComposerSlot } from "./ChatComposer";
 import type { ConversationView, ConversationViewStore } from "./conversation-view";
 
@@ -58,6 +59,7 @@ export function ConversationPanes({
   const [failed, setFailed] = useState(() => new Set<string>());
   const [preview, setPreview] = useState<ConversationView>();
   const staged = useSyncExternalStore(view.subscribeStage, view.getStage);
+  const openingEditor = useSyncExternalStore(view.subscribeStage, view.getOpeningEditor);
   const host = useRef<HTMLDivElement>(null);
   const recent = useRef<{
     render: typeof render;
@@ -159,6 +161,7 @@ export function ConversationPanes({
   }, []);
   const panes = new Map(entries.map((entry) => [entry.view.active?.id ?? "", entry]));
   const ids = new Set([...panes.keys(), ...recentIds]);
+  if (openingEditor) ids.add(openingEditor);
   useLayoutEffect(() => {
     recent.current = { render, entries, shown };
     if (shown.active && failed.has(shown.active.id) && view.isReady(shown.active)) {
@@ -227,25 +230,25 @@ const ConversationPane = memo(function ConversationPane({
 }) {
   const pane = useRef<HTMLDivElement>(null);
   const reading = useRef(false);
-  const [prepared, setPrepared] = useState(false);
+  // Readiness changes geometry and focus only. It does not alter the JSX.
+  const [readiness] = useState(() => Promise.withResolvers<void>());
   const failedPreparation = useRef(false);
-  const preparationReady = useRef(false);
   const [isVisible] = useState(() => () => pane.current?.dataset.conversationVisible === "true");
   const visibility = useMemo(() => ({ visible, isVisible }), [visible, isVisible]);
   const snapshot = entry.view.active;
   useLayoutEffect(() => {
+    // Measure the final viewport once the nested controls have committed.
     if (!snapshot) return;
     let frame: number | undefined;
     let disposed = false;
     const root = pane.current;
-    let presented = false;
     const alignLatest = (viewport: HTMLElement) => {
       if (reading.current || !viewport.closest("[data-prepare-follow-latest]")) return;
-      const end = viewport.scrollHeight - viewport.clientHeight;
-      if (Math.abs(end - viewport.scrollTop) > 1) viewport.scrollTop = end;
+      alignConversationEnd(viewport);
     };
     const check = () => {
       if (disposed || !root || failedPreparation.current) return;
+      let presented = false;
       const viewport = root.querySelector<HTMLElement>(".conversation-scroller .messages");
       const composer = root.querySelector<HTMLElement>(".composer, [data-composer-unavailable]");
       // Centered empty chats intentionally hide the scroller. Measure the
@@ -254,7 +257,7 @@ const ConversationPane = memo(function ConversationPane({
         presented = composer.clientHeight > 0;
       } else if (viewport && composer) {
         alignLatest(viewport);
-        if (!presented && viewport.clientHeight > 0 &&
+        if (viewport.clientHeight > 0 &&
             (!snapshot.messages.length || viewport.querySelector('[data-message-id]:not(.virtual-turn-body[data-rendered="false"] *)'))) {
           const bounds = viewport.getBoundingClientRect();
           const missing = [...viewport.querySelectorAll('.virtual-turn-body[data-rendered="false"]')].some((element) => {
@@ -264,7 +267,7 @@ const ConversationPane = memo(function ConversationPane({
           presented = !missing;
         }
       }
-      if (presented && composer && preparationReady.current) {
+      if (presented) {
         root.dataset.conversationGeometry = "ready";
         view.settleChat(snapshot);
         return;
@@ -272,38 +275,47 @@ const ConversationPane = memo(function ConversationPane({
       frame = requestAnimationFrame(check);
     };
     // Child layout effects and scroll restoration run before this microtask.
-    queueMicrotask(check);
+    void readiness.promise.then(check);
     return () => {
       disposed = true;
       if (frame !== undefined) cancelAnimationFrame(frame);
       if (pane.current) delete pane.current.dataset.conversationGeometry;
       view.forgetChat(snapshot);
     };
-  }, [snapshot, view]);
+  }, [readiness, snapshot, view]);
   useLayoutEffect(() => {
     if (!visible || !snapshot) return;
     const node = pane.current;
-    if (node && prepared) node.dataset.conversationVisited = "true";
-    const frame = requestAnimationFrame(() => {
-      const focused = document.activeElement;
-      if (focused?.checkVisibility({ visibilityProperty: true }) &&
-          focused.closest('input, textarea, [contenteditable="true"], [role="dialog"]')) return;
-      node?.querySelector<HTMLElement>(".composer textarea, .composer [contenteditable=true]")
-        ?.focus({ preventScroll: true });
+    let cancelled = false;
+    let frame: number | undefined;
+    void readiness.promise.then(() => {
+      if (cancelled || !node) return;
+      node.dataset.conversationVisited = "true";
+      frame = requestAnimationFrame(() => {
+        const focused = document.activeElement;
+        if (focused?.checkVisibility({ visibilityProperty: true }) &&
+            focused.closest('input, textarea, [contenteditable="true"], [role="dialog"]')) return;
+        node?.querySelector<HTMLElement>(".composer textarea, .composer [contenteditable=true]")
+          ?.focus({ preventScroll: true });
+      });
     });
-    return () => cancelAnimationFrame(frame);
-  }, [visible, prepared, snapshot?.id]);
+    return () => {
+      cancelled = true;
+      if (frame !== undefined) cancelAnimationFrame(frame);
+    };
+  }, [visible, readiness, snapshot?.id]);
   return (
     <div
       ref={pane}
       className="conversation-pane"
       data-conversation-visible={visible}
       data-conversation-id={snapshot?.id}
-      data-conversation-prepared={prepared}
+      data-conversation-prepared="false"
       onScrollCapture={(event) => {
         const viewport = event.target;
         if (isVisible() &&
             viewport instanceof HTMLElement && viewport.matches(".conversation-scroller .messages") &&
+            !isConversationEndScroll(viewport) &&
             viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop > 2) {
           reading.current = true;
           if (pane.current) pane.current.dataset.conversationReading = "true";
@@ -327,8 +339,8 @@ const ConversationPane = memo(function ConversationPane({
         <SurfacePreparation
           visible={visible}
           onReady={() => {
-            preparationReady.current = true;
-            setPrepared(true);
+            if (pane.current) pane.current.dataset.conversationPrepared = "true";
+            readiness.resolve();
             if (!snapshot) onDraftReady();
           }}
           onError={(error) => {

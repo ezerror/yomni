@@ -84,3 +84,38 @@ it.each([
     await rm(root, { recursive: true, force: true, maxRetries: 3 });
   }
 });
+
+it("reads the catalog concurrently and classifies a quota rejection arriving before account metadata", async () => {
+  let account!: (value: unknown) => void;
+  const pending = new Promise(resolve => { account = resolve; });
+  const requested: string[] = [];
+  const close = vi.fn();
+  const rpc: AgentRpc = {
+    async request<T>(method: string) {
+      requested.push(method);
+      if (method === "account/read") return (await pending) as T;
+      if (method === "account/rateLimits/read") throw new RpcRequestError(method, -32603, "token_revoked");
+      if (method === "config/read") return { config: { model_reasoning_effort: "high" } } as T;
+      if (method === "model/list") return { data: [{ model: "example", defaultReasoningEffort: "low",
+        supportedReasoningEfforts: [{ reasoningEffort: "low" }, { reasoningEffort: "high" }] }] } as T;
+      throw new Error("Unexpected " + method);
+    },
+    close, notify() {}, reply() {}, reject() {}, subscribe: () => () => {},
+  };
+  const adapter = new CodexAdapter(tmpdir(), async () => {}, async () => rpc);
+  const inspection = adapter.inspect({ id: "fixture", name: "test", adapterId: "codex",
+    authentication: "isolated-cli", executable: "codex", models: [], enabled: true, updatedAt: "" });
+  try {
+    await vi.waitFor(() => {
+      expect(requested).toContain("model/list");
+      expect(requested).toContain("account/rateLimits/read");
+    });
+    expect(close).not.toHaveBeenCalled();
+  } finally {
+    account({ account: { type: "chatgpt" } });
+  }
+  const result = await inspection;
+  expect(result.account.state).toBe("sign-in-required");
+  expect(result.models[0]?.reasoningOptions?.find(option => option.isDefault)?.id).toBe("high");
+  expect(close).toHaveBeenCalledOnce();
+});

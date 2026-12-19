@@ -15,6 +15,7 @@ const hooks = vi.hoisted(() => ({
   toolListeners: new Set<() => void>(),
   runListeners: new Set<(event: any) => void>(),
   list: vi.fn(),
+  presentation: undefined as (() => Promise<unknown>) | undefined,
   ui: vi.fn(),
   settings: vi.fn(),
   platform: {},
@@ -76,6 +77,7 @@ vi.mock("@yomni/plugin-sdk/application-clients", async (original) => ({
   >()),
   useApplicationServices: () => hooks.services,
   scopedPlugins: (projectId?: string, sessionId?: string) => ({
+    presentation: hooks.presentation,
     list: () => hooks.list(projectId, sessionId),
     uiDirectory: () => hooks.ui(projectId, sessionId),
   }),
@@ -142,6 +144,21 @@ it("loads declared tool labels for history without discovering providers", async
   expect(render("project", "history", false).tools.map((value: ToolDefinition) => value.id))
     .toEqual(["disabled.static"]);
   expect(hooks.settings).not.toHaveBeenCalled();
+  expect(hooks.toolListeners.size).toBe(0);
+  change({ owner: "installed" });
+  await flush();
+  expect(hooks.list).toHaveBeenCalledTimes(2);
+  expect(hooks.services.tools.changes).not.toHaveBeenCalled();
+  render("project", "history", true);
+  await flush();
+  expect(hooks.settings).toHaveBeenCalledOnce();
+  expect(hooks.toolListeners.size).toBe(1);
+  render("project", "history", false);
+  expect(hooks.toolListeners.size).toBe(0);
+  render("project", "next", true);
+  await flush();
+  expect(hooks.settings).toHaveBeenCalledTimes(2);
+  expect(hooks.toolListeners.size).toBe(1);
 });
 function change(event: PluginUiChange) {
   for (const listener of hooks.listeners) listener(event);
@@ -162,6 +179,7 @@ const snapshot = (...tools: ToolDefinition[]) => ({
 });
 beforeEach(() => {
   hooks.values = [];
+  hooks.presentation = undefined;
   hooks.list.mockReset().mockResolvedValue(snapshot(tool("disabled.static")));
   hooks.ui.mockReset().mockResolvedValue([]);
   hooks.settings.mockReset().mockResolvedValue({ tools: [] });
@@ -277,4 +295,44 @@ it("does not discard pending tool metadata on content refresh or accept old-scop
     "next.scope",
   ]);
   expect(current.descriptors).toEqual([]);
+});
+
+it("rechecks access for each session without republishing unchanged dock descriptors", async () => {
+  const item = { id: "fixture.panel", owner: "fixture", commands: ["a"] };
+  hooks.ui.mockResolvedValueOnce([item]);
+  render();
+  await flush();
+  const initial = render().descriptors;
+  hooks.ui.mockResolvedValueOnce([structuredClone(item)]);
+  render("project", "other");
+  await flush();
+  expect(hooks.ui).toHaveBeenLastCalledWith("project", "other");
+  expect(render("project", "other").descriptors).toBe(initial);
+  hooks.ui.mockResolvedValueOnce([{ ...item, commands: ["b"] }]);
+  change({ owner: "fixture" });
+  await flush();
+  expect(render("project", "other").descriptors[0]?.commands).toEqual(["b"]);
+});
+
+it("starts one latest presentation read for a burst during initial discovery", async () => {
+  let resolve!: (value: unknown) => void;
+  const read = vi.fn().mockImplementationOnce(() => new Promise(done => { resolve = done; }))
+    .mockResolvedValue({ ...snapshot(tool("latest")), ui: [] });
+  hooks.presentation = read;
+  render();
+  change({ owner: "one" });
+  change({ owner: "two" });
+  change({ owner: "three" });
+  expect(read).toHaveBeenCalledOnce();
+  resolve({ ...snapshot(tool("stale")), ui: [] });
+  await flush();
+  await flush();
+  expect(read).toHaveBeenCalledTimes(2);
+  expect(hooks.list).not.toHaveBeenCalled();
+  expect(hooks.ui).not.toHaveBeenCalled();
+  expect(render().tools.map((value: ToolDefinition) => value.id)).toEqual(["latest"]);
+  for (const listener of hooks.runListeners) listener({ type: "run.started", sessionId: "session" });
+  await flush();
+  expect(hooks.ui).toHaveBeenCalledOnce();
+  expect(read).toHaveBeenCalledTimes(2);
 });

@@ -21,7 +21,7 @@ export function ChildConversationPanel({ sessionId }: { sessionId: string }) {
   const [error, setError] = useState("");
   const [stopping, setStopping] = useState(false);
   const [waiting, setWaiting] = useState(false);
-  const { openConversation } = usePluginUi();
+  const { openConversation } = usePluginUi({ select: "scope" });
   const { t, i18n } = useTranslation("core");
   const pendingChanged = useCallback(() => {}, []);
   const refresh = useCallback(async () => {

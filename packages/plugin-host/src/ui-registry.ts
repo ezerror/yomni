@@ -436,6 +436,7 @@ const describeUi: (
     frontend,
     hostRenderer,
     messagePresentation,
+    messageRenderer,
     contentDirective,
     sandboxDocuments,
     restoreVersion,
@@ -489,6 +490,7 @@ const describeUi: (
   ...(frontend ? { frontend } : {}),
   ...(hostRenderer ? { hostRenderer } : {}),
   ...(messagePresentation ? { messagePresentation } : {}),
+  ...(messageRenderer ? { messageRenderer } : {}),
   ...(contentDirective ? { contentDirective } : {}),
   ...(sandboxDocuments ? { sandboxDocuments } : {}),
   ...(restoreVersion ? { restoreVersion } : {}),
@@ -643,6 +645,12 @@ export class UiRegistry {
         ))
     )
       throw new Error("Message presentation requires a trusted panel renderer");
+    if (
+      contribution.messageRenderer !== undefined &&
+      (!contribution.messagePresentation || typeof contribution.messageRenderer !== "string" ||
+        !contribution.messageRenderer)
+    )
+      throw new Error("A message renderer requires a message-capable panel");
     if (
       contribution.contentDirective !== undefined &&
       (!/^[a-z][a-z0-9-]*$/.test(contribution.contentDirective) ||

@@ -49,7 +49,7 @@
     "yomni.context.lifetime": 2,
     "yomni.context.selectService": 1,
     "yomni.context.catalog": 1,
-    "yomni.ui.workbench.hostRenderer": 2,
+    "yomni.ui.workbench.hostRenderer": 4,
     "yomni.ui.workbench.openConversation": 1,
     "yomni.ui.named-slots": 1
   },

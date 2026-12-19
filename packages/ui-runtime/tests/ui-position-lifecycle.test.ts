@@ -23,6 +23,7 @@ const hooks = vi.hoisted(() => ({
 vi.mock("react", async (original) => ({
   ...(await original<typeof import("react")>()),
   useContext: () => hooks.context,
+  use: () => hooks.context,
   useState(initial: unknown) {
     const index = hooks.cursor++;
     if (!(index in hooks.values)) hooks.values[index] = initial;

@@ -9,7 +9,7 @@ export function MessageContent({
   tag: string;
   resource: string;
 }) {
-  const { descriptors, projectId, sessionId } = usePluginUi();
+  const { descriptors, projectId, sessionId } = usePluginUi({ select: "binding" });
   const { i18n } = useTranslation();
   const descriptor = descriptors.find(
     (item) =>
@@ -28,6 +28,7 @@ export function MessageContent({
   return (
     <HostPanelRenderer
       owner={descriptor.owner}
+      messageRenderer={descriptor.messageRenderer}
       request={{
         id: descriptor.id,
         projectId,

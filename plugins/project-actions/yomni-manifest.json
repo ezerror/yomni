@@ -67,7 +67,7 @@
     "yomni.context.lifetime": 2,
     "yomni.context.withCallPolicy": 1,
     "yomni.services.callerAuthority": 1,
-    "yomni.ui.workbench.hostRenderer": 2,
+    "yomni.ui.workbench.hostRenderer": 4,
     "yomni.ui.named-slots": 1,
     "yomni.plugin.runHooks": 1
   },

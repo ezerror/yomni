@@ -2,6 +2,7 @@ import {
   useEffect,
   useLayoutEffect,
   useRef,
+  useSyncExternalStore,
   useState,
   type PointerEvent as ReactPointerEvent,
 } from "react";
@@ -302,20 +303,33 @@ export function DockWorkspaceView({ children }: { children: React.ReactNode }) {
         )}
       </div>
       <div ref={parking} className="panel-portal-host" data-panel-parking />
-      {panels.retained
-        .filter(
-          ({ workspaceKey, tab }) =>
-            !tab.stageId || workspaceKey === panels.workspaceKey,
-        )
-        .map(({ workspaceKey, tab }) => (
-          <PersistentTabContent
-            key={`${workspaceKey}:${tab.key}:${tab.instance ?? ""}`}
-            workspaceKey={workspaceKey}
-            tab={tab}
-            parking={parking}
-            layoutRevision={panels.layout}
-          />
-        ))}
+      <DockContents parking={parking} />
     </div>
   );
+}
+
+function DockContents({ parking }: { parking: React.RefObject<HTMLDivElement | null> }) {
+  const panels = usePanels();
+  const { subscribe, getSnapshot } = panels.preparedSlots;
+  const prepared = useSyncExternalStore(subscribe, getSnapshot);
+  // A promoted slot keeps its key and mount. Selection takes precedence
+  // even before the queued speculative read is released in a layout effect.
+  const retained = panels.retained.filter(({ workspaceKey, tab }) =>
+    !tab.stageId || workspaceKey === panels.workspaceKey);
+  const entries = prepared.length ? [
+    ...retained,
+    ...prepared.filter(({ workspaceKey }) =>
+      workspaceKey !== panels.workspaceKey &&
+      !retained.some(entry => entry.workspaceKey === workspaceKey)),
+  ] : retained;
+  return entries.map(({ workspaceKey, tab }, index) => (
+    <PersistentTabContent
+      key={`${workspaceKey}:${tab.key}:${tab.instance ?? ""}`}
+      workspaceKey={workspaceKey}
+      tab={tab}
+      parking={parking}
+      layoutRevision={panels.layout}
+      preparing={index >= retained.length}
+    />
+  ));
 }

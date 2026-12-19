@@ -22,6 +22,7 @@ import {
   type ContextType,
   type ReactNode,
 } from "react";
+import { createPreparedPanelSlots } from "./prepared-panel-slots";
 import { usePluginBinding } from "../plugin-ui/PluginUiProvider";
 import {
   RIGHT_PANEL_COLLAPSE_WIDTH,
@@ -92,6 +93,8 @@ const Context = createContext({
   setStageTarget: (_id: string, _element: HTMLElement | null) => {},
   tabs: [] as PanelTab[],
   workspaceKey: "",
+  sessionId: "",
+  preparedSlots: createPreparedPanelSlots(),
   prepareLayout: (_id: string): (() => void) | undefined => undefined,
   retained: [] as { workspaceKey: string; tab: PanelTab }[],
   mainPanels: [] as readonly MainPanelTab[],
@@ -165,9 +168,8 @@ export function RetainedPanelScope({ active, sessionId, children }: {
 }) {
   // Dock publication may precede React visibility effects. Only deliver the
   // selected layout to the pane that owns it during that frame.
-  const current = usePluginBinding().sessionId;
-  const selected = sessionId && current ? sessionId === current : active;
   const panels = usePanels();
+  const selected = sessionId && panels.sessionId ? sessionId === panels.sessionId : active;
   const last = useRef(panels);
   const prepare = panels.prepareLayout;
   useEffect(() => {
@@ -185,6 +187,7 @@ export function PanelProvider({
   shellWidth = Infinity,
   sidebarVisible = true,
   accountKey = "",
+  sessionId: selectedSession,
   adoptedDraftSessionId,
   renderLocal,
   beforeCloseLocal,
@@ -197,6 +200,8 @@ export function PanelProvider({
   shellWidth?: number;
   sidebarVisible?: boolean;
   accountKey?: string;
+  /** Optional foreground selection when the enclosing directory updates later. */
+  sessionId?: string;
   adoptedDraftSessionId?: string | undefined;
   renderLocal?: (tab: PanelTab, visible: boolean) => React.ReactNode;
   beforeCloseLocal?: (tab: PanelTab) => Promise<boolean>;
@@ -208,7 +213,8 @@ export function PanelProvider({
   }) => Promise<boolean>;
 }): React.JSX.Element {
   const platform = useApplicationPlatform();
-  const { descriptors, sessionId, projectId, actions } = usePluginBinding();
+  const { descriptors, sessionId: boundSession, projectId, actions } = usePluginBinding();
+  const sessionId = selectedSession ?? boundSession;
   const pageScope = useStableEvent(
     (value: { requestId: string; projectId: string }) => {
       void platform.surfaces
@@ -909,7 +915,9 @@ export function PanelProvider({
       setStageTarget,
       tabs: available,
       workspaceKey: workspace.workspaceKey,
+      sessionId,
       prepareLayout: workspace.prepareLayout,
+      preparedSlots: workspace.preparedSlots,
       retained: workspace.retained,
       mainPanels,
       activeMainPanel,

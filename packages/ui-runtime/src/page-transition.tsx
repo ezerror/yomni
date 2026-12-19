@@ -2,10 +2,8 @@ import * as React from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@yomni/ui/primitives";
 import { PagePreparation } from "./page-preparation";
+import { PreparationContext } from "./preparation-context";
 
-const PreparationContext = React.createContext<PagePreparation | undefined>(
-  undefined,
-);
 const VisibilityContext = React.createContext(true);
 
 /** Async surface loaders report preparation without owning navigation. */

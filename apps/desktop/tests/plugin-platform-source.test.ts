@@ -96,6 +96,10 @@ async function fixture() {
     fileAccessList: () => [
       { id: "directory", path: "C:/selected", write: false },
     ],
+    presentationCatalog: vi.fn((_projectId?: string) => ({
+      plugins: [{ manifest: { id: manifest.id, name: manifest.name }, toolDefinitions: [] }],
+      ui: [],
+    })),
     readCatalog: async () => ({ plugins: [status], errors: [] }),
     developmentCatalog: vi.fn((projectId: string) => ({
       services: runtime.services.describe(projectId),
@@ -348,6 +352,43 @@ it("reviews bundle member authority even when the bundle itself is already grant
   });
   expect(f.setEnabled).toHaveBeenCalledTimes(1);
 });
+it("scopes the presentation directory through the ordinary read service", async () => {
+  const f = await fixture();
+  const client = f.client.withScope({ projectId: "alpha" });
+  const snapshot = await client.presentation();
+  expect(f.ports.presentationCatalog).toHaveBeenCalledWith("alpha");
+  expect(snapshot.plugins[0]?.manifest).toEqual({ id: "example.package", name: "Example package" });
+});
+
+it("projects old catalogs only on METHOD and preserves permission and cancellation errors", async () => {
+  const scope = { projectId: "alpha", sessionId: "thread" };
+  let code = "METHOD";
+  const call = vi.fn(async (method: string) => {
+    if (method === "presentation") throw Object.assign(new Error(code), { code });
+    if (method === "list") return { plugins: [{
+      manifest: { id: "example", name: "Example", permissions: ["extra"], locales: { zh: { name: "示例" } } },
+      toolDefinitions: [{ id: "example.one" }],
+    }] };
+    if (method === "slotCatalog") return { contributions: [{ owner: "example", content: { descriptor: { id: "example.page" } } }] };
+    throw new Error(method);
+  });
+  const client = new PluginCatalogClient({ catalog: { call } as unknown as import("@yomni/contracts/plugin").ServiceHandle }).withScope(scope);
+  await expect(client.presentation()).resolves.toEqual({
+    plugins: [{
+      manifest: { id: "example", name: "Example", locales: { zh: { name: "示例" } } },
+      toolDefinitions: [{ id: "example.one" }],
+    }],
+    ui: [{ id: "example.page", owner: "example" }],
+  });
+  expect(call).toHaveBeenCalledWith("list", {}, scope);
+  expect(call).toHaveBeenCalledWith("slotCatalog", expect.any(Object), scope);
+  for (code of ["PERMISSION", "CANCELLED"]) {
+    call.mockClear();
+    await expect(client.presentation()).rejects.toMatchObject({ code });
+    expect(call).toHaveBeenCalledOnce();
+  }
+});
+
 it("reads catalog and module DTOs and observes configuration changes through ordinary handles", async () => {
   const f = await fixture();
   expect((await f.client.list()).plugins[0]?.manifest.id).toBe(

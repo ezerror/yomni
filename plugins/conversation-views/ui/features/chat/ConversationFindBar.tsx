@@ -38,7 +38,7 @@ export function ConversationFindBar({
   onClose: () => void;
 }) {
   const { t } = useTranslation("core");
-  const { tools } = usePluginUi();
+  const { tools } = usePluginUi({ select: "tools" });
   const terminalOutputs = useConversationTerminalOutput();
   const [query, setQuery] = useState("");
   const [composing, setComposing] = useState(false);

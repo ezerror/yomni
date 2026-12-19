@@ -26,6 +26,20 @@ interface Pending {
 /** Approval state and remembered decisions belong to the tool owner, never to the UI. */
 export class ToolApprovals {
   private readonly pending = new Map<string, Pending>();
+  private readonly requestListeners = new Set<() => void>();
+
+  // The inbox reflects pending decisions. Discovering a tool catalog or
+  // editing preferences does not add or remove a pending request.
+  subscribeRequests(listener: () => void) {
+    this.requestListeners.add(listener);
+    return () => {
+      this.requestListeners.delete(listener);
+    };
+  }
+  private pendingChanged() {
+    this.changed();
+    for (const listener of this.requestListeners) listener();
+  }
   requests(): import("@yomni/contracts/notifications-entry").NotificationRequestItem[] {
     return [...this.pending.values()]
       .filter((item) => !item.context.signal.aborted)
@@ -250,7 +264,7 @@ export class ToolApprovals {
         clearTimeout(timer);
         context.signal.removeEventListener("abort", cancel);
         this.pending.delete(id);
-        this.changed();
+        this.pendingChanged();
         if (error) reject(error);
         else resolve(allow);
       };
@@ -299,7 +313,7 @@ export class ToolApprovals {
         },
       });
       context.signal.addEventListener("abort", cancel, { once: true });
-      this.changed();
+      this.pendingChanged();
       if (context.signal.aborted) cancel();
     });
   }
@@ -349,5 +363,6 @@ export class ToolApprovals {
   }
   close() {
     for (const item of this.pending.values()) item.finish(false);
+    this.requestListeners.clear();
   }
 }

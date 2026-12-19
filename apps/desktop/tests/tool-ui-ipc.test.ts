@@ -22,6 +22,32 @@ import type { ToolApprovalClient } from "../../../tools/test-fixtures/desktop-to
 import type { AgentToolsClient } from "@yomni/plugin-sdk/agent-tools";
 type ToolPresentationClient = Pick<AgentToolsClient, "view">;
 import type { ChatMessage, ToolCall, SessionId } from "@yomni/contracts";
+it("selects an admitted message entry without accepting arbitrary renderer names", async () => {
+  const descriptor = {
+    id: "example.panel", owner: "example", slot: "yomni.ui.panel",
+    hostRenderer: "full", messagePresentation: true, messageRenderer: "summary" as string | undefined,
+  };
+  const read = vi.fn(async (_owner: string, _project: string, name: string) => name);
+  registerPluginUiIpc({
+    uiList: () => [descriptor],
+    hostRenderer: read,
+    onUiChanged() {},
+  } as unknown as PluginService, {} as ToolPresentationClient);
+  const load = vi.mocked(ipcMain.handle).mock.calls.filter(([id]) => id === "plugins:host-renderer").at(-1)![1];
+  const sender = { mainFrame: {} };
+  const event = { sender, senderFrame: sender.mainFrame } as unknown as Electron.IpcMainInvokeEvent;
+  const input = { id: descriptor.id, projectId: "project" };
+  await expect(load(event, input)).resolves.toBe("full");
+  await expect(load(event, { ...input, presentation: "message" })).resolves.toBe("summary");
+  expect(read).toHaveBeenLastCalledWith("example", "project", "summary");
+  await expect(load(event, { ...input, messageRenderer: "other" })).rejects.toThrow();
+  descriptor.messageRenderer = undefined;
+  await expect(load(event, { ...input, presentation: "message" })).resolves.toBe("full");
+  descriptor.messagePresentation = false;
+  await expect(load(event, { ...input, presentation: "message" })).rejects.toThrow("unavailable");
+  expect(read).toHaveBeenCalledTimes(3);
+});
+
 it("binds host workbench actions and assets to its lease and revokes both when closed", async () => {
   const render = vi.fn(async () => ({ title: "Workbench", children: [] }));
   const read = vi.fn(async () => ({

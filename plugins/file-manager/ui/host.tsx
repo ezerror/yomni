@@ -8,7 +8,7 @@ import { HighlightPool } from "./HighlightPool";
 // @ts-expect-error CSS is bundled as text for the host entry.
 import css from "./style.css";
 // @ts-expect-error CSS is bundled as text for the host entry.
-import uiCss from "@yomni/ui/styles.css";
+import uiCss from "@yomni/ui/host-styles.css";
 // @ts-expect-error Text CSS imports do not expand styles.css @import rules.
 import menuCss from "@yomni/ui/menu.css";
 // @ts-expect-error Shared Markdown CSS is embedded into the panel ShadowRoot.

@@ -110,9 +110,10 @@ export function registerPluginUiIpc(
       event.senderFrame !== event.sender.mainFrame
     )
       throw new Error("Host renderer required");
-    const { id, projectId } = z
+    const { id, projectId, presentation } = z
       .object({
         id: z.string().min(1).max(200),
+        presentation: z.literal("message").optional(),
         projectId: z.string().min(1).max(200).optional(),
       })
       .strict()
@@ -133,10 +134,12 @@ export function registerPluginUiIpc(
       !descriptor.hostRenderer
     )
       throw new Error("Host renderer unavailable");
+    if (presentation && !descriptor.messagePresentation)
+      throw new Error("Message presentation unavailable");
     return plugins.hostRenderer(
       descriptor.owner,
       scopeId,
-      descriptor.hostRenderer,
+      (presentation && descriptor.messageRenderer) || descriptor.hostRenderer,
     );
   });
   // Sibling controls resolve the same workspace while mounting. Share only
@@ -587,7 +590,8 @@ export function registerPluginUiIpc(
     await plugins.hostRenderer(
       descriptor.owner,
       projectId,
-      descriptor.hostRenderer,
+      (request.presentation && descriptor.messageRenderer) || descriptor.hostRenderer,
+      "validate",
     );
     const controller = new AbortController();
     const workspacePath = admitted.context.workspacePath;
@@ -954,7 +958,7 @@ export function registerPluginUiIpc(
       const asset = await plugins.hostRendererAsset(
         panel.owner,
         panel.projectId,
-        descriptor.hostRenderer,
+        (panel.request.presentation && descriptor.messageRenderer) || descriptor.hostRenderer,
         path,
       );
       return { bytes: asset.body, mime: asset.mime };

@@ -9,7 +9,7 @@ export interface RuntimeErrorProps extends OperationFailure {
   onRetry?: (() => void) | undefined;
 }
 export function OperationErrorCard(props: RuntimeErrorProps) {
-  const { actions } = usePluginUi();
+  const { actions } = usePluginUi({ select: "scope" });
   const { i18n } = useTranslation();
   if (actions.renderError) return <>{actions.renderError(props)}</>;
   const notice = operationErrorNotice(props.cause, i18n.language);

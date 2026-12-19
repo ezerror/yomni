@@ -1,4 +1,5 @@
 import { readdirSync } from "node:fs";
+import { readdir } from "node:fs/promises";
 import { delimiter, isAbsolute, join } from "node:path";
 import { homedir } from "node:os";
 
@@ -74,3 +75,30 @@ export function toolchainDirs(
   ];
   return [...new Set(dirs.filter((dir) => dir && isAbsolute(dir)))];
 }
+
+/** For a display catalog, scan each search directory once, off the main
+ * thread. This only rules out absent names. The normal launcher still
+ * validates files, shims and targets, in the original PATH order. */
+export async function indexToolchain(env: NodeJS.ProcessEnv) {
+  const dirs = toolchainDirs(env);
+  const entries = await Promise.all(dirs.map(async dir => {
+    try {
+      return new Set((await readdir(dir)).map(name => name.toLowerCase()));
+    } catch (error) {
+      // A directory can allow lookup but not listing. Fall back to direct
+      // file checks unless the directory itself is missing.
+      return (error as NodeJS.ErrnoException).code === "ENOENT" ? new Set<string>() : undefined;
+    }
+  }));
+  return (command: string, extensions: readonly string[]) => {
+    // Preserve short names and filesystem-specific Unicode equivalence.
+    if (!/^[a-zA-Z0-9_.+-]+$/.test(command)) return dirs;
+    const names = extensions.map(ext => command.toLowerCase() + ext);
+    return dirs.filter((_, i) => {
+      const files = entries[i];
+      return !files || names.some(name => files.has(name));
+    });
+  };
+}
+
+export type ToolchainIndex = Awaited<ReturnType<typeof indexToolchain>>;

@@ -87,6 +87,12 @@ test("message presentation requires a trusted opt-in and preserves the request m
       ),
     ).toThrow("Message presentation");
   }
+  const split = new UiRegistry(() => true);
+  split.register("example.review", { ...contribution, messageRenderer: "summary" }, context.signal);
+  expect(split.list("project")[0]?.messageRenderer).toBe("summary");
+  expect(() => new UiRegistry(() => true).register("example.review", {
+    ...contribution, messagePresentation: false, messageRenderer: "summary",
+  }, context.signal)).toThrow("message-capable panel");
   const ordinary = new UiRegistry(() => true);
   ordinary.register(
     "example.review",

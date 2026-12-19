@@ -7,14 +7,28 @@ type Listener = (pending: Snapshot, failed: boolean) => void;
 
 function createFeed(tools: Tools) {
   const listeners = new Set<Listener>();
-  let timer: ReturnType<typeof setTimeout>;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let stop: (() => void) | undefined;
+  let reading = false;
+  let dirty = false;
   let pending: Snapshot = [];
   let failed = false;
   let revision = 0;
   const publish = () => {
     for (const listener of listeners) listener(pending, failed);
   };
+  function schedule() {
+    clearTimeout(timer);
+    if (listeners.size) timer = setTimeout(poll, stop && !failed ? 30_000 : 700);
+  }
   async function poll() {
+    if (!listeners.size) return;
+    if (reading) {
+      dirty = true;
+      return;
+    }
+    clearTimeout(timer);
+    reading = true;
     const version = revision;
     try {
       const { pending: next } = await tools.approvals();
@@ -31,17 +45,52 @@ function createFeed(tools: Tools) {
         publish();
       }
     } finally {
-      if (listeners.size) timer = setTimeout(poll, 700);
+      reading = false;
+      if (dirty) {
+        dirty = false;
+        void poll();
+      } else schedule();
     }
+  }
+  function observe() {
+    if (typeof tools.changes !== "function") return;
+    const controller = new AbortController();
+    let stream: ReturnType<Tools["changes"]> | undefined;
+    stop = () => {
+      controller.abort();
+      void stream?.return?.().catch(() => {});
+    };
+    void (async () => {
+      try {
+        stream = tools.changes(controller.signal);
+        for await (const _ of stream) {
+          if (controller.signal.aborted) return;
+          revision++;
+          void poll();
+        }
+      } catch {
+        // A disconnected event channel must not hide an approval prompt.
+      } finally {
+        if (!controller.signal.aborted) {
+          stop = undefined;
+          schedule();
+        }
+      }
+    })();
   }
   return {
     subscribe(listener: Listener) {
       listeners.add(listener);
       listener(pending, failed);
-      if (listeners.size === 1) void poll();
+      if (listeners.size === 1) {
+        observe();
+        void poll();
+      }
       return () => {
         if (listeners.delete(listener) && !listeners.size) {
           clearTimeout(timer);
+          stop?.();
+          stop = undefined;
           feeds.delete(tools);
         }
       };

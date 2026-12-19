@@ -36,7 +36,7 @@ export function SideConversationPanel({
 }) {
   const services = useApplicationServices();
   const panels = usePanels();
-  const { actions, openConversation } = usePluginUi();
+  const { actions, openConversation } = usePluginUi({ select: "scope" });
   const { t } = useTranslation("core");
   const id = tab.resource as SessionId;
   const [conversation, setConversation] =

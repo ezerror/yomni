@@ -1,6 +1,8 @@
+import { ComposerInputs } from "./composer-inputs";
 import { domainUiRequest } from "../../app/project-scope";
 import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
 import {
+  useContext,
   useEffect,
   useEffectEvent,
   useLayoutEffect,
@@ -19,9 +21,11 @@ const emptyValues: ModeValues = {};
 
 export function usePluginComposerModes() {
   const platform = useApplicationPlatform();
-  const { projectId, sessionId, revisions } = usePluginUi();
+  const { projectId, sessionId, revisions } = usePluginUi({ select: "updates" });
   const { i18n } = useTranslation();
-  const descriptors = useUiSlotDirectory("yomni.composer.before-input");
+  const inputs = useContext(ComposerInputs);
+  const directory = useUiSlotDirectory("yomni.composer.before-input", { active: !inputs });
+  const descriptors = inputs?.items ?? directory;
   const binding = useMemo<ModeBinding>(
     () => ({ active: false, writing: false, generation: 0 }),
     [projectId, sessionId, platform],
@@ -64,15 +68,17 @@ export function usePluginComposerModes() {
     id: string,
     action?: { id: string; value: string },
   ) => {
-    const view = await platform.ui.uiRequest(
-      domainUiRequest({
-        id,
-        projectId,
-        sessionId,
-        locale: i18n.language,
-        ...(action ? { action } : {}),
-      }),
-    );
+    const mounted = action ? undefined : inputs?.reading(id);
+    const view = await (mounted ??
+      platform.ui.uiRequest(
+        domainUiRequest({
+          id,
+          projectId,
+          sessionId,
+          locale: i18n.language,
+          ...(action ? { action } : {}),
+        }),
+      ));
     return (view.data as { enabled?: boolean } | undefined)?.enabled === true;
   };
   const update = (updates: ModeValues) => {

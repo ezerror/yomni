@@ -1,3 +1,4 @@
+import { slotOwnerNames, SlotOwnerDirectory } from "../../slot-owner-directory";
 import { domainProjectId, type ProjectScopeResolver } from "../../scope";
 import {
   useApplicationServices,
@@ -10,6 +11,7 @@ import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-cont
 import { useStableEvent } from "../../hooks/useStableEvent";
 import {
   createContext,
+  use,
   useContext,
   useEffect,
   useRef,
@@ -32,7 +34,7 @@ export function useUiSlotDirectory(
   slot: string,
   scope?: { projectId?: string | null; sessionId?: string; active?: boolean },
 ): readonly PluginUiDescriptor[] {
-  const current = usePluginBinding();
+  const current = usePluginUi({ select: "scope" });
   const platform = useApplicationPlatform();
   const projectId =
     scope?.projectId === undefined ? current.projectId : scope.projectId;
@@ -48,7 +50,7 @@ export function useUiSlotDirectory(
     let alive = true,
       revision = 0;
     if (!active) {
-      setState({ key, descriptors: [] });
+      setState(previous => previous.key ? { descriptors: [] } : previous);
       return;
     }
     const refresh = async () => {
@@ -105,7 +107,7 @@ export function useMountedUiSlot(
   slot: string,
   scope?: { projectId?: string | null; sessionId?: string; active?: boolean },
 ): readonly PluginUiDescriptor[] {
-  const current = usePluginBinding();
+  const current = usePluginUi({ select: "scope" });
   const projectId = current.resolveProjectId(
     scope?.projectId === undefined ? current.projectId : scope.projectId,
   );
@@ -163,6 +165,7 @@ const defaultActions: PluginUiActions = {
 // Nested conversation surfaces bind their own ports, but load the same
 // static renderer code when they share the application platform.
 const CodeScope = createContext<{ platform: ReturnType<typeof useApplicationPlatform>; revisions: Record<string, number> } | undefined>(undefined);
+const ProjectResolver = createContext<{ resolveProjectId: ProjectScopeResolver }>({ resolveProjectId: domainProjectId });
 const defaults = {
   accountKey: "",
   projectId: "",
@@ -187,11 +190,46 @@ const Context = createContext(defaults);
 const Resources = createContext(defaults);
 type Binding = Omit<typeof defaults, "revisions" | "tools" | "toolsReady" | "openId">;
 const BindingContext = createContext<Binding>(defaults);
+type Scope = Omit<Binding, "descriptors" | "catalogError" | "refreshCatalog">;
+type ToolScope = Scope & Pick<typeof defaults, "tools" | "toolsReady">;
+type UpdateScope = Scope & Pick<typeof defaults, "revisions">;
+const ScopeContext = createContext<Scope>(defaults);
+const ToolContext = createContext<ToolScope>(defaults);
+const UpdateContext = createContext<UpdateScope>(defaults);
 // Dock layout and module consumers don't need every plugin view revision.
 export const usePluginBinding = () => useContext(BindingContext);
+// React's use() can switch between contexts. Restrict the return type too,
+// so a consumer can't accidentally depend on a field it doesn't observe.
+export function usePluginUi(options: { select: "scope" }): Scope;
+export function usePluginUi(options: { select: "tools"; observeRevisions: boolean }): ToolScope & Pick<UpdateScope, "revisions">;
+export function usePluginUi(options: { select: "tools" }): ToolScope;
+export function usePluginUi(options: { select: "view"; mounted: boolean }): UpdateScope & Pick<Binding, "descriptors">;
+export function usePluginUi(options: { select: "updates" }): UpdateScope;
+export function usePluginUi(options: { select: "binding" }): Binding;
 /** Read-only consumers may skip owner invalidations. Their revisions map stays empty. */
-export function usePluginUi({ observeRevisions = true }: { observeRevisions?: boolean } = {}) {
-  return useContext(observeRevisions ? Context : Resources);
+export function usePluginUi(options?: { observeRevisions?: boolean }): typeof defaults;
+export function usePluginUi(options: {
+  select?: "scope" | "tools" | "updates" | "binding" | "view";
+  mounted?: boolean;
+  observeRevisions?: boolean;
+} = {}) {
+  switch (options.select) {
+    case "scope": return use(ScopeContext);
+    case "tools": {
+      const tools = use(ToolContext);
+      if (options.observeRevisions === undefined) return tools;
+      const revisions = options.observeRevisions ? use(UpdateContext).revisions : defaults.revisions;
+      return { ...tools, revisions };
+    }
+    case "view": {
+      const updates = use(UpdateContext);
+      const descriptors = options.mounted ? emptyDescriptors : use(BindingContext).descriptors;
+      return { ...updates, descriptors };
+    }
+    case "updates": return use(UpdateContext);
+    case "binding": return use(BindingContext);
+    default: return use(options.observeRevisions === false ? Resources : Context);
+  }
 }
 export function PluginUiProvider({
   projectId,
@@ -214,9 +252,10 @@ export function PluginUiProvider({
   /** The location owner maps its local navigation scope to a domain project. */
   resolveProjectId?: ProjectScopeResolver | undefined;
 }): React.JSX.Element {
-  const inherited = usePluginBinding();
+  const inherited = useContext(ProjectResolver);
   const resolveProjectId =
     suppliedResolveProjectId ?? inherited.resolveProjectId;
+  const resolver = useMemo(() => ({ resolveProjectId }), [resolveProjectId]);
   const platform = useApplicationPlatform();
   const services = useApplicationServices();
   const actions = useMemo(
@@ -249,8 +288,13 @@ export function PluginUiProvider({
   const [toolSnapshot, setToolSnapshot] = useState<{
     scope: string;
     tools: readonly ToolDefinition[];
+    names?: ReturnType<typeof slotOwnerNames>;
+    platform: typeof platform;
   }>();
-  const currentTools = toolSnapshot?.scope === scope ? toolSnapshot : undefined;
+  const currentTools = toolSnapshot?.scope === scope && toolSnapshot.platform === platform ? toolSnapshot : undefined;
+  const directory = useMemo(() => ({
+    platform, projectId, sessionId, names: currentTools?.names,
+  }), [platform, projectId, sessionId, currentTools?.names]);
   const tools = useMemo(() => currentTools?.tools ?? [], [currentTools]);
   const toolsReady = !!currentTools;
   usePagePreparation((catalogSnapshot.scope !== scope && !catalogError) || !toolsReady);
@@ -263,29 +307,30 @@ export function PluginUiProvider({
   const lastDiscovery = useRef(discoverTools);
   const refreshRef = useRef(() => {});
   const refreshRunRef = useRef(() => {});
-  const refreshToolsRef = useRef(() => {});
+  const discoveryChangedRef = useRef(() => {});
   const refreshCatalog = useStableEvent(() => {
     setUiStatus({ scope, error: "" });
     refreshRef.current();
   });
   useEffect(() => {
-    let staticTools: Promise<Map<string, ToolDefinition>> | undefined;
+    const client = scopedPlugins(resolveProjectId(projectId), sessionId || undefined, platform);
+    // Share the static snapshot only inside this refresh. A later owner
+    // invalidation must never reuse an older request or a different scope.
+    type Presentation = ReturnType<typeof client.presentation>;
+    let nextUi: (() => Presentation) | undefined;
+    let nextTools: (() => Presentation) | undefined;
+    let staticTools: Promise<{ tools: Map<string, ToolDefinition>; names: ReturnType<typeof slotOwnerNames> }> | undefined;
     const readStaticTools = () => {
       if (!staticTools) {
-        const request = scopedPlugins(
-          resolveProjectId(projectId),
-          sessionId || undefined,
-          platform,
-        )
-          .list()
-          .then(
-            (snapshot) =>
-              new Map(
-                snapshot.plugins
-                  .flatMap((item) => item.toolDefinitions)
-                  .map((tool) => [tool.id, tool]),
-              ),
-          );
+        const read = nextTools;
+        nextTools = undefined;
+        const request = (read ? read() : client.list())
+          .then(snapshot => ({
+            tools: new Map(snapshot.plugins
+              .flatMap(item => item.toolDefinitions)
+              .map(tool => [tool.id, tool])),
+            names: slotOwnerNames(snapshot),
+          }));
         staticTools = request;
         void request.catch(() => {
           if (staticTools === request) staticTools = undefined;
@@ -294,12 +339,11 @@ export function PluginUiProvider({
       return staticTools;
     };
     const catalog = createCatalogRefresh({
-      loadUi: () =>
-        scopedPlugins(
-          resolveProjectId(projectId),
-          sessionId || undefined,
-          platform,
-        ).uiDirectory(),
+      loadUi: () => {
+        const read = nextUi;
+        nextUi = undefined;
+        return read ? read().then(snapshot => snapshot.ui) : client.uiDirectory();
+      },
       loadTools: async () => {
         // Dynamic providers may publish tools absent from their static manifests.
         const registered = toolDiscovery.current
@@ -313,32 +357,43 @@ export function PluginUiProvider({
           }).catch(() => undefined)
           : undefined;
         const [declared, runtime] = await Promise.all([readStaticTools(), registered]);
-        const definitions = new Map(declared);
+        const definitions = new Map(declared.tools);
         for (const tool of runtime?.tools ?? [])
           definitions.set(tool.definition.id, tool.definition);
-        return [...definitions.values()];
+        return { tools: [...definitions.values()], names: declared.names };
       },
-      ui: (items) => {
-        setCatalogSnapshot({ projectId, scope, items });
-        setUiStatus({ scope, error: "" });
-      },
+      // The newly authorized directory often has identical declarations.
+      // Preserve their identity so a session change does not invalidate
+      // every dock consumer a second time when the read finishes.
+      ui: (items) => setCatalogSnapshot(previous => {
+        const same = previous.projectId === projectId && previous.items.length === items.length &&
+          JSON.stringify(previous.items) === JSON.stringify(items);
+        if (same && previous.scope === scope) return previous;
+        return { projectId, scope, items: same ? previous.items : items };
+      }),
       tools: (snapshot) =>
         setToolSnapshot({
           scope,
-          tools: snapshot,
+          platform,
+          ...snapshot,
         }),
       toolsError: () =>
         setToolSnapshot((previous) =>
-          previous?.scope === scope ? previous : { scope, tools: [] },
+          previous?.scope === scope && previous.platform === platform ? previous : { scope, platform, tools: [] },
         ),
-      error: (error) => setUiStatus({ scope, error }),
+      error: (error) => setUiStatus((before) =>
+        before.scope === scope && before.error === error ? before : { scope, error },
+      ),
     });
     let unsubscribeTools = () => {};
-    const refresh = () => {
-      staticTools = undefined;
-      catalog.refresh();
-      // The provider may have been enabled again or replaced since the last directory.
+    const observeTools = () => {
       unsubscribeTools();
+      // Passive transcripts consume only static declarations. They still
+      // follow plugin enablement and code changes via the catalog below.
+      if (!toolDiscovery.current) {
+        unsubscribeTools = () => {};
+        return;
+      }
       unsubscribeTools = observeServiceEvents(
         (signal) => services.tools.changes(signal),
         () => {
@@ -346,13 +401,30 @@ export function PluginUiProvider({
         },
       );
     };
+    const refresh = () => {
+      staticTools = undefined;
+      // Each refresh lane consumes this snapshot at most once. Start the
+      // request only when a lane can run, so a burst of invalidations while
+      // both lanes are busy only schedules one new read.
+      if (typeof client.presentation === "function") {
+        let snapshot: Presentation | undefined;
+        nextTools = nextUi = () => (snapshot ??= client.presentation());
+      }
+      // An updated declaration can also replace the dynamic provider.
+      observeTools();
+      catalog.refresh();
+    };
+    lastDiscovery.current = toolDiscovery.current;
     refreshRef.current = refresh;
-    refreshToolsRef.current = () => catalog.refreshTools();
+    discoveryChangedRef.current = () => {
+      observeTools();
+      if (toolDiscovery.current) catalog.refreshTools();
+    };
     refreshRunRef.current = () => {
       catalog.refreshUi();
       catalog.ensureTools();
     };
-    setUiStatus({ scope, error: "" });
+    setUiStatus((before) => before.scope === scope && !before.error ? before : { scope, error: "" });
     if (previousProject.current !== projectId) {
       setCatalogSnapshot({ projectId, items: [] });
     }
@@ -385,13 +457,13 @@ export function PluginUiProvider({
       catalog.dispose();
       refreshRef.current = () => {};
       refreshRunRef.current = () => {};
-      refreshToolsRef.current = () => {};
+      discoveryChangedRef.current = () => {};
       unsubscribe();
       unsubscribeTools();
     };
   }, [projectId, sessionId, platform, services, resolveProjectId, parentCode?.platform]);
   useEffect(() => {
-    if (discoverTools && !lastDiscovery.current) refreshToolsRef.current();
+    if (discoverTools !== lastDiscovery.current) discoveryChangedRef.current();
     lastDiscovery.current = discoverTools;
   }, [discoverTools]);
   useEffect(
@@ -414,32 +486,18 @@ export function PluginUiProvider({
   );
   useEffect(() => open(""), [sessionId]);
   const stableOpenConversation = useStableEvent(openConversation);
-  const binding = useMemo(
+  const identity = useMemo(
     () => ({
-      accountKey,
-      projectId,
-      resolveProjectId,
-      sessionId,
-      descriptors,
-      catalogError,
-      refreshCatalog,
-      codeRevisions,
-      open,
-      openConversation: stableOpenConversation,
-      actions,
+      accountKey, projectId, resolveProjectId, sessionId, codeRevisions,
+      open, openConversation: stableOpenConversation, actions,
     }),
-    [
-      accountKey,
-      projectId,
-      resolveProjectId,
-      sessionId,
-      descriptors,
-      catalogError,
-      refreshCatalog,
-      codeRevisions,
-      stableOpenConversation,
-      actions,
-    ],
+    [accountKey, projectId, resolveProjectId, sessionId, codeRevisions, stableOpenConversation, actions],
+  );
+  const toolContext = useMemo(() => ({ ...identity, tools, toolsReady }), [identity, tools, toolsReady]);
+  const updates = useMemo(() => ({ ...identity, revisions }), [identity, revisions]);
+  const binding = useMemo(
+    () => ({ ...identity, descriptors, catalogError, refreshCatalog }),
+    [identity, descriptors, catalogError, refreshCatalog],
   );
   const resources = useMemo(
     () => ({ ...binding, tools, toolsReady, openId, revisions: defaults.revisions }),
@@ -450,7 +508,17 @@ export function PluginUiProvider({
     <Context.Provider value={value}>
       <Resources.Provider value={resources}>
         <BindingContext.Provider value={binding}>
-          <CodeScope.Provider value={codeScope}>{children}</CodeScope.Provider>
+          <CodeScope.Provider value={codeScope}>
+            <ProjectResolver.Provider value={resolver}>
+              <ScopeContext.Provider value={identity}>
+                <ToolContext.Provider value={toolContext}>
+                  <UpdateContext.Provider value={updates}>
+                    <SlotOwnerDirectory.Provider value={directory}>{children}</SlotOwnerDirectory.Provider>
+                  </UpdateContext.Provider>
+                </ToolContext.Provider>
+              </ScopeContext.Provider>
+            </ProjectResolver.Provider>
+          </CodeScope.Provider>
         </BindingContext.Provider>
       </Resources.Provider>
     </Context.Provider>

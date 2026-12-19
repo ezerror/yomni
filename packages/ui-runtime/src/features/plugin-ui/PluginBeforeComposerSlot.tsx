@@ -1,19 +1,29 @@
-import type { PluginUiDescriptor } from "@yomni/contracts";
+import type { ConversationWorkMode, PluginUiDescriptor, PluginUiView } from "@yomni/contracts";
 import { OverflowActionBar } from "@yomni/ui/chat";
 import { useActionBarLabels, useSlotOwnerNames } from "../../action-bar-labels";
 import { usePluginUi, useMountedUiSlot } from "./PluginUiProvider";
 import { ComposerContribution } from "./ComposerContribution";
 
 /** Session-scoped inline plugin surfaces above the native chat input. */
-export function PluginBeforeComposerSlot({ workMode = "coding" }: { workMode?: import("@yomni/contracts").ConversationWorkMode | undefined } = {}) {
-  const { projectId, sessionId } = usePluginUi();
+export function PluginBeforeComposerSlot({
+  workMode = "coding",
+  binding,
+}: {
+  workMode?: ConversationWorkMode | undefined;
+  binding?: {
+    items: readonly PluginUiDescriptor[];
+    onRead(id: string, result: Promise<PluginUiView>): void;
+  } | undefined;
+} = {}) {
+  const { projectId, sessionId } = usePluginUi({ select: "scope" });
   const inlineLabels = useActionBarLabels("inline");
   const floatingLabels = useActionBarLabels("floating");
-  const descriptors = useMountedUiSlot("yomni.composer.before-input", {
-    active: !!sessionId,
+  const own = useMountedUiSlot("yomni.composer.before-input", {
+    active: !!sessionId && !binding,
   });
+  const descriptors = binding?.items ?? own;
   const items = descriptors.filter(item => !item.workModes || item.workModes.includes(workMode));
-  const names = useSlotOwnerNames(items, projectId, sessionId);
+  const names = useSlotOwnerNames(items, projectId, sessionId, "grouped");
   if (!sessionId) return null;
   const floating = items.filter(
     (item) => item.beforeComposerLayout === "floating",
@@ -27,6 +37,7 @@ export function PluginBeforeComposerSlot({ workMode = "coding" }: { workMode?: i
         <ComposerContribution
           key={`${sessionId}:${item.id}`}
           item={item}
+          onRead={item.composerMode ? binding?.onRead : undefined}
           className={
             item.beforeComposerLayout === "floating"
               ? "plugin-before-composer-floating-item"

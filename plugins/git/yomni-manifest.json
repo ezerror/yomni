@@ -100,6 +100,10 @@
     }
   },
   "hostRenderers": {
+    "message": {
+      "root": "dist/ui",
+      "entry": "message-host.js"
+    },
     "review": {
       "root": "dist/ui",
       "entry": "host.js"

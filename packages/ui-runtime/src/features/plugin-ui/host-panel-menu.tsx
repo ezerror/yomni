@@ -5,11 +5,17 @@ import menuCss from "./panel-menu-entry.css?inline";
 
 /** Shared menu content in the host DOM plane, without a second renderer/window. */
 export function createHostPanelMenu(portal: HTMLElement) {
-  const container = document.createElement("div");
-  const style = document.createElement("style");
-  style.textContent = menuCss;
-  portal.append(style, container);
-  const root = createRoot(container);
+  // Most panels never open a menu. Allocate its React root and native
+  // event listeners only for an actual request.
+  let mounted: ReturnType<typeof mount> | undefined;
+  let disposed = false;
+  function mount() {
+    const container = document.createElement("div");
+    const style = document.createElement("style");
+    style.textContent = menuCss;
+    portal.append(style, container);
+    return { container, style, root: createRoot(container) };
+  }
   let current:
     | {
         request: PanelMenuRequest;
@@ -21,7 +27,7 @@ export function createHostPanelMenu(portal: HTMLElement) {
   const dismiss = () => {
     const old = current;
     current = undefined;
-    root.render(null);
+    mounted?.root.render(null);
     if (
       old?.previousFocus?.isConnected &&
       document.activeElement === (portal.getRootNode() as ShadowRoot).host
@@ -31,7 +37,8 @@ export function createHostPanelMenu(portal: HTMLElement) {
   };
   const render = () => {
     const session = current;
-    if (!session) return;
+    if (!session || disposed) return;
+    const { root } = (mounted ??= mount());
     root.render(
       <PanelMenuContent
         embedded
@@ -88,6 +95,7 @@ export function createHostPanelMenu(portal: HTMLElement) {
         request: PanelMenuRequest,
         update?: (id: string) => Promise<PanelMenuRequest | void>,
       ) => {
+        if (disposed) return Promise.resolve(null);
         dismiss();
         return new Promise<string | null>((resolve) => {
           current = {
@@ -104,7 +112,11 @@ export function createHostPanelMenu(portal: HTMLElement) {
       },
     },
     dispose: () => {
+      disposed = true;
       dismiss();
+      if (!mounted) return;
+      const { root, container, style } = mounted;
+      mounted = undefined;
       // Parent panel teardown can run in another React root's commit phase.
       queueMicrotask(() => root.unmount());
       container.remove();

@@ -14,7 +14,7 @@ import type {
   RunChangesSummary,
 } from "@yomni/contracts";
 import { reviewTranslator } from "../src/i18n";
-import { TurnChangePreview } from "./TurnChangePreview";
+import { TurnChangePreview, type PreviewLoader } from "./TurnChangePreview";
 import { useReviewController } from "./use-review-controller";
 
 const singleFilePresentation = {
@@ -26,15 +26,19 @@ const singleFilePresentation = {
 export function TurnChangesCard({
   snapshot,
   api,
+  loadPanel,
+  presentationState,
 }: {
+  presentationState?: Map<string, unknown>;
   snapshot: PluginSurfaceSnapshot;
   api: PluginFrontendApi;
+  loadPanel: PreviewLoader;
 }) {
   const summary = snapshot.view.data as RunChangesSummary & {
     reviewScope: string;
     artifact?: string;
   };
-  const { controller, panels } = useReviewController(summary.reviewScope);
+  const { controller, panels } = useReviewController(summary.reviewScope, presentationState);
   const t = reviewTranslator(snapshot.locale);
   const filesId = useId();
   const [grid, setGrid] = useState(false);
@@ -66,6 +70,7 @@ export function TurnChangesCard({
     <section className="turn-changes" aria-label={t("review.summary.label")}>
       <header className="turn-changes-header">
         <TurnChangePreview
+          loadPanel={loadPanel}
           disabled={panels > 0}
           api={api}
           snapshot={snapshot}
@@ -134,6 +139,7 @@ export function TurnChangesCard({
         >
           {(all ? summary.files : summary.files.slice(0, 3)).map((file) => (
             <TurnChangePreview
+              loadPanel={loadPanel}
               disabled={panels > 0}
               key={file.path}
               api={api}

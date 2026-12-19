@@ -7,6 +7,7 @@ import {
   useRef,
   type SetStateAction,
 } from "react";
+import { createPreparedPanelSlots } from "./prepared-panel-slots";
 import type { PanelTab } from "./PanelProvider";
 import {
   closeTabs,
@@ -50,9 +51,11 @@ export function useWorkspacePanels(
   const key = JSON.stringify([account, projectId, sessionId]);
   const byScope = useRef(new Map<string, RecordState>()).current;
   const byId = useRef(new Map<string, RecordState>()).current;
+  const preparedSlots = useMemo(createPreparedPanelSlots, [account, projectId]);
   // A prepared pane owns at most one speculative metadata read. Do not
   // create live panels, restore native surfaces or bind services here.
   type LayoutRead = {
+    id: string;
     pending: ReturnType<typeof loadWorkspace>;
     saved?: WorkspaceSnapshot | undefined;
   };
@@ -60,16 +63,19 @@ export function useWorkspacePanels(
   const prepareLayout = useCallback((id: string) => {
     const scope = JSON.stringify([account, projectId, id]);
     if (!id || byScope.has(scope) || layouts.has(scope)) return;
-    const read: LayoutRead = { pending: loadWorkspace(scope) };
+    const read: LayoutRead = { id: crypto.randomUUID(), pending: loadWorkspace(scope) };
     layouts.set(scope, read);
     const discard = () => {
       if (layouts.get(scope) === read) layouts.delete(scope);
+      preparedSlots.release(read.id);
     };
     void read.pending.then(saved => {
-      if (layouts.get(scope) === read) read.saved = saved;
+      if (layouts.get(scope) !== read) return;
+      read.saved = saved;
+      if (saved) preparedSlots.prepare(read.id, projectId, id, saved);
     }, discard);
     return discard;
-  }, [account, projectId, layouts, byScope]);
+  }, [account, projectId, layouts, byScope, preparedSlots]);
   const mainRef = useRef(main);
   mainRef.current = main;
   const [revision, render] = useReducer((value: number) => value + 1, 0);
@@ -95,7 +101,7 @@ export function useWorkspacePanels(
       current = draft;
     } else {
       current = {
-        id: crypto.randomUUID(),
+        id: layouts.get(key)?.id ?? crypto.randomUUID(),
         scope: key,
         version: 1,
         tabs: [],
@@ -146,6 +152,7 @@ export function useWorkspacePanels(
     if (state.adoptedFrom) flush(state);
     const read = layouts.get(key);
     layouts.delete(key);
+    if (read) preparedSlots.release(read.id);
     if (state.loaded) return;
     let alive = true;
     const pending = read?.pending ?? loadWorkspace(key);
@@ -156,22 +163,23 @@ export function useWorkspacePanels(
         if (saved && !state.changed) {
           Object.assign(state, saved);
           if (saved.main) restoreMain?.(saved.main);
+          render();
         }
+        // A missing checkpoint changes only the write guard. Republishing
+        // the dock would invalidate every consumer of an unchanged layout.
         state.loaded = true;
-        render();
         if (state.changed) changed(state);
       })
       .catch((error) => {
         if (!alive) return;
         state.loaded = true;
-        render();
         console.error("Workspace checkpoint could not be restored", error);
       });
     return () => {
       alive = false;
       flush(state);
     };
-  }, [current, key, changed, flush, restoreMain, layouts]);
+  }, [current, key, changed, flush, restoreMain, layouts, preparedSlots]);
   useEffect(() => {
     const save = () => byId.forEach(flush);
     const hide = () => {
@@ -210,6 +218,7 @@ export function useWorkspacePanels(
   // A catalog refresh must not invalidate the dock and every parked panel.
   return useMemo(() => ({
     prepareLayout,
+    preparedSlots,
     insertBeside(
       scope: string,
       source: PanelTab,
@@ -299,5 +308,5 @@ export function useWorkspacePanels(
       if (modified) changed(state);
       if (retentionChanged) flush(state);
     },
-  }), [revision, byId, current, changed, flush, setLayout, setTabs, prepareLayout]);
+  }), [revision, byId, current, changed, flush, setLayout, setTabs, prepareLayout, preparedSlots]);
 }

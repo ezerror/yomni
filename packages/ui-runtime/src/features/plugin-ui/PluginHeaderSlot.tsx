@@ -1,5 +1,5 @@
 import { usePluginUi, useMountedUiSlot } from "./PluginUiProvider";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import "./plugin-ui.css";
 import { HostPanelRenderer } from "./HostPanelRenderer";
 import { useTranslation } from "react-i18next";
@@ -7,25 +7,30 @@ import { OverflowActionBar } from "@yomni/ui/chat";
 import { useActionBarLabels, useSlotOwnerNames } from "../../action-bar-labels";
 
 export function PluginHeaderSlot({ workMode = "coding" }: { workMode?: import("@yomni/contracts").ConversationWorkMode | undefined } = {}): React.JSX.Element | null {
-  const { sessionId, projectId, actions, revisions } = usePluginUi();
+  const { sessionId, projectId, actions, revisions } = usePluginUi({ select: "updates" });
   const { i18n } = useTranslation();
   const labels = useActionBarLabels("header");
   const descriptors = useMountedUiSlot("yomni.app-conversations.header");
   const names = useSlotOwnerNames(descriptors, projectId, sessionId);
-  const [binding, setBinding] = useState({ scope: "", path: "", generation: 0 });
+  const binding = useRef<{ scope: string; path: string } | undefined>(undefined);
+  const [generation, setGeneration] = useState(0);
   const scope = JSON.stringify([projectId, sessionId]);
-  const revision = JSON.stringify([revisions["*"], ...descriptors.map(item => [item.owner, revisions[item.owner]])]);
+  // Receiving descriptors is not a workspace change. Only include owners
+  // that have actually published an invalidation.
+  const revision = JSON.stringify([revisions["*"], ...descriptors
+    .filter(item => revisions[item.owner] !== undefined)
+    .map(item => [item.owner, revisions[item.owner]])]);
   useEffect(() => {
+    if (binding.current?.scope !== scope) binding.current = undefined;
     if (!sessionId) return;
     let alive = true;
     const update = async () => {
       const result = await actions.resolveWorkspace(projectId, sessionId);
       if (!alive) return;
       const path = result.path ?? "";
-      setBinding(previous => {
-        if (previous.scope !== scope) return { scope, path, generation: 0 };
-        return previous.path === path ? previous : { scope, path, generation: previous.generation + 1 };
-      });
+      const previous = binding.current;
+      binding.current = { scope, path };
+      if (previous && previous.path !== path) setGeneration(value => value + 1);
     };
     void update().catch(() => {});
     return () => {
@@ -48,7 +53,7 @@ export function PluginHeaderSlot({ workMode = "coding" }: { workMode?: import("@
           label: names.get(item.owner),
           children: (
             <HostPanelRenderer
-              key={`${scope}:${binding.scope === scope ? binding.generation : 0}:${item.id}`}
+              key={`${scope}:${generation}:${item.id}`}
               owner={item.owner}
               request={{ id: item.id, sessionId, locale: i18n.language }}
             />

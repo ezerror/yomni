@@ -437,6 +437,10 @@ async function buildFrontend(
           filter: /^(react(?:\/jsx-runtime)?|@yomni\/ui(?:\/[a-z][a-z0-9-]*(?:\.css)?)?)$/,
         },
         (args) =>
+          // A default import owns its injection. Keep side-effect CSS and
+          // modules targeting older runtimes completely self-contained.
+          (args.path === "@yomni/ui/host-styles.css" &&
+            (manifest.requiresHost?.["yomni.ui.workbench.hostRenderer"] ?? 0) >= 4) ||
           sharedUiEntries.has(args.path) ||
           [
             "react",
@@ -454,6 +458,8 @@ async function buildFrontend(
             ? `const React = globalThis.__yomniTrustedRenderer.react; export const Fragment = React.Fragment; export function jsx(type, props, key) { return React.createElement(type, key === undefined ? props : { ...props, key }); } export const jsxs = jsx;`
             : args.path === "react"
             ? `const React = globalThis.__yomniTrustedRenderer.react; export default React; ${reactExports.map((name) => `export const ${name} = React.${name};`).join(" ")}`
+            : args.path === "@yomni/ui/host-styles.css"
+              ? `export default globalThis.__yomniTrustedRenderer.uiStylesCss;`
             : args.path === "@yomni/ui/markdown.css"
               ? `export default globalThis.__yomniTrustedRenderer.uiMarkdownCss;`
               : args.path === "@yomni/ui/markdown"

@@ -43,6 +43,15 @@ describe("agent launch preferences", () => {
     expect(probe).toHaveBeenCalled();
   });
 
+  it("shares a pending scan across display requests, never across a forced refresh", async () => {
+    const scan = vi.spyOn(connections, "catalogProbe");
+    const [first, second] = await Promise.all([launcher.catalog(true), launcher.catalog(true)]);
+    expect(scan).toHaveBeenCalledTimes(1);
+    expect(first.agents).toEqual(second.agents);
+    await launcher.catalog();
+    expect(scan).toHaveBeenCalledTimes(2);
+  });
+
   it("advertises the shared Pi chat harness without treating it as a native CLI connection", async () => {
     const { agents } = await launcher.catalog();
     expect(agents.find(({ id }) => id === "pi")).toMatchObject({

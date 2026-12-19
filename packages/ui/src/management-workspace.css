@@ -378,10 +378,11 @@
       calc(165ms * var(--yomni-motion-time-scale, 1)) ease-out;
   }
 }
+/* A page can already accept a click when its collection arrives. Keep
+   its hit targets at their final coordinates throughout the fade. */
 @keyframes yomni-workbench-enter {
   from {
     opacity: 0.45;
-    transform: translateY(3px);
   }
 }
 

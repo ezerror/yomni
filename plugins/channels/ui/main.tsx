@@ -37,7 +37,7 @@ import {
   ArrowLeft as ArrowLeftIcon,
   ArrowUpRight as ArrowUpRightIcon,
 } from "@yomni/ui/icons";
-import uiCss from "@yomni/ui/styles.css";
+import uiCss from "@yomni/ui/host-styles.css";
 import css from "./style.css";
 import { useSnapshot } from "./use-snapshot";
 import { ChannelIcon } from "./channel-icon";

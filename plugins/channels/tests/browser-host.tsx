@@ -1,9 +1,10 @@
+import uiStylesCss from "@yomni/ui/host-styles.css";
 import * as React from "react";
 import { createRoot } from "react-dom/client";
 import * as uiFull from "@yomni/ui";
 import type { PluginSurfaceSnapshot } from "@yomni/contracts";
 // @ts-expect-error The desktop injects the same trusted renderer singleton.
-globalThis.__yomniTrustedRenderer = { react: React, uiFull };
+globalThis.__yomniTrustedRenderer = { react: React, uiStylesCss, uiFull };
 // @ts-expect-error Served by the fixture host.
 const { createYomniFrontendModule } = await import("/workbench.js");
 const { default: Workbench } = createYomniFrontendModule();

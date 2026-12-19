@@ -103,6 +103,12 @@ describe("local plugin service", () => {
         ),
       );
       expect(values.every((v) => v.plugins[0]?.effectiveEnabled)).toBe(true);
+      const snapshot = service.presentationCatalog("one");
+      expect(snapshot.plugins[0]).toEqual({
+        manifest: { id: manifest.id, name: manifest.name },
+        toolDefinitions: values[0]!.plugins[0]!.toolDefinitions,
+      });
+      expect(snapshot.ui).toEqual(service.uiList("one"));
       expect(fresh).not.toHaveBeenCalled();
       expect(disk).not.toHaveBeenCalled();
       await service.setEnabled(manifest.id, false);

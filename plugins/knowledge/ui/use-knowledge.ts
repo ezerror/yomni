@@ -31,13 +31,18 @@ export type OriginalPreview =
   | { kind: "image"; url: string }
   | { kind: "text"; text: string };
 
-export function useKnowledge(yomni: WorkbenchApi) {
-  const [snapshot, setSnapshot] = useState<PluginSurfaceSnapshot>();
-  const snapshotRef = useRef<PluginSurfaceSnapshot | undefined>(undefined);
+export function useKnowledge(yomni: WorkbenchApi, initial?: PluginSurfaceSnapshot) {
+  // The port already read the library. Paint it during preparation and
+  // subscribe before refreshing to cover changes during module loading.
+  const [snapshot, setSnapshot] = useState(initial);
+  const snapshotRef = useRef(initial);
+  const initialData = initial?.view.data as WorkbenchView | undefined;
   const generation = useRef(0);
-  const [draft, setDraft] = useState<Draft>();
-  const draftRef = useRef<Draft | undefined>(undefined),
-    base = useRef<Draft | undefined>(undefined);
+  const [draft, setDraft] = useState<Draft | undefined>(() =>
+    initialData?.selected ? asDraft(initialData.selected) : undefined,
+  );
+  const draftRef = useRef(draft),
+    base = useRef(draft);
   const [revision, setRevision] = useState(0);
   const [editorReady, setEditorReady] = useState(false);
   const [composing, setComposing] = useState(false);
@@ -50,7 +55,7 @@ export function useKnowledge(yomni: WorkbenchApi) {
   const [saving, setSaving] = useState(false),
     pendingSave = useRef<Promise<boolean> | undefined>(undefined);
   const [notice, setNotice] = useState("");
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initialData?.query ?? "");
   const [focusBlock, setFocusBlock] = useState<{
     id: string;
     request: number;
@@ -137,6 +142,7 @@ export function useKnowledge(yomni: WorkbenchApi) {
     }
     const incoming = asDraft(selected),
       current = draftRef.current;
+    if (current && current === base.current && selected === initialData?.selected) return;
     const clean = current && base.current && same(current, base.current);
     if (
       !current ||

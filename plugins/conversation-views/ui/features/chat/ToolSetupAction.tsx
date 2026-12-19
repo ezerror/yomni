@@ -20,7 +20,7 @@ const copy = {
 };
 
 export function ToolSetupAction({ target }: { target: ToolSetupSettingsTarget }) {
-  const { projectId, sessionId, resolveProjectId } = usePluginUi();
+  const { projectId, sessionId, resolveProjectId } = usePluginUi({ select: "scope" });
   const { i18n } = useTranslation();
   const language = i18n.language.startsWith("zh") ? "zh" : "en";
   const scopedProjectId = resolveProjectId(projectId);

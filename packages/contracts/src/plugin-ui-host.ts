@@ -97,7 +97,7 @@ export interface PluginUiHostApi {
       state: import("./web-preview").WebPreviewState;
     }) => void,
   ): () => void;
-  hostRenderer(input: { id: string; projectId?: string }): Promise<string>;
+  hostRenderer(input: { id: string; projectId?: string; presentation?: "message" }): Promise<string>;
   uiCommand(
     request: import("./plugin-ui").PluginUiRequest,
     id: string,

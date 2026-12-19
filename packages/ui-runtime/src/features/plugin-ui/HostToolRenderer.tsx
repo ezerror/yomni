@@ -39,7 +39,7 @@ export function loadRenderer(
     modules = new Map();
     caches.set(platform.services, modules);
   }
-  const key = JSON.stringify([sourceScope?.account, sourceScope?.owner, projectId, id, revision]);
+  const key = JSON.stringify([sourceScope?.account, sourceScope?.owner, projectId, id, revision, sourceScope?.presentation]);
   let pending = modules.get(key);
   if (!pending) {
     pending = (async () => {
@@ -60,10 +60,10 @@ export function loadRenderer(
 /** Fetch only source text alongside the view. Each outlet still binds its own services. */
 export function usePrepareToolSource(descriptor: PluginUiDescriptor) {
   const platform = useApplicationPlatform();
-  const { projectId, codeRevisions, accountKey, resolveProjectId } = usePluginUi();
+  const { projectId, codeRevisions, accountKey, resolveProjectId } = usePluginUi({ select: "scope" });
   const project = resolveProjectId(projectId);
   const { hostRenderer, owner, id } = descriptor;
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
     if (!hostRenderer) return;
     void rendererSource(platform, id, project, codeRevisions[owner] ?? 0, {
       revisions: codeRevisions, account: accountKey, owner,
@@ -82,7 +82,7 @@ export function HostToolRenderer({
   fallback: React.ReactNode;
   snapshot?: unknown;
 }) {
-  const { projectId, codeRevisions, resolveProjectId } = usePluginUi();
+  const { projectId, codeRevisions, resolveProjectId } = usePluginUi({ select: "scope" });
   const revision = codeRevisions[descriptor.owner] ?? 0;
   return (
     <AgentResultProvider link={ToolResultLink}>
@@ -118,7 +118,7 @@ function StaticRenderer({
   props: PluginToolRendererProps;
 }) {
   const platform = useApplicationPlatform();
-  const { codeRevisions, accountKey } = usePluginUi();
+  const { codeRevisions, accountKey } = usePluginUi({ select: "scope" });
   const renderer = React.use(loadRenderer(id, projectId, revision, platform, {
     revisions: codeRevisions, account: accountKey, owner,
   }));

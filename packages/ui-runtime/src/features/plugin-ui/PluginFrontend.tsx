@@ -32,7 +32,7 @@ export function PluginFrontend({
   const ref = useRef<HTMLDivElement>(null);
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
-  const { projectId } = usePluginUi();
+  const { projectId } = usePluginUi({ select: "scope" });
   const { i18n } = useTranslation();
   const zh = i18n.language.startsWith("zh");
   const key = JSON.stringify(

@@ -5,7 +5,7 @@
   "icon": "book",
   "requiresHost": {
     "yomni.extension.conversation.before-composer": 1,
-    "yomni.ui.workbench.hostRenderer": 2,
+    "yomni.ui.workbench.hostRenderer": 4,
     "yomni.services.callerAuthority": 1,
     "yomni.context.withCallPolicy": 1,
     "yomni.context.lifetime": 2,

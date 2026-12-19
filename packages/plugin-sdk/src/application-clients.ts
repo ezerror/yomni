@@ -246,47 +246,62 @@ export function affectsPluginDeclarations(
   );
 }
 type CatalogChange = import("@yomni/contracts/plugin-catalog").PluginCatalogChange;
-type Observer = (event: CatalogChange) => void;
-const catalogStreams = new WeakMap<FrontendServiceTransport, {
-  listeners: Set<Observer>;
-  stop: () => void;
-}>();
+// A transport captures one contribution's binding and authority. Share only
+// its invalidation feed, never the data read by an individual presenter.
+function sharedEvents<T>(
+  open: (platform: ApplicationPlatform, signal: AbortSignal) => AsyncIterableIterator<T>,
+) {
+  type Listener = (event: T) => void;
+  const streams = new WeakMap<FrontendServiceTransport, {
+    listeners: Set<Listener>;
+    stop: () => void;
+  }>();
+  return (listener: Listener, platform: ApplicationPlatform) => {
+    const key = platform.services;
+    let stream = streams.get(key);
+    if (!stream) {
+      const listeners = new Set<Listener>();
+      const stop = consumeEvents(
+        (signal) => open(platform, signal),
+        (event) => {
+          for (const notify of [...listeners]) {
+            if (!listeners.has(notify)) continue;
+            try {
+              notify(event);
+            } catch (error) {
+              console.warn("Service observer failed", error);
+            }
+          }
+        },
+        () => {
+          if (streams.get(key)?.listeners === listeners) streams.delete(key);
+        },
+      );
+      stream = { listeners, stop };
+      streams.set(key, stream);
+    }
+    const notify: Listener = (event) => listener(event);
+    stream.listeners.add(notify);
+    return () => {
+      if (!stream.listeners.delete(notify) || stream.listeners.size) return;
+      if (streams.get(key) === stream) streams.delete(key);
+      stream.stop();
+    };
+  };
+}
+
+const catalogEvents = sharedEvents<CatalogChange>((platform, signal) =>
+  applicationServices(platform).plugins.withScope({ signal }).changes(),
+);
+const interactionEvents = sharedEvents((platform, signal) =>
+  applicationServices(platform).presentation.withScope({ signal }).changes(),
+);
 
 export function observePluginChanges(
-  listener: Observer,
+  listener: (event: CatalogChange) => void,
   platform: ApplicationPlatform = applicationPlatform(),
 ) {
-  // The transport captures the contribution's binding and authority.
-  const key = platform.services;
-  let stream = catalogStreams.get(key);
-  if (!stream) {
-    const listeners = new Set<Observer>();
-    const stop = consumeEvents(
-      (signal) => applicationServices(platform).plugins.withScope({ signal }).changes(),
-      (event) => {
-        for (const notify of [...listeners]) {
-          if (!listeners.has(notify)) continue;
-          try {
-            notify(event);
-          } catch (error) {
-            console.warn("Plugin catalog observer failed", error);
-          }
-        }
-      },
-      () => {
-        if (catalogStreams.get(key)?.listeners === listeners) catalogStreams.delete(key);
-      },
-    );
-    stream = { listeners, stop };
-    catalogStreams.set(key, stream);
-  }
-  const notify: Observer = (event) => listener(event);
-  stream.listeners.add(notify);
-  return () => {
-    if (!stream.listeners.delete(notify) || stream.listeners.size) return;
-    if (catalogStreams.get(key) === stream) catalogStreams.delete(key);
-    stream.stop();
-  };
+  return catalogEvents(listener, platform);
 }
 export function observePublicTasks(
   listener: () => void,
@@ -302,15 +317,9 @@ export function observePublicTasks(
 }
 export function observePublicInteractions(
   listener: () => void,
-  platform?: ApplicationPlatform,
+  platform: ApplicationPlatform = applicationPlatform(),
 ) {
-  return observeServiceEvents(
-    (signal) =>
-      applicationServices(platform)
-        .presentation.withScope({ signal })
-        .changes(),
-    listener,
-  );
+  return interactionEvents(listener, platform);
 }
 export function observeAccountSession(
   listener: (

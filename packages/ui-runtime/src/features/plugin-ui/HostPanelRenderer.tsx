@@ -1,6 +1,7 @@
 import { preparePluginDependencies } from "@yomni/ui/plugin-module";
 import { domainUiRequest } from "../../scope";
-import { usePagePreparation, usePageVisibility } from "../../page-transition";
+import { usePreparationReport } from "../../preparation-context";
+import { usePageVisibility } from "../../page-transition";
 import {
   observePublicInteractions as observeInteractions,
   affectsPluginDeclarations,
@@ -45,9 +46,10 @@ import type {
   PluginUiRequest,
   PanelWorkspaceApi,
 } from "@yomni/contracts";
+import { retainPresentation } from "./presentation-state";
 import { rendererSource } from "./renderer-source";
 import { loadRenderer } from "./HostToolRenderer";
-import { usePluginBinding } from "./PluginUiProvider";
+import { usePluginUi } from "./PluginUiProvider";
 import {
   pluginThemeSnapshot,
   THEME_CHANGE_EVENT,
@@ -55,6 +57,8 @@ import {
 } from "../../theme";
 
 type PanelProps = {
+  loadPanel?: () => Promise<React.ComponentType<PanelProps>>;
+  presentationState?: Map<string, unknown>;
   overlayRoot?: HTMLElement | undefined;
   api: Pick<
     PluginFrontendApi,
@@ -116,6 +120,10 @@ type Entry = {
   active: boolean;
   view: PluginSurfaceSnapshot["view"];
   renderer: React.ComponentType<PanelProps>;
+  loadPanel?: NonNullable<PanelProps["loadPanel"]>;
+  presentationState?: Map<string, unknown>;
+  root: ShadowRoot;
+  overlay: ReturnType<typeof createHostPanelOverlay>;
   api: PanelProps["api"];
 };
 
@@ -124,6 +132,7 @@ function closePanelEntry(entry: Entry) {
   // Stop event callbacks synchronously, before the close IPC can broadcast changes.
   entry.closed = true;
   entry.active = false;
+  entry.overlay.dispose();
   void entry.release().catch(() => {});
 }
 
@@ -139,6 +148,7 @@ async function setPanelEntryActive(entry: Entry, active: boolean) {
 /** Shared host JavaScript realm; ShadowRoot scopes styles, it is not a security boundary. */
 export function HostPanelRenderer({
   request: localRequest,
+  messageRenderer,
   owner,
   active = true,
   workspace,
@@ -156,12 +166,13 @@ export function HostPanelRenderer({
   workspace?: PanelWorkspaceApi;
   conversation?: import("@yomni/contracts").ConversationViewState;
   request: PluginUiRequest;
+  messageRenderer?: string | undefined;
   owner: string;
 }) {
   const platform = useApplicationPlatform();
   const conversationRef = React.useRef(conversation);
   conversationRef.current = conversation;
-  const { codeRevisions, actions, resolveProjectId, accountKey, projectId } = usePluginBinding();
+  const { codeRevisions, actions, resolveProjectId, accountKey, projectId } = usePluginUi({ select: "scope" });
   const request = domainUiRequest(localRequest, resolveProjectId);
   const scopedPlugins = (projectId?: string, sessionId?: string) =>
     pluginsFor(projectId, sessionId, platform);
@@ -175,8 +186,8 @@ export function HostPanelRenderer({
   followUpRef.current = followUp;
   const [entries, setEntries] = React.useState<Entry[]>([]);
   const records = React.useRef<Entry[]>([]);
+  const pendingHost = React.useRef<HTMLDivElement>(null);
   const [selected, setSelected] = React.useState("");
-  const [committed, setCommitted] = React.useState("");
   const [reload, setReload] = React.useState(0);
   const openFailure = React.useRef(onOpenFailure);
   React.useLayoutEffect(() => {
@@ -200,10 +211,14 @@ export function HostPanelRenderer({
       })
     : undefined;
   const [theme, setTheme] = React.useState(pluginThemeSnapshot);
-  const requestKey = JSON.stringify(request);
+  const splitMessage = request.presentation === "message" && !!messageRenderer;
+  const requestKey = JSON.stringify([accountKey, owner, request, messageRenderer]);
   const revision = codeRevisions[owner] ?? 0;
   const targetKey = `${revision}:${requestKey}`;
-  usePagePreparation(active && committed !== targetKey, error || undefined);
+  const report = usePreparationReport(targetKey, active, error || undefined);
+  const onCommit = React.useCallback((key: string) => {
+    if (key === targetKey) report(false);
+  }, [targetKey, report]);
   React.useEffect(() => {
     const update = () => setTheme(pluginThemeSnapshot());
     window.addEventListener(THEME_CHANGE_EVENT, update);
@@ -271,9 +286,9 @@ export function HostPanelRenderer({
       for (const entry of records.current) closePanelEntry(entry);
       records.current = [];
     },
-    [revision],
+    [revision, accountKey, owner],
   );
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
     let alive = true;
     removedScope.current = null;
     const key = `${revision}:${requestKey}`;
@@ -291,7 +306,8 @@ export function HostPanelRenderer({
         if (alive) setSelected(key);
         return;
       }
-      const binding = { revisions: codeRevisions, account: accountKey, owner };
+      const mainBinding = { revisions: codeRevisions, account: accountKey, owner };
+      const binding = splitMessage ? { ...mainBinding, presentation: "message" as const } : mainBinding;
       // Resolve static code alongside the port. Only the admitted project is
       // used to bind a component, even if the initial scope guess was stale.
       const opening = platform.ui.hostPanelOpen(request);
@@ -300,16 +316,27 @@ export function HostPanelRenderer({
         void rendererSource(platform, request.id, project, revision, binding)
           .then(preparePluginDependencies).catch(() => {});
       const opened = await opening;
-      const unbound = alive ? onBound?.() : undefined;
-      const release = () => {
-        unbound?.();
-        // The workspace removes the instance synchronously on an explicit
-        // close. A temporary renderer replacement still owns the checkpoint.
-        const viewOnly = workspace?.restored?.reconnect === true;
-        return platform.ui.hostPanelCall(opened.token, "close", viewOnly ? { viewOnly } : undefined);
+      let unbound: (() => void) | undefined;
+      let presentation: ReturnType<typeof retainPresentation> | undefined;
+      let released = false;
+      const release = async () => {
+        if (released) return;
+        released = true;
+        presentation?.release();
+        try {
+          unbound?.();
+        } finally {
+          const viewOnly = workspace?.restored?.reconnect === true;
+          await platform.ui.hostPanelCall(opened.token, "close", viewOnly ? { viewOnly } : undefined);
+        }
       };
 
       try {
+        if (!alive) {
+          await release();
+          return;
+        }
+        unbound = onBound?.();
         const panelServices = createFrontendServiceTransport(
           (operation, input) => {
             const current = records.current.find(
@@ -358,7 +385,29 @@ export function HostPanelRenderer({
             | "providers",
           input: unknown,
         ) => platform.ui.hostPanelCall(opened.token, operation, input);
+        // The hidden host has the same key as this admitted entry. Bind
+        // both portals before publishing it, so its plugin and descendants
+        // commit together instead of waiting for a ref-driven second render.
+        const host = pendingHost.current;
+        if (!host) {
+          await release();
+          return;
+        }
+        const root = host.shadowRoot ?? host.attachShadow({ mode: "open" });
+        if (messageRenderer) {
+          presentation = retainPresentation(platform.ui.hostPanelOpen, {
+            account: accountKey,
+            owner,
+            id: request.id,
+            revision,
+            projectId: opened.projectId,
+            sessionId: request.sessionId,
+          });
+        }
         const entry: Entry = {
+          ...(presentation ? { presentationState: presentation.values } : {}),
+          root,
+          overlay: createHostPanelOverlay(root),
           platform,
           rendererPlatform,
           key,
@@ -372,6 +421,16 @@ export function HostPanelRenderer({
           active: true,
           view: opened.view,
           renderer,
+          ...(splitMessage ? {
+            // No module name or scope comes from the plugin. Reuse the
+            // admitted panel's platform and port for an expanded view.
+            loadPanel: async () => {
+              if (entry.closed || !entry.active) throw new DOMException("Inactive panel", "AbortError");
+              const main = await loadRenderer(request.id, opened.projectId, revision, rendererPlatform, mainBinding);
+              if (entry.closed || !entry.active) throw new DOMException("Inactive panel", "AbortError");
+              return main as unknown as Entry["renderer"];
+            },
+          } : {}),
           api: {
             services: panelServices,
             ready: async () => {},
@@ -674,6 +733,8 @@ export function HostPanelRenderer({
         () => {},
       );
   }, [active, selected, entries]);
+  const frames = entries.some(entry => entry.key === targetKey)
+    ? entries : [...entries, undefined];
   return (
     <>
       {error && (
@@ -695,26 +756,38 @@ export function HostPanelRenderer({
         </div>
       )}
       {!error && entries.length === 0 && loadingFallback}
-      {entries.map((entry) => (
-        <HostPanelInstance
-          key={entry.key}
-          entry={entry}
-          onCommit={setCommitted}
-          onError={setError}
-          active={active && entry.key === selected}
-          visible={
-            entry.key === selected || (!selected && entry === entries.at(-1))
-          }
-          snapshot={{
-            locale: request.locale,
-            slot: request.presentation ?? entry.slot,
-            ...(entry.slotId ? { slotId: entry.slotId } : {}),
-            view: entry.view,
-            theme,
-            ...(conversation ? { conversation } : {}),
-          }}
-        />
-      ))}
+      {frames.map((entry) => {
+        if (!entry) return <div key={targetKey} ref={pendingHost} hidden />;
+        const slot = request.presentation ?? entry.slot;
+        const visible = entry.key === selected || (!selected && entry === entries.at(-1));
+        return (
+          <div
+            key={entry.key}
+            data-host-plugin-panel={entry.key}
+            style={{
+              ...(slot === "workbench" ? { flex: "1 1 0%", width: "100%", minWidth: 0 } : {}),
+              height: slot === "message" || slot === "yomni.conversation.header" ? "auto" : "100%",
+              position: "relative",
+              display: visible ? "block" : "none",
+            }}
+          >
+            <HostPanelInstance
+              entry={entry}
+              onCommit={onCommit}
+              onError={setError}
+              active={active && entry.key === selected}
+              snapshot={{
+                locale: request.locale,
+                slot,
+                ...(entry.slotId ? { slotId: entry.slotId } : {}),
+                view: entry.view,
+                theme,
+                ...(conversation ? { conversation } : {}),
+              }}
+            />
+          </div>
+        );
+      })}
     </>
   );
 }
@@ -722,31 +795,29 @@ export function HostPanelRenderer({
 const HostPanelInstance = React.memo(function HostPanelInstance({
   entry,
   active,
-  visible,
   snapshot,
   onCommit,
   onError,
 }: {
   entry: Entry;
   active: boolean;
-  visible: boolean;
   snapshot: PluginSurfaceSnapshot;
   onCommit: (key: string) => void;
   onError: (error: string) => void;
 }) {
   const presented = usePageVisibility();
+  // Visibility affects native bounds, not the lifetime of every service in
+  // the panel. Commit it before child layout effects can submit coordinates.
+  const presentation = React.useRef(presented);
+  React.useInsertionEffect(() => {
+    presentation.current = presented;
+  }, [presented]);
   const platform = entry.platform;
   const { i18n } = useTranslation();
   const observePublicInteractions = (listener: () => void) =>
     observeInteractions(listener, platform);
-  const [surface, setSurface] = React.useState<{
-    root: ShadowRoot;
-    overlay: ReturnType<typeof createHostPanelOverlay>;
-  }>();
-  const root = surface?.root;
-  const overlay = surface?.overlay;
+  const { root, overlay } = entry;
   React.useLayoutEffect(() => {
-    if (!overlay) return;
     overlay.host.style.visibility = active && presented ? "visible" : "hidden";
     if (!active || !presented) overlay.menu.dismiss();
   }, [overlay, active, presented]);
@@ -758,7 +829,7 @@ const HostPanelInstance = React.memo(function HostPanelInstance({
   const api = React.useMemo(
     () => ({
       ...entry.api,
-      menu: overlay?.menu ?? entry.api.menu,
+      menu: overlay.menu,
       webPreview: {
         ...entry.api.webPreview,
         layout: async (
@@ -766,13 +837,12 @@ const HostPanelInstance = React.memo(function HostPanelInstance({
         ) => {
           if (!lastWebBounds.current) setHasWebBounds(true);
           lastWebBounds.current = bounds;
-          if (!root) return;
           const frame = root.host.getBoundingClientRect();
           await platform.ui.hostPanelCall(
             entry.token,
             "web-layout",
             browserPanelLayout(
-              { ...bounds, visible: bounds.visible && presented },
+              { ...bounds, visible: bounds.visible && presentation.current },
               frame,
               browserPanelClip(root.host as HTMLElement),
             ),
@@ -780,14 +850,14 @@ const HostPanelInstance = React.memo(function HostPanelInstance({
         },
       },
     }),
-    [entry, root, overlay, presented],
+    [entry, root, overlay],
   );
   React.useLayoutEffect(() => {
     if (lastWebBounds.current)
       void api.webPreview.layout(lastWebBounds.current).catch(() => {});
-  }, [api]);
+  }, [api, presented]);
   React.useLayoutEffect(() => {
-    if (!root || !hasWebBounds) return;
+    if (!hasWebBounds) return;
     const element = root.host as HTMLElement;
     const view = element.ownerDocument.defaultView!;
     const ancestors = browserPanelAncestors(element);
@@ -818,7 +888,7 @@ const HostPanelInstance = React.memo(function HostPanelInstance({
     };
   }, [root, hasWebBounds, api]);
   React.useEffect(() => {
-    if (!overlay || !active || entry.closed) return;
+    if (!active || entry.closed) return;
     const call = (operation: string, input: unknown) =>
       platform.ui.hostPanelCall(entry.token, "yomni.command.execute", {
         id: publicCommandId(operation),
@@ -843,59 +913,32 @@ const HostPanelInstance = React.memo(function HostPanelInstance({
       { dialogStyles: publicDialogStyles, locale: () => i18n.language },
     );
   }, [overlay, entry, active]);
-  const attach = React.useCallback((element: HTMLDivElement | null) => {
-    if (!element) return;
-    // Publish both portals in one commit. The first render must already own
-    // its menu so effects don't restart against a different API immediately.
-    const root = element.shadowRoot ?? element.attachShadow({ mode: "open" });
-    const overlay = createHostPanelOverlay(root);
-    setSurface({ root, overlay });
-    return () => overlay.dispose();
-  }, []);
-  return (
-    <div
-      ref={attach}
-      data-host-plugin-panel={entry.key}
-      style={{
-        ...(snapshot.slot === "workbench"
-          ? { flex: "1 1 0%", width: "100%", minWidth: 0 }
-          : {}),
-        height:
-          snapshot.slot === "message" ||
-          snapshot.slot === "yomni.conversation.header"
-            ? "auto"
-            : "100%",
-        position: "relative",
-        display: visible ? "block" : "none",
-      }}
-    >
-      {root &&
-        createPortal(
-          <>
-            <style>{scrollbarCss}</style>
-            <style>{focusRingReset}</style>
-            <HostPanelErrorBoundary
-              owner={entry.projectId + ":" + entry.key}
-              locale={snapshot.locale}
-              onError={(cause) => onError(String(cause))}
-            >
-              <ApplicationPlatformProvider platform={entry.rendererPlatform}>
-                {React.createElement(entry.renderer, {
-                  api,
-                  overlayRoot: overlay?.portal,
-                  snapshot,
-                  active,
-                })}
-                <PanelCommit entryKey={entry.key} onCommit={onCommit} />
-              </ApplicationPlatformProvider>
-            </HostPanelErrorBoundary>
-          </>,
-          root,
-        )}
-    </div>
+  return createPortal(
+    <>
+      <style>{scrollbarCss}</style>
+      <style>{focusRingReset}</style>
+      <HostPanelErrorBoundary
+        owner={entry.projectId + ":" + entry.key}
+        locale={snapshot.locale}
+        onError={(cause) => onError(String(cause))}
+      >
+        <ApplicationPlatformProvider platform={entry.rendererPlatform}>
+          {React.createElement(entry.renderer, {
+            ...(entry.loadPanel ? { loadPanel: entry.loadPanel } : {}),
+            ...(entry.presentationState ? { presentationState: entry.presentationState } : {}),
+            api,
+            overlayRoot: overlay.portal,
+            snapshot,
+            active,
+          })}
+          <PanelCommit entryKey={entry.key} onCommit={onCommit} />
+        </ApplicationPlatformProvider>
+      </HostPanelErrorBoundary>
+    </>,
+    root,
   );
 }, (a, b) =>
-  a.entry === b.entry && a.active === b.active && a.visible === b.visible &&
+  a.entry === b.entry && a.active === b.active &&
   a.onCommit === b.onCommit && a.onError === b.onError &&
   a.snapshot.locale === b.snapshot.locale && a.snapshot.slot === b.snapshot.slot &&
   a.snapshot.slotId === b.snapshot.slotId && a.snapshot.theme === b.snapshot.theme &&

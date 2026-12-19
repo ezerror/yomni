@@ -5,6 +5,7 @@ import { composerDraftKey } from "@yomni/plugin-sdk/composer-ui";
 
 vi.mock("../../../packages/ui-runtime/src/page-transition", () => ({
   usePagePreparation: vi.fn(),
+  usePageVisibility: () => true,
 }));
 
 // Execute the real provider and request effects without opening a browser.
@@ -24,23 +25,41 @@ const hooks = vi.hoisted(() => ({
 }));
 vi.mock("react", async (original) => {
   const react = await original<typeof import("react")>();
+  function effectHook(effect: () => (() => void) | void, deps?: unknown[]) {
+    const index = hooks.cursor++;
+    const previous = hooks.values[index];
+    if (
+      previous?.deps && deps && previous.deps.length === deps.length &&
+      deps.every((value, i) => Object.is(value, previous.deps[i]))
+    )
+      return;
+    const entry = { deps, cleanup: undefined as (() => void) | undefined };
+    hooks.values[index] = entry;
+    hooks.effects.push(() => {
+      previous?.cleanup?.();
+      entry.cleanup = effect() || undefined;
+      if (entry.cleanup) hooks.cleanups.push(entry.cleanup);
+    });
+  }
   return {
     ...react,
     createContext(value: unknown) {
       hooks.defaultContext = value;
       return react.createContext(value);
     },
+    use: () => hooks.context ?? hooks.defaultContext,
     useContext: () => hooks.context ?? hooks.defaultContext,
     useState(initial: unknown) {
+      const values = hooks.values;
       const index = hooks.cursor++;
-      if (!(index in hooks.values))
-        hooks.values[index] =
+      if (!(index in values))
+        values[index] =
           typeof initial === "function" ? initial() : initial;
       return [
-        hooks.values[index],
+        values[index],
         (value: unknown) => {
-          hooks.values[index] =
-            typeof value === "function" ? value(hooks.values[index]) : value;
+          values[index] =
+            typeof value === "function" ? value(values[index]) : value;
         },
       ];
     },
@@ -49,23 +68,8 @@ vi.mock("react", async (original) => {
     },
     useMemo: (factory: () => unknown) => factory(),
     useCallback: (callback: unknown) => callback,
-    useLayoutEffect: (effect: () => void) => hooks.effects.push(effect),
-    useEffect(effect: () => (() => void) | void, deps: unknown[]) {
-      const index = hooks.cursor++;
-      const previous = hooks.values[index];
-      if (
-        previous &&
-        deps.every((value, i) => Object.is(value, previous.deps[i]))
-      )
-        return;
-      const entry = { deps, cleanup: undefined as (() => void) | undefined };
-      hooks.values[index] = entry;
-      hooks.effects.push(() => {
-        previous?.cleanup?.();
-        entry.cleanup = effect() || undefined;
-        if (entry.cleanup) hooks.cleanups.push(entry.cleanup);
-      });
-    },
+    useEffect: effectHook,
+    useLayoutEffect: effectHook,
   };
 });
 vi.mock("react-i18next", () => ({

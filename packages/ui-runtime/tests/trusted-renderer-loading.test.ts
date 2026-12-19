@@ -214,3 +214,34 @@ it("prepares public imports without evaluating a panel and retries failed depend
   expect(load).toHaveBeenCalledTimes(2);
   expect(transport).toHaveBeenCalledOnce();
 });
+
+it("keeps identical styles alive until the last outlet in each root is released", async () => {
+  const css = ".test-control { color: inherit; }";
+  const source = `export const __yomniModuleStyles = [${JSON.stringify(css)}];
+    export default () => null;`;
+  blobTransport(source);
+  const render = await loadTrustedComponent(source) as () => {
+    props: { children: [{ props: { ref: (node: object) => () => void } }] };
+  };
+  const documentRoot = {};
+  const shadowRoot = {};
+  vi.stubGlobal("document", documentRoot);
+  const mount = (root: object) => {
+    const element = { textContent: "", getRootNode: () => root };
+    return { element, unmount: render().props.children[0].props.ref(element) };
+  };
+  const first = mount(documentRoot);
+  const second = mount(documentRoot);
+  const shadow = mount(shadowRoot);
+  expect(first.element.textContent).toBe(css);
+  expect(second.element.textContent).toBe("");
+  expect(shadow.element.textContent).toBe(css);
+  first.unmount();
+  expect(second.element.textContent).toBe(css);
+  second.unmount();
+  expect(shadow.element.textContent).toBe(css);
+  const next = mount(documentRoot);
+  expect(next.element.textContent).toBe(css);
+  next.unmount();
+  shadow.unmount();
+});

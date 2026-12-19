@@ -54,7 +54,13 @@ export function useComposerCommands(
   const workspaceScope = JSON.stringify([projectId, sessionId]);
   const epoch = useRef(0);
   const [revision, setRevision] = useState(0);
+  const [index, setIndex] = useState(0);
+  const [dismissed, setDismissed] = useState<string | null>(null);
+  const open = slashQuery !== null && dismissed !== input;
+  const hasArguments = /^\/\S+\s/.test(input);
+  const watchesCommands = open || hasArguments;
   useEffect(() => {
+    if (!watchesCommands) return;
     const changed = () => setRevision((value) => value + 1);
     window.addEventListener("yomni.composer-state", changed);
     const unsubscribe = observePluginChanges(changed);
@@ -62,11 +68,7 @@ export function useComposerCommands(
       window.removeEventListener("yomni.composer-state", changed);
       unsubscribe();
     };
-  }, []);
-  const [index, setIndex] = useState(0);
-  const [dismissed, setDismissed] = useState<string | null>(null);
-  const open = slashQuery !== null && dismissed !== input;
-  const hasArguments = /^\/\S+\s/.test(input);
+  }, [platform, watchesCommands]);
   useEffect(() => {
     if (!open || !managed || !domainProjectId(projectId)) return;
     const controller = new AbortController();

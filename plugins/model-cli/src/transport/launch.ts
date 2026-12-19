@@ -12,7 +12,7 @@ import {
 import { homedir } from "node:os";
 import { spawn } from "node:child_process";
 import { currentCliProcessScope } from "./process-scope";
-import { toolchainDirs } from "./toolchain-dirs";
+import { toolchainDirs, type ToolchainIndex } from "./toolchain-dirs";
 import { vendorInstallDirs } from "./vendor-install-dirs";
 import { parseWindowsCmdShim } from "./windows-cli-shim";
 
@@ -67,6 +67,7 @@ export function resolveLaunchCandidates(executable: string, env: NodeJS.ProcessE
 export function* launchCandidates(
   executable: string,
   env: NodeJS.ProcessEnv = process.env,
+  index?: ToolchainIndex,
 ) {
   const extensions =
     process.platform === "win32" && !extname(executable)
@@ -75,7 +76,7 @@ export function* launchCandidates(
   const bases =
     isAbsolute(executable) || /[/\\]/.test(executable)
       ? [resolve(executable)]
-      : [...toolchainDirs(env), ...vendorInstallDirs(executable, env), ...codexDesktopBins(executable, env)]
+      : [...(index?.(executable, extensions) ?? toolchainDirs(env)), ...vendorInstallDirs(executable, env), ...codexDesktopBins(executable, env)]
         .filter(Boolean).map((dir) => join(dir, executable));
   for (const base of new Set(bases)) {
     for (const ext of extensions) {

@@ -437,7 +437,7 @@ export class NotificationService {
       next.items.push(notice);
       fresh = true;
     });
-    this.emit(snapshot, fresh ? notice : undefined);
+    if (snapshot) this.emit(snapshot, fresh ? notice : undefined);
     return structuredClone(notice);
   }
   async update(
@@ -464,10 +464,11 @@ export class NotificationService {
       if (!item) throw new Error("Notification unavailable to this plugin");
       Object.assign(item, patch);
     });
-    this.emit(snapshot);
+    if (snapshot) this.emit(snapshot);
   }
   async mutate(operation: (next: NotificationSnapshot) => void) {
-    this.emit(await this.store.transact(operation));
+    const snapshot = await this.store.transact(operation);
+    if (snapshot) this.emit(snapshot);
   }
   async settle(source: string, key: string, projectId?: string) {
     await this.mutate((next) => {

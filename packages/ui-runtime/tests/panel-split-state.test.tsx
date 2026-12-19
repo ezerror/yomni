@@ -195,6 +195,41 @@ it("publishes a prepared dock only when selected, without a second render", asyn
   first.prepareLayout("second");
   await Promise.resolve();
   expect(render().retained).toHaveLength(0);
+  const slots = first.preparedSlots.getSnapshot();
+  expect(slots.map(({ tab }) => tab.key)).toEqual(["saved"]);
   hooks.sessionId = "second";
-  expect(render().retained).toHaveLength(1);
+  const current = render();
+  expect(current.retained).toEqual(slots);
+  expect(current.preparedSlots.getSnapshot()).toHaveLength(0);
+});
+
+it("only prepares metadata for a scoped, visible tab and releases it on eviction", async () => {
+  const layout = initialDockLayout();
+  layout.visible.right = true;
+  layout.activeTabs["right-root"] = "one";
+  layout.paneTabs["right-root"] = ["one", "two"];
+  const first = render();
+  const publish = vi.fn();
+  const unsubscribe = first.preparedSlots.subscribe(publish);
+  for (const [name, overrides] of Object.entries({
+    wrongSession: { sessionId: "elsewhere" },
+    wrongProject: { projectId: "elsewhere" },
+    reconnect: { checkpoint: { reconnect: true, version: 1 } },
+    local: { local: true },
+    eligible: {},
+  })) {
+    const tab = { id: "plugin.panel", key: "one", title: "Saved", sessionId: name };
+    hooks.load.mockResolvedValueOnce({
+      version: 1, layout,
+      tabs: [{ ...tab, ...overrides }, { ...tab, key: "two" }],
+    });
+    const release = first.prepareLayout(name);
+    await Promise.resolve();
+    expect(first.preparedSlots.getSnapshot().map(({ tab }) => tab.key))
+      .toEqual(name === "eligible" ? ["one"] : []);
+    release?.();
+    expect(first.preparedSlots.getSnapshot()).toHaveLength(0);
+  }
+  unsubscribe();
+  expect(publish).toHaveBeenCalledTimes(2);
 });

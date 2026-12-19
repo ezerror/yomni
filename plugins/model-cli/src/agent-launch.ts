@@ -190,8 +190,11 @@ export class CliAgentLaunchService {
 
   // Only display requests may reuse recent probes. Launch and explicit
   // refresh paths always resolve the executable against the current machine.
-  private readonly probes = new Map<string, string | undefined>();
-  private probeExpiry = 0;
+  private probes?: {
+    expiry: number;
+    pending?: ReturnType<ConnectionService["catalogProbe"]>;
+    results: Map<string, string | undefined>;
+  };
 
   async catalog(reuseProbes = false): Promise<AgentLaunchCatalog> {
     const { preferences, items } = await this.snapshot(reuseProbes);
@@ -534,15 +537,30 @@ export class CliAgentLaunchService {
     );
     const definitions = await this.definitions(preferences);
     const now = performance.now();
-    if (!reuseProbes || now >= this.probeExpiry) {
-      this.probes.clear();
-      this.probeExpiry = now + 5000;
+    if (!reuseProbes || !this.probes || now >= this.probes.expiry) {
+      this.probes = {
+        expiry: now + 5000,
+        pending: this.connections.catalogProbe(),
+        results: new Map(),
+      };
     }
+    // Capture this generation: an older read finishing after an explicit
+    // refresh must never write into the new catalog.
+    const batch = this.probes;
+    // The index includes whole PATH directories. Keep only the command
+    // results after overlapping reads have captured their own lookup.
+    const pending = batch.pending;
+    const find = pending && await pending;
+    if (pending) delete batch.pending;
     const probe = (command: string, adapterId = "") => {
       const key = JSON.stringify([command, adapterId]);
-      if (!this.probes.has(key))
-        this.probes.set(key, this.connections.findAgentExecutable(command, adapterId));
-      return this.probes.get(key);
+      if (!batch.results.has(key)) {
+        const executable = find
+          ? find(command, adapterId)
+          : this.connections.findAgentExecutable(command, adapterId);
+        batch.results.set(key, executable);
+      }
+      return batch.results.get(key);
     };
     const items = definitions.map((definition) =>
       this.entry(definition, preferences, probe),

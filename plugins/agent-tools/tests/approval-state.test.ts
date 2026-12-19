@@ -76,6 +76,31 @@ async function fixture(shipped = false) {
   };
 }
 
+it("publishes inbox changes on request, decision and cancellation, independently of preferences", async () => {
+  const f = await fixture();
+  const counts: number[] = [];
+  const unsubscribe = f.approvals.subscribeRequests(() => {
+    counts.push(f.approvals.requests().length);
+  });
+  await f.approvals.mode("ask");
+  expect(counts).toEqual([]);
+  const first = f.approvals.request(f.call, f.context);
+  await f.decide(false);
+  expect(await first).toBe(false);
+  const second = f.approvals.request(f.call, f.context);
+  f.controller.abort();
+  expect(await second).toBe(false);
+  expect(counts).toEqual([1, 0, 1, 0]);
+  unsubscribe();
+  const last = f.approvals.request(f.call, {
+    ...f.context,
+    signal: new AbortController().signal,
+  });
+  f.approvals.close();
+  expect(await last).toBe(false);
+  expect(counts).toEqual([1, 0, 1, 0]);
+});
+
 it("only reports pending approvals for the exact project, conversation and run", async () => {
   const f = await fixture();
   const decision = f.approvals.request(f.call, f.context);

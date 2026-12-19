@@ -30,19 +30,19 @@ export function PluginComposerSlot({
   selection: ModelSelection;
   disabled: boolean;
 }) {
-  const { projectId, sessionId } = usePluginUi();
+  const { projectId, sessionId } = usePluginUi({ select: "scope" });
   const labels = useActionBarLabels("composer");
   const accessories = useRef<HTMLDivElement>(null);
   const items = useContext(Controls).filter(item => sessionId && !item.audioInput);
-  const names = useSlotOwnerNames(items, projectId, sessionId);
+  const names = useSlotOwnerNames(items, projectId, sessionId, "grouped");
   const itemKey = items.map((item) => item.id).join(",");
   useLayoutEffect(() => {
     const element = accessories.current;
-    const workspace = element?.closest<HTMLElement>(".workspace");
-    if (!element || !workspace) return;
-    const measure = () => {
-      const width = element.getBoundingClientRect().width;
-      workspace.style.setProperty(
+    const dock = element?.closest<HTMLElement>(".composer-with-accessory");
+    if (!element || !dock) return;
+    const measure: ResizeObserverCallback = ([entry]) => {
+      const width = entry?.borderBoxSize?.[0]?.inlineSize ?? element.getBoundingClientRect().width;
+      dock.style.setProperty(
         "--chat-accessory-reserve",
         `${width ? Math.ceil(width + 12) * 2 : 0}px`,
       );
@@ -51,7 +51,7 @@ export function PluginComposerSlot({
     observer.observe(element);
     return () => {
       observer.disconnect();
-      workspace.style.removeProperty("--chat-accessory-reserve");
+      dock.style.removeProperty("--chat-accessory-reserve");
     };
   }, [itemKey]);
   if (!items.length) return null;
@@ -87,10 +87,10 @@ export function PluginComposerActionsSlot({
   onVoiceChange,
   onInsertText,
 }: { disabled: boolean } & AudioComposerCallbacks) {
-  const { projectId, sessionId } = usePluginUi();
+  const { projectId, sessionId } = usePluginUi({ select: "scope" });
   const labels = useActionBarLabels("voice");
   const items = useContext(Controls).filter(item => item.audioInput);
-  const names = useSlotOwnerNames(items, projectId, sessionId);
+  const names = useSlotOwnerNames(items, projectId, sessionId, "grouped");
   const [expanded, setExpanded] = useState<string>();
   const active = useRef<string | undefined>(undefined);
   const changeVoice = (id: string, preview: AudioPreview | null) => {
@@ -129,10 +129,10 @@ export function PluginComposerActionsSlot({
 }
 /** Shared position below the composer; every active plugin uses the same rules. */
 export function PluginComposerDockSlot() {
-  const { projectId, sessionId } = usePluginUi();
+  const { projectId, sessionId } = usePluginUi({ select: "scope" });
   const labels = useActionBarLabels("dock");
   const items = useMountedUiSlot("yomni.composer.dock");
-  const names = useSlotOwnerNames(items, projectId, sessionId);
+  const names = useSlotOwnerNames(items, projectId, sessionId, "grouped");
   if (!items.length) return null;
   return (
     <ChatComposerAccessoryDock>

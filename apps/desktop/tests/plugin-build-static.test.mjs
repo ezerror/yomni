@@ -42,14 +42,7 @@ it("compiles without running plugin top-level code", async () => {
   );
   await expect(buildPlugin(root)).resolves.toHaveProperty("output");
 });
-it("bundles nested styles and imported SVG/PNG assets into an offline host renderer", async () => {
-  const manifest = readPluginManifest(root);
-  manifest.hostRenderers = { main: { root: "dist/ui", entry: "main.js" } };
-  await writePluginPackage(root, manifest);
-  await writeFile(
-    join(root, "src/index.ts"),
-    "export const activate = () => ({});",
-  );
+async function writeHostFixtures() {
   // Minimal package exports: the compiler inspects names without executing plugin code.
   await mkdir(join(root, "node_modules/react"), { recursive: true });
   await writeFile(
@@ -63,15 +56,59 @@ it("bundles nested styles and imported SVG/PNG assets into an offline host rende
   await mkdir(join(root, "node_modules/@yomni/ui"), { recursive: true });
   await writeFile(
     join(root, "node_modules/@yomni/ui/package.json"),
-    '{"name":"@yomni/ui","type":"module","exports":{"./styles.css":"./styles.css"}}',
+    '{"name":"@yomni/ui","type":"module","exports":{"./styles.css":"./styles.css","./host-styles.css":"./styles.css"}}',
   );
   for (const name of ["index.js", "markdown.js", "tool-execution.js"])
     await writeFile(
       join(root, "node_modules/@yomni/ui", name),
       "export const dummy = true;",
     );
-  await writeFile(join(root, "node_modules/@yomni/ui/styles.css"), "");
+  await writeFile(join(root, "node_modules/@yomni/ui/styles.css"), ".ui-fixture { color: red }");
   await mkdir(join(root, "ui"));
+}
+
+it.each([3, 4])("links only opt-in public CSS on host renderer v%i", async (version) => {
+  const manifest = readPluginManifest(root);
+  manifest.hostRenderers = { main: { root: "dist/ui", entry: "main.js" } };
+  manifest.requiresHost = { "yomni.ui.workbench.hostRenderer": version };
+  await writePluginPackage(root, manifest);
+  await writePluginMetadata(root, { devDependencies: { "@yomni/ui": "0.1.0" } });
+  await writeHostFixtures();
+  await writeFile(join(root, "src/index.ts"), "export const activate = () => ({});");
+  await writeFile(
+    join(root, "ui/main.tsx"),
+    'import css from "@yomni/ui/host-styles.css"; export default css;',
+  );
+  await buildPlugin(root);
+  const module = await readFile(join(root, "dist/ui/main.js"), "utf8");
+  const { createYomniFrontendModule } = await import(
+    `data:text/javascript;base64,${Buffer.from(module).toString("base64")}`
+  );
+  if (version < 4) {
+    expect(createYomniFrontendModule({}).default).toContain(".ui-fixture");
+    expect(module).not.toContain("uiStylesCss");
+    return;
+  }
+  expect(module.split("\n")[0]).toContain("__yomniTrustedRenderer.uiStylesCss");
+  expect(module).not.toContain(".ui-fixture");
+  const previous = globalThis.__yomniTrustedRenderer;
+  try {
+    globalThis.__yomniTrustedRenderer = { uiStylesCss: ".from-host {}" };
+    expect(createYomniFrontendModule({}).default).toBe(".from-host {}");
+  } finally {
+    if (previous === undefined) delete globalThis.__yomniTrustedRenderer;
+    else globalThis.__yomniTrustedRenderer = previous;
+  }
+});
+it("bundles nested styles and imported SVG/PNG assets into an offline host renderer", async () => {
+  const manifest = readPluginManifest(root);
+  manifest.hostRenderers = { main: { root: "dist/ui", entry: "main.js" } };
+  await writePluginPackage(root, manifest);
+  await writeFile(
+    join(root, "src/index.ts"),
+    "export const activate = () => ({});",
+  );
+  await writeHostFixtures();
   await mkdir(join(root, "ui/assets"));
   const svg =
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="M2 2h12v12H2z"/></svg>';

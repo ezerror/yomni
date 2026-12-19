@@ -115,3 +115,53 @@ test("reads only a declared early component and withdraws a pending asset after 
   ).rejects.toThrow();
   expect(readFrontend).toHaveBeenCalledTimes(2);
 });
+
+test("overlapping module reads retain independent grant checks, project and lifetime boundaries", async () => {
+  const owner = "example.module";
+  const asset = { mime: "text/javascript", body: new TextEncoder().encode("export default 1;") };
+  let release!: () => void;
+  const readFrontend = vi.fn(async () => asset);
+  const source = {
+    manifest: { id: owner, hostRenderers: { main: { entry: "main.js" } } },
+    readFrontend,
+  };
+  let granted = true;
+  let presentation = new AbortController();
+  const service = Object.assign(Object.create(PluginService.prototype), {
+    sources: new Map([[owner, source]]),
+    runtime: { available: () => true, presentationSignal: () => presentation.signal },
+    isGranted: () => granted,
+  }) as PluginService;
+  const read = (project = "project") => service.hostRenderer(owner, project, "main");
+  readFrontend.mockImplementationOnce(() => new Promise(resolve => {
+    release = () => resolve(asset);
+  }));
+  const first = read();
+  const second = service.hostRenderer(owner, "project", "main", "validate");
+  expect(readFrontend).toHaveBeenCalledTimes(1);
+  await expect(read("other")).resolves.toBe("export default 1;");
+  expect(readFrontend).toHaveBeenCalledTimes(2);
+  granted = false;
+  await expect(read()).rejects.toThrow();
+  release();
+  for (const result of await Promise.allSettled([first, second]))
+    expect(result.status).toBe("rejected");
+  granted = true;
+  readFrontend.mockRejectedValueOnce(new Error("read failed"));
+  await expect(read()).rejects.toThrow("read failed");
+  await expect(read()).resolves.toBe("export default 1;");
+
+  readFrontend.mockImplementationOnce(() => new Promise(resolve => {
+    release = () => resolve(asset);
+  }));
+  const stale = read();
+  presentation.abort();
+  presentation = new AbortController();
+  await expect(stale).rejects.toThrow();
+  await expect(read()).resolves.toBe("export default 1;");
+  release();
+  expect(readFrontend).toHaveBeenCalledTimes(6);
+  await expect(service.hostRenderer(owner, "project", "main", "validate")).resolves.toBe("");
+  readFrontend.mockResolvedValueOnce({ ...asset, mime: "text/plain" });
+  await expect(service.hostRenderer(owner, "project", "main", "validate")).rejects.toThrow("Invalid host renderer");
+});

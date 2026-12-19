@@ -18,6 +18,7 @@ export function registerReviewPanel(
     scope: "conversation",
     hostRenderer: "review",
     messagePresentation: true,
+    messageRenderer: "message",
     restoreVersion: 1,
     commands: [
       ...manifest.declarations.provides.commands

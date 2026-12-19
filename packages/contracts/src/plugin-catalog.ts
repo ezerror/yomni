@@ -61,6 +61,16 @@ export interface PluginCatalogSnapshot {
     message: string;
   }[];
 }
+/** Static presentation data only. Tool declarations include unavailable owners
+ * for historical messages. Only active contributions appear in the UI list. */
+export interface PluginPresentationSnapshot {
+  readonly plugins: readonly {
+    readonly manifest: Pick<PluginManifest, "id" | "name" | "locales">;
+    readonly toolDefinitions: PluginStatus["toolDefinitions"];
+  }[];
+  readonly ui: readonly PluginUiDescriptor[];
+}
+
 export interface PluginCatalogRequest {
   readonly refresh?: boolean;
 }
@@ -143,6 +153,10 @@ export interface PluginFrontendModule {
   readonly scopeKey?: string;
 }
 export interface PluginCatalogOperations {
+  presentation: {
+    input: Record<string, never>;
+    output: PluginPresentationSnapshot;
+  };
   development: {
     input: Record<string, never>;
     output: PluginDevelopmentCatalog;

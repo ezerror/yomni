@@ -568,6 +568,10 @@ export function useConversations(
       if (scoped && reusable) return true;
     }
     selecting.current = { id, version };
+    const releaseEditor = stageSelection && !showCached && !loaded && !reusable && summary &&
+      !summary.deletedAt && summary.projectId === domainProjectId(projectId)
+      ? view.openEditor(id)
+      : undefined;
     const completeSelection = async () => {
       try {
         if (showCached && loaded?.id !== id) {
@@ -636,6 +640,7 @@ export function useConversations(
         setSelectionError(t("conversation.refreshFailed"));
         return false;
       } finally {
+        releaseEditor?.();
         if (selecting.current?.version === version) selecting.current = undefined;
         if (
           !scoped &&

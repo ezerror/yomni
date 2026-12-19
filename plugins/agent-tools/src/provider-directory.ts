@@ -107,7 +107,9 @@ export class ToolProviderDirectory {
       );
     this.subscription = this.host.catalog.changes(this.activationSignal);
     const next = this.subscription.next();
-    this.refresh();
+    // The new scope is private until initialize resolves. Seeding its
+    // declarations does not invalidate other sessions or approval menus.
+    this.refresh(false);
     this.watching = (async () => {
       let item = await next;
       while (!item.done) {
@@ -160,7 +162,7 @@ export class ToolProviderDirectory {
     this.providers.delete(provider.owner);
     this.exclusions.delete(provider.owner);
   }
-  refresh() {
+  refresh(notify = true) {
     const revision = this.host.catalog?.revision;
     const scan =
       this.catalogDirty ||
@@ -257,7 +259,7 @@ export class ToolProviderDirectory {
     }
     if (!changed) return;
     this.reserve();
-    this.changed();
+    if (notify) this.changed();
   }
   private reserve() {
     this.problems.clear();

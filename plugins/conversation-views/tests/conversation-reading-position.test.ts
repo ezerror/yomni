@@ -1,6 +1,8 @@
 import { afterEach, expect, it, vi } from "vitest";
 import {
+  alignConversationEnd,
   conversationReadingPosition,
+  isConversationEndScroll,
   rememberConversationReadingPosition,
   restoreConversationReadingPosition,
   visitTranscriptTarget,
@@ -225,4 +227,20 @@ it("waits for a mounted source message to finish rendering before completing its
   updated?.();
   expect(visit).toHaveBeenCalledTimes(2);
   expect(disconnect).toHaveBeenCalledOnce();
+});
+
+it("distinguishes queued auto-scroll events from reading during a multi-frame resize", () => {
+  const view = { clientHeight: 603, scrollHeight: 2338, scrollTop: 1713 };
+  const element = view as HTMLElement;
+  alignConversationEnd(element);
+  expect(view.scrollTop).toBe(1735);
+  view.scrollTop = 1734.66;
+  view.scrollHeight = 2532;
+  expect(isConversationEndScroll(element)).toBe(true);
+  alignConversationEnd(element);
+  expect(view.scrollTop).toBe(1929);
+  view.scrollTop -= 120;
+  expect(isConversationEndScroll(element)).toBe(false);
+  view.scrollTop = 1929;
+  expect(isConversationEndScroll(element)).toBe(false);
 });

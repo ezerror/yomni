@@ -219,20 +219,22 @@ export class CodexAdapter implements ConnectionAdapter {
   async inspect(connection: AgentConnection, workspace?: string): Promise<ConnectionInspection> {
     const rpc = await this.connect(connection, workspace);
     try {
-      const account = await rpc.request("account/read", {
-        refreshToken: false,
-      });
-      const settings = await rpc
-        .request<{ config?: { model_reasoning_effort?: string } }>(
+      // These reads share one initialized RPC connection. Only the model
+      // defaults need configuration, and quota errors need the account type
+      // for classification, independent of the order in which replies arrive.
+      const [account, models, usage] = await Promise.all([
+        rpc.request("account/read", { refreshToken: false }),
+        rpc.request<{ config?: { model_reasoning_effort?: string } }>(
           "config/read", { includeLayers: false }, 1500,
-        )
-        .catch(() => undefined);
-      const models = await readModels(rpc, settings?.config?.model_reasoning_effort);
-      let signedOut = false;
-      const quota = await rpc.request("account/rateLimits/read", {}).catch((error: unknown) => {
-        signedOut = rejectedUsageLogin(account.account?.type, error);
-        return undefined;
-      });
+        ).catch(() => undefined)
+          .then(settings => readModels(rpc, settings?.config?.model_reasoning_effort)),
+        rpc.request("account/rateLimits/read", {}).then(
+          quota => ({ quota, error: undefined }),
+          (error: unknown) => ({ quota: undefined, error }),
+        ),
+      ]);
+      const { quota } = usage;
+      const signedOut = rejectedUsageLogin(account.account?.type, usage.error);
       if (signedOut) this.resetCredits.invalidate(connection.id);
       const status = codexAccountStatus(signedOut ? undefined : account, quota);
       const reset = signedOut || isRemotePath(workspace) ? undefined : await this.resetCredits.inspect(connection, account, quota);

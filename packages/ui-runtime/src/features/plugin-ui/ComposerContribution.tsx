@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { PluginUiDescriptor } from "@yomni/contracts";
+import type { PluginUiDescriptor, PluginUiView } from "@yomni/contracts";
 import { HostToolRenderer, usePrepareToolSource } from "./HostToolRenderer";
 import { PluginView } from "./PluginView";
 import { usePluginView } from "./usePluginView";
@@ -11,11 +11,13 @@ export function ComposerContribution({
   sessionId,
   errorMessage,
   onAction,
+  onRead,
 }: {
   item: PluginUiDescriptor;
   className?: string;
   sessionId?: string;
   errorMessage?: string;
+  onRead?: ((id: string, result: Promise<PluginUiView>) => void) | undefined;
   onAction?: ((action: Promise<boolean>) => void) | undefined;
 }) {
   usePrepareToolSource(item);
@@ -25,7 +27,7 @@ export function ComposerContribution({
     undefined,
     undefined,
     sessionId,
-    false, true, undefined, item,
+    false, true, undefined, item, onRead,
   );
   const { i18n } = useTranslation();
   const [open, setOpen] = useState(true);

@@ -1,7 +1,7 @@
 import React, { type CSSProperties, type ReactNode } from "react";
 import type { PluginSurfaceSnapshot } from "@yomni/contracts";
 import { UiProvider } from "@yomni/ui";
-import uiCss from "@yomni/ui/styles.css";
+import uiCss from "@yomni/ui/host-styles.css";
 
 export function WorkflowTheme({
   snapshot,

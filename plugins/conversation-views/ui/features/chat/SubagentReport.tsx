@@ -6,7 +6,7 @@ import { usePluginUi } from "@yomni/ui-runtime";
 /** Worker evidence stays in model context; its full transcript is available in the dock. */
 export function SubagentReport({ message }: { message: ChatMessage }) {
   const { t } = useTranslation("core");
-  const { openConversation } = usePluginUi();
+  const { openConversation } = usePluginUi({ select: "scope" });
   const [error, setError] = useState("");
   const source = message.delegationReport!;
   return (

@@ -10,7 +10,7 @@ import css from "./browser/style.css";
 // @ts-expect-error CSS is bundled as text for the host ShadowRoot.
 import extensionCss from "./browser/extensions.css";
 // @ts-expect-error Public UI styles are bundled as text in trusted host modules.
-import uiCss from "@yomni/ui/styles.css";
+import uiCss from "@yomni/ui/host-styles.css";
 // @ts-expect-error Text CSS imports do not expand styles.css @import rules.
 import menuCss from "@yomni/ui/menu.css";
 

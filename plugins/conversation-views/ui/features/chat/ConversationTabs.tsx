@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import type { ConversationTabStore } from "./conversation-tab-store";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import type {
@@ -58,7 +59,9 @@ function terminalResource(resource?: string): { handoffSession?: SessionId; hist
 export function ConversationTabs({
   surfaceCommands,
   activeId,
-  tabs,
+  tabStore,
+  titles,
+  preview,
   disabled,
   closeDisabled,
   projectIds,
@@ -87,7 +90,9 @@ export function ConversationTabs({
 }: {
   surfaceCommands: { execute(id: string, input: unknown): Promise<unknown> };
   activeId: string;
-  tabs: readonly ConversationTab[];
+  tabStore: ConversationTabStore;
+  titles: ReadonlyMap<SessionId, string | undefined>;
+  preview?: ConversationTab | undefined;
   disabled: boolean;
   closeDisabled: boolean;
   projectIds: readonly string[];
@@ -118,10 +123,20 @@ export function ConversationTabs({
   onReorder(id: string, target: string, edge: "before" | "after"): void;
 }) {
   const { t, i18n } = useTranslation("core");
+  const openTabs = useSyncExternalStore(tabStore.subscribe, tabStore.getSnapshot);
+  const tabs = useMemo(() => {
+    const current = openTabs.map((tab) =>
+      tab.sessionId && tab.id !== activeId && titles.has(tab.sessionId)
+        ? { ...tab, title: titles.get(tab.sessionId) }
+        : tab,
+    );
+    if (preview && !current.some((tab) => tab.id === preview.id)) current.push(preview);
+    return current;
+  }, [openTabs, activeId, titles, preview]);
   const paneActive = useConversationPaneActive();
   const platform = useApplicationPlatform();
   const panels = usePanels();
-  const { descriptors, projectId, accountKey } = usePluginUi({ observeRevisions: false });
+  const { descriptors, projectId, accountKey } = usePluginUi({ select: "binding" });
   const { connections, diagnostics } = useApplicationServices();
   const inFlight = useRef<AbortController | undefined>(undefined);
   useEffect(() => () => inFlight.current?.abort(), [projectId, accountKey]);

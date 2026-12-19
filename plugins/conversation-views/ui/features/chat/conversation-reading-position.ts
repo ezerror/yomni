@@ -8,6 +8,24 @@ const positions = new Map<string, ReadingPosition | undefined>();
 const pending = new Set<string>();
 const recentPositionLimit = 128;
 const restoring = new WeakSet<HTMLElement>();
+// A scroll event is delivered on a later frame. During a dock resize its
+// original destination may no longer be the end of the transcript.
+const latestTargets = new WeakMap<HTMLElement, number>();
+
+export function alignConversationEnd(viewport: HTMLElement) {
+  const end = Math.max(0, viewport.scrollHeight - viewport.clientHeight);
+  latestTargets.set(viewport, end);
+  if (Math.abs(end - viewport.scrollTop) > 1) viewport.scrollTop = end;
+}
+
+export function isConversationEndScroll(viewport: HTMLElement) {
+  const target = latestTargets.get(viewport);
+  if (target === undefined) return false;
+  if (Math.abs(viewport.scrollTop - target) <= 1) return true;
+  latestTargets.delete(viewport);
+  return false;
+}
+
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
 const messageSelector =
   '[data-message-role="user"][data-message-id], [data-message-role="assistant"][data-message-id]';

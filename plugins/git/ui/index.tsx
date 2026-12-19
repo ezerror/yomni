@@ -112,12 +112,14 @@ export default function App({
   snapshot,
   api: yomni,
   active: panelActive = true,
+  presentationState,
 }: {
+  presentationState?: Map<string, unknown>;
   snapshot: PluginSurfaceSnapshot;
   api: PluginFrontendApi & { workspace?: PanelWorkspaceApi };
   active?: boolean;
 }) {
-  const shared = useReviewController((snapshot.view.data as Data).reviewScope);
+  const shared = useReviewController((snapshot.view.data as Data).reviewScope, presentationState);
   const panelRegistration = useRef<
     ReturnType<typeof shared.controller.mount> | undefined
   >(undefined);
@@ -735,15 +737,37 @@ export default function App({
         },
       });
   };
+  // Moving the host between dock targets can reset a scroller without
+  // firing a scroll event. Keep each retained viewport's own last position,
+  // never a path or offset from a different scope or replaced diff.
+  const positions = useRef(new WeakMap<HTMLElement, number>());
+  const presented = useRef(panelActive);
+  useLayoutEffect(() => {
+    presented.current = panelActive;
+    if (!panelActive) return;
+    let current = true;
+    // The parent reattaches the portal in its layout effect.
+    queueMicrotask(() => {
+      if (!current) return;
+      const main = root.current?.querySelector<HTMLElement>(
+        ".review-retained:not([inert]) .review-main",
+      );
+      if (!main) return;
+      const top = positions.current.get(main);
+      if (top) main.scrollTop = top;
+    });
+    return () => { current = false; };
+  }, [panelActive]);
   useEffect(() => {
     const element = root.current;
     if (!element) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const scroll = (event: Event) => {
       const target = event.target as HTMLElement;
-      if (!target.matches?.(".review-main") || target.closest("[inert]"))
+      if (!presented.current || !target.matches?.(".review-main") || target.closest("[inert]"))
         return;
       scrollPosition.current = target.scrollTop;
+      positions.current.set(target, scrollPosition.current);
       clearTimeout(timer);
       timer = setTimeout(() => saveReview.current(), 150);
     };

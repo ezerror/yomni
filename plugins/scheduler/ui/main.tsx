@@ -57,7 +57,7 @@ import {
 } from "@yomni/ui/icons";
 import type { ScheduledJob } from "../src/store";
 import type { Recurrence } from "../src/recurrence";
-import uiCss from "@yomni/ui/styles.css";
+import uiCss from "@yomni/ui/host-styles.css";
 import schedulerCss from "./style.css";
 import { useScheduleSnapshot } from "./use-schedule-snapshot";
 

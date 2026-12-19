@@ -95,7 +95,7 @@ function UnpairedToolMessage({
   sessionId?: string | undefined;
 }) {
   const { t } = useTranslation("core");
-  const { sessionId: slotSessionId } = usePluginUi({ observeRevisions: false });
+  const { sessionId: slotSessionId } = usePluginUi({ select: "scope" });
   const sessionId = suppliedSessionId ?? slotSessionId;
   const readOutput = useCallback(
     (offset: number, signal: AbortSignal) =>

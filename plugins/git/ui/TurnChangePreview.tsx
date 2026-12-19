@@ -1,11 +1,13 @@
 import React, { useEffect, useRef, useState, type ReactNode } from "react";
 import { PopoverMorph } from "@yomni/ui";
 import type { PluginFrontendApi, PluginSurfaceSnapshot } from "@yomni/contracts";
-import { ReviewHoverPreview } from "./ReviewHoverPreview";
-import { HighlightPool } from "./HighlightPool";
 import { reviewTranslator } from "../src/i18n";
 
+type Preview = React.ComponentType<{ api: PluginFrontendApi; snapshot: PluginSurfaceSnapshot }>;
+export type PreviewLoader = () => Promise<Preview>;
+
 export function TurnChangePreview({
+  loadPanel,
   api,
   snapshot,
   runId,
@@ -13,6 +15,7 @@ export function TurnChangePreview({
   children,
   disabled = false,
 }: {
+  loadPanel: PreviewLoader;
   api: PluginFrontendApi;
   snapshot: PluginSurfaceSnapshot;
   runId: string;
@@ -28,7 +31,7 @@ export function TurnChangePreview({
   const cached = useRef<{ key: string; value: Promise<unknown> } | undefined>(
     undefined,
   );
-  const [data, setData] = useState<unknown>();
+  const [data, setData] = useState<{ Preview: Preview; value: unknown }>();
   const [failed, setFailed] = useState(false);
   const clear = () => clearTimeout(timer.current);
   const close = () => {
@@ -79,9 +82,9 @@ export function TurnChangePreview({
           if (cached.current?.value === value) cached.current = undefined;
         });
       }
-      void cached
-        .current!.value.then((value) => {
-          if (alive) setData(value);
+      void Promise.all([cached.current!.value, loadPanel()])
+        .then(([value, Preview]) => {
+          if (alive) setData({ value, Preview });
         })
         .catch(() => {
           if (alive) setFailed(true);
@@ -90,7 +93,7 @@ export function TurnChangePreview({
     return () => {
       alive = false;
     };
-  }, [api, wanted, runId, path, disabled]);
+  }, [api, wanted, runId, path, disabled, loadPanel]);
   const open = wanted && !disabled && (!!data || failed);
   useEffect(() => {
     const element = popup.current;
@@ -139,14 +142,13 @@ export function TurnChangePreview({
             {failed ? (
               <p role="status">{t("review.summary.previewFailed")}</p>
             ) : data ? (
-              <HighlightPool>
-                <ReviewHoverPreview
-                  snapshot={{
-                    ...snapshot,
-                    view: { ...snapshot.view, data },
-                  }}
-                />
-              </HighlightPool>
+              <data.Preview
+                api={api}
+                snapshot={{
+                  ...snapshot,
+                  view: { ...snapshot.view, data: data.value },
+                }}
+              />
             ) : (
               <p role="status">{t("review.summary.loading")}</p>
             )}

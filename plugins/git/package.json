@@ -14,7 +14,7 @@
     "release": "npm publish",
     "dev": "node ../../tools/workspace.mjs dev --plugin git",
     "test": "node --test tests/*.test.mjs && vitest run tests --exclude **/*.mjs",
-    "test:ui": "npm run build && node tests/review-interaction.e2e.mjs && node tests/review-panel.e2e.mjs && node tests/review-host.e2e.mjs"
+    "test:ui": "npm run build && node tests/review-interaction.e2e.mjs && node tests/review-panel.e2e.mjs && node ../../apps/desktop/tests/desktop/git-review-host.e2e.mjs"
   },
   "devDependencies": {
     "@yomni/contracts": "0.1.0",

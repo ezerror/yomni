@@ -55,7 +55,7 @@ export function ToolPresentationSlot({
   onOpenChange?: (value: boolean) => void;
 }) {
   const platform = useApplicationPlatform();
-  const { sessionId, actions } = usePluginUi();
+  const { sessionId, actions } = usePluginUi({ select: "scope" });
   const { i18n } = useTranslation();
   const [entry, setEntry] = React.useState<{
     mount: PluginSlotMount;
@@ -217,7 +217,7 @@ function PortableToolCard({
   };
 }) {
   const { i18n } = useTranslation();
-  const { open } = usePluginUi();
+  const { open } = usePluginUi({ select: "scope" });
   const [view, setView] = React.useState<PluginUiView>();
   const [busy, setBusy] = React.useState(false);
   const [Renderer, setRenderer] =
@@ -339,7 +339,7 @@ function Component({
     preview?: import("@yomni/contracts").ToolInputPreview | undefined;
   };
 }) {
-  const { openConversation } = usePluginUi();
+  const { openConversation } = usePluginUi({ select: "scope" });
   const [component, setComponent] =
     React.useState<React.ComponentType<Record<string, unknown>>>();
   const [error, setError] = React.useState<unknown>();

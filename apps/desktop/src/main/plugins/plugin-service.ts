@@ -1,4 +1,4 @@
-import { diagnosticError, uiDescriptorSlotId } from "@yomni/contracts";
+import { diagnosticError, uiDescriptorSlotId, UI_DESCRIPTOR_KIND, type PluginUiDescriptor } from "@yomni/contracts";
 import { profileStartup } from "../infrastructure/startup-profile";
 import { registerAttachmentCapabilities } from "./commands/attachment-capabilities";
 import { ProviderDelegationService } from "./providers/provider-delegation-service";
@@ -289,6 +289,10 @@ export class PluginService {
     this.notify({ owner: input.id });
   }
   private sources = new Map<string, PluginSource>();
+  private rendererReads?: WeakMap<AbortSignal, Map<string, {
+    source: PluginSource;
+    pending: ReturnType<NonNullable<PluginSource["readFrontend"]>>;
+  }>>;
   /** Where each plugin came from. Presentation only: it grants nothing. */
   private origins = new Map<string, "bundled" | "installed">();
   serviceHandle(owner: string, alias: string, projectId?: string) {
@@ -702,6 +706,16 @@ export class PluginService {
         () => this.runtime.ui.list(projectId, descriptorId),
       );
     return this.runtime.ui.list(projectId, descriptorId);
+  }
+  presentationCatalog(projectId?: string): import("@yomni/contracts/plugin-catalog").PluginPresentationSnapshot {
+    const directory = this.slotCatalog(UI_DESCRIPTOR_KIND, projectId);
+    return {
+      plugins: this.runtime.presentationPlugins(),
+      ui: directory.contributions.map(({ owner, content }) => ({
+        ...(content.descriptor as unknown as PluginUiDescriptor),
+        owner,
+      })),
+    };
   }
   slotCatalog(
     target: { id: string; version: number } | { slot: string; version: number },
@@ -1832,11 +1846,14 @@ export class PluginService {
     owner: string,
     projectId: string,
     name: string,
+    mode: "source" | "validate" = "source",
   ): Promise<string> {
-    const asset = await this.readHostRenderer(owner, name);
+    const asset = await this.readHostRenderer(owner, projectId, name);
     if (asset.mime !== "text/javascript")
       throw new Error("Invalid host renderer module");
-    return new TextDecoder().decode(asset.body);
+    // Panel admission needs the same grant, lifetime and MIME checks as
+    // a module load, but has no consumer for a multi-megabyte JS string.
+    return mode === "validate" ? "" : new TextDecoder().decode(asset.body);
   }
   async hostRendererAsset(
     owner: string,
@@ -1844,9 +1861,9 @@ export class PluginService {
     name: string,
     path: string,
   ) {
-    return this.readHostRenderer(owner, name, path);
+    return this.readHostRenderer(owner, projectId, name, path);
   }
-  private async readHostRenderer(owner: string, name: string, path?: string) {
+  private async readHostRenderer(owner: string, projectId: string, name: string, path?: string) {
     const source = this.sources.get(owner);
     const definition = source?.manifest.hostRenderers?.[name];
     if (!definition || !source.readFrontend)
@@ -1867,8 +1884,27 @@ export class PluginService {
           })));
     if (!admitted()) throw new Error("Host renderer unavailable");
     const signal = this.runtime.presentationSignal(owner);
+    // Opening a panel and fetching its module can race. Share only the
+    // overlapping file read, never admission or a subsequent hot reload.
+    // Asset callers receive mutable byte arrays and retain independent reads.
+    const readEntry = () => {
+      const reads = this.rendererReads ??= new WeakMap();
+      let entries = reads.get(signal);
+      if (!entries) {
+        entries = new Map();
+        reads.set(signal, entries);
+      }
+      const key = JSON.stringify([owner, projectId, name, definition.entry]);
+      const current = entries.get(key);
+      if (current?.source === source) return current.pending;
+      const pending = source.readFrontend!(name, definition.entry).finally(() => {
+        if (entries.get(key)?.pending === pending) entries.delete(key);
+      });
+      entries.set(key, { source, pending });
+      return pending;
+    };
     const asset = await cancellable(
-      source.readFrontend(name, path ?? definition.entry),
+      path === undefined ? readEntry() : source.readFrontend(name, path),
       signal,
     );
     signal.throwIfAborted();

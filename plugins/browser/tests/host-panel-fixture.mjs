@@ -1,17 +1,20 @@
-import { buildSync } from "esbuild";
+import { hostStyles } from "../../../tools/test-host-styles.mjs";
+import { build } from "esbuild";
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 
 /** Mount the shipped trusted host renderer with its current public props/API. */
 export async function hostPanelFixture({ source = false } = {}) {
-  const compiled = buildSync({
+  const compiled = await build({
+    plugins: [hostStyles],
     stdin: {
       contents: `import React from "react";
 import { createRoot } from "react-dom/client";
+import uiStylesCss from "@yomni/ui/host-styles.css";
 import * as uiFull from "@yomni/ui";
-globalThis.__yomniTrustedRenderer = { react: React, uiFull };
-${source ? 'import BrowserPanel from "./ui/host.tsx";' : 'const { default: BrowserPanel } = await import("/host.js");'}
+globalThis.__yomniTrustedRenderer = { react: React, uiFull, uiStylesCss };
+${source ? 'import BrowserPanel from "./ui/host.tsx";' : 'const { default: BrowserPanel } = (await import("/host.js")).createYomniFrontendModule();'}
 const shadow = document.querySelector("#panel").attachShadow({mode:"open"});
 const mount = document.createElement("div"), overlay = document.createElement("div");
 mount.style.height = "100%";

@@ -1,8 +1,9 @@
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import { tmpdir } from "node:os";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { findCli } from "../src/discovery";
+import { indexToolchain } from "../src/transport/toolchain-dirs";
 import { resolveLaunchCandidates } from "../src/transport/launch";
 
 let home: string;
@@ -50,3 +51,20 @@ it.each([["kilo", ".kilo"], ["mimo", ".mimocode"], ["kimi", ".kimi-code"]])(
     const file = await binary(join(home, folder!, "bin"), name!);
     expect(findCli(name!, name!, {}).executable).toBe(file);
   });
+
+it("indexes the catalog without changing candidate precedence or bypassing live file checks", async () => {
+  const first = join(home, "first");
+  const second = join(home, "second");
+  const env = { PATH: [first, second].join(delimiter) };
+  const a = await binary(first, "example");
+  const b = await binary(second, "example");
+  const index = await indexToolchain(env);
+  expect(findCli("custom-acp", "example", env, index).executable).toBe(a);
+  expect(findCli("custom-acp", b, env, index).executable).toBe(b);
+  await rm(a);
+  expect(findCli("custom-acp", "example", env, index).executable).toBe(b);
+  const installed = await binary(first, "newly-installed");
+  expect(findCli("custom-acp", "newly-installed", env, index).executable).toBeUndefined();
+  expect(findCli("custom-acp", "newly-installed", env).executable).toBe(installed);
+  expect(findCli("custom-acp", "newly-installed", env, await indexToolchain(env)).executable).toBe(installed);
+});

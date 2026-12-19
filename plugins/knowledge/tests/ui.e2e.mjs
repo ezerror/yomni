@@ -156,7 +156,7 @@ try {
     .locator(".yomni-library-file-entry[data-kind=document]")
     .first()
     .click({ button: "right" });
-  await page.getByRole("menuitem", { name: "重命名", exact: true }).click();
+  await page.getByRole("menuitem", { name: "重命名 F2", exact: true }).click();
   await page.getByLabel("文档名称", { exact: true }).fill("重命名文档.md");
   await page.getByLabel("文档名称", { exact: true }).press("Enter");
   await expect(browserDocument("重命名文档.md")).toBeVisible();

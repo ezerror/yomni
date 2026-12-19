@@ -10,7 +10,7 @@ type State = {
   navigation?: Navigation;
 };
 
-/** One shared renderer module per project; sessions remain explicitly isolated. */
+/** Each review resource has one controller across the panel and its message cards. */
 export class ReviewController {
   constructor(private readonly onIdle?: () => void) {}
   private state: State = { panels: 0, active: false };
@@ -83,8 +83,14 @@ export class ReviewController {
   }
 }
 
-const controllers = new Map<string, ReviewController>();
-export function reviewController(key: string) {
+const local = new Map<string, ReviewController>();
+export function reviewController(key: string, state?: Map<string, unknown>) {
+  // Older hosts and standalone previews render both views in one module.
+  let controllers = state ? state.get("reviews") as Map<string, ReviewController> | undefined : local;
+  if (!controllers) {
+    controllers = new Map();
+    state?.set("reviews", controllers);
+  }
   let controller = controllers.get(key);
   if (!controller) {
     controller = new ReviewController(() => {

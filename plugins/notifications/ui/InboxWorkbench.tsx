@@ -35,7 +35,7 @@ import {
   ListFilter,
   CheckCheck,
 } from "@yomni/ui/icons";
-import uiCss from "@yomni/ui/styles.css";
+import uiCss from "@yomni/ui/host-styles.css";
 import css from "./inbox.css";
 import { inboxItems, type InboxTab } from "./inbox-model";
 import { needsAttention, snoozePresets } from "../shared/inbox-state";

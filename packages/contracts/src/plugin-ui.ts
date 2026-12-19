@@ -356,6 +356,12 @@ export interface PluginUiDescriptor {
   hostRenderer?: string;
   /** Opt-in to rendering this provider's resource as a message attachment. */
   messagePresentation?: boolean;
+  /** Optional manifest.hostRenderers key used only for message attachments.
+   * Its component receives loadPanel(), bound to the same instance's main
+   * renderer. Both entries receive the same presentationState (Map) until
+   * their last port closes within this owner, account, project and session.
+   * Hosts without this feature render both with hostRenderer. */
+  messageRenderer?: string;
   /** Standalone structured content tag rendered by this message-capable panel. */
   contentDirective?: string;
   /** Owner-bound opaque HTML documents; requires browser.control. */

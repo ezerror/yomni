@@ -39,6 +39,7 @@ export interface PluginPlatformPorts {
     | "fileAccessList"
     | "fileAccessAdd"
     | "fileAccessRemove"
+    | "presentationCatalog"
     | "readCatalog"
     | "developmentCatalog"
     | "list"
@@ -139,6 +140,14 @@ const descriptions: Record<string, readonly Definition[]> = {
       "Read registered slots, service operations, events and permission declarations",
       "读取插件开发目录",
       "读取已注册插槽、服务操作、事件及权限声明",
+      "read",
+    ],
+    [
+      "presentation",
+      "Read plugin presentation data",
+      "Read display names, declared tools and active user interfaces",
+      "读取插件展示信息",
+      "读取显示名称、工具声明和当前可用的界面入口",
       "read",
     ],
     [
@@ -672,6 +681,10 @@ export function pluginPlatformSource(ports: PluginPlatformPorts): PluginSource {
                       context.sessionId,
                       input.refresh,
                     );
+                  }),
+                  presentation: read((raw, context) => {
+                    empty.parse(raw);
+                    return plugins.presentationCatalog(context.projectId);
                   }),
                   slotCatalog: read((raw, context) => {
                     const ref = z

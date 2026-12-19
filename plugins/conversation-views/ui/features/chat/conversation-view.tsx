@@ -9,7 +9,9 @@ export type ConversationView = {
 export function createConversationView() {
   let snapshot: ConversationView = { active: null, generation: 0 };
   let background = snapshot;
+  let dock = snapshot;
   let stage: ConversationView | undefined;
+  let editor: { id: string } | undefined;
   let preparation: { finish(error?: unknown): void } | undefined;
   let surfaceOwners = 0;
   let dockOwners = 0;
@@ -17,6 +19,7 @@ export function createConversationView() {
   const listeners = new Set<() => void>();
   const scopedListeners = new Set<() => void>();
   const backgroundListeners = new Set<() => void>();
+  const dockListeners = new Set<() => void>();
   const stageListeners = new Set<() => void>();
   const readyListeners = new Set<() => void>();
   const chatReadiness = new Map<string, ConversationWorkflowSnapshot>();
@@ -30,15 +33,22 @@ export function createConversationView() {
   function settleIfReady() {
     if (stage?.active && ready(stage.active)) preparation?.finish();
   }
+  function flushDock() {
+    if (dock === snapshot) return;
+    dock = snapshot;
+    notify(dockListeners);
+  }
   function flushBackground() {
     backgroundPending = false;
+    flushDock();
     if (background === snapshot) return;
     background = snapshot;
     notify(backgroundListeners);
   }
   function clearStage() {
     preparation?.finish(new Error("Conversation preparation cancelled"));
-    if (!stage) return;
+    if (!stage && !editor) return;
+    editor = undefined;
     stage = undefined;
     notify(stageListeners);
   }
@@ -46,8 +56,23 @@ export function createConversationView() {
     getSnapshot: () => snapshot,
     subscribe: (listener: () => void) => subscribe(listeners, listener),
     getBackground: () => background,
+    getDock: () => dock,
+    subscribeDock: (listener: () => void) => subscribe(dockListeners, listener),
     subscribeBackground: (listener: () => void) => subscribe(backgroundListeners, listener),
     getStage: () => stage,
+    getOpeningEditor: () => editor?.id,
+    // The selected session is known before its transcript arrives. Its
+    // scoped slot can start loading without reading a draft or publishing UI.
+    openEditor(id: string) {
+      const request = { id };
+      editor = request;
+      notify(stageListeners);
+      return () => {
+        if (editor !== request) return;
+        editor = undefined;
+        notify(stageListeners);
+      };
+    },
     subscribeStage: (listener: () => void) => subscribe(stageListeners, listener),
     subscribeReady: (listener: () => void) => subscribe(readyListeners, listener),
     attachDock() {
@@ -82,7 +107,8 @@ export function createConversationView() {
     },
     prepare(active: ConversationWorkflowSnapshot, signal?: AbortSignal) {
       if (signal?.aborted) return Promise.reject(signal.reason);
-      clearStage();
+      if (editor?.id === active.id && !stage && !ready(active)) editor = undefined;
+      else clearStage();
       if (ready(active)) return Promise.resolve();
       stage = { active, generation: snapshot.generation + 1 };
       return new Promise<void>((resolve, reject) => {
@@ -111,8 +137,10 @@ export function createConversationView() {
       if (committedStage) stage = undefined;
       notify(listeners);
       if (committedStage) notify(stageListeners);
-      // With retained panels, the dock is part of the visible selection.
-      if (scoped && !dockOwners && typeof requestAnimationFrame === "function" && !document.hidden) {
+      // A retained dock and its action targets follow the visible selection.
+      // Background subscriptions (palette, notices, catalogue) can still wait.
+      if (dockOwners) flushDock();
+      if (scoped && typeof requestAnimationFrame === "function" && !document.hidden) {
         if (!backgroundPending) {
           backgroundPending = true;
           requestAnimationFrame(() => setTimeout(flushBackground, 0));
@@ -148,10 +176,10 @@ export function ConversationRegion({
   view: ConversationViewStore;
   children?: ReactNode;
   render: (snapshot: ConversationView, children: ReactNode) => ReactNode;
-  background?: boolean;
+  background?: boolean | "dock";
 }) {
   return render(useSyncExternalStore(
-    background ? view.subscribeBackground : view.subscribe,
-    background ? view.getBackground : view.getSnapshot,
+    background === "dock" ? view.subscribeDock : background ? view.subscribeBackground : view.subscribe,
+    background === "dock" ? view.getDock : background ? view.getBackground : view.getSnapshot,
   ), children);
 }

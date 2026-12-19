@@ -1,5 +1,5 @@
-import { visibleExpandedRegion } from "./dock-region-resize";
-import { paneIds, visibleExpandedPane } from "./dock-layout";
+import { visibleDockTab } from "./prepared-panel-slots";
+import { paneIds } from "./dock-layout";
 import { createPortal } from "react-dom";
 import {
   lazy,
@@ -19,8 +19,11 @@ import { PluginView } from "../plugin-ui/PluginView";
 import { HostPanelRenderer } from "../plugin-ui/HostPanelRenderer";
 import { PluginFrontend } from "../plugin-ui/PluginFrontend";
 import { OperationErrorCard } from "../errors/OperationErrorCard";
-import { usePluginBinding, useMountedUiSlot } from "../plugin-ui/PluginUiProvider";
+import { usePluginUi, useMountedUiSlot } from "../plugin-ui/PluginUiProvider";
 import { Button } from "@yomni/ui";
+import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
+import { preparePluginDependencies } from "@yomni/ui/plugin-module";
+import { rendererSource } from "../plugin-ui/renderer-source";
 import { movePanelHost } from "./panel-placement";
 
 function StagePanelTarget({ id }: { id: string }) {
@@ -34,26 +37,50 @@ function StagePanelTarget({ id }: { id: string }) {
   );
 }
 
+type PluginPanelProps = { tab: PanelTab; active: boolean; workspaceKey: string };
+
+function PluginPanelSlot({ preparing, ...props }: PluginPanelProps & { preparing: boolean }) {
+  const descriptors = useMountedUiSlot("yomni.app-conversations.panels", {
+    ...(props.tab.projectId !== undefined ? { projectId: props.tab.projectId } : {}),
+    sessionId: props.tab.sessionId,
+  });
+  if (!preparing) return <PluginPanelContent {...props} descriptors={descriptors} />;
+  const { tab } = props;
+  const descriptor = descriptors.find(item => item.id === tab.id);
+  // A saved, visible tab may prepare its authorized source and public
+  // libraries, but never open a port or evaluate plugin code before selection.
+  if (!descriptor?.hostRenderer || !descriptor.restoreVersion || tab.frontend ||
+      descriptor.nativeCapabilities?.length || tab.checkpoint?.reconnect ||
+      (tab.checkpoint && tab.checkpoint.version !== descriptor.restoreVersion)) return null;
+  return <PreparePanelSource tab={tab} owner={descriptor.owner} />;
+}
+
+function PreparePanelSource({ tab, owner }: { tab: PanelTab; owner: string }) {
+  const platform = useApplicationPlatform();
+  const { projectId, resolveProjectId, codeRevisions, accountKey } = usePluginUi({ select: "scope" });
+  const project = resolveProjectId(tab.projectId ?? projectId);
+  useEffect(() => {
+    if (!project) return;
+    void rendererSource(platform, tab.id, project, codeRevisions[owner] ?? 0, {
+      revisions: codeRevisions, account: accountKey, owner,
+    }).then(preparePluginDependencies).catch(() => {});
+  }, [platform, project, tab.id, owner, accountKey, codeRevisions]);
+  return null;
+}
+
 function PluginPanelContent({
+  descriptors,
   tab,
   active,
   workspaceKey,
-}: {
-  tab: PanelTab;
-  active: boolean;
-  workspaceKey: string;
-}) {
+}: PluginPanelProps & { descriptors: ReturnType<typeof useMountedUiSlot> }) {
   const panels = usePanels();
   const stateRef = useRef(panels.panelState(workspaceKey, tab.key));
   // Keep the initial request stable when a live panel changes its retention.
   const reconnect = useRef(tab.restored && tab.checkpoint?.reconnect === true && tab.checkpoint.version === 1).current;
   const [resumed, setResumed] = useState(!tab.restored);
   const { i18n } = useTranslation();
-  const { projectId, resolveProjectId, codeRevisions } = usePluginBinding();
-  const descriptors = useMountedUiSlot("yomni.app-conversations.panels", {
-    projectId: tab.projectId ?? projectId,
-    sessionId: tab.sessionId,
-  });
+  const { projectId, resolveProjectId, codeRevisions } = usePluginUi({ select: "scope" });
   const currentDescriptor = descriptors.find((item) => item.id === tab.id);
   const remembered = useRef(currentDescriptor);
   if (currentDescriptor) remembered.current = currentDescriptor;
@@ -107,6 +134,7 @@ function PluginPanelContent({
       {descriptor?.hostRenderer ? (
         <HostPanelRenderer
           owner={descriptor.owner}
+          messageRenderer={descriptor.messageRenderer}
           active={active}
           workspace={stateRef.current}
           onBound={reconnectOnly && tab.instance ? () => panels.panelBound(tab.instance!) : undefined}
@@ -154,40 +182,24 @@ export function PersistentTabContent({
   layoutRevision,
   workspaceKey,
   parking,
+  preparing,
 }: {
+  preparing: boolean;
   tab: PanelTab;
   layoutRevision: unknown;
   workspaceKey: string;
   parking: RefObject<HTMLDivElement | null>;
 }) {
   const { i18n } = useTranslation();
-  const { actions } = usePluginBinding();
+  const { actions } = usePluginUi({ select: "scope" });
   const zh = i18n.language.startsWith("zh");
   const panels = usePanels();
-  const expanded = visibleExpandedRegion(
-    panels.layout,
-    panels.layout.expandedRegion ?? null,
-  );
-  const expandedPane = visibleExpandedPane(panels.layout);
   const instance = tab.instance ?? tab.key;
   const inMain = panels.mainPanelTree
     ? paneIds(panels.mainPanelTree).includes(instance)
     : panels.activeMainPanel === instance;
-  const visible = inMain || (
-    panels.workspaceKey === workspaceKey &&
-    Object.entries(panels.layout.activeTabs).some(
-      ([pane, key]) =>
-        key === tab.key &&
-        (!expandedPane || expandedPane === pane) &&
-        (["right", "bottom"] as const).some(
-          (region) =>
-            (!expanded ||
-              expanded === region ||
-              (expanded === "bottom" && region === "right")) &&
-            panels.layout.visible[region] &&
-            paneIds(panels.layout.regions[region]).includes(pane),
-        ),
-    ));
+  const visible = !preparing && (inMain ||
+    (panels.workspaceKey === workspaceKey && visibleDockTab(panels.layout, tab.key)));
   // Claim parked retained panels too, so closing an unselected tab releases its process.
   const [loaded, setLoaded] = useState(visible || !!(tab.restored && tab.checkpoint?.reconnect));
   useEffect(() => {
@@ -200,6 +212,7 @@ export function PersistentTabContent({
     return element;
   });
   useLayoutEffect(() => {
+    if (preparing) return;
     const targetName = inMain ? "data-main-panel-target" : "data-panel-target";
     // Leave inactive tabs parked across workspace changes. Their portals and
     // plugin lifetimes survive, without moving every hidden subtree twice.
@@ -208,9 +221,9 @@ export function PersistentTabContent({
       : null;
     const destination = target ?? parking.current;
     if (destination) movePanelHost(host, destination);
-  }, [host, instance, inMain, visible, layoutRevision, panels.mainPanelTree, panels.workspaceKey, parking]);
+  }, [host, instance, inMain, visible, layoutRevision, panels.mainPanelTree, panels.workspaceKey, parking, preparing]);
   useEffect(() => () => host.remove(), [host]);
-  if (!loaded && !visible) return null;
+  if (!loaded && !visible && !preparing) return null;
   return createPortal(
     <PanelBoundary
       fallback={
@@ -231,7 +244,8 @@ export function PersistentTabContent({
           data-host-injection-panel={tab.resource}
         />
       ) : (
-        <PluginPanelContent
+        <PluginPanelSlot
+          preparing={preparing}
           tab={tab}
           active={visible}
           workspaceKey={workspaceKey}

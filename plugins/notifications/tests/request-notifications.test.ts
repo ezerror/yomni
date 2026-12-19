@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "vitest";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import type { PluginContext, ServiceHandle } from "@yomni/contracts/plugin";
@@ -13,6 +13,29 @@ const cleanups: (() => Promise<unknown>)[] = [];
 afterEach(async () => {
   for (const close of cleanups.splice(0).reverse()) await close();
 });
+test("replayed empty source snapshots never publish or write, even between queued changes", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "inbox-refresh-"));
+  cleanups.push(() => rm(directory, { recursive: true, force: true }));
+  const file = join(directory, "notifications.json");
+  const store = new NotificationStore(file);
+  await store.initialize();
+  const service = new NotificationService(store);
+  cleanups.push(() => service.close());
+  const revisions: number[] = [];
+  service.subscribe((value) => revisions.push(value.revision));
+  const reconcile = () => service.settle("provider", "absent");
+  await Promise.all([reconcile(), reconcile(), reconcile()]);
+  expect(revisions).toEqual([]);
+  await expect(stat(file)).rejects.toMatchObject({ code: "ENOENT" });
+
+  const setSound = (sound: boolean) => service.mutate((next) => {
+    next.preferences.sound = sound;
+  });
+  await Promise.all([setSound(true), setSound(true), reconcile(), setSound(false)]);
+  expect(revisions).toEqual([1, 2]);
+  expect(service.snapshot().preferences.sound).toBe(false);
+});
+
 async function fixture() {
   const directory = await mkdtemp(join(tmpdir(), "inbox-requests-"));
   cleanups.push(() => rm(directory, { recursive: true, force: true }));

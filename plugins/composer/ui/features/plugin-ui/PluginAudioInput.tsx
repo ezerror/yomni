@@ -48,7 +48,7 @@ export function PluginAudioInput({
   disabled: boolean;
 } & AudioComposerCallbacks) {
   const { services, scopedComposer, scopedPlugins, observePluginChanges } = useComposerServices();
-  const { projectId, sessionId, accountKey } = usePluginUi();
+  const { projectId, sessionId, accountKey } = usePluginUi({ select: "scope" });
   const { composerDraftRevision, readComposerDraft, updateComposerDraft } = useComposerDrafts(accountKey);
   const {
     view,

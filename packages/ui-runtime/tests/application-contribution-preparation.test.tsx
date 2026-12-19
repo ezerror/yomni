@@ -4,7 +4,7 @@ import type { PluginSlotItem } from "@yomni/contracts";
 
 const runtime = vi.hoisted(() => ({
   state: undefined as any,
-  preparation: undefined as any,
+  cleanup: undefined as (() => void) | undefined,
   reports: [] as { pending: boolean; error?: unknown }[],
   render: vi.fn(),
   request: undefined as ((request: { operation: string }) => Promise<unknown>) | undefined,
@@ -13,14 +13,15 @@ const runtime = vi.hoisted(() => ({
 vi.mock("react", async (original) => ({
   ...(await original<typeof import("react")>()),
   useMemo: (factory: () => unknown) => factory(),
-  useCallback: (callback: unknown) => callback,
-  useState: () => [
-    runtime.preparation,
-    (value: any) => {
-      runtime.preparation =
-        typeof value === "function" ? value(runtime.preparation) : value;
-    },
-  ],
+  useContext: () => ({
+    update: (_: object, pending: boolean, error?: unknown) =>
+      runtime.reports.push({ pending, error }),
+    remove: vi.fn(),
+  }),
+  useLayoutEffect: (run: () => (() => void) | undefined) => {
+    runtime.cleanup?.();
+    runtime.cleanup = run();
+  },
 }));
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ i18n: { language: "en" } }),
@@ -62,7 +63,8 @@ function renderPrepared(element: ReactElement<any>) {
   return (element.type as (props: any) => unknown)(element.props);
 }
 beforeEach(() => {
-  runtime.preparation = undefined;
+  runtime.cleanup?.();
+  runtime.cleanup = undefined;
   runtime.reports = [];
   runtime.render.mockReset().mockReturnValue(null);
   runtime.call.mockReset();
@@ -106,7 +108,6 @@ it("keeps the candidate pending after metadata arrives until the actual render c
   expect(runtime.reports.at(-1)).toEqual({ pending: true, error: undefined });
   const lifecycle = runtime.render.mock.calls.at(-1)![2];
   lifecycle.onPreparation(false);
-  renderPrepared(content);
   expect(runtime.reports.at(-1)).toEqual({ pending: false, error: undefined });
   expect(runtime.render.mock.calls.at(-1)![0]).toEqual(
     runtime.state.contributions,
@@ -129,7 +130,6 @@ it("reports both metadata failures and selected module failures to the page prep
   renderPrepared(content);
   const error = new Error("component failed");
   runtime.render.mock.calls.at(-1)![2].onPreparation(false, error);
-  renderPrepared(content);
   expect(runtime.reports.at(-1)).toEqual({ pending: false, error });
 });
 
@@ -153,8 +153,8 @@ it("requires preparation again for another selection or scope while keeping the 
   });
   let content = state.render();
   renderPrepared(content);
-  runtime.render.mock.calls.at(-1)![2].onPreparation(false);
-  renderPrepared(content);
+  const first = runtime.render.mock.calls.at(-1)![2];
+  first.onPreparation(false);
   expect(runtime.reports.at(-1)!.pending).toBe(false);
 
   const selected = contribution("two");
@@ -166,9 +166,10 @@ it("requires preparation again for another selection or scope while keeping the 
   content = state.render([selected]);
   renderPrepared(content);
   expect(runtime.reports.at(-1)!.pending).toBe(true);
+  first.onPreparation(false, new Error("Stale selection"));
+  expect(runtime.reports.at(-1)).toEqual({ pending: true, error: undefined });
   expect(runtime.render.mock.calls.at(-1)![0]).toEqual([selected]);
   runtime.render.mock.calls.at(-1)![2].onPreparation(false);
-  renderPrepared(content);
 
   state = useApplicationContributions({
     slot: "fixture.body",

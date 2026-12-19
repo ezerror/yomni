@@ -1,4 +1,4 @@
-import { useLayoutEffect } from "react";
+import { useLayoutEffect, useMemo, type ReactNode } from "react";
 import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
 import { useApplicationServices, observeServiceEvents } from "@yomni/plugin-sdk/application-clients";
 import {
@@ -7,13 +7,35 @@ import {
   useComposerDrafts,
   type ChatComposerProps,
 } from "@yomni/plugin-sdk/composer-ui";
-import { PluginBeforeComposerSlot } from "@yomni/ui-runtime";
+import { ComposerInputs, composerInputs } from "./features/chat/composer-inputs";
+import { PluginBeforeComposerSlot, useMountedUiSlot, usePluginUi } from "@yomni/ui-runtime";
 import { createComposerDraftStore } from "./app/composer-draft-store";
 import { mountComposerAttachments } from "./app/composer-attachments";
 import { mountComposerDraftEdits } from "./app/composer-draft-edits";
 import { ChatComposer } from "./features/chat/ChatComposer";
 import { ComposerControls, PluginComposerSlot, PluginComposerDockSlot } from "./features/plugin-ui/PluginComposerSlot";
 import "./features/chat/composer.css";
+
+function InputSurfaces({ show, workMode, children }: {
+  show: boolean;
+  workMode: ChatComposerProps["workMode"];
+  children: ReactNode;
+}) {
+  const platform = useApplicationPlatform();
+  const { projectId, sessionId } = usePluginUi({ select: "scope" });
+  const active = show && !!sessionId;
+  const items = useMountedUiSlot("yomni.composer.before-input", { active });
+  const binding = useMemo(
+    () => active ? composerInputs(items) : undefined,
+    [active, platform, projectId, sessionId, items],
+  );
+  return (
+    <ComposerInputs.Provider value={binding}>
+      {active && <PluginBeforeComposerSlot workMode={workMode} binding={binding} />}
+      {children}
+    </ComposerInputs.Provider>
+  );
+}
 
 /** One data-owning controller is shared by this window/account's mounted input views. */
 export default function ComposerView(props: ChatComposerProps & {
@@ -76,18 +98,19 @@ export default function ComposerView(props: ChatComposerProps & {
   return (
     <ComposerControls>
       <PluginComposerSlot selection={props.selection} disabled={props.running || pending} />
-      {props.showPluginSurfaces !== false && <PluginBeforeComposerSlot workMode={props.workMode} />}
-      <ChatComposer
-        {...props}
-        pending={pending}
-        onResumeNotice={async text => {
-          try {
-            await props.api.command.execute("yomni.toast.show", { level: "warning", text });
-          } catch (cause) {
-            await services.diagnostics.failure("conversation.resume.notice", cause, 1, props.sessionId);
-          }
-        }}
-      />
+      <InputSurfaces show={props.showPluginSurfaces !== false} workMode={props.workMode}>
+        <ChatComposer
+          {...props}
+          pending={pending}
+          onResumeNotice={async text => {
+            try {
+              await props.api.command.execute("yomni.toast.show", { level: "warning", text });
+            } catch (cause) {
+              await services.diagnostics.failure("conversation.resume.notice", cause, 1, props.sessionId);
+            }
+          }}
+        />
+      </InputSurfaces>
       {props.showPluginSurfaces !== false && <PluginComposerDockSlot />}
     </ComposerControls>
   );

@@ -7,7 +7,7 @@ export const HOST_CAPABILITIES: Readonly<Record<string, number>> = {
   "yomni.plugins.bundle": 1,
   "yomni.host.attachments.extract-document": 1,
   "yomni.host.attachments.transcribe-audio": 1,
-  "yomni.ui.workbench.hostRenderer": 3,
+  "yomni.ui.workbench.hostRenderer": 4,
   "yomni.ui.declarativeMount": 1,
   "yomni.ui.workbench.openConversation": 1,
   "yomni.ui.workspace-mode": 1,

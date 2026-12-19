@@ -39,7 +39,7 @@ export function CodeReviewAnnotations({
 }) {
   const [open, setOpen] = useState(false);
   const anchor = useRef<HTMLButtonElement>(null);
-  const { descriptors } = usePluginUi();
+  const { descriptors } = usePluginUi({ select: "binding" });
   const panels = usePanels();
   const annotations = files.filter((file) => file.codeReviewAnnotation);
   if (!annotations.length) return null;

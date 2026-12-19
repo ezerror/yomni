@@ -1,11 +1,11 @@
 import { domainUiRequest } from "../../scope";
 import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
 import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { diagnosticError, type DiagnosticEvent, type PluginUiDescriptor, type PluginUiRequest, type PluginUiView } from "@yomni/contracts";
 import { usePluginUi } from "./PluginUiProvider";
-import { usePagePreparation } from "../../page-transition";
+import { usePagePreparation, usePageVisibility } from "../../page-transition";
 
 function cancelled(cause: unknown): boolean {
   return (
@@ -45,6 +45,7 @@ export function usePluginView(
   enabled = true,
   projectOverride?: string,
   mounted?: PluginUiDescriptor,
+  onRead?: (id: string, result: Promise<PluginUiView>) => void,
 ) {
   const {
     projectId: currentProjectId,
@@ -52,7 +53,7 @@ export function usePluginView(
     sessionId: currentSessionId,
     revisions,
     descriptors,
-  } = usePluginUi();
+  } = usePluginUi({ select: "view", mounted: mounted?.id === id });
   const projectId = projectOverride ?? currentProjectId;
   const sessionId = sessionOverride ?? currentSessionId;
   // An outlet already has its scoped binding. Start the read while the
@@ -99,7 +100,9 @@ export function usePluginView(
     }
     void diagnostics?.record(event, sessionId).catch(() => {});
   }
+  const presented = usePageVisibility();
   const [liveTick, setLiveTick] = useState(0);
+  const lastLiveRead = useRef(0);
   const [retryVersion, setRetryVersion] = useState(0);
   const retry = () => setRetryVersion((value) => value + 1);
   const generation = useRef(0);
@@ -121,7 +124,7 @@ export function usePluginView(
   const available =
     sessionOverride !== undefined || !!descriptor;
   usePagePreparation(enabled && available && (!!sessionId || projectComposer) && !view && failure?.target !== target);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!enabled || !available || (!sessionId && !projectComposer)) return;
     const mountId = crypto.randomUUID();
     mountRef.current = mountId;
@@ -162,17 +165,20 @@ export function usePluginView(
       ? 0
       : (revisions[owner] ?? 0) + (revisions["*"] ?? 0);
   useEffect(() => {
-    if (!view?.live) return;
-    const timer = window.setTimeout(
-      () => setLiveTick((value) => value + 1),
-      750,
-    );
+    // Keep the first read and explicit invalidations live during preparation.
+    // Periodic refreshes belong to the presented surface only. Resume an
+    // overdue read immediately, without resetting the interval on fast switches.
+    if (!view?.live || !presented || !enabled) return;
+    const timer = window.setTimeout(() => {
+      lastLiveRead.current = Date.now();
+      setLiveTick((value) => value + 1);
+    }, Math.max(0, 750 - (Date.now() - lastLiveRead.current)));
     return () => window.clearTimeout(timer);
-  }, [toolCallId, view?.live, liveTick]);
+  }, [toolCallId, view?.live, liveTick, presented, enabled]);
   // A new directory array can describe an unrelated plugin's content update.
   // Only changes to this binding or its owner's revision require another read.
   const readable = !!sessionOverride || !!descriptor;
-  useEffect(() => {
+  useLayoutEffect(() => {
     const current = ++generation.current;
     setFailure(null);
     if (
@@ -183,25 +189,27 @@ export function usePluginView(
       setView(null);
       return;
     }
-    void platform.ui
-      .uiRequest(
-        domainUiRequest(
-          {
-            id,
-            ...(mountRef.current ? { mountId: mountRef.current } : {}),
-            sessionId,
-            ...(projectComposer ? { projectId } : {}),
-            locale: i18n.language,
-            ...(resource ? { resource } : {}),
-            ...(toolCallId ? { toolCallId } : {}),
-            ...(toolKey ? { tool: JSON.parse(toolKey) } : {}),
-          },
-          resolveProjectId,
-        ),
-      )
+    const read = platform.ui.uiRequest(
+      domainUiRequest(
+        {
+          id,
+          ...(mountRef.current ? { mountId: mountRef.current } : {}),
+          sessionId,
+          ...(projectComposer ? { projectId } : {}),
+          locale: i18n.language,
+          ...(resource ? { resource } : {}),
+          ...(toolCallId ? { toolCallId } : {}),
+          ...(toolKey ? { tool: JSON.parse(toolKey) } : {}),
+        },
+        resolveProjectId,
+      ),
+    );
+    onRead?.(id, read);
+    void read
       .then((value) => {
         if (generation.current !== current) return;
         lastReadFailure.current = undefined;
+        if (value.live) lastLiveRead.current = Date.now();
         setView(value);
       })
       .catch((cause) => {

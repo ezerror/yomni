@@ -289,6 +289,38 @@ it("reuses a settled open tab until the catalog invalidates its transcript", asy
   expect(render().active?.recordRevision).toBe(2);
 });
 
+it("starts the scoped editor while history is loading and only reveals the settled pair", async () => {
+  const first = { ...row("first"), recordRevision: 1 };
+  const next = { ...row("next"), recordRevision: 1 };
+  state.list.mockResolvedValue([first, next]);
+  state.get.mockResolvedValueOnce(first);
+  await render().refresh();
+  await render().select(first.id);
+  const { view, select } = render();
+  const detach = view.attachSurface();
+  const pending = deferred<Conversation>();
+  state.get.mockReturnValueOnce(pending.promise);
+  const selection = select(next.id, undefined, false, undefined, true);
+  expect(view.getOpeningEditor()).toBe(next.id);
+  expect(view.getStage()).toBeUndefined();
+  expect(view.getSnapshot().active?.id).toBe(first.id);
+
+  const opened = deferred<Conversation>();
+  const stop = view.subscribeStage(() => {
+    const target = view.getStage()?.active;
+    if (target) opened.resolve(target);
+  });
+  pending.resolve(next);
+  const staged = await opened.promise;
+  expect(view.getOpeningEditor()).toBeUndefined();
+  expect(view.getSnapshot().active?.id).toBe(first.id);
+  view.settleChat(staged);
+  expect(await selection).toBe(true);
+  expect(view.getSnapshot().active?.id).toBe(next.id);
+  stop();
+  detach();
+});
+
 it("prefetches history without mounting the tab and reuses it during selected-tab preparation", async () => {
   const first = { ...row("first"), recordRevision: 1 };
   const next = { ...row("next"), recordRevision: 1 };

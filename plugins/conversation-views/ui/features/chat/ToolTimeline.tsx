@@ -64,7 +64,7 @@ export function ToolTimeline({
   const label = useLabel();
   const choices = useContext(ConversationDisclosureContext);
   const pendingApprovalCalls = usePendingToolCalls();
-  const { tools, toolsReady, sessionId: slotSessionId } = usePluginUi();
+  const { tools, toolsReady, sessionId: slotSessionId } = usePluginUi({ select: "tools" });
   const [localGroupOpen, setLocalGroupOpen] = useState(groupOpen);
   const [dismissedReveal, setDismissedReveal] = useState<typeof revealTool>();
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(

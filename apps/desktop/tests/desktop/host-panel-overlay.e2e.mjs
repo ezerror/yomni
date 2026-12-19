@@ -8,7 +8,7 @@ const harness = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      import { createHostPanelOverlay } from './../../plugins/workbench/src/frontend/features/plugin-ui/host-panel-overlay';
+      import { createHostPanelOverlay } from '../../packages/ui-runtime/src/features/plugin-ui/host-panel-overlay';
       const sourceHost = document.createElement('section');
       document.body.append(sourceHost);
       const source = sourceHost.attachShadow({mode:'open'});

@@ -10,6 +10,8 @@ export interface MessageScrollerProps extends HTMLAttributes<HTMLDivElement> {
   navigation?: "rail" | undefined;
   navigationActions?: ReadonlyMap<string, NavigationAction> | undefined;
   followOutput?: boolean;
+  /** Recognize deferred scroll events from a caller that owns live-edge alignment. */
+  isFollowingOutput?: (viewport: HTMLDivElement) => boolean;
   followThreshold?: number;
   onFollowChange?: (following: boolean) => void;
   label?: string;
@@ -83,7 +85,7 @@ export const MESSAGE_SCROLLER_RAIL_LIMIT = 64;
 const LATEST_LAYOUT_WINDOW_MS = 600;
 
 /** Transcript viewport with live-edge following and message preview navigation. */
-export function MessageScroller({ children, navigation, navigationActions, followOutput = true, followThreshold = 56, onFollowChange, label, busy, transcriptId, viewportRef, viewportWidthScope, viewportClassName, contentClassName, viewportProps, className, ...props }: MessageScrollerProps) {
+export function MessageScroller({ children, navigation, navigationActions, followOutput = true, isFollowingOutput, followThreshold = 56, onFollowChange, label, busy, transcriptId, viewportRef, viewportWidthScope, viewportClassName, contentClassName, viewportProps, className, ...props }: MessageScrollerProps) {
   const { locale } = useUi();
   const zh = locale !== "en";
   const viewport = useRef<HTMLDivElement>(null), content = useRef<HTMLDivElement>(null), rail = useRef<HTMLDivElement>(null);
@@ -134,13 +136,14 @@ export function MessageScroller({ children, navigation, navigationActions, follo
     const view = viewport.current, body = content.current;
     if (!view || !body) return;
     const bottomDistance = view.scrollHeight - view.scrollTop - view.clientHeight;
-    setAwayFromBottom(scrolling.current !== "latest" && bottomDistance > followThreshold);
+    const atOutput = isFollowingOutput?.(view) || (followOutput && following.current && bottomDistance <= 1);
+    setAwayFromBottom(!atOutput && scrolling.current !== "latest" && bottomDistance > followThreshold);
     // Keep the native scrollbar draggable, fading only its thumb. This state
     // changes at the bottom boundary, not once per streamed token/scroll pixel.
-    const scrollbarVisible = bottomDistance > 2 ? "true" : "false";
+    const scrollbarVisible = !atOutput && bottomDistance > 2 ? "true" : "false";
     if (view.dataset.scrollbarVisible !== scrollbarVisible) view.dataset.scrollbarVisible = scrollbarVisible;
     const viewportTop = view.getBoundingClientRect().top;
-    const anchor = visibleAnchor(view, body, viewportTop);
+    const anchor = atOutput ? null : visibleAnchor(view, body, viewportTop);
     readingAnchor.current = anchor ? { target: anchor, width: view.clientWidth, offset: anchor.getBoundingClientRect().top - viewportTop } : null;
     if (navigation !== "rail") return;
     const cache = navigationCache.current;
@@ -197,7 +200,7 @@ export function MessageScroller({ children, navigation, navigationActions, follo
     if (nearestIndex > 0 && Math.abs(topAt(nearestIndex - 1) - center) <= Math.abs(topAt(nearestIndex) - center)) nearestIndex--;
     const nearest = view.scrollTop <= followThreshold ? next[0] : distance <= followThreshold ? next.at(-1) : next[nearestIndex];
     setActive(nearest?.id ?? "");
-  }, [followThreshold, zh, navigation]);
+  }, [followOutput, followThreshold, isFollowingOutput, zh, navigation]);
   const settleLatest = useCallback((view: HTMLDivElement) => {
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => {
@@ -222,7 +225,7 @@ export function MessageScroller({ children, navigation, navigationActions, follo
       const anchor = readingAnchor.current;
       if (scrolling.current === "latest") {
         alignLatest(view);
-      } else if ((!followOutput || !following.current) && anchor && view.clientWidth !== anchor.width && body.contains(anchor.target)) {
+      } else if ((!followOutput || !following.current) && anchor && !isFollowingOutput?.(view) && view.clientWidth !== anchor.width && body.contains(anchor.target)) {
         view.scrollTop += anchor.target.getBoundingClientRect().top - view.getBoundingClientRect().top - anchor.offset;
       } else if (followOutput && following.current && !scrolling.current) view.scrollTop = view.scrollHeight;
       measure();
@@ -241,13 +244,22 @@ export function MessageScroller({ children, navigation, navigationActions, follo
     mutation.observe(body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["data-message-id", "data-message-role", "data-message-phase", "data-slot", "data-from", "data-role"] });
     update();
     return () => { resize.disconnect(); mutation.disconnect(); cancelAnimationFrame(frame); window.clearTimeout(timeout); };
-  }, [alignLatest, followOutput, measure, busy, navigation]);
+  }, [alignLatest, followOutput, isFollowingOutput, measure, busy, navigation]);
   useEffect(() => () => {
     window.clearTimeout(timer.current);
     latestInput.current?.abort();
   }, []);
   useEffect(() => {
-    if (rail.current && railFollowing.current) rail.current.scrollTop = rail.current.scrollHeight;
+    const ticks = rail.current;
+    if (!ticks || !railFollowing.current) return;
+    // The initial rail is inserted into a transcript that is still laying
+    // out. Wait for its box instead of flushing the entire pane on commit.
+    const initial = new ResizeObserver(() => {
+      initial.disconnect();
+      if (railFollowing.current) ticks.scrollTop = ticks.scrollHeight;
+    });
+    initial.observe(ticks);
+    return () => initial.disconnect();
   }, [entries.length, navigation]);
   const scrollFrame = useRef(0);
   const scheduleMeasure = () => { if (!scrollFrame.current) scrollFrame.current = requestAnimationFrame(() => { scrollFrame.current = 0; measure(); }); };
@@ -301,7 +313,7 @@ export function MessageScroller({ children, navigation, navigationActions, follo
       onScroll={event => {
         const view = event.currentTarget;
         const end = view.scrollHeight - view.clientHeight;
-        if (!scrolling.current) changeFollow(end - view.scrollTop <= followThreshold);
+        if (!scrolling.current) changeFollow(end - view.scrollTop <= followThreshold || !!isFollowingOutput?.(view));
         scheduleMeasure();
         viewportProps?.onScroll?.(event);
       }}

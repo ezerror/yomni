@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-vi.mock("../src/page-transition", () => ({ usePagePreparation: vi.fn() }));
+vi.mock("../src/page-transition", () => ({ usePagePreparation: vi.fn(), usePageVisibility: () => hooks.visible }));
 import { usePagePreparation } from "../src/page-transition";
 import { RemoteHostError } from "@yomni/contracts";
 const hooks = vi.hoisted(() => ({
   cursor: 0,
+  visible: true,
   values: [] as unknown[],
   effects: new Map<
     number,
@@ -24,6 +25,20 @@ const hooks = vi.hoisted(() => ({
     resolveProjectId: (value: string | null | undefined) => value ?? undefined,
   },
 }));
+function runEffect(run: () => (() => void) | undefined, deps: unknown[]) {
+    const index = hooks.cursor++,
+      previous = hooks.effects.get(index);
+    if (
+      previous &&
+      deps.length === previous.deps.length &&
+      deps.every((value, i) => Object.is(value, previous.deps[i]))
+    )
+      return;
+    hooks.pending.push(() => {
+      previous?.stop?.();
+      hooks.effects.set(index, { deps, stop: run() });
+    });
+  }
 vi.mock("react", () => ({
   useRef(initial: unknown) {
     const index = hooks.cursor++;
@@ -41,20 +56,8 @@ vi.mock("react", () => ({
       },
     ];
   },
-  useEffect(run: () => (() => void) | undefined, deps: unknown[]) {
-    const index = hooks.cursor++,
-      previous = hooks.effects.get(index);
-    if (
-      previous &&
-      deps.length === previous.deps.length &&
-      deps.every((value, i) => Object.is(value, previous.deps[i]))
-    )
-      return;
-    hooks.pending.push(() => {
-      previous?.stop?.();
-      hooks.effects.set(index, { deps, stop: run() });
-    });
-  },
+  useEffect: runEffect,
+  useLayoutEffect: runEffect,
 }));
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ i18n: { language: "en" }, t: (_key: string, fallback: string) => fallback }),
@@ -80,6 +83,7 @@ const flush = async () => {
   for (let i = 0; i < 6; i++) await Promise.resolve();
 };
 beforeEach(() => {
+  hooks.visible = true;
   hooks.scope.sessionId = "session";
   hooks.values = [];
   hooks.effects.clear();
@@ -300,5 +304,47 @@ it("keeps an in-flight view on unrelated directory changes and reads the owner r
   } finally {
     hooks.scope.descriptors = original;
     hooks.scope.revisions = {};
+  }
+});
+
+it("prepares parked live controls once and refreshes on return without losing their binding", async () => {
+  vi.useFakeTimers();
+  vi.stubGlobal("window", globalThis);
+  try {
+    const view = { title: "Live", children: [], live: true };
+    hooks.request.mockResolvedValue(view);
+    hooks.visible = false;
+    render();
+    await flush();
+    expect(render().view).toBe(view);
+    vi.advanceTimersByTime(3000);
+    render();
+    expect(hooks.request).toHaveBeenCalledOnce();
+
+    hooks.visible = true;
+    render();
+    vi.advanceTimersByTime(1);
+    render();
+    await flush();
+    expect(hooks.request).toHaveBeenCalledTimes(2);
+    expect(hooks.request.mock.calls[1]![0].mountId).toEqual(hooks.request.mock.calls[0]![0].mountId);
+
+    hooks.visible = false;
+    render();
+    vi.advanceTimersByTime(100);
+    hooks.visible = true;
+    render();
+    vi.advanceTimersByTime(600);
+    render();
+    expect(hooks.request).toHaveBeenCalledTimes(2);
+    vi.advanceTimersByTime(60);
+    render();
+    expect(hooks.request).toHaveBeenCalledTimes(3);
+    expect(hooks.unmount).not.toHaveBeenCalled();
+  } finally {
+    for (const effect of hooks.effects.values()) effect.stop?.();
+    hooks.effects.clear();
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
   }
 });

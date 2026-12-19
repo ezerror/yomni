@@ -252,7 +252,7 @@ function ModeController({
   shared?: boolean;
 }) {
   const panels = usePanels();
-  const { descriptors } = usePluginUi();
+  const { descriptors } = usePluginUi({ select: "binding" });
   const openPanel = useStableEvent(async (id: string, resource?: string) => {
     if (props.section && !props.section.active)
       throw new Error("Inactive workspace section");

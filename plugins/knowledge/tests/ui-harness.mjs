@@ -1,9 +1,10 @@
+import { hostStyles } from "../../../tools/test-host-styles.mjs";
 import { chromium } from "@playwright/test";
 import { build } from "esbuild";
 import { createServer } from "node:http";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join, resolve, extname } from "node:path";
+import { readFile } from "node:fs/promises";
+import { pluginFixture } from "./plugin-fixture.mjs";
+import { resolve, extname } from "node:path";
 import { createRequire } from "node:module";
 
 export async function startKnowledgeUi(seed, options = {}) {
@@ -16,6 +17,7 @@ export async function startKnowledgeUi(seed, options = {}) {
     logLevel: "silent",
   });
   const driver = await build({
+    plugins: [hostStyles],
     entryPoints: ["tests/browser-host.tsx"],
     bundle: true,
     write: false,
@@ -25,18 +27,6 @@ export async function startKnowledgeUi(seed, options = {}) {
     define: { "process.env.NODE_ENV": '"production"' },
     logLevel: "silent",
   });
-  const bundle = await build({
-    entryPoints: ["src/index.ts"],
-    bundle: true,
-    platform: "node",
-    format: "esm",
-    write: false,
-  });
-  const { activate } = await import(
-    "data:text/javascript;base64," +
-      Buffer.from(bundle.outputFiles[0].contents).toString("base64")
-  );
-  const root = await mkdtemp(join(tmpdir(), "knowledge-filesystem-ui-"));
   const listeners = new Set();
   let locale = options.locale ?? "zh-CN";
   let failSave = false,
@@ -44,24 +34,31 @@ export async function startKnowledgeUi(seed, options = {}) {
     theme = "light",
     saveCount = 0,
     indexFailure = false;
-  const plugin = await activate({
-    storagePath: root,
-    invalidateUi() {
-      for (const res of listeners) res.write("data: changed\n\n");
-    },
-    models: {
-      listEmbeddings: async () => [
-        { id: "example/vector", label: "vector", provider: "Example" },
-      ],
-      embed: async (_model, texts) => {
-        if (options.embed) return options.embed(_model, texts);
-        if (indexFailure) throw Error("fixture embedding failure");
-        return texts.map((text) => (/风铃|验收/.test(text) ? [1, 0] : [0, 1]));
+  const fixture = await pluginFixture({
+    host: {
+      invalidateUi() {
+        for (const res of listeners) res.write("data: changed\n\n");
+      },
+      services: {
+        backgroundCatalog: {
+          async call(method) {
+            if (method !== "listEmbeddings") throw Error(method);
+            return [{ id: "example/vector", label: "vector", provider: "Example" }];
+          },
+        },
+        backgroundInference: {
+          async call(method, { modelId, texts }) {
+            if (method !== "embed") throw Error(method);
+            if (options.embed) return options.embed(modelId, texts);
+            if (indexFailure) throw Error("fixture embedding failure");
+            return texts.map((text) => (/风铃|验收/.test(text) ? [1, 0] : [0, 1]));
+          },
+        },
       },
     },
   });
-  const ui = plugin.renderers[0],
-    context = { projectId: "project-a", signal: new AbortController().signal };
+  const { root, plugin, ui } = fixture;
+  const context = fixture.context();
   const act = async (id, value, ctx = context) => {
     await ui.act(
       {
@@ -269,7 +266,7 @@ export async function startKnowledgeUi(seed, options = {}) {
       for (const res of listeners) res.end();
       server.closeAllConnections();
       await new Promise((done) => server.close(done));
-      await rm(root, { recursive: true, force: true });
+      await fixture.close();
     },
   };
 }

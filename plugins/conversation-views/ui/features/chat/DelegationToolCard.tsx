@@ -20,7 +20,7 @@ export function DelegationToolCard({
   onToggle: (open: boolean) => void;
   fallback: React.ReactNode;
 }) {
-  const { sessionId, openConversation } = usePluginUi();
+  const { sessionId, openConversation } = usePluginUi({ select: "scope" });
   const { t, i18n } = useTranslation("core");
   const zh = i18n.language.startsWith("zh");
   const toolLabel = useToolLabel();

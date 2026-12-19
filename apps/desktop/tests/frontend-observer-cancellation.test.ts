@@ -5,6 +5,7 @@ import { RemoteHostError } from "@yomni/contracts";
 import { createFrontendServiceHandle } from "../../../packages/plugin-sdk/src/frontend-services";
 import {
   observePluginChanges,
+  observePublicInteractions,
   observeServiceEvents,
 } from "../../../packages/plugin-sdk/src/application-clients";
 import { conversationWorkflowClient } from "../../../packages/plugin-sdk/src/conversation-workflow";
@@ -121,7 +122,10 @@ it.each(observers)(
   },
 );
 
-it("shares catalog reads within one transport and releases only the last listener", async () => {
+it.each([
+  ["catalog", observePluginChanges],
+  ["interaction", observePublicInteractions],
+] as const)("shares %s events within one transport and releases only the last listener", async (_, observe) => {
   let emit!: (event: { done: false; value: unknown }) => void;
   const open = vi.fn(async () => ({ id: "stream" }));
   const close = vi.fn(async () => {});
@@ -134,8 +138,8 @@ it("shares catalog reads within one transport and releases only the last listene
       }),
   };
   const listener = vi.fn();
-  const first = observePluginChanges(listener, { services } as never);
-  const second = observePluginChanges(listener, { services } as never);
+  const first = observe(listener, { services } as never);
+  const second = observe(listener, { services } as never);
   await nextTurn();
   expect(open).toHaveBeenCalledTimes(1);
   first();
@@ -144,7 +148,7 @@ it("shares catalog reads within one transport and releases only the last listene
   emit({ done: false, value: { kind: "content" } });
   await nextTurn();
   expect(listener).toHaveBeenCalledTimes(1);
-  const third = observePluginChanges(listener, {
+  const third = observe(listener, {
     services: { ...services },
   } as never);
   second();
@@ -152,6 +156,22 @@ it("shares catalog reads within one transport and releases only the last listene
   expect(open).toHaveBeenCalledTimes(2);
   expect(close).toHaveBeenCalledTimes(1);
   third();
+  await nextTurn();
+  expect(close).toHaveBeenCalledTimes(2);
+});
+
+it("keeps presentation and catalog notifications separate on one contribution", async () => {
+  const open = vi.fn(async (service: unknown) => ({ id: String(service) }));
+  const close = vi.fn(async () => {});
+  const services = { open, close, next: () => new Promise(() => {}) };
+  const stopCatalog = observePluginChanges(vi.fn(), { services } as never);
+  const stopInteraction = observePublicInteractions(vi.fn(), { services } as never);
+  await nextTurn();
+  expect(open).toHaveBeenCalledTimes(2);
+  stopInteraction();
+  await nextTurn();
+  expect(close).toHaveBeenCalledTimes(1);
+  stopCatalog();
   await nextTurn();
   expect(close).toHaveBeenCalledTimes(2);
 });

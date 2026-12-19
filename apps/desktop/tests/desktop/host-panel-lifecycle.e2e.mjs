@@ -4,18 +4,23 @@ import { createServer } from "node:http";
 
 const stubs = {
   "./PluginUiProvider":
-    "export const usePluginUi = () => ({codeRevisions:{}});",
+    "export const usePluginUi = () => ({projectId:'p',actions:{},codeRevisions:{},accountKey:'account',resolveProjectId:id=>id});",
   "./HostToolRenderer": `import * as React from 'react';
     export const loadRenderer = async () => ({active}) => React.createElement('output', null, active ? 'active' : 'paused');`,
-  "../../i18n": "export const i18n = {language:'en'};",
-  "../../app/theme":
+  "react-i18next": "export const useTranslation = () => ({ i18n: { language: 'en' }, t: key => key });",
+  "@yomni/plugin-sdk/application-clients": `
+    export const observePluginChanges = fn => window.yomni.plugins.onUiChanged(fn);
+    export const observePublicInteractions = fn => window.yomni.publicHost.onChanged(fn);
+    export const scopedPlugins = (project,session) => ({ui:()=>window.yomni.plugins.uiList(project,session)});
+    export const affectsPluginDeclarations = () => true;`,
+  "../../theme":
     "export const pluginThemeSnapshot = () => ({mode:'light'}); export const THEME_CHANGE_EVENT='theme'; export const THEME_PACK_CHANGE_EVENT='pack';",
-  "./trusted-renderer-module":
-    "export const loadTrustedComponent = async () => () => null;",
-  "@yomni/ui/public-dialog-styles": "export const publicDialogStyles = '';",
+  "@yomni/ui/plugin-module": "export const preparePluginDependencies = async () => {}; export const loadPluginComponent = async () => null;",
+  "@yomni/ui/primitives": "export const Button = 'button';",
+  "@yomni/ui/public-dialog-styles": "export const publicDialogStyles = ''; export const focusRingReset = '';",
   "@yomni/ui/scroll-area.css?inline": "export default '';",
   "./host-panel-overlay": `export function createHostPanelOverlay(){
-    const host=document.createElement('div'); document.body.append(host);
+    const host=document.createElement('div'); host.dataset.overlay=''; document.body.append(host);
     return {host,shadow:host.attachShadow({mode:'open'}),menu:{dismiss(){},api:{}},dispose(){host.remove()}};
   }`,
 };
@@ -25,7 +30,7 @@ const harness = await build({
     contents: `
       import * as React from 'react';
       import {createRoot} from 'react-dom/client';
-      import {HostPanelRenderer} from './src/renderer/src/features/plugin-ui/HostPanelRenderer';
+      import {HostPanelRenderer} from '../../packages/ui-runtime/src/features/plugin-ui/HostPanelRenderer';
       import {mountPublicInteractions} from '@yomni/plugin-sdk/public-interaction-view';
       const ui=new Set(), notices=new Set(), panels=new Map();
       window.failures=[]; window.catalogs=[];
@@ -53,6 +58,12 @@ const harness = await build({
           }
         },
       },publicHost:{onChanged:fn=>subscribe(notices,fn)}};
+      window.yomniPlatform={ui:{...window.yomni.plugins,hostRenderer:async()=>''},services:{}};
+      window.missing=[];
+      new MutationObserver(()=>{
+        for (const panel of document.querySelectorAll('[data-host-plugin-panel]'))
+          if (!panel.shadowRoot?.querySelector('output')) window.missing.push(panel.dataset.hostPluginPanel);
+      }).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['data-host-plugin-panel']});
       let root=createRoot(document.getElementById('root'));
       window.mount=(session)=>root.render(React.createElement(HostPanelRenderer,{
         owner:'example',request:{id:'example.panel',projectId:'p',sessionId:session,locale:'en'},
@@ -128,7 +139,11 @@ try {
   expect(
     await page.evaluate(() => window.catalogs.every((item) => !!item.session)),
   ).toBe(true);
+  expect(await page.evaluate(() => window.catalogs.length)).toBeGreaterThan(0);
+  await expect(page.locator("[data-overlay]")).toHaveCount(2);
+  expect(await page.evaluate(() => window.missing)).toEqual([]);
   await page.evaluate(() => window.unmount());
+  await expect(page.locator("[data-overlay]")).toHaveCount(0);
   await expect
     .poll(() => page.evaluate(() => window.stats()))
     .toEqual({ panels: 0, subscriptions: 0 });

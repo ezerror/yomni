@@ -54,7 +54,7 @@ export function ComposerSessionEnvironment({
       active = false;
     };
   }, [projectId, shouldPrepare]);
-  const names = useSlotOwnerNames(items, projectId, sessionId);
+  const names = useSlotOwnerNames(items, projectId, sessionId, "grouped");
   const errorMessage = i18n.language.startsWith("zh")
     ? "无法加载环境控件，请检查插件状态后重试"
     : "Could not load the environment control. Check the plugin and retry.";
@@ -97,7 +97,7 @@ export function ComposerEnvironment({
 }) {
   const platform = useApplicationPlatform();
   const { i18n } = useTranslation();
-  const { revisions, resolveProjectId } = usePluginUi();
+  const { revisions, resolveProjectId } = usePluginUi({ select: "updates" });
   const descriptors = useMountedUiSlot(environmentSlot, {
     projectId,
     sessionId,

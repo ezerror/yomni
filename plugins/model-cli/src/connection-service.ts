@@ -35,6 +35,7 @@ import { prepareRemoteCli } from "./transport/remote-cli";
 import { currentCliProcessScope } from "./transport/process-scope";
 import { CliMaintenance } from "./cli-maintenance";
 import { AgentInstallation, type AgentInstallPhase } from "./agent-installation";
+import { indexToolchain, type ToolchainIndex } from "./transport/toolchain-dirs";
 import { agentModelCatalogInputStamp, resolveLaunch, resolveLaunchCandidates } from "./transport/launch";
 import { CodexRpc } from "./adapters/codex-rpc";
 import type { CodexSandboxSetup } from "./adapters/codex-sandbox-setup";
@@ -74,8 +75,9 @@ export class ConnectionService {
       this.register(adapter);
   }
   async refreshInstallations(): Promise<boolean> {
-    this.discoveryEnv = this.installer.discoveryEnvironment(await discoveryEnvironment());
-    const next = discoverClis(this.adapters(), this.discoveryEnv);
+    const env = this.installer.discoveryEnvironment(await discoveryEnvironment());
+    const next = discoverClis(this.adapters(), env, await indexToolchain(env));
+    this.discoveryEnv = env;
     if (isDeepStrictEqual(next, this.installations)) return false;
     this.installations = next;
     return true;
@@ -104,10 +106,18 @@ export class ConnectionService {
   adapters() {
     return [...this.registry.values()].map((a) => a.descriptor);
   }
+  async catalogProbe() {
+    const env = this.discoveryEnv;
+    const index = await indexToolchain(env);
+    return (command: string, adapterId: string) => this.findAgentExecutable(
+      command, adapterId, undefined, env === this.discoveryEnv ? index : undefined,
+    );
+  }
   findAgentExecutable(
     command: string, adapterId = "", onFailure?: (issue: NonNullable<CliInstallation["launchIssue"]>) => void,
+    index?: ToolchainIndex,
   ): string | undefined {
-    const result = findCli(adapterId, command, this.discoveryEnv);
+    const result = findCli(adapterId, command, this.discoveryEnv, index);
     if (result.launchIssue) onFailure?.(result.launchIssue);
     return result.executable;
   }

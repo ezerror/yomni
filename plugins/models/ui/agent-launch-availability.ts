@@ -1,5 +1,6 @@
 import type { ModelProfile } from "@yomni/contracts";
 import type {
+  AgentConnection,
   AgentLaunchCatalog,
   AgentLaunchCatalogItem,
 } from "@yomni/contracts/model-cli";
@@ -7,6 +8,23 @@ import {
   modelHarnesses,
   modelLifecycleForSelection,
 } from "@yomni/model-catalog";
+
+/** A newly installed local agent still needs its initial discovery. A
+ * regular page visit can use the owner's live directory for known engines. */
+export function needsLaunchDiscovery(
+  catalog: AgentLaunchCatalog,
+  linked: readonly AgentConnection[],
+): boolean {
+  return catalog.agents.some(agent =>
+    agent.installed && agent.enabled && !agent.custom && agent.adapterId &&
+    !linked.some(row =>
+      row.adapterId === agent.adapterId &&
+      (row.launchManaged ||
+        (row.authentication === "cli" && row.executable === agent.executable)) &&
+      row.models.length > 0,
+    ),
+  );
+}
 
 /** Combine launch capabilities with the profiles that can actually use them. */
 export function projectLaunchAvailability(

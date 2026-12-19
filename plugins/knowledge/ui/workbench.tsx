@@ -47,7 +47,7 @@ import { PdfPreview } from "./pdf-preview.tsx";
 import { useKnowledge } from "./use-knowledge.ts";
 import { RetrievalSettings } from "./retrieval-settings.tsx";
 import { FileDialog, type FileOperation } from "./file-dialog.tsx";
-import type { WorkbenchApi } from "./host-api.ts";
+import type { PluginHostWorkbenchProps } from "@yomni/contracts";
 import { KnowledgeIndexSummary } from "./index-status.tsx";
 import { droppedFiles } from "./dropped-files.ts";
 
@@ -68,12 +68,10 @@ const sizeLabel = (bytes: number) =>
 
 export function App({
   api,
+  snapshot,
   overlayRoot,
-}: {
-  api: WorkbenchApi;
-  overlayRoot?: HTMLElement | undefined;
-}) {
-  const c = useKnowledge(api),
+}: PluginHostWorkbenchProps) {
+  const c = useKnowledge(api, snapshot),
     data = c.data;
   const t = c.t;
   const [mode, setMode] = useState<"browse" | "editor" | "search">("browse");

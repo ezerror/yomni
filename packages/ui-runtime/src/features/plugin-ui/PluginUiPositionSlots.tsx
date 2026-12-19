@@ -37,7 +37,7 @@ export function PluginSettingsItemSlot({
 }
 
 export function PluginOverlaySlot() {
-  const { sessionId } = usePluginUi();
+  const { sessionId } = usePluginUi({ select: "scope" });
   const descriptors = useMountedUiSlot(
     "yomni.app-conversations.window-overlays",
   );

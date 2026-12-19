@@ -7,6 +7,7 @@ import type {
   ConnectionAdapterDescriptor,
 } from "@yomni/contracts";
 import { cliCommandError, resolveLaunch, launchCandidates } from "./transport/launch";
+import type { ToolchainIndex } from "./transport/toolchain-dirs";
 import { probeCli } from "./transport/probe";
 
 const exec = promisify(execFile);
@@ -58,13 +59,14 @@ export function findCli(
   adapterId: string,
   command: string,
   env: NodeJS.ProcessEnv = process.env,
+  index?: ToolchainIndex,
 ): CliInstallation {
   const preferWindowsCodexBundle =
     process.platform === "win32" && adapterId === "codex" && /^codex(?:\.exe)?$/i.test(command);
   let fallback: CliInstallation | undefined;
   let found = false;
   if (command) {
-    for (const candidate of launchCandidates(command, env)) {
+    for (const candidate of launchCandidates(command, env, index)) {
       found = true;
       try {
         const launch = resolveLaunch(candidate, env);
@@ -107,8 +109,9 @@ export async function withCliVersion(
 export function discoverClis(
   descriptors: readonly ConnectionAdapterDescriptor[],
   env: NodeJS.ProcessEnv = process.env,
+  index?: ToolchainIndex,
 ): CliInstallation[] {
   return descriptors
     .filter((item) => item.executable)
-    .map((item) => findCli(item.id, item.executable, env));
+    .map((item) => findCli(item.id, item.executable, env, index));
 }

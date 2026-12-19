@@ -150,6 +150,17 @@ const Context = createContext<ReturnType<typeof createLayoutStore> | null>(null)
 export const useActionBarLayoutStore = () => useContext(Context);
 const emptyStore = createLayoutStore();
 
+/** Standalone bars have their own editor and no shared open state. */
+export function useActionBarLayoutOpen(enabled = true) {
+  const layout = useActionBarLayoutStore();
+  const current = enabled ? layout : null;
+  return useSyncExternalStore(
+    (current ?? emptyStore).subscribe,
+    () => current?.snapshot().open,
+    () => undefined,
+  );
+}
+
 export function useActionBarLayoutMenu() {
   const store = useActionBarLayoutStore() ?? emptyStore;
   return {

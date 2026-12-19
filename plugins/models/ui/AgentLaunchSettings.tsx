@@ -46,7 +46,7 @@ import {
 import { AgentConnectionEditor } from "./AgentConnectionEditor";
 import { AgentLaunchEditor, withAgentOverride } from "./AgentLaunchEditor";
 import { AgentLaunchModels, matchesEngine } from "./AgentLaunchModels";
-import { projectLaunchAvailability } from "./agent-launch-availability";
+import { needsLaunchDiscovery, projectLaunchAvailability } from "./agent-launch-availability";
 import { type AgentLaunchCopy, useAgentLaunchCopy } from "./agent-launch-copy";
 import { useModelProfiles } from "./useModelProfiles";
 import {
@@ -98,7 +98,9 @@ export function AgentLaunchSettings({
     const revision = ++listRevision.current;
     try {
       const next = await connections.list();
-      if (revision === listRevision.current) setLinked(next);
+      if (revision !== listRevision.current) return;
+      setLinked(next);
+      return next;
     } catch (cause) {
       if (revision !== listRevision.current) return;
       setLinked(undefined);
@@ -107,13 +109,24 @@ export function AgentLaunchSettings({
     }
   }, [connections]);
   const load = useCallback(
-    async (refresh: boolean) => {
+    async (reason: "open" | "refresh" | "change") => {
       if (lock.current) return;
       lock.current = true;
-      if (refresh) setLoading(true);
+      if (reason !== "change") setLoading(true);
       setError(undefined);
       try {
-        setCatalog(await connections.launchCatalog({ refresh }));
+        if (reason !== "refresh") {
+          const [current, rows] = await Promise.all([
+            connections.launchCatalog({ refresh: false }),
+            refreshLinked(),
+          ]);
+          if (reason === "change" || !rows || !needsLaunchDiscovery(current, rows)) {
+            setCatalog(current);
+            return;
+          }
+        }
+        // Forced discovery may add connections, so read the list after it.
+        setCatalog(await connections.launchCatalog({ refresh: true }));
         await refreshLinked();
       } catch (cause) {
         console.warn("Agent launch catalog is unavailable", cause);
@@ -126,10 +139,10 @@ export function AgentLaunchSettings({
     [connections, refreshLinked],
   );
   useEffect(() => {
-    void load(true);
+    void load("open");
     return observeServiceEvents(
       (signal) => connections.discoveryChanges({ signal }),
-      () => void load(false),
+      () => void load("change"),
     );
   }, [connections, load]);
   const refreshChatRoutes = useCallback(() => {
@@ -374,7 +387,7 @@ export function AgentLaunchSettings({
               loading={loading}
               disabled={saving}
               onClick={() => {
-                void load(true);
+                void load("refresh");
                 refreshChatRoutes();
               }}
             >
@@ -442,7 +455,7 @@ export function AgentLaunchSettings({
           connection={chatEditor.connection}
           initialAdapter={chatEditor.adapter}
           onClose={() => setChatEditor(undefined)}
-          onSaved={() => load(false)}
+          onSaved={() => load("change")}
         />
       )}
       {fullAccess && (

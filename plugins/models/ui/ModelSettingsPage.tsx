@@ -65,6 +65,7 @@ import {
 } from "./connection-rows";
 import { useConnectionProbes } from "./use-connection-probes";
 import { Tooltip } from "@yomni/ui/tooltip";
+import { recentlyInspected, rememberCliStatus } from "./recent-cli-status";
 import { ModelOverview } from "./ModelOverview";
 import "./models.css";
 import "@yomni/ui/model-controls.css";
@@ -921,6 +922,7 @@ function ManagedDetails({
     if (row.kind === "account")
       return services.accounts.usage(row.account.id, refresh);
     const inspection = await services.connections.inspect(row.connection.id);
+    rememberCliStatus(services.connections, row.connection, inspection);
     onInspection(row.connection.id, inspection);
     setResetOffer(inspection.resetOffer);
     return inspection.status;
@@ -973,7 +975,8 @@ function ManagedDetails({
     if (
       row.kind === "cli" &&
       row.connection.inspection?.status &&
-      !adapter?.capabilities.resetCredits
+      (!adapter?.capabilities.resetCredits ||
+        recentlyInspected(services.connections, row.connection, Date.now()))
     )
       return;
     setStatusBusy(true);
