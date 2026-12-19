@@ -268,6 +268,27 @@
   height: 100%;
   min-height: 0;
 }
+/* A shared cell keeps retained virtualized views at the pane's true size.
+   Hidden outlets are clipped and inert and never participate in tab order. */
+.panel-pane:has(> .panel-standby) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+}
+.panel-pane:has(> .panel-standby) > .yomni-panel-dock-content {
+  grid-area: 2 / 1;
+  contain: strict;
+}
+.panel-pane > .yomni-panel-dock-content.panel-standby[hidden] {
+  /* Override the shell's [hidden] rule only inside an inactive dock cell. */
+  display: block !important;
+  padding: 0;
+  overflow: hidden;
+  /* A plugin can set visibility: visible inside its ShadowRoot. */
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
 .panel-portal-host[data-panel-parking] {
   display: block;
   position: fixed;

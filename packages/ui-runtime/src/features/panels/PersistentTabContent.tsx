@@ -241,6 +241,8 @@ export function PersistentTabContent({
     const target = visible
       ? document.querySelector<HTMLElement>(`[${targetName}="${CSS.escape(instance)}"]`)
       : null;
+    if (!visible && host.isConnected && host.dataset.panelWidth &&
+      host.parentElement?.dataset.panelStandby === instance) return;
     const destination = target ?? parking.current;
     if (destination) movePanelHost(host, destination);
   }, [host, instance, inMain, visible, layoutRevision, panels.mainPanelTree, panels.workspaceKey, parking, preparing]);

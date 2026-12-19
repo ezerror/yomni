@@ -18,7 +18,7 @@ import {
   PanelDockToolbar,
 } from "@yomni/ui/panel-dock";
 import { Tooltip } from "@yomni/ui/tooltip";
-import { usePanels } from "./PanelProvider";
+import { usePanels, type PanelTab } from "./PanelProvider";
 import { PanelTabIcon } from "./PanelTabIcon";
 import { panelIcon } from "./panel-icons";
 import { PanelLayoutControls } from "./PanelLayoutControls";
@@ -56,6 +56,24 @@ export function Pane({
   });
   const selected = panels.layout.activeTabs[id] ?? "";
   const active = tabs.some((tab) => tab.key === selected) ? selected : tabs[0]?.key ?? "";
+  const targets: { instance: string; tab?: PanelTab }[] =
+    tabs.map(tab => ({ instance: tab.instance ?? tab.key, tab }));
+  const selectedTab = tabs.find(tab => tab.key === active);
+  const descriptor = descriptors.find(item => item.id === selectedTab?.id);
+  // Preserve the selected outlet's position across matching workspaces.
+  // Only DOM panels have a retained viewport. Never stand in for another
+  // resource, an unvisited native surface or an unrelated dock pane.
+  if (selectedTab?.instance && !selectedTab.frontend && descriptor?.hostRenderer &&
+      !descriptor.nativeCapabilities?.length) {
+    const related = panels.retained.filter(({ workspaceKey, tab }) =>
+      workspaceKey !== panels.workspaceKey && tab.instance &&
+      tab.key === active && !tab.frontend,
+    );
+    for (const { tab } of related.slice(-4)) targets.push({ instance: tab.instance! });
+    // Stable sibling order keeps React from detaching a returning portal.
+    if (related.length) targets.sort((a, b) =>
+      a.instance < b.instance ? -1 : a.instance > b.instance ? 1 : 0);
+  }
   const tabIdPrefix = useId();
   const tabId = (key: string) => `${tabIdPrefix}-${encodeURIComponent(key)}`;
   const fillsCompactWorkspace =
@@ -423,13 +441,15 @@ export function Pane({
           })}
         </PanelDockLauncher>
       )}
-      {tabs.map((tab) => (
+      {targets.map(({ instance, tab }) => (
         <PanelDockContent
-          key={tab.key}
-          aria-labelledby={tabId(tab.key)}
-          className="panel-content"
-          active={tab.key === active}
-          data-panel-target={tab.instance ?? tab.key}
+          key={instance}
+          aria-labelledby={tab ? tabId(tab.key) : undefined}
+          className={tab ? "panel-content" : "panel-standby"}
+          active={tab?.key === active}
+          data-panel-target={tab ? instance : undefined}
+          data-panel-standby={tab ? undefined : instance}
+          inert={!tab}
         />
       ))}
     </PanelDockSurface>

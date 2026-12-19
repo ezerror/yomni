@@ -251,9 +251,66 @@ try {
   await rows.first().hover();
   await expect(popup).toBeVisible();
   await expect(popup).toContainText("file0line0");
+  await page.keyboard.press("Escape");
+
+  // Two different sessions with the same kind of panel must never share a
+  // view or its scroll state. The first visible frame must still have code.
+  const sidebarRow = (owner) => page.locator(
+    '.app-sidebar [data-sidebar-session="' + owner + '"]',
+  ).filter({ visible: true }).last();
+  const dock = page.locator(".panel-region-right:not([data-hidden]):visible").first();
+  const shown = dock.locator(".panel-content:not([hidden]) .review-main").first();
+  const sessions = [];
+  for (const title of ["First workspace review", "Second workspace review"]) {
+    const { id: owner } = await write("create", project.id);
+    await write("update", owner, { title });
+    await write("appendMessage", owner, {
+      id: randomUUID(), role: "user", content: title, createdAt: new Date().toISOString(),
+    }, project.id);
+    await sidebarRow(owner).click();
+    const toggle = page.getByRole("button", { name: /^(Toggle sidebar panel|切换侧栏)$/ }).last();
+    if (await toggle.getAttribute("aria-pressed") !== "true") await toggle.click();
+    await dock.locator(".yomni-panel-dock-launcher-item")
+      .filter({ hasText: /^(变更审查|Changes|Review)/ }).first().click();
+    await expect(shown.locator("diffs-container [data-line] span").first()).toBeVisible();
+    sessions.push({ owner, viewport: await shown.elementHandle() });
+  }
+  for (const [step, { owner, viewport }] of [...sessions, ...sessions].entries()) {
+    const dormant = await viewport.evaluate((node) => {
+      const slot = node.getRootNode().host.closest("[data-panel-standby], [data-panel-parking]");
+      return {
+        inert: !!slot?.inert,
+        hidden: !!slot && !slot.checkVisibility({ visibilityProperty: true }) &&
+          (slot.hasAttribute("data-panel-standby")
+            ? getComputedStyle(slot).opacity === "0" && !node.checkVisibility({ opacityProperty: true })
+            : !slot.offsetWidth && !slot.offsetHeight && getComputedStyle(slot).overflow === "clip"),
+        measured: node.offsetWidth > 0 && node.offsetHeight > 0,
+        standby: !!slot?.hasAttribute("data-panel-standby"),
+      };
+    });
+    expect(dormant).toMatchObject({ inert: true, hidden: true, measured: true });
+    // The first session parked before the other even had a dock.
+    if (step > 0) expect(dormant.standby).toBe(true);
+    const firstFrame = viewport.evaluate((node) => new Promise((resolve) => {
+      const limit = performance.now() + 5000;
+      const sample = () => {
+        if (!node.isConnected || performance.now() > limit) return resolve(false);
+        if (!node.getRootNode().host?.closest("[data-panel-target]") ||
+            !node.checkVisibility({ visibilityProperty: true })) return requestAnimationFrame(sample);
+        const content = node.querySelector("diffs-container")?.shadowRoot;
+        resolve(!!content?.querySelector("[data-line] span")?.getClientRects().length);
+      };
+      requestAnimationFrame(sample);
+    }));
+    await sidebarRow(owner).click();
+    await expect(shown).toBeVisible();
+    expect(await firstFrame).toBe(true);
+    expect(await shown.evaluate((current, prior) => current === prior, viewport)).toBe(true);
+  }
+  await page.screenshot({ path: join(artifacts, "retained-sessions.png") });
   expect(errors).toEqual([]);
   console.log(
-    "PASS: real Electron IPC, captured diff hover, fixed tab reuse, file expansion and scrolling, scope menu, open via real File Manager and return twice, persistent open buttons and diff, panel lifecycle and preview restoration",
+    "PASS: real Electron IPC, captured diff hover, fixed tab reuse, file expansion and scrolling, scope menu, open via real File Manager and return twice, persistent open buttons and diff, panel lifecycle, preview restoration and first-frame session returns",
   );
 } finally {
   if (errors.length) console.error(errors);
