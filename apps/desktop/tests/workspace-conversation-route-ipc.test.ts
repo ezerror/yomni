@@ -128,6 +128,7 @@ async function fixture(
     });
   return {
     owner,
+    slots,
     lifetime,
     dispose,
     sender,
@@ -349,4 +350,73 @@ it("returns same-turn snapshots together and isolates serialization failures", a
     expect(fallback).toHaveBeenCalledWith("plugins:slot-read-result", "a", expect.objectContaining({ ok: false }));
     expect(fallback).toHaveBeenCalledWith("plugins:slot-read-result", "b", expect.objectContaining({ ok: true }));
   });
+});
+
+it("preserves the retryable error for a nested slot still registering during startup", async () => {
+  const { sender, mounted, owner, slots } = await fixture();
+  const reads = vi
+    .mocked(ipcMain.on)
+    .mock.calls.slice()
+    .reverse()
+    .find(([name]) => name === "plugins:slot-reads")![1];
+  const slot = owner + ".controls";
+  const input = {
+    slot: WORKSPACE_MODE_SLOT,
+    locale: "en",
+    request: {
+      operation: "nested",
+      mount: mounted.id,
+      handle: mounted.snapshot.contributions[0]!.handle,
+      request: { operation: "mount", slot, context: {} },
+    } satisfies PluginSlotRequest,
+  };
+  const responses = new Map<string, unknown>();
+  const reply = (
+    channel: string,
+    payload: string | { id: string; result: unknown }[],
+    result?: unknown,
+  ) => {
+    if (typeof payload === "string") {
+      expect(channel).toBe("plugins:slot-read-result");
+      responses.set(payload, result);
+    } else {
+      expect(channel).toBe("plugins:slot-read-results");
+      for (const item of payload) responses.set(item.id, item.result);
+    }
+  };
+  const event = { sender, senderFrame: sender.mainFrame, reply } as never;
+  reads(event, [
+    { id: "early", input },
+    {
+      id: "other",
+      input: {
+        ...input,
+        request: { operation: "snapshot", mount: mounted.id },
+      },
+    },
+  ]);
+  await vi.waitFor(() => expect(responses.size).toBe(2));
+  expect(responses.get("other")).toMatchObject({ ok: true });
+  expect(responses.get("early")).toMatchObject({
+    ok: false,
+    error: {
+      code: "UNAVAILABLE",
+      message: "Slot unavailable",
+      retryable: true,
+    },
+  });
+
+  slots.register(
+    owner,
+    [],
+    [{ id: slot, version: 1, kind: { id: "yomni.ui.menu", version: 1 } }],
+    [],
+  );
+  reads(event, [{ id: "retry", input }]);
+  await vi.waitFor(() =>
+    expect(responses.get("retry")).toMatchObject({
+      ok: true,
+      value: { snapshot: { contributions: [] } },
+    }),
+  );
 });

@@ -1,4 +1,5 @@
 import { legacyUiPosition } from "@yomni/contracts";
+import { ServiceError } from "../service-channel";
 import type {
   PluginKindDefinition,
   PluginSlotDefinition,
@@ -397,8 +398,11 @@ export class SlotRegistry {
       !entry ||
       entry.owner !== owner ||
       !this.available(owner, projectId, this.hasPresentation(slot))
-    )
-      throw new Error("Slot unavailable");
+    ) {
+      // A nested slot can start before its owner is ready. Preserve the same
+      // retryable failure as a direct mount across both IPC transports.
+      throw new ServiceError("UNAVAILABLE", "Slot unavailable");
+    }
     const kind = this.kinds.resolve(entry.definition.kind);
     if (kind && !kind.context(context)) throw new Error("Invalid slot context");
     return this.matchSlot(entry, slot, projectId);
