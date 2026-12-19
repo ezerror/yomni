@@ -180,11 +180,41 @@ async function headOf(root: string, signal: AbortSignal) {
     () => undefined,
   );
 }
+function reviewLineCounts(
+  left: string,
+  right: string,
+  worktree?: Pick<ChangedFile, "added" | "removed">,
+) {
+  const count = (stripTrailingCr: boolean, timeout: number) => {
+    const diff = diffLines(left, right, { stripTrailingCr, timeout, maxEditLength: 20_000 });
+    if (!diff) return;
+    let added = 0, removed = 0;
+    for (const part of diff) {
+      if (part.added) added += part.count;
+      if (part.removed) removed += part.count;
+    }
+    return { added, removed };
+  };
+  // Git may check out LF blobs as CRLF. Verify that Git's own --numstat
+  // agrees before disregarding line endings. Keep both original texts for
+  // patching, and preserve literal comparisons for turns, refs and the index.
+  if (worktree && left.includes("\r\n") !== right.includes("\r\n")) {
+    const start = Date.now();
+    const normalized = count(true, 150);
+    if (
+      !normalized ||
+      (normalized.added === worktree.added && normalized.removed === worktree.removed)
+    ) return normalized;
+    return count(false, Math.max(0, 150 - (Date.now() - start)));
+  }
+  return count(false, 150);
+}
 function changed(
   path: string,
   before: Content | null,
   after: Content | null,
   includeUnchanged = false,
+  worktree?: Pick<ChangedFile, "added" | "removed">,
 ): ChangedFile | undefined {
   if ((!before && !after) || (!includeUnchanged && before?.hash === after?.hash))
     return undefined;
@@ -192,18 +222,13 @@ function changed(
   const unavailable = before?.unavailable ?? after?.unavailable;
   const left = before?.text ?? "",
     right = after?.text ?? "";
-  const diff = unavailable
-    ? undefined
-    : diffLines(left, right, { timeout: 150, maxEditLength: 20_000 });
+  const counts = unavailable ? undefined : reviewLineCounts(left, right, worktree);
   return {
     path,
     status,
-    added:
-      diff?.reduce((sum, part) => sum + (part.added ? part.count : 0), 0) ?? 0,
-    removed:
-      diff?.reduce((sum, part) => sum + (part.removed ? part.count : 0), 0) ??
-      0,
-    ...(unavailable || !diff ? { unavailable: unavailable ?? "complex" } : {}),
+    added: counts?.added ?? 0,
+    removed: counts?.removed ?? 0,
+    ...(unavailable || !counts ? { unavailable: unavailable ?? "complex" } : {}),
     ...(!unavailable ? { before: left, after: right } : {}),
     ...(before?.image ? { beforeImage: before.image } : {}),
     ...(after?.image ? { afterImage: after.image } : {}),
@@ -936,7 +961,13 @@ export class WorkspaceChangeReview {
           ? headFile(root, review.targetRef, path, context.signal, true)
           : workingFile(root, path),
     ]);
-    const detail = changed(path, before, after, !!file.oldPath);
+    const detail = changed(
+      path,
+      before,
+      after,
+      !!file.oldPath,
+      !review.targetRef && before && after ? file : undefined,
+    );
     return detail && file.oldPath
       ? { ...detail, oldPath: file.oldPath, pathChange: file.pathChange }
       : detail;

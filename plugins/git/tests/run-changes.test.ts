@@ -71,6 +71,32 @@ it("reads new working content and new HEAD across restored panels", async () => 
   expect((await load()).selected).toMatchObject({ before: "3", after: "4" });
 });
 
+it("respects Git line-ending conversion without rewriting the compared text", async () => {
+  const changes = new WorkspaceChangeReview(storage);
+  const file = join(workspace, "file.ts");
+  const lines = Array.from({ length: 1700 }, (_, i) => "line " + i);
+  const before = lines.join("\n") + "\n";
+  await writeFile(file, before);
+  git("commit", "-qam", "LF blob");
+  git("config", "core.autocrlf", "true");
+  const after = lines.join("\r\n") + "\r\nadded\r\n";
+  await writeFile(file, after);
+  const result = await changes.current(context(), { kind: "uncommitted" });
+  expect(result.files[0]).toMatchObject({ added: 1, removed: 0 });
+  const detail = await changes.currentFile(context(), result, "file.ts");
+  expect(detail).toMatchObject({ before, after, added: 1, removed: 0 });
+  expect(detail?.unavailable).toBeUndefined();
+});
+
+it("retains literal line ending changes when Git counts them", async () => {
+  const changes = new WorkspaceChangeReview(storage);
+  await writeFile(join(workspace, "file.ts"), "const value = 1;\r\n");
+  const result = await changes.current(context(), { kind: "uncommitted" });
+  expect(await changes.currentFile(context(), result, "file.ts")).toMatchObject({
+    before: "const value = 1;\n", after: "const value = 1;\r\n", added: 1, removed: 1,
+  });
+});
+
 it("ORCA Git change list reads root, commit and branch comparisons from real Git", async () => {
   const review = new WorkspaceChangeReview(storage);
   const oldPath = "Résumé [old] file.txt";
