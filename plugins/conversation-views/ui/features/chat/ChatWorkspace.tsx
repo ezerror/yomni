@@ -41,6 +41,7 @@ import {
   ComposerSessionEnvironment,
 } from "@yomni/ui-runtime";
 import {
+  memo,
   useCallback,
   useEffect,
   useMemo,
@@ -277,7 +278,36 @@ interface Props {
   readonly onOpenSettings: () => void;
 }
 
-export function ChatWorkspace({
+function useConversationPanels() {
+  const panels = usePanels();
+  const open = useStableEvent(panels.open);
+  const close = useStableEvent(panels.close);
+  const toggle = useStableEvent(panels.toggle);
+  const returnMainPanel = useStableEvent(panels.returnMainPanel);
+  const { activeMainPanel, visible, stageTargets } = panels;
+  const activeTab = activeMainPanel
+    ? panels.mainPanels.find(({ id }) => id === activeMainPanel)?.tab
+    : undefined;
+  const stages = panels.tabs.some(tab => tab.stageId) ? panels.tabs : undefined;
+  const rightVisible = panels.layout.visible.right;
+  return useMemo(() => ({
+    open, close, toggle, returnMainPanel, activeMainPanel, activeTab, stages,
+    stageTargets, rightVisible, visible,
+  }), [
+    open, close, toggle, returnMainPanel, activeMainPanel, activeTab, stages,
+    stageTargets, rightVisible, visible,
+  ]);
+}
+
+// Re-selecting a parked transcript can restore a completely different dock
+// without changing the main editor, its stage, or its layout controls.
+export function ChatWorkspace(props: Props) {
+  const panels = useConversationPanels();
+  return <WorkspaceContent {...props} panels={panels} />;
+}
+
+const WorkspaceContent = memo(function WorkspaceContent({
+  panels,
   firstSend,
   composerPreparation,
   restoredSessionId,
@@ -316,7 +346,7 @@ export function ChatWorkspace({
   profiles,
   onOpenConnectors,
   onOpenSettings,
-}: Props): React.JSX.Element {
+}: Props & { panels: ReturnType<typeof useConversationPanels> }): React.JSX.Element {
   const paneVisible = useConversationPaneVisible();
   const { t, i18n } = useTranslation("core");
   const services = useApplicationServices();
@@ -357,10 +387,9 @@ export function ChatWorkspace({
         : "default",
     );
   }, [conversation?.id]);
-  const panels = usePanels();
   const mainPanel = !sidePanel && renderConversationTabs ? panels.activeMainPanel : "";
   const activeMainPanel = useConversationPaneActive(!!mainPanel) ? mainPanel : "";
-  const activeMainTab = panels.mainPanels.find(({ id }) => id === activeMainPanel)?.tab;
+  const activeMainTab = activeMainPanel ? panels.activeTab : undefined;
   // The tab strip can render its portal on the first pass. Attaching its
   // destination must not cause the whole transcript to render again.
   const [surfaceActionTarget] = useState(() => {
@@ -770,9 +799,9 @@ export function ChatWorkspace({
       item.stageId === stageDescriptor?.id &&
       item.owner === stageDescriptor?.owner,
   );
-  const stageTab = panels.tabs.find(
-    (tab) => tab.stageId === stageDescriptor?.id,
-  );
+  const stageTab = stageDescriptor
+    ? panels.stages?.find((tab) => tab.stageId === stageDescriptor.id)
+    : undefined;
   const stagePlacement = stageTab ? "sidebar" : "immersive";
   const embedded =
     !!stageDescriptor?.stage?.embedded && (stageMode || !!stageTab);
@@ -3246,7 +3275,7 @@ export function ChatWorkspace({
           {renderConversationTabs && (
             <span style={{ display: "contents" }} ref={attachSurfaceAction} />
           )}
-          {!panels.layout.visible.right && <PanelLayoutControls />}
+          {!panels.rightVisible && <PanelLayoutControls />}
         </>)}
       />}
       {usePaneActions && activeMainPanel && <div className="conversation-pane-actions" ref={setPaneActionTarget} />}
@@ -4237,7 +4266,7 @@ export function ChatWorkspace({
       </ToolApprovalScope>
     </ConversationTerminalOutputContext.Provider>
   );
-}
+});
 
 function WorkbenchComposerPlacement({
   enabled,

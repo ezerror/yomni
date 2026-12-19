@@ -7,7 +7,7 @@ import type {
   ConversationWorkflowSummary,
 } from "@yomni/contracts/conversation-workflow";
 import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
-import { usePanels } from "@yomni/ui-runtime";
+import { usePanelReader } from "@yomni/ui-runtime";
 import { Dialog, DialogNotice } from "@yomni/ui/dialog";
 import { MessagesSquare, Plus } from "@yomni/ui/icons";
 import { Menu, type MenuItem } from "@yomni/ui/menu";
@@ -25,12 +25,12 @@ export function useSideChatLauncher(
 ) {
   const { t } = useTranslation("core");
   const services = useApplicationServices();
-  const panels = usePanels();
+  const readPanels = usePanelReader();
   const [error, setError] = useState("");
   const show = useStableEvent((conversation: ConversationWorkflowSummary) => {
     const side = conversation.sideConversation;
     if (!parent || side?.parentSessionId !== parent.id) return false;
-    return panels.openLocal({
+    return readPanels().openLocal({
       id: sideConversationPanelId,
       key: sideChatTabKey(conversation.id),
       title: conversation.title || t("sideChat.title"),
@@ -81,7 +81,7 @@ export function useSideChatLauncher(
         }
         return true;
       } catch {
-        if (child && !panels.tabs.some((tab) => tab.resource === child?.id)) {
+        if (child && !readPanels().tabs.some((tab) => tab.resource === child?.id)) {
           await services.conversations
             .delete(child.id, { owners: [], forgetDerivedData: true })
             .catch(() => {});
@@ -125,7 +125,7 @@ export function SideConversationMenu({
 }) {
   const { t } = useTranslation("core");
   const services = useApplicationServices();
-  const panels = usePanels();
+  const readPanels = usePanelReader();
   const [expanded, setExpanded] = useState(false);
   const [items, setItems] = useState<readonly ConversationWorkflowSummary[]>(
     [],
@@ -160,7 +160,7 @@ export function SideConversationMenu({
       await services.conversations.update(item.id, {
         archived: !item.archived,
       });
-      if (!item.archived) panels.close(sideChatTabKey(item.id));
+      if (!item.archived) readPanels().close(sideChatTabKey(item.id));
       await refresh();
     } catch {
       setError(t("sideChat.updateFailed"));
@@ -194,7 +194,7 @@ export function SideConversationMenu({
           owners: [],
           forgetDerivedData: true,
         });
-        panels.close(sideChatTabKey(action.item.id));
+        readPanels().close(sideChatTabKey(action.item.id));
       }
       setAction(undefined);
       await refresh();

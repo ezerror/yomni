@@ -4,7 +4,7 @@ import {
   boundedImageCanvas,
   ImagePreview,
   LoadedImagePreview,
-  usePanels,
+  usePanelReader,
   useWorkspaceImage,
   workspaceImageMime,
 } from "@yomni/ui-runtime";
@@ -32,7 +32,7 @@ export function MarkdownImage({
   alt?: string | undefined;
 }) {
   const { t } = useTranslation("core");
-  const panels = usePanels();
+  const readPanels = usePanelReader();
   const path = isLocalImage(src) ? localPath(src) : "";
   const loadImage = useWorkspaceImage(path);
   const [source, setSource] = useState<string>();
@@ -95,13 +95,13 @@ export function MarkdownImage({
             alt={label}
             fileName={fileName}
             onClose={close}
-            onOpen={() => panels.openFile(path, label)}
+            onOpen={() => readPanels().openFile(path, label)}
           />
         ) : (
           <ImagePreview
             src={source}
             alt={label}
-            onOpen={() => panels.openWeb(src, label)}
+            onOpen={() => readPanels().openWeb(src, label)}
             onClose={close}
           />
         ))}

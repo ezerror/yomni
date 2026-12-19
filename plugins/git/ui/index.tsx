@@ -53,7 +53,7 @@ import { NavigationResize } from "./NavigationResize";
 import { RenderedPreview, supportsPreview } from "./RenderedPreview";
 import { ReviewNavigation } from "./ReviewNavigation";
 import { filterReviewFiles } from "./review-file-filter";
-import { useReviewController } from "./use-review-controller";
+import { useReviewNavigation } from "./use-review-controller";
 import { useReviewAnnotations } from "./use-review-annotations";
 
 const ReviewTheme = createContext<"light" | "dark">("light");
@@ -122,7 +122,7 @@ export default function App({
   api: PluginFrontendApi & { workspace?: PanelWorkspaceApi };
   active?: boolean;
 }) {
-  const shared = useReviewController((snapshot.view.data as Data).reviewScope, presentationState);
+  const shared = useReviewNavigation((snapshot.view.data as Data).reviewScope, presentationState);
   const panelRegistration = useRef<
     ReturnType<typeof shared.controller.mount> | undefined
   >(undefined);

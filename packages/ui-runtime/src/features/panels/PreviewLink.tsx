@@ -3,7 +3,7 @@ import { useState, type ComponentProps } from "react";
 import { LinkPreview } from "@yomni/ui/link-preview";
 import { WebsiteFavicon } from "@yomni/ui/agent-result-link";
 import { FileReference, parseFileReference } from "@yomni/ui/files";
-import { usePanels } from "./PanelProvider";
+import { usePanelReader } from "./PanelProvider";
 import { LoadedImagePreview } from "../../media/ImagePreview";
 import {
   useWorkspaceImage,
@@ -44,7 +44,7 @@ function NavigationLink({
 }: ComponentProps<"a"> & { fileIcon?: boolean }): React.JSX.Element {
   const services = useApplicationServices();
   const loadPreview = (url: string) => services.linkPreview.get(url);
-  const panels = usePanels();
+  const readPanels = usePanelReader();
   const reference = href ? parseFileReference(href) : undefined;
   const [expandedPath, setExpandedPath] = useState<string>();
   const loadImage = useWorkspaceImage(reference?.path ?? "");
@@ -54,7 +54,7 @@ function NavigationLink({
   ) {
     const { path, line } = reference;
     const fileName = path.split(/[\\/]/).at(-1) || path;
-    const openFile = () => panels.openFile(path, "", reference);
+    const openFile = () => readPanels().openFile(path, "", reference);
     const followFile = () => {
       if (!line && workspaceImageMime(path)) setExpandedPath(path);
       else openFile();
@@ -110,13 +110,13 @@ function NavigationLink({
       onAuxClick={(event) => {
         if (href && /^(?:https?:|\/\/)/i.test(href)) {
           event.preventDefault();
-          if (event.button === 1) panels.openWeb(href, "");
+          if (event.button === 1) readPanels().openWeb(href, "");
         }
       }}
       onClick={(event) => {
         if (href && /^(?:https?:|\/\/)/i.test(href)) {
           event.preventDefault();
-          panels.openWeb(href, "");
+          readPanels().openWeb(href, "");
           return;
         }
         if (event.currentTarget.dataset.openExternal === "true") return;
@@ -146,7 +146,7 @@ function NavigationLink({
           <LinkPreview
             href={url.href}
             load={loadPreview}
-            onOpen={(address) => panels.openWeb(address, "")}
+            onOpen={(address) => readPanels().openWeb(address, "")}
           >
             {link}
           </LinkPreview>

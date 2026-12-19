@@ -106,8 +106,8 @@ try {
     });
     await expect(mainInput()).toBeEditable({ timeout: 15000 });
   };
-  const main = () => page.locator(".workbench-chat > .workspace");
-  const mainInput = () => main().locator(".composer textarea");
+  const main = () => page.locator(".workbench-chat .workspace:visible");
+  const mainInput = () => main().locator(".composer :is(textarea,[contenteditable=true]):visible");
   const tab = (id) => page.locator(`[data-panel-tab-id="side-chat:${id}"]`);
   const chat = (id) => page.locator(`[data-side-conversation="${id}"]`);
   const closeTab = (id) =>
@@ -130,6 +130,9 @@ try {
     call("workflowQuery", method, { args });
 
   await launch();
+  const projectPath = join(artifacts, "workspace");
+  await mkdir(projectPath);
+  await call("projectOperations", "importDirectory", { path: projectPath, displayName: "Side chat fixture" });
   const model = "side-chat-model";
   const saved = await call("modelOperations", "save", {
     name: "Side chat fixture",
@@ -210,7 +213,7 @@ try {
     .click();
   await expect(chat(first.id)).toContainText("Reply for explain more");
 
-  await main()
+  await main().locator(".messages")
     .getByText("Reply for main task", { exact: true })
     .evaluate((element) => {
       const selection = document.getSelection();

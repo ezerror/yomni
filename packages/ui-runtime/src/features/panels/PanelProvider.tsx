@@ -88,7 +88,7 @@ interface MainPanelTab {
 type PanelDestination = DockRegion | "main";
 type MainPanelOptions = Pick<PanelTab, "transient" | "mainOnly" | "onOpenFailure">;
 type OpenPanelEvent = Parameters<Parameters<PluginSurfaceApi["onOpenPanel"]>[0]>[0];
-const Context = createContext({
+const defaultPanels = {
   stageTargets: new Map<string, HTMLElement>(),
   setStageTarget: (_id: string, _element: HTMLElement | null) => {},
   tabs: [] as PanelTab[],
@@ -159,8 +159,22 @@ const Context = createContext({
       endColumn?: number;
     },
   ): boolean => false,
-});
+};
+const Context = createContext(defaultPanels);
+const PanelReader = createContext(() => defaultPanels);
 export const usePanels = () => useContext(Context);
+
+/** For event handlers only. Rendering a layout still requires usePanels(). */
+export const usePanelReader = () => useContext(PanelReader);
+
+function PanelScope({ value, children }: { value: typeof defaultPanels; children: ReactNode }) {
+  const read = useStableEvent(() => value);
+  return (
+    <PanelReader.Provider value={read}>
+      <Context.Provider value={value}>{children}</Context.Provider>
+    </PanelReader.Provider>
+  );
+}
 
 /** A parked conversation must not follow another conversation's dock layout. */
 export function RetainedPanelScope({ active, sessionId, children }: {
@@ -180,7 +194,7 @@ export function RetainedPanelScope({ active, sessionId, children }: {
   useLayoutEffect(() => {
     if (selected) last.current = panels;
   }, [selected, panels]);
-  return <Context.Provider value={selected ? panels : last.current}>{children}</Context.Provider>;
+  return <PanelScope value={selected ? panels : last.current}>{children}</PanelScope>;
 }
 
 export function PanelProvider({
@@ -1096,9 +1110,9 @@ export function PanelProvider({
     };
   }, [routeWebLink]);
   return (
-    <Context.Provider value={value}>
+    <PanelScope value={value}>
       {launchError && <p role="alert">{launchError}</p>}
       {children}
-    </Context.Provider>
+    </PanelScope>
   );
 }

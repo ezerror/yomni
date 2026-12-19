@@ -3,6 +3,7 @@ import { paneIds } from "./dock-layout";
 import { createPortal } from "react-dom";
 import {
   lazy,
+  memo,
   Suspense,
   useCallback,
   useEffect,
@@ -12,6 +13,7 @@ import {
   type RefObject,
 } from "react";
 import { useTranslation } from "react-i18next";
+import { useStableEvent } from "../../hooks/useStableEvent";
 import { usePanels, type PanelTab } from "./PanelProvider";
 import { PanelBoundary } from "./PanelBoundary";
 import { usePluginView } from "../plugin-ui/usePluginView";
@@ -37,9 +39,16 @@ function StagePanelTarget({ id }: { id: string }) {
   );
 }
 
-type PluginPanelProps = { tab: PanelTab; active: boolean; workspaceKey: string };
+type PluginPanelProps = {
+  tab: PanelTab;
+  active: boolean;
+  workspaceKey: string;
+  getPanels: () => ReturnType<typeof usePanels>;
+};
 
-function PluginPanelSlot({ host, preparing, ...props }: PluginPanelProps & { host: HTMLElement; preparing: boolean }) {
+const PluginPanelSlot = memo(function PluginPanelSlot({
+  host, preparing, ...props
+}: PluginPanelProps & { host: HTMLElement; preparing: boolean }) {
   const descriptors = useMountedUiSlot("yomni.app-conversations.panels", {
     ...(props.tab.projectId !== undefined ? { projectId: props.tab.projectId } : {}),
     sessionId: props.tab.sessionId,
@@ -75,11 +84,11 @@ function PluginPanelSlot({ host, preparing, ...props }: PluginPanelProps & { hos
       descriptor.nativeCapabilities?.length || tab.checkpoint?.reconnect ||
       (tab.checkpoint && tab.checkpoint.version !== descriptor.restoreVersion)) return null;
   return <PreparePanelSource tab={tab} owner={descriptor.owner} />;
-}
+});
 
 function PreparePanelSource({ tab, owner }: { tab: PanelTab; owner: string }) {
   const platform = useApplicationPlatform();
-  const { projectId, resolveProjectId, codeRevisions, accountKey } = usePluginUi({ select: "scope" });
+  const { projectId, resolveProjectId, codeRevisions, accountKey } = usePluginUi({ select: "project" });
   const project = resolveProjectId(tab.projectId ?? projectId);
   useEffect(() => {
     if (!project) return;
@@ -92,17 +101,17 @@ function PreparePanelSource({ tab, owner }: { tab: PanelTab; owner: string }) {
 
 function PluginPanelContent({
   descriptors,
+  getPanels,
   tab,
   active,
   workspaceKey,
 }: PluginPanelProps & { descriptors: ReturnType<typeof useMountedUiSlot> }) {
-  const panels = usePanels();
-  const stateRef = useRef(panels.panelState(workspaceKey, tab.key));
+  const [workspace] = useState(() => getPanels().panelState(workspaceKey, tab.key));
   // Keep the initial request stable when a live panel changes its retention.
   const reconnect = useRef(tab.restored && tab.checkpoint?.reconnect === true && tab.checkpoint.version === 1).current;
   const [resumed, setResumed] = useState(!tab.restored);
   const { i18n } = useTranslation();
-  const { projectId, resolveProjectId, codeRevisions } = usePluginUi({ select: "scope" });
+  const { projectId, resolveProjectId, codeRevisions } = usePluginUi({ select: "project" });
   const currentDescriptor = descriptors.find((item) => item.id === tab.id);
   const remembered = useRef(currentDescriptor);
   if (currentDescriptor) remembered.current = currentDescriptor;
@@ -120,16 +129,6 @@ function PluginPanelContent({
     (!tab.checkpoint || tab.checkpoint.version === descriptor.restoreVersion);
   const reconnectOnly = reconnect && !!descriptor?.hostRenderer && descriptor.nativeCapabilities?.includes("terminal");
   const permitted = resumed || reconnectOnly || restorable || tab.restored !== true;
-  const { view, error, busy, act, retry } = usePluginView(
-    tab.id,
-    undefined,
-    undefined,
-    tab.resource,
-    sessionId,
-    followsWorkspace,
-    !!descriptor && permitted && active && !tab.frontend && !descriptor.hostRenderer,
-    tab.projectId,
-  );
   if (!descriptor)
     return (
       <p role="status">
@@ -146,23 +145,16 @@ function PluginPanelContent({
     );
   return (
     <>
-      {error && (
-        <OperationErrorCard
-          cause={error}
-          projectId={projectId}
-          onRetry={retry}
-        />
-      )}
       {descriptor?.hostRenderer ? (
         <HostPanelRenderer
           owner={descriptor.owner}
           messageRenderer={descriptor.messageRenderer}
           active={active}
-          workspace={stateRef.current}
-          onBound={reconnectOnly && tab.instance ? () => panels.panelBound(tab.instance!) : undefined}
+          workspace={workspace}
+          onBound={reconnectOnly && tab.instance ? () => getPanels().panelBound(tab.instance!) : undefined}
           onOpenFailure={
             tab.onOpenFailure && ((cause) => {
-              if (tab.instance) panels.closeMainPanel(tab.instance);
+              if (tab.instance) getPanels().closeMainPanel(tab.instance);
               tab.onOpenFailure?.(cause);
             })
           }
@@ -191,9 +183,31 @@ function PluginPanelContent({
             ...(tab.resource ? { resource: tab.resource } : {}),
           }}
         />
-      ) : view ? (
-        <PluginView nodes={view.children} busy={busy} act={act} />
-      ) : null}
+      ) : (
+        <PanelView tab={tab} active={active} />
+      )}
+    </>
+  );
+}
+
+// Only declarative views depend on live view revisions. Host renderers
+// and native frontends update through their own bindings.
+function PanelView({ tab, active }: Pick<PluginPanelProps, "tab" | "active">) {
+  const { projectId } = usePluginUi({ select: "project" });
+  const { view, error, busy, act, retry } = usePluginView(
+    tab.id,
+    undefined,
+    undefined,
+    tab.resource,
+    tab.sessionId,
+    tab.scope === "project",
+    active,
+    tab.projectId,
+  );
+  return (
+    <>
+      {error && <OperationErrorCard cause={error} projectId={projectId} onRetry={retry} />}
+      {view && <PluginView nodes={view.children} busy={busy} act={act} />}
     </>
   );
 }
@@ -213,9 +227,12 @@ export function PersistentTabContent({
   parking: RefObject<HTMLDivElement | null>;
 }) {
   const { i18n } = useTranslation();
-  const { actions } = usePluginUi({ select: "scope" });
+  const { actions } = usePluginUi({ select: "project" });
   const zh = i18n.language.startsWith("zh");
   const panels = usePanels();
+  // Keep lifecycle commands current without subscribing parked renderers
+  // to every dock layout. Panel state is captured at the first real mount.
+  const getPanels = useStableEvent(() => panels);
   const instance = tab.instance ?? tab.key;
   const inMain = panels.mainPanelTree
     ? paneIds(panels.mainPanelTree).includes(instance)
@@ -269,6 +286,7 @@ export function PersistentTabContent({
         />
       ) : (
         <PluginPanelSlot
+          getPanels={getPanels}
           host={host}
           preparing={preparing}
           tab={tab}

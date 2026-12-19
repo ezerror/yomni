@@ -107,11 +107,13 @@ export function useMountedUiSlot(
   slot: string,
   scope?: { projectId?: string | null; sessionId?: string; active?: boolean },
 ): readonly PluginUiDescriptor[] {
-  const current = usePluginUi({ select: "scope" });
+  // A retained tab supplies its own session. Only outlets that follow
+  // the selection subscribe to the workspace's current session.
+  const current = use(ProjectContext);
   const projectId = current.resolveProjectId(
     scope?.projectId === undefined ? current.projectId : scope.projectId,
   );
-  const sessionId = scope?.sessionId ?? current.sessionId;
+  const sessionId = scope?.sessionId ?? use(ScopeContext).sessionId;
   const { contributions } = useApplicationContributions({
     slot,
     context: {
@@ -193,6 +195,8 @@ const BindingContext = createContext<Binding>(defaults);
 type Scope = Omit<Binding, "descriptors" | "catalogError" | "refreshCatalog">;
 type ToolScope = Scope & Pick<typeof defaults, "tools" | "toolsReady">;
 type UpdateScope = Scope & Pick<typeof defaults, "revisions">;
+type ProjectScope = Omit<Scope, "sessionId">;
+const ProjectContext = createContext<ProjectScope>(defaults);
 const ScopeContext = createContext<Scope>(defaults);
 const ToolContext = createContext<ToolScope>(defaults);
 const UpdateContext = createContext<UpdateScope>(defaults);
@@ -200,6 +204,7 @@ const UpdateContext = createContext<UpdateScope>(defaults);
 export const usePluginBinding = () => useContext(BindingContext);
 // React's use() can switch between contexts. Restrict the return type too,
 // so a consumer can't accidentally depend on a field it doesn't observe.
+export function usePluginUi(options: { select: "project" }): ProjectScope;
 export function usePluginUi(options: { select: "scope" }): Scope;
 export function usePluginUi(options: { select: "tools"; observeRevisions: boolean }): ToolScope & Pick<UpdateScope, "revisions">;
 export function usePluginUi(options: { select: "tools" }): ToolScope;
@@ -209,11 +214,12 @@ export function usePluginUi(options: { select: "binding" }): Binding;
 /** Read-only consumers may skip owner invalidations. Their revisions map stays empty. */
 export function usePluginUi(options?: { observeRevisions?: boolean }): typeof defaults;
 export function usePluginUi(options: {
-  select?: "scope" | "tools" | "updates" | "binding" | "view";
+  select?: "project" | "scope" | "tools" | "updates" | "binding" | "view";
   mounted?: boolean;
   observeRevisions?: boolean;
 } = {}) {
   switch (options.select) {
+    case "project": return use(ProjectContext);
     case "scope": return use(ScopeContext);
     case "tools": {
       const tools = use(ToolContext);
@@ -486,13 +492,14 @@ export function PluginUiProvider({
   );
   useEffect(() => open(""), [sessionId]);
   const stableOpenConversation = useStableEvent(openConversation);
-  const identity = useMemo(
+  const project = useMemo(
     () => ({
-      accountKey, projectId, resolveProjectId, sessionId, codeRevisions,
+      accountKey, projectId, resolveProjectId, codeRevisions,
       open, openConversation: stableOpenConversation, actions,
     }),
-    [accountKey, projectId, resolveProjectId, sessionId, codeRevisions, stableOpenConversation, actions],
+    [accountKey, projectId, resolveProjectId, codeRevisions, stableOpenConversation, actions],
   );
+  const identity = useMemo(() => ({ ...project, sessionId }), [project, sessionId]);
   const toolContext = useMemo(() => ({ ...identity, tools, toolsReady }), [identity, tools, toolsReady]);
   const updates = useMemo(() => ({ ...identity, revisions }), [identity, revisions]);
   const binding = useMemo(
@@ -510,13 +517,15 @@ export function PluginUiProvider({
         <BindingContext.Provider value={binding}>
           <CodeScope.Provider value={codeScope}>
             <ProjectResolver.Provider value={resolver}>
-              <ScopeContext.Provider value={identity}>
-                <ToolContext.Provider value={toolContext}>
-                  <UpdateContext.Provider value={updates}>
-                    <SlotOwnerDirectory.Provider value={directory}>{children}</SlotOwnerDirectory.Provider>
-                  </UpdateContext.Provider>
-                </ToolContext.Provider>
-              </ScopeContext.Provider>
+              <ProjectContext.Provider value={project}>
+                <ScopeContext.Provider value={identity}>
+                  <ToolContext.Provider value={toolContext}>
+                    <UpdateContext.Provider value={updates}>
+                      <SlotOwnerDirectory.Provider value={directory}>{children}</SlotOwnerDirectory.Provider>
+                    </UpdateContext.Provider>
+                  </ToolContext.Provider>
+                </ScopeContext.Provider>
+              </ProjectContext.Provider>
             </ProjectResolver.Provider>
           </CodeScope.Provider>
         </BindingContext.Provider>

@@ -173,7 +173,7 @@ export function HostPanelRenderer({
   const platform = useApplicationPlatform();
   const conversationRef = React.useRef(conversation);
   conversationRef.current = conversation;
-  const { codeRevisions, actions, resolveProjectId, accountKey, projectId } = usePluginUi({ select: "scope" });
+  const { codeRevisions, actions, resolveProjectId, accountKey, projectId } = usePluginUi({ select: "project" });
   const header = React.useContext(HeaderWorkspace);
   const request = domainUiRequest(localRequest, resolveProjectId);
   const scopedPlugins = (projectId?: string, sessionId?: string) =>

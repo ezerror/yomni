@@ -1,11 +1,22 @@
 import { useSyncExternalStore } from "react";
 import { reviewController } from "./review-controller";
 
-export function useReviewController(scope: string, presentationState?: Map<string, unknown>) {
+// Activating a retained panel changes where navigation is delivered, but
+// neither the target nor the presence of an open panel has to change.
+export function useReviewNavigation(scope: string, presentationState?: Map<string, unknown>) {
   const controller = reviewController(scope, presentationState);
-  const state = useSyncExternalStore(
+  const navigation = useSyncExternalStore(
     controller.subscribe,
-    controller.getSnapshot,
+    () => controller.getSnapshot().navigation,
   );
-  return { controller, ...state };
+  return { controller, navigation };
+}
+
+export function useReviewPanelPresence(scope: string, presentationState?: Map<string, unknown>) {
+  const controller = reviewController(scope, presentationState);
+  const hasPanel = useSyncExternalStore(
+    controller.subscribe,
+    () => controller.getSnapshot().panels > 0,
+  );
+  return { controller, hasPanel };
 }

@@ -32,7 +32,7 @@ import { ToolExecutionFilePaths } from "@yomni/ui/tool-execution";
 import "./process-timeline.css";
 import "./setup-activity.css";
 import { ArtifactCard } from "@yomni/ui/agent-tool-results";
-import { PluginMessageAttachments, usePluginUi, usePanels } from "@yomni/ui-runtime";
+import { PluginMessageAttachments, usePluginUi, usePanelReader } from "@yomni/ui-runtime";
 import { messagePluginAttachments } from "../../content/plugin-message-attachments";
 import type { ConversationFindMatch } from "./conversation-find-documents";
 import {
@@ -357,11 +357,11 @@ function formatGoalDuration(
       : `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
 }
 function DeliveredFiles({ files }: { files: readonly import("@yomni/contracts").ConversationArtifact[] }) {
-  const panels = usePanels();
+  const readPanels = usePanelReader();
   return <div className="yomni-artifact-list">
     {files.map(({ path, title }, index) => (
       <ArtifactCard key={index + path} path={path} title={title}
-        onOpen={() => panels.openFile(path, title ?? "")} />
+        onOpen={() => readPanels().openFile(path, title ?? "")} />
     ))}
   </div>;
 }
