@@ -710,6 +710,7 @@ function AssistantWorkspace({
     sidebar: ownContent(
       <>
         <AssistantList
+          initiallyActive={visible}
           items={assistants.items.map((item) => ({
             id: item.id,
             name: item.name,

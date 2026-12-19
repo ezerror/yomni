@@ -180,6 +180,11 @@
   min-height: 0;
 }
 
+.conversation-scope {
+  position: absolute;
+  inset: 0;
+}
+
 .conversation-pane {
   position: absolute;
   inset: 0;

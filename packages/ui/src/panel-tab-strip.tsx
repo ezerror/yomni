@@ -71,7 +71,9 @@ export function PanelTabStrip({ activeId, children, listLabel, onOpenList, trail
     const update = () => {
       cancelAnimationFrame(pending);
       pending = 0;
-      if (node.querySelector('[data-dragging="true"]')) return;
+      // A parked strip has no viewport. Gaps between unmeasured tabs
+      // otherwise look like overflow and briefly insert a menu on reveal.
+      if (!strip.clientWidth || node.querySelector('[data-dragging="true"]')) return;
       const tabs = node.childElementCount;
       const viewportStyle = getComputedStyle(node);
       const actionSpace = action

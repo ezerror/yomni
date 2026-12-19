@@ -49,6 +49,25 @@ test("confirming an IME candidate does not select the first tab result", async (
   await expect(page.getByRole("tab", { name: "Document 17 with a long title" })).toHaveAttribute("aria-selected", "true");
 });
 
+test("parking a pair of fitting tabs does not introduce a transient list menu", async ({ page }) => {
+  await page.goto("/tests/fixtures/panel-tabs.html");
+  await page.getByRole("button", { name: "One tab", exact: true }).click();
+  await page.getByRole("button", { name: "Add tab", exact: true }).click();
+  const menu = page.locator('[data-header] button[aria-label="Search tabs"]');
+  const header = page.locator("[data-header]");
+  await expect(header.getByRole("tab")).toHaveCount(2);
+  await expect(menu).toHaveCount(0);
+  await header.evaluate(async node => {
+    node.style.display = "none";
+    await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+  });
+  await expect(menu).toHaveCount(0);
+  await header.evaluate(node => { node.style.display = "flex"; });
+  await expect(menu).toHaveCount(0);
+  await header.evaluate(node => { node.style.width = "128px"; });
+  await expect(menu).toBeVisible();
+});
+
 test("list appears only when compressed and the add action follows tabs until space runs out", async ({ page }) => {
   await page.goto("/tests/fixtures/panel-tabs.html");
   await expect(page.getByRole("button", { name: "Search tabs", exact: true })).toBeVisible();

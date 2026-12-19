@@ -106,9 +106,12 @@ const sharedShell = async () => {
   await expect(
     sidebar.getByRole("button", { name: "插件", exact: true }),
   ).toBeVisible();
-  await expect(
-    sidebar.getByRole("button", { name: "连接器", exact: true }),
-  ).toBeVisible();
+  const connectors = sidebar.getByRole("button", { name: "连接器", exact: true });
+  const more = sidebar.locator(".app-sidebar-workbenches .yomni-navigation-disclosure");
+  const expand = !await connectors.isVisible() && await more.getAttribute("aria-expanded") === "false";
+  if (expand) await more.click();
+  await expect(connectors).toBeVisible();
+  if (expand) await more.click();
   await expect(accountMenu()).toBeVisible();
   return sidebar;
 };
@@ -175,6 +178,9 @@ try {
   await page.evaluate(() => {
     const shell = document.querySelector(".application-layout");
     const sidebar = document.querySelector(".app-sidebar");
+    const groups = [".yomni-assistant-list", ".project-select", ".yomni-status-bar"]
+      .map(selector => sidebar.ownerDocument.querySelector(selector));
+    if (groups.some(group => !group)) throw Error("Missing initial workspace controls");
     const audit = {
       frames: 0,
       emptyFrames: 0,
@@ -184,7 +190,8 @@ try {
       frame: 0,
     };
     audit.observer = new MutationObserver(() => {
-      if (!shell.isConnected || !sidebar.isConnected) audit.replaced = true;
+      if (!shell.isConnected || !sidebar.isConnected || groups.some(group => !group.isConnected))
+        audit.replaced = true;
     });
     audit.observer.observe(document.body, { childList: true, subtree: true });
     const sample = () => {
@@ -203,6 +210,8 @@ try {
   });
 
   const toggle = bots().locator(".yomni-animated-sidebar-group-label");
+  if (await toggle.getAttribute("aria-expanded") === "false") await toggle.press("Enter");
+  await expect(bots().locator(".yomni-assistant-list-item").first()).toBeVisible();
   await toggle.press("Enter");
   await expect(bots().locator(".yomni-assistant-list-item")).toHaveCount(0);
   await expect(project).toBeVisible();
@@ -373,6 +382,7 @@ try {
   ).toBeVisible();
   await capture("create-menu-light-en");
   await page.keyboard.press("Escape");
+  if (await toggle.getAttribute("aria-expanded") === "false") await toggle.click();
   await bot.click();
   await expect(botPanel()).toBeVisible();
   await capture("assistant-light-en");

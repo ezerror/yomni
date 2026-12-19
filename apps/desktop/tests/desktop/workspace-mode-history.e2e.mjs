@@ -229,11 +229,12 @@ try {
   const codingDraft = await call("workflowQuery", "get", { args: [codingId] });
   expect(codingDraft.executionBinding).toBeFalsy();
   result.checks.push("Legacy drafts keep their text and submit without a hidden role");
-  const openCoding = () =>
-    page
-      .locator(`[data-sidebar-session="${codingId}"]:visible`)
-      .first()
-      .click();
+  const openCoding = async () => {
+    const tree = page.locator(`.project-tree[data-project-id="${codingDraft.projectId}"]`);
+    const toggle = tree.locator(".project-select").first();
+    if (await toggle.getAttribute("aria-expanded") === "false") await toggle.click();
+    await tree.locator(`[data-sidebar-session="${codingId}"]:visible`).first().click();
+  };
   await openFirstBot(page);
   composer = page.locator(".assistant-plugin-content .composer textarea");
   await expect(composer).toBeEditable({ timeout: 45000 });

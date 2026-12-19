@@ -15,6 +15,7 @@ import { saveConversationModel } from "./conversation-model";
 import { createConversationView } from "./conversation-view";
 import {
   useCallback,
+  useMemo,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -90,6 +91,7 @@ export function useConversations(
   mode?: ConversationModeScope,
   account = "",
   prepareSelection?: (id: SessionId, signal?: AbortSignal) => Promise<boolean> | undefined,
+  routedSessionId?: string,
 ) {
   const { t } = useTranslation("core");
   const services = useApplicationServices();
@@ -128,7 +130,7 @@ export function useConversations(
     };
   }, [selectionKey]);
   const [items, setItems] = useState<readonly ConversationSummary[]>([]);
-  const [view] = useState(createConversationView);
+  const view = useMemo(createConversationView, [selectionKey]);
   const [, updateWorkspace] = useState(0);
   const { active, generation: selectionGeneration } = view.getSnapshot();
   const publishView = (conversation: Conversation | null, bump = false, scoped = false) => {
@@ -213,6 +215,9 @@ export function useConversations(
         ? (scopeSelections.current.get(selectionKey) ?? null)
         : localStorage.getItem(selectionKey);
     } catch {}
+    // An explicit route will supply its own validated snapshot. Restoring the
+    // project's previous selection first issues a competing transcript read.
+    if (routedSessionId && !modeKey) saved = null;
     const cached = saved ? cache.current.get(saved)?.conversation : undefined;
     const restored =
       cached &&

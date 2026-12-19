@@ -200,6 +200,7 @@ export function WorkspaceModeRenderer({
   );
   return (
     <WorkspaceModeLayoutFrame
+      activeHandle={entry?.item.handle}
       renderLayout={(content, layout) =>
         renderSharedLayout(
           content,

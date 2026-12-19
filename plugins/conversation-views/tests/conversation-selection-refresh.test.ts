@@ -35,6 +35,13 @@ vi.mock("react", async (original) => ({
     const index = state.cursor++;
     return (state.slots[index] ??= { current: initial });
   },
+  useMemo(factory: () => unknown, deps: unknown[]) {
+    const index = state.cursor++;
+    const previous = state.slots[index];
+    if (!previous || deps.some((value, i) => !Object.is(value, previous.deps[i])))
+      state.slots[index] = { value: factory(), deps };
+    return state.slots[index].value;
+  },
   useCallback(callback: unknown, deps: unknown[]) {
     const index = state.cursor++;
     const previous = state.slots[index];
@@ -131,20 +138,22 @@ const deferred = <T>() => {
   return { promise, resolve };
 };
 const render = (
-  key = "mode-b",
+  key: string | null = "mode-b",
   createConversation?: () => Promise<string>,
   projectId = "independent",
   prepare?: (id: SessionId) => Promise<boolean> | undefined,
   scopes?: readonly string[],
+  routedSessionId?: string,
 ) => {
   state.cursor = 0;
   state.effects = [];
   const value = useConversations(
     projectId,
     scopes,
-    { key, createConversation },
+    key === null ? undefined : { key, createConversation },
     "account",
     prepare,
+    routedSessionId,
   );
   for (const effect of state.effects) effect();
   return value;
@@ -252,6 +261,20 @@ it("preserves a full refresh queued between two project notifications", async ()
   await full;
   expect(state.catalog).toHaveBeenCalledTimes(2);
   expect(workspace().items[0]?.id).toBe("final");
+});
+
+it("keeps the outgoing project isolated and skips restoration when a route supplies the next selection", async () => {
+  const outgoing = render(null, undefined, "a");
+  const source = { ...row("source"), projectId: "a" };
+  const target = { ...row("target"), projectId: "b" };
+  await outgoing.select(source.id, undefined, false, source);
+  vi.mocked(localStorage.getItem).mockReturnValue("previous-in-b");
+  const incoming = render(null, undefined, "b", undefined, undefined, target.id);
+  expect(incoming.active).toBeNull();
+  await incoming.select(target.id, undefined, false, target);
+  expect(state.get).not.toHaveBeenCalled();
+  expect(outgoing.view.getSnapshot().active?.id).toBe(source.id);
+  expect(render(null, undefined, "b").active?.id).toBe(target.id);
 });
 
 it("uses the conversation already loaded for routing when selecting it", async () => {

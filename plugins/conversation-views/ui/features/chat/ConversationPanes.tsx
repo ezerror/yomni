@@ -16,7 +16,7 @@ import type { SessionId } from "@yomni/contracts";
 import { alignConversationEnd, isConversationEndScroll } from "./conversation-reading-position";
 import { resumeVirtualTurns } from "./virtual-turn-observer";
 import { ComposerSlot } from "./ChatComposer";
-import type { ConversationView, ConversationViewStore } from "./conversation-view";
+import { useConversationViewSelection, type ConversationView, type ConversationViewStore } from "./conversation-view";
 
 // Event handlers need the live DOM selection, not a render whenever the
 // pane is parked. Components with visibility effects subscribe separately.
@@ -40,16 +40,7 @@ function DockSubscription({ view }: { view: ConversationViewStore }) {
   return null;
 }
 
-export function ConversationPanes({
-  view,
-  render,
-  projectId,
-  accountKey,
-  recentIds,
-  prefetch,
-  canRetain,
-  covered = false,
-}: {
+type PaneProps = {
   view: ConversationViewStore;
   projectId: string;
   accountKey: string;
@@ -58,7 +49,56 @@ export function ConversationPanes({
   canRetain(id: string): boolean;
   covered?: boolean;
   render(snapshot: ConversationView, retained: boolean): ReactNode;
+};
+
+export function ConversationPanes({
+  scope, route, resolving, projects, ...props
+}: PaneProps & {
+  scope: string;
+  route?: string | undefined;
+  resolving: boolean;
+  projects: readonly { id: string }[];
 }) {
+  // The parent keys this boundary by account. Keep at most one prior project
+  // until its replacement has committed; never rebind old editors to a new store.
+  const previous = useRef<{ scope: string; props: PaneProps } | undefined>(undefined);
+  const selected = useConversationViewSelection(route ? props.view : undefined, active => active?.id, undefined);
+  const last = previous.current;
+  const retain = route && route !== selected && !props.covered && last && !last.props.covered &&
+    (last.scope !== scope || resolving) &&
+    (!last.props.projectId || last.props.projectId === "independent" ||
+      projects.some(project => project.id === last.props.projectId)) ? last : undefined;
+  useLayoutEffect(() => {
+    if (!retain) previous.current = { scope, props };
+  });
+  const scopes = retain ? [retain] : [];
+  if (retain?.scope !== scope) scopes.push({ scope, props });
+  return (
+    <div className="conversation-panes">
+      {scopes.map(item => (
+        <ScopedPanes
+          key={item.scope}
+          {...item.props}
+          outgoing={item === retain}
+          entering={!!retain && item !== retain}
+        />
+      ))}
+    </div>
+  );
+}
+
+function ScopedPanes({
+  view,
+  render,
+  projectId,
+  accountKey,
+  recentIds,
+  prefetch,
+  canRetain,
+  covered = false,
+  outgoing,
+  entering,
+}: PaneProps & { outgoing: boolean; entering: boolean }) {
   const [draftReady, setDraftReady] = useState(false);
   const onDraftReady = useCallback(() => setDraftReady(true), []);
   const [shown, setShown] = useState(view.getSnapshot);
@@ -76,7 +116,7 @@ export function ConversationPanes({
   useLayoutEffect(() => view.attachSurface(), [view]);
   // Fill spare capacity one pane at a time. Never replace a visited pane,
   // publish a selection or start work while another pane is still preparing.
-  const candidate = covered ? undefined : recentIds.find(id =>
+  const candidate = covered || outgoing || entering ? undefined : recentIds.find(id =>
     !failed.has(id) && id !== shown.active?.id && id !== preview?.active?.id &&
     !recent.current?.entries.some(entry => entry.view.active?.id === id));
   useEffect(() => {
@@ -113,7 +153,9 @@ export function ConversationPanes({
       const active = next.active;
       const panes = host.current?.children;
       const prepared = active && previous?.entries.some((entry) => entry.view.active === active);
-      if (!active || !prepared || !previous || !panes ||
+      // During a project handoff the parent also changes visibility. Commit
+      // both together, otherwise the draft can be visible for one frame.
+      if (host.current?.inert || !active || !prepared || !previous || !panes ||
           !view.isReady(active) || previous.shown.active?.id === active.id) {
         setShown(next);
         return;
@@ -185,10 +227,16 @@ export function ConversationPanes({
     if (preview && pending?.view.active !== preview.active) setPreview(undefined);
   });
   return (
-    <div ref={host} className="conversation-panes">
+    <div
+      ref={host}
+      className="conversation-scope"
+      inert={outgoing || entering}
+      style={entering ? { visibility: "hidden" } : undefined}
+    >
       <DockSubscription view={view} />
       {[...ids].sort().map((id) => {
         const entry = panes.get(id);
+        if (entering && entry === primary) return null;
         return (
           <PaneSlot
             key={id}
@@ -246,7 +294,8 @@ const ConversationPane = memo(function ConversationPane({
   // Readiness changes geometry and focus only. It does not alter the JSX.
   const [readiness] = useState(() => Promise.withResolvers<() => boolean>());
   const failedPreparation = useRef(false);
-  const [isVisible] = useState(() => () => pane.current?.dataset.conversationVisible === "true");
+  const [isVisible] = useState(() => () =>
+    pane.current?.dataset.conversationVisible === "true" && !pane.current.parentElement?.inert);
   const snapshot = entry.view.active;
   useLayoutEffect(() => {
     const element = pane.current;

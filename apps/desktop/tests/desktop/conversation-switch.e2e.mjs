@@ -456,6 +456,7 @@ try {
     if (!longHistory) {
       await verifyDeferredReply(page, write, project, sidebar, message);
       await verifyCompletedTasks(page, write, profile, project, sidebar, beta);
+      await verifyProjectHandoff(page, call, write, sidebar, project, beta);
     }
   }
   await draftOwner.dispose();
@@ -562,4 +563,74 @@ async function verifyCompletedTasks(page, write, profile, project, sidebar, prev
     `[data-conversation-id="${previous.id}"][data-conversation-visible=true] .composer`,
   )).toBeInViewport();
   await expect(active).toHaveCount(0);
+}
+
+async function verifyProjectHandoff(page, call, write, sidebar, project, previous) {
+  const path = join(artifacts, "adjacent-project");
+  await mkdir(path);
+  await call("projectOperations", "importDirectory", { path, displayName: "Another project" });
+  const destination = (await call("projects", "list")).items.find(item => item.path === path);
+  assert.ok(destination);
+  const target = await write("create", destination.id);
+  await write("update", target.id, { title: "Adjacent discussion" });
+  const marker = crypto.randomUUID();
+  await write("appendUiMessage", target.id, destination.id, {
+    id: marker, role: "assistant", content: "Reply from adjacent project",
+    createdAt: new Date().toISOString(),
+  });
+  for (const id of [project.id, destination.id]) {
+    const toggle = page.locator(`.project-tree[data-project-id="${id}"] .project-select`).first();
+    if (await toggle.getAttribute("aria-expanded") === "false") await toggle.click();
+  }
+  const pane = id => page.locator(`[data-conversation-visible=true][data-conversation-id="${id}"]`);
+  const editor = id => pane(id).getByRole("textbox", { name: /^(Message|消息)$/ });
+  await sidebar(previous.id).click();
+  await expect(editor(previous.id)).toHaveValue("Draft for Beta");
+  await expect(sidebar(target.id)).toBeVisible();
+
+  // A local re-selection can race a remote project lookup, even inside
+  // one event turn. The queued project change must not win afterward.
+  await page.evaluate(([other, original]) => {
+    const find = id => Array.from(document.querySelectorAll(`[data-sidebar-session="${id}"]`))
+      .find(node => node.offsetWidth);
+    find(other).click();
+    find(original).click();
+  }, [target.id, previous.id]);
+  await expect(page.locator(".conversation-scope[inert]")).toHaveCount(0);
+  await expect(editor(previous.id)).toBeEditable();
+  expect((await call("projects", "list")).activeId).toBe(project.id);
+
+  await page.evaluate(() => {
+    window.handoffSamples = [];
+    const observe = () => {
+      const visible = [...document.querySelectorAll(".workbench-chat .workspace")]
+        .filter(node => node.offsetHeight && node.checkVisibility({ visibilityProperty: true, opacityProperty: true }));
+      const ready = visible.length === 1 && visible[0].querySelector(".composer")?.offsetHeight &&
+        visible[0].querySelector(".messages [data-message-id]") &&
+        visible[0].querySelector(".topbar button") && document.querySelector(".yomni-status-bar button");
+      window.handoffSamples.push(!!ready);
+      window.handoffFrame = requestAnimationFrame(observe);
+    };
+    window.handoffFrame = requestAnimationFrame(observe);
+  });
+  await sidebar(target.id).click();
+  await expect(editor(target.id)).toBeEditable();
+  await expect(editor(target.id)).toHaveValue("");
+  await expect(pane(target.id).getByText("Reply from adjacent project")).toBeInViewport();
+  const samples = await page.evaluate(() => {
+    cancelAnimationFrame(window.handoffFrame);
+    return window.handoffSamples;
+  });
+  expect(samples.length).toBeGreaterThan(0);
+  expect(samples).not.toContain(false);
+  await sidebar(previous.id).click();
+  await expect(editor(previous.id)).toHaveValue("Draft for Beta");
+
+  // Message links also switch projects, but must retain their scroll target.
+  await page.evaluate(url => window.dispatchEvent(
+    new CustomEvent("yomni.open-conversation-link", { detail: url }),
+  ), `yomni://conversations/${target.id}?message=${marker}`);
+  await expect(page.locator(`[data-message-id="${marker}"]:visible`).first()).toBeInViewport();
+  await sidebar(previous.id).click();
+  await expect(editor(previous.id)).toHaveValue("Draft for Beta");
 }

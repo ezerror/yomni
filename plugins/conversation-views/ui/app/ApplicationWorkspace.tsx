@@ -259,6 +259,7 @@ interface ApplicationNavigation {
   readonly route?: ConversationRoute | undefined;
   readonly signal?: AbortSignal | undefined;
   readonly resolving?: boolean | undefined;
+  readonly stageConversation?: boolean;
   readonly deferPanel?: boolean | undefined;
   readonly takeConversation?: () =>
     Awaited<ReturnType<typeof conversationApi.get>> | undefined;
@@ -340,6 +341,7 @@ export function ApplicationWorkspace({
   const { i18n, t } = useTranslation("core");
   const routing = useRef(new ConversationNavigation());
   const navigationReads = useRef(new Set<string>());
+  const openingConversation = useRef<AbortSignal | undefined>(undefined);
   useEffect(
     () => services.conversations.onChanged(({ sessionId }) => {
       navigationReads.current.delete(sessionId);
@@ -420,7 +422,7 @@ export function ApplicationWorkspace({
     ready: projectsReady,
     snapshot: projects.snapshot,
     scope,
-    busy: projects.busy,
+    busy: projects.busy || routingBusy,
     changeScope,
   });
   const [navigation, setNavigation] = useState<ApplicationNavigation>();
@@ -453,10 +455,16 @@ export function ApplicationWorkspace({
       } = {},
     ): Promise<boolean> => {
       const request = routing.current.begin();
+      openingConversation.current = request.signal;
       if (options.panels) options.panels.signal = request.signal;
       const reads = new Set<string>([sessionId]);
       navigationReads.current = reads;
       let availableSnapshot: Awaited<ReturnType<typeof conversationApi.get>> | undefined;
+      // A workspace section supplies its own conversation and has no outgoing
+      // native pane to hold. Let it restore its saved session as before.
+      const stageConversation = (!modes.active || modes.active.item.content.conversationSource === "project") &&
+        !options.target && !options.attention && !options.link &&
+        !options.panels && !options.childPanel && !options.messageId;
       setRoutingBusy(true);
       setRoutingFailure(undefined);
       setNavigation({
@@ -465,6 +473,7 @@ export function ApplicationWorkspace({
         key: request.id,
         signal: request.signal,
         resolving: true,
+        stageConversation,
       });
       try {
         let conversation = await conversationApi.get(
@@ -506,11 +515,6 @@ export function ApplicationWorkspace({
             conversation = parent;
           }
         }
-        setNavigation((current) =>
-          current?.key === request.id
-            ? { ...current, projectId: conversation.projectId }
-            : current,
-        );
         const messageId =
           options.messageId === undefined || childSessionId
             ? undefined
@@ -538,13 +542,14 @@ export function ApplicationWorkspace({
         await routing.current.selectProject(request.signal, async () => {
           request.signal.throwIfAborted();
           if (resolvedConversation.projectId) {
-            let selected = false;
-            await projects.perform(async () => {
-              request.signal.throwIfAborted();
-              await services.projects.select(resolvedConversation.projectId!);
-              selected = true;
-            });
-            if (!selected) throw new ConversationRoutingError("unavailable");
+            // The route already owns the busy state. Publishing two project
+            // busy updates would rebuild the current surface before selection.
+            try {
+              await services.projects.select(resolvedConversation.projectId);
+            } catch (cause) {
+              reportOperationError(cause);
+              throw new ConversationRoutingError("unavailable");
+            }
           }
           setIndependentWorkspace(!resolvedConversation.projectId);
         });
@@ -575,6 +580,7 @@ export function ApplicationWorkspace({
           messageMatchText: childSessionId ? undefined : options.messageMatchText,
           key: request.id,
           route,
+          stageConversation: stageConversation && !route.surface && route.contextKey === undefined,
           deferPanel: !!options.panels,
           signal: request.signal,
           takeConversation: () => {
@@ -618,6 +624,7 @@ export function ApplicationWorkspace({
         return false;
       } finally {
         availableSnapshot = undefined;
+        if (openingConversation.current === request.signal) openingConversation.current = undefined;
         if (navigationReads.current === reads) reads.clear();
         if (!request.signal.aborted) setRoutingBusy(false);
       }
@@ -792,6 +799,7 @@ export function ApplicationWorkspace({
         onModeChange={changeMode}
         projectId={projects.snapshot.activeId}
         projectBusy={!projectsReady || projects.busy}
+        openingConversation={openingConversation}
         routingBusy={routingBusy}
         routingFailed={!!routingFailure}
         onCancelNavigation={() => {
@@ -907,6 +915,7 @@ function ProjectApp({
   picker,
   projectSelector,
   navigation,
+  openingConversation,
   routingBusy,
   routingFailed,
   onCancelNavigation,
@@ -935,6 +944,7 @@ function ProjectApp({
     expectedProjectId?: string,
     childPanel?: boolean,
   ) => Promise<boolean>;
+  openingConversation: React.RefObject<AbortSignal | undefined>;
   routingBusy: boolean;
   routingFailed: boolean;
   onCancelNavigation: () => void;
@@ -994,6 +1004,9 @@ function ProjectApp({
     : rememberedModeContext;
   const contextRestoring = !liveContext && !!rememberedModeContext;
   const customMode = !!modeContext;
+  const routedSessionId = routingBusy && navigation?.stageConversation &&
+    navigation.target.type === "conversation" && !navigation.signal?.aborted && !customMode
+      ? navigation.target.sessionId : undefined;
   const composerPreparation = useRef<ComposerPreparation>(null);
   const conversations = useConversations(
     projectId,
@@ -1007,6 +1020,7 @@ function ProjectApp({
       : undefined,
     accountKey,
     (id, signal) => composerPreparation.current?.prepare(projectId, id, signal),
+    routedSessionId,
   );
   const firstSend = useMemo<FirstSendHandoff>(() => ({
     current: undefined,
@@ -1271,7 +1285,8 @@ function ProjectApp({
     (!modes.active ||
       (modes.active.item.content.layout === "shared" &&
         modes.active.item.content.conversationSource === "project")) &&
-    !customMode && !conversationNavigationPending && !sourceTarget && !attentionTarget;
+    !customMode && (!conversationNavigationPending || !!routedSessionId) &&
+    !sourceTarget && !attentionTarget;
   const retainProjectConversations = () =>
     usesProjectConversationPanes() && workbench === "home" && settings === null;
   async function activateConversationTab(tab: ConversationTab): Promise<boolean> {
@@ -1300,7 +1315,11 @@ function ProjectApp({
     const tab = !inSection && showConversationTabs && !tabsPending && !tabTransitionLock.current
       ? conversationTabs.getSnapshot().find((entry) => entry.sessionId === id && entry.projectId === projectId)
       : undefined;
-    if (item && !item.deletedAt && !item.archived && !item.hidden && !tabTransitionLock.current &&
+    // Another click can arrive before React commits the first busy state.
+    // Supersede an open route through the same project selection queue.
+    const opening = openingConversation.current;
+    if ((!opening || opening.aborted) && item && !item.deletedAt && !item.archived &&
+        !item.hidden && !tabTransitionLock.current &&
         (tab || (retainProjectConversations() && conversations.view.canPrepare() &&
           item.projectId === domainProjectId(projectId)))) {
       const target = tab ?? { id, sessionId: id, projectId, title: item.title };
@@ -1879,6 +1898,7 @@ function ProjectApp({
         navigation.signal,
         false,
         navigation.takeConversation?.() ?? undefined,
+        !!routedSessionId && retainProjectConversations(),
       )
       .then((selected) => {
         if (navigation.signal?.aborted) return;
@@ -2334,6 +2354,10 @@ function ProjectApp({
     const currentProject = projectItems.find((item) => item.id === (active?.projectId ?? projectId));
     const sessionId = scopedUiSession(domainProjectId(projectId) ?? "", active);
     const selectedTabId = active?.id ?? "";
+    // Prepare all controls inside the inert destination. Clearing the busy state
+    // after promotion must not change the number or positions of toolbar actions.
+    const resolvedDestination = retained && active && routedSessionId === active.id &&
+      !navigation?.resolving && !routingFailed && active.projectId === domainProjectId(projectId);
     const renderTabs = showConversationTabs && !presentation.contextKey
       ? (submissionPending: boolean, composerSelection: import("@yomni/contracts").ModelSelection, canHandoff: boolean, surfaceActionTarget: HTMLElement | null) => (
                 <ConversationTabs
@@ -2365,8 +2389,8 @@ function ProjectApp({
                   historyNavigationKey={navigation?.target.type === "conversation" &&
                     navigation.target.sessionId === active?.id && !navigation.resolving && !navigation.signal?.aborted
                     ? navigation.key : undefined}
-                  disabled={tabsPending || tabTransition || submissionPending}
-                  closeDisabled={tabsPending || tabTransition}
+                  disabled={(!resolvedDestination && tabsPending) || tabTransition || submissionPending}
+                  closeDisabled={(!resolvedDestination && tabsPending) || tabTransition}
                   onNew={(model, launchAgentId) =>
                     void changeConversationTabs("new", undefined, model, launchAgentId)
                   }
@@ -2429,8 +2453,8 @@ function ProjectApp({
         accountKey={accountKey}
         composerEdge={<PluginComposerEdgeSlot />}
         conversationPending={
-          routingBusy || routingFailed || projectBusy || conversationNavigationPending ||
-          conversations.restoring || contextRestoring || !!presentation.pending
+          (!resolvedDestination && (routingBusy || routingFailed || projectBusy || conversationNavigationPending ||
+            conversations.restoring)) || contextRestoring || !!presentation.pending
         }
         renderConversationTabs={renderTabs}
         presentation={{
@@ -2614,7 +2638,11 @@ function ProjectApp({
             <div className="workbench-chat">
               {usesProjectConversationPanes() && !presentation.contextKey && !presentation.pending && !presentation.hidden ? (
                 <ConversationPanes
-                  key={JSON.stringify([accountKey, projectId, conversations.draftGeneration])}
+                  key={accountKey}
+                  scope={JSON.stringify([projectId, conversations.draftGeneration])}
+                  route={routedSessionId}
+                  resolving={!!navigation?.resolving || navigation?.projectId !== domainProjectId(projectId)}
+                  projects={projectItems}
                   view={conversations.view}
                   prefetch={prefetchOpenTab}
                   projectId={projectId}

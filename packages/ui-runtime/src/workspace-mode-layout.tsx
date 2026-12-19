@@ -34,21 +34,30 @@ function Projection({ content }: { content?: Content }) {
 
 /** The shell is a sibling of mode controllers, so their replacement cannot unmount it. */
 export function WorkspaceModeLayoutFrame({
+  activeHandle,
   renderLayout,
   children,
 }: {
+  activeHandle: string | undefined;
   renderLayout(
     content: Content | undefined,
     layout: LayoutProps,
   ): React.ReactNode;
   children(props: LayoutProps): React.ReactNode;
 }) {
-  const [custom, setCustom] = React.useState(false);
+  // A projection belongs to one controller. Carrying the old boolean into
+  // the next mode displaces the shared project list for a commit, tearing
+  // down every sidebar contribution before the next layout effect runs.
+  const [projectedHandle, setProjectedHandle] = React.useState<string>();
+  const custom = activeHandle !== undefined && projectedHandle === activeHandle;
+  const setCustom = React.useCallback((projected: boolean) => {
+    setProjectedHandle(projected ? activeHandle : undefined);
+  }, [activeHandle]);
   const [sidebar, setSidebar] = React.useState<HTMLDivElement | null>(null);
   const [main, setMain] = React.useState<HTMLDivElement | null>(null);
   const targets = React.useMemo(
     () => ({ sidebar, main, setCustom }),
-    [sidebar, main],
+    [sidebar, main, setCustom],
   );
   const layoutProps = React.useMemo(
     () => ({

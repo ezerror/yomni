@@ -119,6 +119,7 @@ export interface AssistantListProps {
   actions?: ReactNode;
   groups?: ReactNode;
   storageKey?: string;
+  initiallyActive?: boolean;
   reveal?: { id: string; key: number } | undefined;
   itemMenu?: (id: string) => readonly MenuItem[];
   renderConversations?: (id: string) => ReactNode;
@@ -147,6 +148,7 @@ export function AssistantList({
   actions,
   groups,
   storageKey,
+  initiallyActive,
   reveal,
   itemMenu,
   renderConversations,
@@ -227,7 +229,7 @@ export function AssistantList({
       <AnimatedSidebarGroup
         className="workspace-sidebar-group"
         label={copy.title}
-        defaultOpen={Boolean(activeId || error || groups)}
+        defaultOpen={Boolean(initiallyActive || activeId || error || groups)}
         labelContent={
           <span className="yomni-bot-switcher">
             <Users size={15} />{copy.title}
