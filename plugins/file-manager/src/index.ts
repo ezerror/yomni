@@ -7,7 +7,7 @@ import type { PluginModule } from "@yomni/contracts";
 import { windowsOpenWith, type OpenWithApplication } from "./windows-open-with";
 import { copyEntry } from "./copy-entry";
 import {
-  defaultApplication,
+  defaultApplications,
   type DefaultApplication,
 } from "./default-application";
 import { gitStatus } from "./git-status";
@@ -524,6 +524,7 @@ async function executeFileCommand(
     size?: number;
   };
   defaultApplication?: DefaultApplication;
+  nearbyApplications?: (DefaultApplication | null)[];
   applications?: OpenWithApplication[];
   paths?: { absolute: string; relative: string };
   result?: Result;
@@ -794,20 +795,17 @@ async function executeFileCommand(
           ? opened.path
           : (await existing(root, input.path)).target;
       context.signal.throwIfAborted();
-      if (id === "default-application")
+      if (id === "default-application") {
+        const apps = await defaultApplications(target, context.signal, input.nearby).catch((error) => {
+          console.warn("[file-manager] Default application query failed", error);
+          return undefined;
+        });
         return {
           root,
-          defaultApplication: await defaultApplication(
-            target,
-            context.signal,
-          ).catch((error) => {
-            console.warn(
-              "[file-manager] Default application query failed",
-              error,
-            );
-            return undefined;
-          }),
+          defaultApplication: apps?.[0],
+          ...(apps && apps.length > 1 ? { nearbyApplications: apps.slice(1).map((app) => app ?? null) } : {}),
         };
+      }
       await launchFile(target, input.opener);
       return { root };
     } else if (id === "list") {

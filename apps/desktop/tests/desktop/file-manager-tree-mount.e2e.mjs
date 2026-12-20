@@ -208,6 +208,25 @@ try {
       ),
       2,
     );
+    await page.evaluate(() => window.revealFile("notes.md"));
+    const pane = page.locator(".file-pane:not([inert])");
+    await expect(pane.locator(".file-markdown-preview")).toHaveText(
+      "content: notes.md",
+    );
+    await expect(pane.locator(".editor-host")).toHaveCount(0);
+    const source = page.getByRole("button", { name: "查看源代码" });
+    await source.click();
+    await expect(focusedEditor).toHaveText("content: notes.md");
+    await focusedEditor.click();
+    await page.keyboard.press("Control+End");
+    await page.keyboard.type(" draft");
+    await page.getByRole("button", { name: "预览文件" }).click();
+    await expect(pane.locator(".file-markdown-preview")).toContainText("draft");
+    await source.click();
+    await expect(focusedEditor).toHaveText("content: notes.md draft");
+    await focusedEditor.click();
+    await page.keyboard.press("Control+z");
+    await expect(focusedEditor).toHaveText("content: notes.md");
     await page.evaluate(() => window.mountPanel(false));
     assert.deepEqual(errors, []);
     assert.deepEqual(await page.evaluate(() => window.errors), []);

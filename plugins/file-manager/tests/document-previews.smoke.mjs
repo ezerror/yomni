@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { createServer } from "node:http";
 import assert from "node:assert/strict";
@@ -19,7 +20,27 @@ const { frontendRaw } = await import(
 const built = await build({
   absWorkingDir: root,
   stdin: {
-    contents: `import React from 'react'; import {createRoot} from 'react-dom/client'; import {DocumentPreview} from './ui/preview/DocumentPreview'; const root=createRoot(document.getElementById('root')); window.renderPreview=(kind,name,visible=true)=>root.render(React.createElement(DocumentPreview,{kind,name,source:'/fixture.'+name.split('.').at(-1),visible,dark:false})); window.unmountPreview=()=>root.unmount();`,
+    contents: `
+      import React from "react";
+      import { createRoot } from "react-dom/client";
+      import { DocumentPreview } from "./ui/preview/DocumentPreview";
+      import { documentReaders } from "./ui/preview/document-readers";
+      window.readerRequests = [];
+      const readers = documentReaders({
+        async readAsset(path) {
+          window.readerRequests.push(path);
+          const response = await fetch("/readers/" + path);
+          if (!response.ok) throw new Error("Reader unavailable");
+          return { bytes: new Uint8Array(await response.arrayBuffer()), mime: response.headers.get("content-type") };
+        },
+      });
+      const root = createRoot(document.getElementById("root"));
+      window.renderPreview = (kind, name, visible = true) => root.render(
+        <DocumentPreview kind={kind} name={name} readers={readers}
+          source={"/fixture." + name.split(".").at(-1)} visible={visible} dark={false} />
+      );
+      window.unmountPreview = () => root.unmount();
+    `,
     resolveDir: root,
     loader: "tsx",
   },
@@ -86,12 +107,19 @@ const fixtures = {
   }),
 };
 const transfers = { ranges: [], bytes: 0, heads: 0 };
+const assets = new Map();
+for (const path of ["pdf-reader.js", "pdf.worker.js", "word-reader.js"])
+  assets.set(path, await readFile(resolve(root, "dist/ui", path)));
+
 const server = createServer((req, res) => {
   res.setHeader(
     "Content-Security-Policy",
     "default-src 'self'; script-src 'self' blob:; style-src 'self' 'unsafe-inline'; connect-src 'self'; worker-src 'self' blob:",
   );
-  if (req.url === "/app.js") {
+  if (/^\/readers\/(?:pdf-reader|pdf\.worker|word-reader)\.js$/.test(req.url)) {
+    res.setHeader("Content-Type", "text/javascript");
+    res.end(assets.get(req.url.split("/").at(-1)));
+  } else if (req.url === "/app.js") {
     res.setHeader("Content-Type", "text/javascript");
     res.end(built.outputFiles[0].contents);
   } else if (req.url.startsWith("/fixture.")) {
@@ -190,6 +218,8 @@ try {
   });
   await page.goto(`http://127.0.0.1:${server.address().port}`);
   await page.waitForFunction(() => typeof window.renderPreview === "function");
+  await page.evaluate(() => window.renderPreview("pdf", "test.pdf", false));
+  assert.deepEqual(await page.evaluate(() => window.readerRequests), []);
   await page.evaluate(() => window.renderPreview("pdf", "test.pdf"));
   await page.waitForFunction(() => {
     const c = document.querySelector("canvas");
@@ -199,6 +229,9 @@ try {
       if (d[i] < 100 && d[i + 3] > 0) return true;
     return false;
   });
+  assert.deepEqual(await page.evaluate(() => window.readerRequests.slice().sort()), [
+    "pdf-reader.js", "pdf.worker.js",
+  ]);
   assert.equal(await page.evaluate(() => window.workerLive), 1);
   console.log(
     "PASS PDF canvas contains visible text pixels; one real worker active",
@@ -245,6 +278,9 @@ try {
     await page.getByText(text, { exact: true }).waitFor();
     console.log(`PASS ${name} browser rendering`);
   }
+  assert.deepEqual(await page.evaluate(() => window.readerRequests.slice().sort()), [
+    "pdf-reader.js", "pdf.worker.js", "word-reader.js",
+  ]);
   assert.equal(await page.locator(".document-preview script").count(), 0);
   await page.evaluate(() => {
     window.failWorkers = true;

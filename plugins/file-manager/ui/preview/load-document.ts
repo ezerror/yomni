@@ -1,6 +1,5 @@
-import mammoth from "mammoth";
-import { strFromU8, unzipSync } from "fflate";
 import * as XLSX from "xlsx";
+import { strFromU8, unzipSync } from "fflate";
 
 export const DOCUMENT_LIMIT = 40 * 1024 * 1024;
 export type DocumentKind = "pdf" | "document" | "spreadsheet" | "presentation";
@@ -68,10 +67,12 @@ export async function parseDocument(
   kind: Exclude<DocumentKind, "pdf">,
   data: ArrayBuffer,
   name: string,
+  mammoth?: typeof import("mammoth"),
 ): Promise<TextDocument | SpreadsheetDocument> {
   const bytes = new Uint8Array(data);
   if (bytes[0] === 0x50 && bytes[1] === 0x4b) inspectArchive(bytes);
   if (kind === "document") {
+    if (!mammoth) throw new Error("Missing document reader");
     const result = await mammoth.extractRawText({ arrayBuffer: data });
     return { kind: "text", pages: [result.value] };
   }

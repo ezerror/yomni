@@ -1,3 +1,4 @@
+import type { DocumentReaders } from "./document-readers";
 import React, { useEffect, useState } from "react";
 import {
   fetchDocument,
@@ -70,12 +71,14 @@ function SpreadsheetPreview({ document }: { document: SpreadsheetDocument }) {
 }
 
 export function DocumentPreview({
+  readers,
   kind,
   source,
   name,
   visible,
   dark,
 }: {
+  readers: DocumentReaders;
   kind: DocumentKind;
   source: string;
   name: string;
@@ -89,9 +92,13 @@ export function DocumentPreview({
     const controller = new AbortController();
     setResult(undefined);
     setError("");
-    void fetchDocument(source, controller.signal)
-      .then(async (data) => {
-        const parsed = await parseDocument(kind, data, name);
+    void Promise.all([
+      fetchDocument(source, controller.signal),
+      kind === "document" ? readers.word() : undefined,
+    ])
+      .then(async ([data, word]) => {
+        controller.signal.throwIfAborted();
+        const parsed = await parseDocument(kind, data, name, word);
         if (!controller.signal.aborted) setResult(parsed);
       })
       .catch((cause: unknown) => {
@@ -108,13 +115,13 @@ export function DocumentPreview({
     return () => {
       controller.abort();
     };
-  }, [kind, source, name, visible]);
+  }, [kind, source, name, visible, readers]);
   return (
     <div className={`document-preview${dark ? " document-preview-dark" : ""}`}>
       <style>{css}</style>
       {visible &&
         (kind === "pdf" ? (
-          <PdfPreview source={source} />
+          <PdfPreview source={source} readers={readers} />
         ) : error ? (
           <p role="alert">{error}</p>
         ) : !result ? (

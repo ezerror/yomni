@@ -877,6 +877,11 @@
           "inputSchema": {
             "type": "object",
             "properties": {
+              "nearby": {
+                "type": "array",
+                "maxItems": 7,
+                "items": { "type": "string", "maxLength": 17 }
+              },
               "path": {
                 "type": "string",
                 "maxLength": 4096

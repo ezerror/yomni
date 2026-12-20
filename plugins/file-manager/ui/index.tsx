@@ -34,6 +34,7 @@ import {
 
 import { FileBreadcrumbs } from "./FileBreadcrumbs";
 import { FilePane } from "./FilePane";
+import { documentReaders, type ReaderHost } from "./preview/document-readers";
 import { selectionDraft, type FileSelection } from "./editor/selection-draft";
 import type { ComposerDraftEditResult } from "@yomni/contracts/composer-drafts";
 import { hasRichPreview } from "./RichTextPreview";
@@ -165,13 +166,14 @@ export default function App({
   api: Pick<
     PluginFrontendApi,
     "command" | "slots" | "dialog" | "toast" | "copyText"
-  > & {
+  > & ReaderHost & {
     services?: PluginFrontendApi["services"];
     workspace?: PanelWorkspaceApi;
   };
   snapshot: PluginSurfaceSnapshot;
   active: boolean;
 }) {
+  const readers = React.useMemo(() => documentReaders(api), [api]);
   const data = snapshot?.view.data as Data | undefined;
   const zh = snapshot?.locale.startsWith("zh") ?? true;
   const workspaceRequired = data?.workspaceRequired === true;
@@ -274,6 +276,7 @@ export default function App({
     api,
     file?.path,
     active && data?.canOpenExternally !== false,
+    file && !file.external ? tree[parentOf(file.path)] : undefined,
   );
   const shellRef = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
@@ -1757,6 +1760,7 @@ export default function App({
               .map((tab) => (
                 <FilePane
                   officeApi={api}
+                  readers={readers}
                   officeBasePath={data?.menuBasePath}
                   key={tab.file.path}
                   tab={tab}

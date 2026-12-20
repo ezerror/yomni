@@ -2,8 +2,7 @@
 // The diff renderer already supplies resolved languages and themes to the core.
 export * from "shiki/core";
 export { createHighlighterCore as createHighlighter } from "shiki/core";
-export { createJavaScriptRegexEngine } from "shiki/engine/javascript";
-export { createOnigurumaEngine } from "shiki/engine/oniguruma";
+export { createJavaScriptRegexEngine, createOnigurumaEngine } from "./js-engine";
 
 export const bundledLanguages = {
   java: () => import("shiki/langs/java.mjs"),
@@ -15,9 +14,10 @@ export const bundledLanguages = {
   docker: () => import("shiki/langs/docker.mjs"),
 
   javascript: () => import("shiki/langs/javascript.mjs"),
-  typescript: () => import("shiki/langs/typescript.mjs"),
+  // Live edit sessions tokenize in the editor, bypassing the read-only worker.
+  typescript: () => import("@shikijs/langs-precompiled/typescript"),
   jsx: () => import("shiki/langs/jsx.mjs"),
-  tsx: () => import("shiki/langs/tsx.mjs"),
+  tsx: () => import("@shikijs/langs-precompiled/tsx"),
   json: () => import("shiki/langs/json.mjs"),
   jsonc: () => import("shiki/langs/jsonc.mjs"),
   css: () => import("shiki/langs/css.mjs"),

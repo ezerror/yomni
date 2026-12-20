@@ -1,38 +1,56 @@
-import React, { useEffect, useState } from "react";
+import React, { createContext, useContext, useEffect, useState } from "react";
 import { WorkerPoolContext } from "@pierre/diffs/react";
 import { WorkerPoolManager } from "@pierre/diffs/worker";
-// Build-time text import; never loads code from the network.
-import workerSource from "@pierre/diffs/worker/worker-portable.js?raw";
+// @ts-expect-error The plugin builder embeds a self-contained local module worker.
+import EditorWorker from "./editor/highlight-worker?worker&inline";
 
-/** A panel owns its workers and plaintext caches; disposal drops both. */
-export function HighlightPool({ children }: { children: React.ReactNode }) {
-  const [pool] = useState(
-    () =>
-      new WorkerPoolManager(
+function createPanelWorkers() {
+  let pool: WorkerPoolManager | undefined;
+  return {
+    acquire: () =>
+      (pool ??= new WorkerPoolManager(
         {
           poolSize: 2,
           totalASTLRUCacheSize: 80,
-          workerFactory: () => {
-            const url = URL.createObjectURL(
-              new Blob([workerSource], { type: "text/javascript" }),
-            );
-            try {
-              return new Worker(url, { type: "module" });
-            } finally {
-              URL.revokeObjectURL(url);
-            }
-          },
+          workerFactory: () => new EditorWorker(),
         },
         {
           theme: { light: "pierre-light", dark: "pierre-dark" },
           preferredHighlighter: "shiki-js",
           langs: [],
         },
-      ),
-  );
-  useEffect(() => () => pool.terminate(), [pool]);
+      )),
+    release() {
+      pool?.terminate();
+      pool = undefined;
+    },
+  };
+}
+
+const PanelWorkers = createContext<ReturnType<
+  typeof createPanelWorkers
+> | null>(null);
+
+/** A panel owns its workers and plaintext caches; disposal drops both. */
+export function HighlightPool({ children }: { children: React.ReactNode }) {
+  const [workers] = useState(createPanelWorkers);
+  useEffect(() => workers.release, [workers]);
   return (
-    <WorkerPoolContext.Provider value={pool}>
+    <PanelWorkers.Provider value={workers}>{children}</PanelWorkers.Provider>
+  );
+}
+
+/** The live editor tokenizes locally. Only read-only code and conflict views need workers. */
+export function HighlightScope({
+  active,
+  children,
+}: {
+  active: boolean;
+  children: React.ReactNode;
+}) {
+  const workers = useContext(PanelWorkers);
+  return (
+    <WorkerPoolContext.Provider value={active ? workers?.acquire() : undefined}>
       {children}
     </WorkerPoolContext.Provider>
   );

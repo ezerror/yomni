@@ -538,6 +538,28 @@ test("registers the file capability provider and reveals the exact resource in i
     assert.equal(opened.length, 0);
   }));
 
+test("reads sibling file associations in one authorized Shell request", {
+  skip: process.platform !== "win32",
+}, () =>
+  fixture(async ({ a, run, processes, releases }) => {
+    await writeFile(join(a, "note.txt"), "");
+    await writeFile(join(a, "sample.json"), "{}");
+    await assert.rejects(run("default-application", {
+      path: "../b/secret.txt", nearby: [".json"],
+    }));
+    assert.equal(releases(), 0);
+    const batch = await run("default-application", {
+      path: "note.txt", nearby: [".json", ".txt"],
+    });
+    assert.equal(releases(), 1);
+    assert.equal(processes.size, 0);
+    assert.equal(batch.nearbyApplications.length, 2);
+    assert.deepEqual(batch.nearbyApplications[1], batch.defaultApplication ?? null);
+    const single = await run("default-application", { path: "sample.json" });
+    assert.deepEqual(batch.nearbyApplications[0], single.defaultApplication ?? null);
+    assert.equal(releases(), 2);
+  }));
+
 test("Git status uses request processes, handles nested roots and releases failures", () =>
   fixture(async ({ a, run, processes, releases }) => {
     await assert.rejects(run("git-status", {}));

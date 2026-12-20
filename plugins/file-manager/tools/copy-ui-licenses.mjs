@@ -26,6 +26,10 @@ await cp(
 );
 await mkdir("dist/third-party/shiki", { recursive: true });
 await cp(join(await dependencyDirectory("shiki"), "LICENSE"), "dist/third-party/shiki/LICENSE.txt");
+await cp(
+  join(await dependencyDirectory("@shikijs/langs-precompiled"), "LICENSE"),
+  "dist/third-party/shiki/langs-precompiled-LICENSE.txt",
+);
 const copied = new Set();
 async function copyDocumentLicenses(dependency, parent = import.meta.url) {
   const require = createRequire(parent);

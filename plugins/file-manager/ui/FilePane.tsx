@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef } from "react";
+import { HighlightScope } from "./HighlightPool";
 import { FileEditor } from "./editor/FileEditor";
 import type { FileSelection } from "./editor/selection-draft";
 import { ConflictReview } from "./editor/ConflictReview";
@@ -9,12 +10,14 @@ import { PagedTextPreview } from "./PagedTextPreview";
 import type { PagedTextRead } from "./state/read-paged-text";
 import { HtmlPreview, NotebookPreview } from "./RichTextPreview";
 import { OfficeEditor, type OfficeApi } from "./preview/OfficeEditor";
+import type { DocumentReaders } from "./preview/document-readers";
 import { DocumentPreview } from "./preview/DocumentPreview";
 import type { FileData } from "./state/file-tabs";
 import { updateTab, type FileTab, type TabsState } from "./state/file-tabs";
 export const FilePane = React.memo(function FilePane({
   tab,
   officeApi,
+  readers,
   officeBasePath,
   visible,
   dark,
@@ -29,6 +32,7 @@ export const FilePane = React.memo(function FilePane({
   copyText,
 }: {
   officeApi: OfficeApi;
+  readers: DocumentReaders;
   officeBasePath?: string | undefined;
   locale: string;
   onError(error: unknown, action?: string): void;
@@ -45,6 +49,12 @@ export const FilePane = React.memo(function FilePane({
 }) {
   const basicOffice = !tab.file.external && /\.(docx|xlsx|pptx)$/i.test(tab.file.path) &&
     tab.file.size <= 10 * 1024 * 1024;
+  // Link and restore operations can open a rich preview directly. Once
+  // visited, keep the editor attached for undo, selections and scroll.
+  const opened = useRef(false);
+  useEffect(() => {
+    if (!tab.preview) opened.current = true;
+  }, [tab.preview]);
   const root = useRef<HTMLDivElement>(null);
   const latest = useRef(tab);
   latest.current = tab;
@@ -109,14 +119,16 @@ export const FilePane = React.memo(function FilePane({
       aria-label={tab.file.path}
     >
       {tab.conflict ? (
-        <ConflictReview
-          tab={tab}
-          dark={dark}
-          locale={locale}
-          busy={busy}
-          visible={visible}
-          onResolve={(action) => onResolveConflict(tab.file.path, action)}
-        />
+        <HighlightScope active>
+          <ConflictReview
+            tab={tab}
+            dark={dark}
+            locale={locale}
+            busy={busy}
+            visible={visible}
+            onResolve={(action) => onResolveConflict(tab.file.path, action)}
+          />
+        </HighlightScope>
       ) : tab.file.previewKind === "image" ? (
         <figure className="file-image-preview">
           <img
@@ -148,9 +160,10 @@ export const FilePane = React.memo(function FilePane({
           onSaved={version=>update(state=>updateTab(state,tab.file.path,t=>({
             ...t,file:{...t.file,version,size:Number(version.split(":")[1])},
           })))}>
-          <DocumentPreview kind={tab.file.previewKind} source={tab.file.source!} name={tab.file.path}
+          <DocumentPreview readers={readers} kind={tab.file.previewKind} source={tab.file.source!} name={tab.file.path}
             visible={visible} dark={dark} />
         </OfficeEditor> : <DocumentPreview
+          readers={readers}
           kind={tab.file.previewKind}
           source={tab.file.source!}
           name={tab.file.path}
@@ -171,29 +184,33 @@ export const FilePane = React.memo(function FilePane({
         />
       ) : (
         <>
-          <div className="file-editor-pane" hidden={tab.preview}>
-            <FileEditor
-              key={tab.editorRevision ?? 0}
-              documentKey={tab.editorRevision ?? 0}
-              autoFocus={!!tab.editorRevision && visible}
-              location={tab.location}
-              file={tab.file}
-              value={tab.content}
-              onChange={onChange}
-              dark={dark}
-              readOnly={tab.file.external || tab.file.readOnly}
-              quote={
-                !tab.preview && quote
-                  ? {
-                      label: locale.startsWith("zh")
-                        ? "引用到聊天"
-                        : "Quote in chat",
-                      add: quote,
-                    }
-                  : undefined
-              }
-            />
-          </div>
+          {(!tab.preview || opened.current) && (
+            <HighlightScope active={!!(tab.file.external || tab.file.readOnly)}>
+              <div className="file-editor-pane" hidden={tab.preview}>
+                <FileEditor
+                  key={tab.editorRevision ?? 0}
+                  documentKey={tab.editorRevision ?? 0}
+                  autoFocus={!!tab.editorRevision && visible}
+                  location={tab.location}
+                  file={tab.file}
+                  value={tab.content}
+                  onChange={onChange}
+                  dark={dark}
+                  readOnly={tab.file.external || tab.file.readOnly}
+                  quote={
+                    !tab.preview && quote
+                      ? {
+                          label: locale.startsWith("zh")
+                            ? "引用到聊天"
+                            : "Quote in chat",
+                          add: quote,
+                        }
+                      : undefined
+                  }
+                />
+              </div>
+            </HighlightScope>
+          )}
           {tab.preview && /\.html?$/i.test(tab.file.path) ? (
             <HtmlPreview content={tab.content} />
           ) : tab.preview && /\.ipynb$/i.test(tab.file.path) ? (

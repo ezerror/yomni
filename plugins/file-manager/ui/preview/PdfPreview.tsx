@@ -1,10 +1,10 @@
 import React, { useEffect, useRef, useState } from "react";
-import {
+import type { DocumentReaders } from "./document-readers";
+import type {
   getDocument,
   PDFWorker,
-  type PDFDocumentProxy,
+  PDFDocumentProxy,
 } from "pdfjs-dist/legacy/build/pdf.mjs";
-import workerSource from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?raw";
 
 function PdfPage({
   document,
@@ -86,7 +86,7 @@ function PdfPage({
   );
 }
 
-export function PdfPreview({ source }: { source: string }) {
+export function PdfPreview({ source, readers }: { source: string; readers: DocumentReaders }) {
   const [document, setDocument] = useState<PDFDocumentProxy>();
   const [error, setError] = useState("");
   const [firstPage, setFirstPage] = useState(0);
@@ -121,10 +121,10 @@ export function PdfPreview({ source }: { source: string }) {
         });
     };
     void (async () => {
-      const response = await fetch(source, {
-        method: "HEAD",
-        signal: controller.signal,
-      });
+      const [response, { reader, worker: program }] = await Promise.all([
+        fetch(source, { method: "HEAD", signal: controller.signal }),
+        readers.pdf(),
+      ]);
       if (!response.ok) throw new Error("无法读取 PDF。");
       const length = Number(response.headers.get("content-length"));
       if (!Number.isSafeInteger(length) || length <= 0)
@@ -134,13 +134,11 @@ export function PdfPreview({ source }: { source: string }) {
           "PDF 超过本应用 256 MiB 的预览保护上限，请使用外部应用打开。",
         );
       controller.signal.throwIfAborted();
-      url = URL.createObjectURL(
-        new Blob([workerSource], { type: "text/javascript" }),
-      );
+      url = URL.createObjectURL(program);
       port = new Worker(url, { type: "module" });
       port.addEventListener("error", failure);
-      worker = PDFWorker.create({ port });
-      loading = getDocument({
+      worker = reader.PDFWorker.create({ port });
+      loading = reader.getDocument({
         url: source,
         worker,
         useSystemFonts: true,
@@ -164,7 +162,7 @@ export function PdfPreview({ source }: { source: string }) {
       port?.removeEventListener("error", failure);
       release();
     };
-  }, [source]);
+  }, [source, readers]);
   if (error) return <p role="alert">{error}</p>;
   if (!document) return <p role="status">正在加载 PDF…</p>;
   return (

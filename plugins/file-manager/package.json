@@ -9,7 +9,7 @@
     "LICENSE"
   ],
   "scripts": {
-    "build": "yomni-plugin-build . && node tools/copy-ui-licenses.mjs",
+    "build": "yomni-plugin-build . && node tools/build-document-assets.mjs && node tools/copy-ui-licenses.mjs",
     "pack": "yomni-plugin pack .",
     "release": "npm publish",
     "dev": "node ../../tools/workspace.mjs dev --plugin file-manager",
@@ -25,7 +25,9 @@
     "@pierre/diffs": "1.5.2",
     "@pierre/theme": "2.0.0",
     "@pierre/theming": "1.0.1",
+    "@shikijs/langs-precompiled": "4.5.0",
     "@types/react-dom": "^19.1.9",
+    "esbuild": "^0.25.12",
     "fflate": "^0.8.3",
     "mammoth": "^1.13.0",
     "pdfjs-dist": "^6.4.299",
@@ -44,6 +46,8 @@
   "yomniBuild": {
     "frontendAliases": {
       "shiki": "./ui/editor/shiki-runtime.ts",
+      "shiki/wasm": "./ui/editor/js-engine.ts",
+      "shiki/engine/oniguruma": "./ui/editor/js-engine.ts",
       "@pierre/theming/themes": "./ui/editor/review-themes.ts"
     }
   },
