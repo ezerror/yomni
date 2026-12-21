@@ -65,7 +65,7 @@ export function registerReviewPanel(
           ? await commands.card(resource ?? {}, execution)
           : resource?.preview === true
             ? await commands.preview(resource, execution)
-            : await commands.load({}, execution);
+            : await commands.open(execution);
       return {
         title: resource && "repositoryId" in resource && typeof resource.repositoryId === "string" && "fileBase" in data && typeof data.fileBase === "string"
           ? data.fileBase.split(/[\\/]/).filter(Boolean).at(-1) ?? reviewTranslator(request.locale)("review.title")

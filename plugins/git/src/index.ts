@@ -30,6 +30,7 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
     const changes = new WorkspaceChangeReview(host.storagePath);
     const repositories = new ProjectRepositories(host);
     const commands = new ReviewCommands(changes,repositories);
+    host.lifetime.defer(() => commands.dispose());
     const annotations = new ReviewAnnotations(host, changes);
     const watches = new PullRequestWatches(
       join(host.storagePath, "pull-request-watches"),

@@ -1,3 +1,4 @@
+import { ReviewDiffCache } from "../HighlightPool";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { File, FileDiff, VirtualizerContext, useWorkerPool, type FileDiffOptions } from "@pierre/diffs/react";
 import { DEFAULT_VIRTUAL_FILE_METRICS, type DiffLineAnnotation, type SelectedLineRange } from "@pierre/diffs";
@@ -120,16 +121,18 @@ export const ReviewDiff = React.memo(function ReviewDiff({
     if (!selection) return;
     setEditing((current) => current ?? { selection });
   }, []);
+  const parse = React.useContext(ReviewDiffCache) ?? createReviewDiff;
   const fileDiff = useMemo(() => {
     if (file.unavailable === "complex") return undefined;
     const language = getFiletypeFromFileName(file.path);
     return {
-      ...createReviewDiff(file, whitespace, !full && !review),
+      ...parse(file, whitespace, !full && !review),
       lang: Object.hasOwn(bundledLanguages, language)
         ? language
         : ("text" as const),
     };
   }, [
+    parse,
     file.path,
     file.oldPath,
     full,

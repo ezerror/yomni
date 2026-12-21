@@ -6,6 +6,7 @@ import {
 } from "@yomni/ui-runtime/preference-storage";
 import {
   type useApplicationServices,
+  createScopedReadCache,
   observeServiceEvents,
 } from "@yomni/plugin-sdk/application-clients";
 import { ConnectorBrandIcon, WorkspaceShortcuts } from "@yomni/ui";
@@ -16,6 +17,25 @@ import { canReferenceConnector } from "@yomni/contracts/connectors-entry";
 import { connectorReference, connectorTarget } from "./connector-actions";
 
 type Entry = ReturnType<typeof composerConnectorDirectory>[number];
+
+type ConnectorClient = ReturnType<typeof useApplicationServices>["connectors"];
+type Catalog = Awaited<ReturnType<ConnectorClient["catalog"]>>;
+
+// The directory describes connector types. Connected instances and tool
+// availability remain session reads, even when two composers share a client.
+function observeDirectory(client: ConnectorClient) {
+  const cache = createScopedReadCache<Catalog>({
+    maxEntries: 8, maxBytes: 2 * 1024 * 1024, ttlMs: 30_000,
+    size: rows => JSON.stringify(rows).length * 2,
+  });
+  const listeners = new Set<() => void>();
+  const stop = observeServiceEvents(signal => client.changes(signal), () => {
+    cache.clear();
+    for (const update of [...listeners]) update();
+  });
+  return { cache, listeners, stop };
+}
+const directories = new WeakMap<ConnectorClient, ReturnType<typeof observeDirectory>>();
 
 function mark(name: string, size = 16) {
   return <ConnectorBrandIcon definitionId={name} size={size} />;
@@ -59,10 +79,17 @@ export function useComposerProjectTools({
     setActive("");
     setFailed(false);
     if (!enabled) return;
+    const shared = directories.get(connectors) ?? observeDirectory(connectors);
+    directories.set(connectors, shared);
+    const account = { level: "account" as const, account: preferenceKey };
     let revision = 0;
     const refresh = () => {
       const current = ++revision;
-      void Promise.all([connectors.catalog(scope), connectors.list(scope)])
+      void Promise.all([
+        shared.cache.read(account, JSON.stringify(scope.projectId), "catalog",
+          () => connectors.catalog({ projectId: scope.projectId })),
+        connectors.list(scope),
+      ])
         .then(([catalog, instances]) => {
           if (revision !== current) return;
           setFailed(false);
@@ -76,15 +103,17 @@ export function useComposerProjectTools({
         });
     };
     refresh();
-    const stop = observeServiceEvents(
-      (signal) => connectors.changes(signal),
-      refresh,
-    );
+    shared.listeners.add(refresh);
     return () => {
       revision++;
-      stop();
+      shared.listeners.delete(refresh);
+      if (!shared.listeners.size) {
+        directories.delete(connectors);
+        shared.stop();
+        shared.cache.clear();
+      }
     };
-  }, [connectors, scope, zh, key, enabled]);
+  }, [connectors, scope, zh, key, enabled, preferenceKey]);
   function ready({ instance }: Entry) {
     return !failed && canReferenceConnector(instance);
   }

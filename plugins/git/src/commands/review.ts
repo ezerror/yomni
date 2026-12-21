@@ -1,6 +1,8 @@
 import { createTwoFilesPatch } from "diff";
 import type { PluginCommandExecution } from "@yomni/plugin-sdk";
-import { withCommands } from "../adapters/host";
+import { createScopedReadCache } from "@yomni/plugin-sdk";
+import { join } from "@yomni/plugin-sdk/workspace-path";
+import { execute, lstat, withCommands } from "../adapters/host";
 import {
   WorkspaceChangeReview,
   type ChangeReview,
@@ -10,6 +12,7 @@ import { git, inspectRepository } from "../git-backend";
 import { reviewOptions, type ReviewScope } from "../review-scopes";
 import type { ProjectRepositories } from "../project-repositories";
 export interface ReviewInput {
+  revalidate?: boolean;
   repositoryId?: string;
   scope?: ReviewScope;
   path?: string;
@@ -32,6 +35,75 @@ function artifactPage(files: ChangedFile[]): string | undefined {
 }
 export class ReviewCommands {
   constructor(private readonly changes: WorkspaceChangeReview, private readonly repositories?: ProjectRepositories) {}
+  // The plugin instance owns this cache. Only the default worktree data
+  // crosses sessions; never share history, request bindings or patch inputs.
+  private readonly worktrees = createScopedReadCache<Awaited<ReturnType<ReviewCommands["loadWithReview"]>>["data"]>({
+    maxEntries: 6, maxBytes: 12 * 1024 * 1024, ttlMs: 30_000,
+    size: value => JSON.stringify(value).length * 2,
+  });
+
+  cacheStats() { return this.worktrees.stats(); }
+  dispose() { this.worktrees.clear(); }
+
+  async open(execution: PluginCommandExecution, input: ReviewInput = {}) {
+    const requestedPath = input.path;
+    const { context, request } = execution;
+    const workspace = context.workspacePath;
+    const project = context.projectId;
+    if (!workspace || !project || (request.resource && request.resource !== "{}"))
+      return this.fresh(input, execution);
+    return withCommands(execution.command, async () => {
+      const revision = async (): Promise<{ path: string; revision: string } | undefined> => {
+        try {
+          const version = await execute("yomni.fs.read", { operation: "treeRevision", path: workspace });
+          if (typeof version?.revision === "string" && version.revision && typeof version.path === "string")
+            return version;
+        } catch {
+          // Unsupported on legacy hosts. Never treat a failed read as an unchanged tree.
+          context.signal.throwIfAborted();
+        }
+      };
+      const before = await revision();
+      if (!before) return this.fresh(input, execution);
+      const scope = { level: "project" as const, project, workspace: before.path };
+      const changed = new Error("Workspace changed during review");
+      let producer = false;
+      const snapshot = this.worktrees.read(scope, "uncommitted", before.revision, async () => {
+        producer = true;
+        // A linked checkout can have refs and index outside the observed tree.
+        const metadata = await lstat(join(before.path, ".git")).catch(() => undefined);
+        if (!metadata?.isDirectory() || metadata.isSymbolicLink()) throw changed;
+        const { data, root } = await this.loadWithReview({}, execution, true);
+        if (!root || root !== before.path || !data.git || data.gitError || data.runId ||
+            data.scope.kind !== "uncommitted" || data.incomplete) throw changed;
+        return data;
+      });
+      const [data, history] = await Promise.all([
+        snapshot.catch(error => {
+          context.signal.throwIfAborted();
+          if (producer && error !== changed) throw error;
+          return undefined;
+        }),
+        this.changes.history(context),
+      ]);
+      context.signal.throwIfAborted();
+      if (!data) return this.fresh(input, execution);
+      const after = await revision();
+      context.signal.throwIfAborted();
+      if (after?.revision !== before.revision || after.path !== before.path)
+        return this.fresh(input, execution);
+      const selected = requestedPath && requestedPath !== data.selected?.path
+        ? data.overview?.find(file => file.path === requestedPath)
+        : data.selected;
+      if (requestedPath && !selected) return this.fresh(input, execution);
+      return {
+        ...data,
+        ...(selected ? { selected } : {}),
+        turns: history.map(({ runId, recordedAt, files }) => ({ runId, recordedAt, files })),
+      };
+    });
+  }
+
   async card(input: ReviewInput, execution: PluginCommandExecution) {
     if (!input.runId) throw new Error("Missing turn resource");
     const review = await this.changes.load(execution.context, input.runId);
@@ -69,9 +141,20 @@ export class ReviewCommands {
     return { preview: true, selected };
   }
   async load(input: ReviewInput, execution: PluginCommandExecution) {
+    if (input.revalidate && input.scope?.kind === "uncommitted" && !input.runId &&
+        !input.repositoryId && !input.view && !input.scope.ref)
+      return this.open(execution, input);
+    if (input.scope?.kind === "uncommitted" && !input.path && !input.runId) {
+      const { projectId, workspacePath } = execution.context;
+      if (projectId && workspacePath)
+        this.worktrees.invalidate({ level: "project", project: projectId, workspace: workspacePath }, "uncommitted");
+    }
+    return this.fresh(input, execution);
+  }
+  private async fresh(input: ReviewInput, execution: PluginCommandExecution) {
     return (await this.loadWithReview(input, execution)).data;
   }
-  private loadWithReview(input: ReviewInput, execution: PluginCommandExecution) {
+  private loadWithReview(input: ReviewInput, execution: PluginCommandExecution, projectOnly = false) {
     return withCommands(execution.command, async () => {
       const context = execution.context;
       const resource = execution.request.resource
@@ -94,7 +177,7 @@ export class ReviewCommands {
       };
       // Session history is independent of repository discovery. Neither read
       // authorizes Git commands before the workspace root has been verified.
-      const historyPending = this.changes.history(context);
+      const historyPending = projectOnly ? Promise.resolve([]) : this.changes.history(context);
       void historyPending.catch(() => {});
       const repositoryId = resource.repositoryId;
       const repository = repositoryId && this.repositories

@@ -185,6 +185,24 @@ export class FileCommandService {
           true,
           true,
         );
+      } else if (operation === "treeRevision") {
+        // No path list, file contents or reusable authorization is returned.
+        // Unsupported transports must force a fresh read.
+        if (isRemotePath(path) || !["win32", "darwin"].includes(process.platform)) return null;
+        const info = await fs.stat(path);
+        if (!info.isDirectory()) return null;
+        const lifetime = AbortSignal.any([
+          this.grants.signal,
+          this.runtime!.executionSignal(execution.context),
+          ...[...new Set(execution.callers ?? [])].map(owner => this.runtime!.lifetime(owner).signal),
+        ]);
+        // Directory identity is independent of whether this was a panel open or
+        // a nested refresh command. Only an opaque revision is shared. Each
+        // caller must pass path authorization above; no event paths are exposed.
+        const key = JSON.stringify([execution.context.projectId, path, info.dev, info.ino]);
+        const revision = await this.watches.treeRevision(key, path, signal, lifetime);
+        lifetime.throwIfAborted();
+        result = { path, revision };
       } else if (operation === "watch") {
         if (isRemotePath(path)) result = await pollFileChanges(signal);
         else {

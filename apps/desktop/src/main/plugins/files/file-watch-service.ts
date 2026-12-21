@@ -26,6 +26,17 @@ export class FileWatchService {
   close() {
     for (const entry of this.entries.values()) entry.close();
   }
+  /** An opaque, nonblocking version. Unlike the path stream it must observe
+   * ignored subtrees too: callers may display tracked files in them. */
+  async treeRevision(key: string, path: string, signal: AbortSignal, lifetime: AbortSignal) {
+    const id = "revision:" + key;
+    if (!this.entries.has(id)) {
+      const idle = [...this.entries.keys()].filter(name => name.startsWith("revision:"));
+      if (idle.length >= 8) this.entries.get(idle[0]!)?.close();
+    }
+    const version = await this.changes(id, path, true, undefined, signal, lifetime, true);
+    return version.cursor;
+  }
   async changes(
     key: string,
     path: string,
@@ -33,6 +44,7 @@ export class FileWatchService {
     cursor: unknown,
     signal: AbortSignal,
     lifetime: AbortSignal,
+    versionOnly = false,
   ): Promise<FileChangeBatch> {
     signal.throwIfAborted();
     lifetime.throwIfAborted();
@@ -64,6 +76,7 @@ export class FileWatchService {
       const current = entry;
       watcher.on("change", (_event, filename) => {
         if (this.entries.get(key) !== current) return;
+        if (versionOnly) { current.revision++; return; }
         const name = filename?.toString().replace(/\\/g, "/") ?? "";
         if (!directory && name && name !== basename(path)) return;
         if (
@@ -143,7 +156,7 @@ export class FileWatchService {
       };
     } finally {
       if (this.entries.get(key) === current && !current.listeners.size)
-        current.idle = setTimeout(() => current.close(), 3000);
+        current.idle = setTimeout(() => current.close(), versionOnly ? 60000 : 3000).unref();
     }
   }
 }

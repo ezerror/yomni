@@ -1,3 +1,4 @@
+import { createScopedReadCache } from "@yomni/plugin-sdk";
 import { diagnosticError, uiDescriptorSlotId, UI_DESCRIPTOR_KIND, type PluginUiDescriptor } from "@yomni/contracts";
 import { profileStartup } from "../infrastructure/startup-profile";
 import { registerAttachmentCapabilities } from "./commands/attachment-capabilities";
@@ -289,6 +290,17 @@ export class PluginService {
     this.notify({ owner: input.id });
   }
   private sources = new Map<string, PluginSource>();
+  private readonly rendererAssets = createScopedReadCache<Awaited<ReturnType<NonNullable<PluginSource["readFrontend"]>>>>({
+    maxEntries: 32, maxBytes: 12 * 1024 * 1024, ttlMs: 120_000,
+    size: asset => asset.mime === "text/javascript" ? asset.body.byteLength : -1,
+  });
+  private readonly rendererGenerations = new WeakMap<object, number>();
+  private nextRendererGeneration = 0;
+  private rendererGeneration(key: object) {
+    let value = this.rendererGenerations.get(key);
+    if (!value) this.rendererGenerations.set(key, value = ++this.nextRendererGeneration);
+    return value;
+  }
   private rendererReads?: WeakMap<AbortSignal, Map<string, {
     source: PluginSource;
     pending: ReturnType<NonNullable<PluginSource["readFrontend"]>>;
@@ -1888,10 +1900,17 @@ export class PluginService {
           })));
     if (!admitted()) throw new Error("Host renderer unavailable");
     const signal = this.runtime.presentationSignal(owner);
-    // Opening a panel and fetching its module can race. Share only the
-    // overlapping file read, never admission or a subsequent hot reload.
-    // Asset callers receive mutable byte arrays and retain independent reads.
+    // Only locked, trusted packages have immutable application-level code.
+    // Check admission on both sides of the await even for a cache hit.
+    // The general asset API still returns independently read mutable bytes.
     const readEntry = () => {
+      if (source.trustedBundled && this.origins.get(owner) === "bundled") {
+        return this.rendererAssets.read(
+          { level: "application" }, JSON.stringify([owner, name, definition.entry]),
+          JSON.stringify([this.rendererGeneration(source), this.rendererGeneration(signal)]),
+          () => source.readFrontend!(name, definition.entry),
+        );
+      }
       const reads = this.rendererReads ??= new WeakMap();
       let entries = reads.get(signal);
       if (!entries) {

@@ -139,6 +139,7 @@ export const FILE_COMMAND_DEFINITIONS: readonly PluginCommandDeclaration[] = [
                 "preview",
                 "readChunk",
                 "watch",
+                "treeRevision",
                 "snapshot",
               ]
             : [

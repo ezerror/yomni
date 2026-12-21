@@ -67,3 +67,42 @@ export function createReviewDiff(
   variants.set(key, result);
   return result;
 }
+
+// Only content-derived diff metadata can outlive a renderer. Do not retain
+// the file object: it may also carry session annotations or image payloads.
+export function createReviewDiffCache() {
+  const prefix = "project:" + crypto.randomUUID() + ":";
+  type Model = ReturnType<typeof createReviewDiff>;
+  const rows = new Map<string, { before?: string | undefined; after?: string | undefined; model: Model; size: number }>();
+  let used = 0;
+  return {
+    value(file: ReviewDiffFile, whitespace: boolean, folded: boolean) {
+      const key = JSON.stringify([file.path, file.oldPath, file.status, whitespace, folded]);
+      const old = rows.get(key);
+      if (old) {
+        rows.delete(key);
+        if (old.before === file.before && old.after === file.after) {
+          rows.set(key, old);
+          return old.model;
+        }
+        used -= old.size;
+      }
+      const value = createReviewDiff(file, whitespace, folded);
+      // Bound both input text and pathological diffs with many short lines.
+      const size = ((file.before?.length ?? 0) + (file.after?.length ?? 0)) * 4
+        + (value.additionLines.length + value.deletionLines.length) * 48
+        + value.hunks.length * 512;
+      if (size > 2 * 1024 * 1024) return value;
+      const model = { ...value, cacheKey: prefix + value.cacheKey };
+      rows.set(key, { before: file.before, after: file.after, model, size });
+      used += size;
+      while (rows.size > 16 || used > 4 * 1024 * 1024) {
+        const oldest = rows.keys().next().value!;
+        used -= rows.get(oldest)!.size;
+        rows.delete(oldest);
+      }
+      return model;
+    },
+    dispose() { rows.clear(); used = 0; },
+  };
+}

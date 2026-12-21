@@ -1,3 +1,4 @@
+export { createScopedReadCache, type CacheScope } from "./scoped-read-cache";
 import { applicationPlatform } from "./application.js";
 import { isServiceCancellation } from "./abort";
 import { useApplicationPlatform } from "./application-react-context.js";

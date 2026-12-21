@@ -165,3 +165,44 @@ test("overlapping module reads retain independent grant checks, project and life
   readFrontend.mockResolvedValueOnce({ ...asset, mime: "text/plain" });
   await expect(service.hostRenderer(owner, "project", "main", "validate")).rejects.toThrow("Invalid host renderer");
 });
+
+test("locked renderer code is reusable across projects, never across revoked grants or generations", async () => {
+  const root = await mkdtemp(join(tmpdir(), "yomni-host-code-"));
+  try {
+    const owner = "example.renderer";
+    const asset = (n: number) => ({
+      body: Buffer.from("export default " + n + ";"),
+      mime: "text/javascript",
+    });
+    const readFrontend = vi.fn(async () => asset(1));
+    const source = {
+      trustedBundled: true,
+      manifest: { id: owner, hostRenderers: { main: { entry: "main.js" } } },
+      readFrontend,
+    };
+    const service = new PluginService(join(root, "plugins.json"), root);
+    let presentation = new AbortController();
+    let granted = true;
+    Object.assign(service, {
+      origins: new Map([[owner, "bundled"]]),
+      sources: new Map([[owner, source]]),
+      isGranted: () => granted,
+      runtime: { available: () => true, presentationSignal: () => presentation.signal },
+    });
+    await service.hostRenderer(owner, "A", "main", "validate");
+    await expect(service.hostRenderer(owner, "B", "main")).resolves.toBe("export default 1;");
+    expect(readFrontend).toHaveBeenCalledTimes(1);
+    const pending = service.hostRenderer(owner, "B", "main");
+    granted = false;
+    await expect(pending).rejects.toThrow();
+    await expect(service.hostRenderer(owner, "B", "main")).rejects.toThrow();
+    granted = true;
+    presentation.abort();
+    presentation = new AbortController();
+    readFrontend.mockResolvedValueOnce(asset(2));
+    await expect(service.hostRenderer(owner, "A", "main")).resolves.toBe("export default 2;");
+    expect(readFrontend).toHaveBeenCalledTimes(2);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});

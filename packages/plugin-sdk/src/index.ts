@@ -1,3 +1,4 @@
+export { createScopedReadCache, type CacheScope } from "./scoped-read-cache";
 export * from "./diagnostics";
 export { yomni } from "./yomni";
 /** Build-entry plumbing; plugin authors import yomni, never invoke this binder. */

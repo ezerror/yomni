@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createReviewDiff } from "../ui/diff/diff-model.ts";
+import { createReviewDiff, createReviewDiffCache } from "../ui/diff/diff-model.ts";
 
 test("ignoring spacing keeps original text and meaningful before/after hunks", () => {
   const file = {
@@ -96,4 +96,22 @@ test("folding preserves one-line gaps, whitespace mode and whole-file changes", 
   const file = { path: "f.ts", status: "modified", before, after: before.replace("value 12", "new") };
   assert.equal(createReviewDiff(file, true, true), createReviewDiff(file, true));
   assert.equal(createReviewDiff({ ...file, status: "added", before: "" }, false, true).type, "new");
+});
+
+test("project diff metadata requires matching content and options and is released on eviction", () => {
+  const cache = createReviewDiffCache();
+  const file = { path: "a.js", status: "modified", before: "old", after: "new" };
+  const read = (patch = {}, spaces = false) => cache.value({ ...file, ...patch }, spaces, false);
+  const first = read();
+  assert.equal(read(), first);
+  assert.notEqual(read({}, true), first);
+  const changed = read({ after: "revised" });
+  assert.notEqual(changed, first);
+  assert.deepEqual(changed.additionLines, ["revised"]);
+  const second = read();
+  for (let i = 0; i < 16; i++) read({ path: i + ".js" });
+  const reopened = read();
+  assert.notEqual(reopened, second);
+  cache.dispose();
+  assert.notEqual(read(), reopened);
 });

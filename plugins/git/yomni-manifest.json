@@ -601,6 +601,7 @@
           "inputSchema": {
             "type": "object",
             "properties": {
+              "revalidate": { "type": "boolean" },
               "scope": {
                 "type": "object",
                 "additionalProperties": false,

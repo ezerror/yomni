@@ -512,6 +512,7 @@ export default function App({
       let loading = pending.current.get(requestKey);
       if (!loading) {
         loading = yomni.command.execute("yomni.git.review.load", {
+          ...(revalidate ? { revalidate: true } : {}),
           ...(scope ? { scope } : {}),
           ...(reviewRunId ? { runId: reviewRunId } : {}),
           ...(id === "file"
