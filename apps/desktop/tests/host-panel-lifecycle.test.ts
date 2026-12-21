@@ -454,3 +454,47 @@ it("preserves independent workspace identity across panel render, refresh and co
     operation: "close",
   });
 });
+
+it("rechecks the admitted conversation and the current declaration before speculative render", async () => {
+  const panel = {
+    id: "example.preview", owner: "example", slot: "yomni.ui.panel",
+    hostRenderer: "fixture", restoreVersion: 2, commands: ["show", "edit"],
+    prepareOnRestore: { commands: ["show", "edit"] },
+  };
+  let descriptor = panel;
+  const uiRequest = vi.fn(async () => ({ title: "Preview", children: [] }));
+  registerPluginUiIpc(
+    {
+      uiList: () => [descriptor], hostRenderer: async () => "",
+      commandAvailable: (_owner: string, id: string) => id === "show",
+      resourceSignal: () => new AbortController().signal,
+      configurationDirectory: async () => undefined, uiRequest, onUiChanged() {},
+    } as never,
+    {} as never, undefined, undefined,
+    { context: async () => ({ projectId: "p" }) } as never,
+  );
+  const handler = (name: string) =>
+    vi.mocked(ipcMain.handle).mock.calls.slice().reverse().find(([id]) => id === name)![1];
+  const sender = Object.assign(new EventEmitter(), {
+    id: 14, mainFrame: {}, isDestroyed: () => false, send: vi.fn(),
+  });
+  const event = { sender, senderFrame: sender.mainFrame } as never;
+  const open = (projectId = "p") => handler("plugins:host-panel-open")(event, {
+    id: panel.id, sessionId: "25f8a208-303f-4415-b7bd-4c7c78bf5420", locale: "en",
+    preparation: { projectId, owner: panel.owner, version: 2 },
+  });
+  await expect(open("foreign")).rejects.toThrow("background restore");
+  for (const change of [
+    { owner: "other" }, { prepareOnRestore: undefined }, { restoreVersion: 3 },
+    { scope: "project" }, { nativeCapabilities: ["terminal"] }, { sandboxDocuments: true },
+  ]) {
+    descriptor = { ...panel, ...change } as typeof panel;
+    await expect(open()).rejects.toThrow("background restore");
+  }
+  expect(uiRequest).not.toHaveBeenCalled();
+  descriptor = panel;
+  const { token, preparedCommands } = await open();
+  expect(preparedCommands).toEqual(["show"]);
+  expect(uiRequest).toHaveBeenCalledOnce();
+  await handler("plugins:host-panel-call")(event, { token, operation: "close" });
+});

@@ -117,6 +117,16 @@ export const ConversationMessages = memo(function ConversationMessages({
     previousTurns.current = next;
     return next;
   }, [messages]);
+  // Long final answers often fill the viewport by themselves. Keep one
+  // previous turn for scrolling; the observer fills any visible shortfall
+  // before promotion, then expands the offscreen buffer after first paint.
+  const last = turns.at(-1)?.steps.at(-1);
+  const initialTurns = useMemo(() => {
+    if (last?.role !== "assistant" || last.toolCalls?.length) return 4;
+    const tail = last.content;
+    return tail.length >= 1200 ||
+      (tail.length >= 400 && tail.split("\n", 13).length >= 13) ? 2 : 4;
+  }, [last]);
   const interruptedTurn = interruption && (
     turns.find((turn) => turn.id === interruption.startMessageId) ?? turns.at(-1)
   );
@@ -156,7 +166,7 @@ export const ConversationMessages = memo(function ConversationMessages({
                 </span>
               </div>
             )}
-            initialVisible={index >= turns.length - 4}
+            initialVisible={index >= turns.length - initialTurns}
             pinned={
               index === turns.length - 1 ||
               (!!sourceMessageId && turn.user?.id === sourceMessageId) ||

@@ -104,6 +104,8 @@ export interface ConversationStageState {
   theme: "light" | "dark";
 }
 export interface PluginSurfaceSnapshot {
+  /** Initial presentation hint from restore preparation, never an execution grant. */
+  readonly preparedCommands?: readonly string[];
   /** Native stage visibility; Electron child views do not reliably change document.hidden. */
   visible?: boolean;
   stage?: ConversationStageState;

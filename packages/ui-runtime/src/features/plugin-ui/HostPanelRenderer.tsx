@@ -119,6 +119,7 @@ type Entry = {
   release(): Promise<unknown>;
   closed: boolean;
   active: boolean;
+  preparedCommands?: readonly string[];
   view: PluginSurfaceSnapshot["view"];
   renderer: React.ComponentType<PanelProps>;
   loadPanel?: NonNullable<PanelProps["loadPanel"]>;
@@ -152,6 +153,7 @@ export function HostPanelRenderer({
   messageRenderer,
   owner,
   active = true,
+  preparation,
   workspace,
   conversation,
   errorFallback,
@@ -164,6 +166,7 @@ export function HostPanelRenderer({
   loadingFallback?: React.ReactNode;
   onOpenFailure?: ((cause: unknown) => void) | undefined;
   active?: boolean;
+  preparation?: { owner: string; projectId: string; version: number };
   workspace?: PanelWorkspaceApi;
   conversation?: import("@yomni/contracts").ConversationViewState;
   request: PluginUiRequest;
@@ -191,6 +194,14 @@ export function HostPanelRenderer({
   const pendingHost = React.useRef<HTMLDivElement>(null);
   const [selected, setSelected] = React.useState("");
   const [reload, setReload] = React.useState(0);
+  const [error, setError] = React.useState("");
+  const speculativeFailure = React.useRef(false);
+  React.useEffect(() => {
+    if (active && error && speculativeFailure.current) {
+      speculativeFailure.current = false;
+      setReload(n => n + 1);
+    }
+  }, [active, error]);
   const openFailure = React.useRef(onOpenFailure);
   React.useLayoutEffect(() => {
     openFailure.current = onOpenFailure;
@@ -201,7 +212,6 @@ export function HostPanelRenderer({
     Entry,
     "projectId" | "sessionId"
   > | null>(null);
-  const [error, setError] = React.useState("");
   const { t } = useTranslation();
   // Managed launches route their own hints through the requester's failure callback.
   const terminalCode = !onOpenFailure && error && terminalHandoffCode(error);
@@ -318,7 +328,8 @@ export function HostPanelRenderer({
       // Resolve static code alongside the port. Only the admitted project is
       // used to bind a component, even if the initial scope guess was stale.
       const initialVersion = viewChanges.current;
-      const opening = platform.ui.hostPanelOpen(request);
+      speculativeFailure.current = false;
+      const opening = platform.ui.hostPanelOpen(preparation ? { ...request, preparation } : request);
       const project = request.projectId ?? resolveProjectId(projectId);
       if (project)
         void rendererSource(platform, request.id, project, revision, binding)
@@ -429,6 +440,7 @@ export function HostPanelRenderer({
           sessionId: request.sessionId,
           closed: false,
           active: true,
+          ...(opened.preparedCommands ? { preparedCommands: opened.preparedCommands } : {}),
           view: opened.view,
           renderer,
           ...(splitMessage ? {
@@ -740,6 +752,7 @@ export function HostPanelRenderer({
       }
     })().catch((error) => {
       if (alive) {
+        speculativeFailure.current = !!preparation;
         console.warn("Plugin panel failed to open", {
           owner,
           id: request.id,
@@ -806,6 +819,7 @@ export function HostPanelRenderer({
                 locale: request.locale,
                 slot,
                 ...(entry.slotId ? { slotId: entry.slotId } : {}),
+                ...(entry.preparedCommands ? { preparedCommands: entry.preparedCommands } : {}),
                 view: entry.view,
                 theme,
                 ...(conversation ? { conversation } : {}),

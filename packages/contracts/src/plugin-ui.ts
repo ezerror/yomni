@@ -281,6 +281,12 @@ export interface PluginUiDescriptor {
   scope?: "project" | "conversation";
   /** Opt-in to lazy workspace restoration. Unsupported panels require manual reopening. */
   restoreVersion?: number;
+  /** Allow an inactive restore of the selected conversation tab during idle time.
+   * Render must be safe without user interaction and without native resources. */
+  prepareOnRestore?: {
+    /** Metadata only. These commands must already be declared on this panel. */
+    readonly commands?: readonly string[];
+  };
   /** Optional producer-selected UI action bounds; no input or time bounds apply by default. */
   actionLimits?: {
     readonly maxValueChars: number;

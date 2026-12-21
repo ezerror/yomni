@@ -97,7 +97,7 @@ const defaultPanels = {
   needsDock: (_sessionId: string): boolean => false,
   sessionId: "",
   preparedSlots: createPreparedPanelSlots(),
-  prepareLayout: (_id: string): (() => void) | undefined => undefined,
+  prepareLayout: (_id: string, _opening?: boolean): (() => void) | undefined => undefined,
   retained: [] as { workspaceKey: string; tab: PanelTab }[],
   mainPanels: [] as readonly MainPanelTab[],
   activeMainPanel: "",
@@ -108,7 +108,7 @@ const defaultPanels = {
   detachPanel: (_instance: string) => {},
   returnMainPanel: (_id: string) => {},
   canDetachPanel: (_tab: PanelTab): boolean => false,
-  panelState: (_workspace: string, _key: string): PanelWorkspaceApi => ({
+  panelState: (_workspace: string, _key: string, _prepared?: PanelTab): PanelWorkspaceApi => ({
     updateMetadata() {},
     saveState() {},
   }),
@@ -177,7 +177,8 @@ function PanelScope({ value, children }: { value: typeof defaultPanels; children
 }
 
 /** A parked conversation must not follow another conversation's dock layout. */
-export function RetainedPanelScope({ active, sessionId, children }: {
+export function RetainedPanelScope({ active, sessionId, opening = false, children }: {
+  opening?: boolean;
   active: boolean;
   sessionId?: string | undefined;
   children: ReactNode;
@@ -188,8 +189,10 @@ export function RetainedPanelScope({ active, sessionId, children }: {
   const selected = sessionId && panels.sessionId ? sessionId === panels.sessionId : active;
   const last = useRef(panels);
   const prepare = panels.prepareLayout;
+  // Do not restart an existing layout read when a staged pane is promoted.
+  const foreground = useRef(opening);
   useEffect(() => {
-    if (sessionId && !selected) return prepare(sessionId);
+    if (sessionId && !selected) return prepare(sessionId, foreground.current);
   }, [sessionId, selected, prepare]);
   useLayoutEffect(() => {
     if (selected) last.current = panels;
@@ -313,10 +316,12 @@ export function PanelProvider({
     [preferredLayout, tabs, detached],
   );
   const [canSplitRightRegion, setCanSplitRightRegion] = useState(true);
-  const panelState = (scope: string, key: string): PanelWorkspaceApi => {
-    const instance = workspace.instance(scope, key);
+  const panelState = (scope: string, key: string, prepared?: PanelTab): PanelWorkspaceApi => {
+    const instance = workspace.instance(scope, key) ?? prepared?.instance;
     return {
       get restored() {
+        // The matching workspace record is only installed upon selection.
+        if (prepared && !workspace.instance(scope, key)) return prepared.checkpoint;
         return workspace.instance(scope, key) === instance
           ? workspace.checkpoint(scope, key)
           : undefined;

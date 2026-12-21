@@ -53,15 +53,15 @@ export function useWorkspacePanels(
   const byScope = useRef(new Map<string, RecordState>()).current;
   const byId = useRef(new Map<string, RecordState>()).current;
   const preparedSlots = useMemo(createPreparedPanelSlots, [account, projectId]);
-  // A prepared pane owns at most one speculative metadata read. Do not
-  // create live panels, restore native surfaces or bind services here.
+  // Read once per candidate. The selected tab may later claim a bounded
+  // inactive host slot, independently of the user's current dock.
   type LayoutRead = {
     id: string;
     pending: ReturnType<typeof loadWorkspace>;
     saved?: WorkspaceSnapshot | undefined;
   };
   const layouts = useRef(new Map<string, LayoutRead>()).current;
-  const prepareLayout = useCallback((id: string) => {
+  const prepareLayout = useCallback((id: string, opening = false) => {
     const scope = JSON.stringify([account, projectId, id]);
     if (!id || byScope.has(scope) || layouts.has(scope)) return;
     const read: LayoutRead = { id: crypto.randomUUID(), pending: loadWorkspace(scope) };
@@ -73,7 +73,7 @@ export function useWorkspacePanels(
     void read.pending.then(saved => {
       if (layouts.get(scope) !== read) return;
       read.saved = saved;
-      if (saved) preparedSlots.prepare(read.id, projectId, id, saved);
+      if (saved) preparedSlots.prepare(read.id, projectId, id, saved, opening);
     }, discard);
     return discard;
   }, [account, projectId, layouts, byScope, preparedSlots]);

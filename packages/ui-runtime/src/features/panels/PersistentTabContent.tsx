@@ -47,8 +47,8 @@ type PluginPanelProps = {
 };
 
 const PluginPanelSlot = memo(function PluginPanelSlot({
-  host, preparing, ...props
-}: PluginPanelProps & { host: HTMLElement; preparing: boolean }) {
+  host, parking, preparing, ...props
+}: PluginPanelProps & { host: HTMLElement; parking: RefObject<HTMLDivElement | null>; preparing: boolean }) {
   const descriptors = useMountedUiSlot("yomni.app-conversations.panels", {
     ...(props.tab.projectId !== undefined ? { projectId: props.tab.projectId } : {}),
     sessionId: props.tab.sessionId,
@@ -77,9 +77,47 @@ const PluginPanelSlot = memo(function PluginPanelSlot({
     observer.observe(host);
     return () => observer.disconnect();
   }, [host, props.active, retainSize]);
-  if (!preparing) return <PluginPanelContent {...props} descriptors={descriptors} />;
-  // A saved, visible tab may prepare its authorized source and public
-  // libraries, but never open a port or evaluate plugin code before selection.
+  const [preparedTab, setPreparedTab] = useState<PanelTab>();
+  const prepared = preparedTab === tab;
+  const eligible = preparing && !!descriptor?.prepareOnRestore &&
+    !!descriptor.restoreVersion && retainSize && !descriptor.sandboxDocuments &&
+    descriptor.scope !== "project" && !tab.checkpoint?.reconnect &&
+    (!tab.checkpoint || tab.checkpoint.version === descriptor.restoreVersion);
+  const { getPanels, workspaceKey } = props;
+  useEffect(() => {
+    if (!eligible) return;
+    const slots = getPanels().preparedSlots;
+    const release = slots.claim(workspaceKey, tab);
+    if (!release) return;
+    // A click already selected this pending transcript. Start the saved
+    // panel while the editor binds instead of waiting for the idle timer.
+    if (slots.isOpening(tab)) {
+      setPreparedTab(tab);
+      return release;
+    }
+    let idle: number | undefined;
+    // Give priority to the current conversation and to immediate user input.
+    const timer = window.setTimeout(() => {
+      idle = window.requestIdleCallback(() => setPreparedTab(tab));
+    }, 180);
+    return () => {
+      clearTimeout(timer);
+      if (idle !== undefined) window.cancelIdleCallback(idle);
+      release();
+    };
+  }, [eligible, getPanels, workspaceKey, tab]);
+  useLayoutEffect(() => {
+    if (!eligible || !prepared || !parking.current) return;
+    const parent = parking.current.parentElement;
+    // Give virtualized rows real bounds while inert. ResizeObserver takes
+    // over with the exact split dimensions once the slot is promoted.
+    host.dataset.panelWidth = String(Math.round((parent?.clientWidth || innerWidth) * 0.4));
+    host.dataset.panelHeight = String(parent?.clientHeight || innerHeight);
+    movePanelHost(host, parking.current);
+  }, [eligible, prepared, parking, host]);
+  if (!preparing || (eligible && prepared))
+    return <PluginPanelContent {...props} preparing={preparing} descriptors={descriptors} />;
+  // All other panels can prepare static dependencies only.
   if (!descriptor?.hostRenderer || !descriptor.restoreVersion || tab.frontend ||
       descriptor.nativeCapabilities?.length || tab.checkpoint?.reconnect ||
       (tab.checkpoint && tab.checkpoint.version !== descriptor.restoreVersion)) return null;
@@ -101,12 +139,13 @@ function PreparePanelSource({ tab, owner }: { tab: PanelTab; owner: string }) {
 
 function PluginPanelContent({
   descriptors,
+  preparing,
   getPanels,
   tab,
   active,
   workspaceKey,
-}: PluginPanelProps & { descriptors: ReturnType<typeof useMountedUiSlot> }) {
-  const [workspace] = useState(() => getPanels().panelState(workspaceKey, tab.key));
+}: PluginPanelProps & { preparing: boolean; descriptors: ReturnType<typeof useMountedUiSlot> }) {
+  const [workspace] = useState(() => getPanels().panelState(workspaceKey, tab.key, preparing ? tab : undefined));
   // Keep the initial request stable when a live panel changes its retention.
   const reconnect = useRef(tab.restored && tab.checkpoint?.reconnect === true && tab.checkpoint.version === 1).current;
   const [resumed, setResumed] = useState(!tab.restored);
@@ -150,6 +189,9 @@ function PluginPanelContent({
           owner={descriptor.owner}
           messageRenderer={descriptor.messageRenderer}
           active={active}
+          {...(preparing && descriptor.restoreVersion
+            ? { preparation: { projectId: ownerProject ?? "", owner: descriptor.owner, version: descriptor.restoreVersion } }
+            : {})}
           workspace={workspace}
           onBound={reconnectOnly && tab.instance ? () => getPanels().panelBound(tab.instance!) : undefined}
           onOpenFailure={
@@ -289,6 +331,7 @@ export function PersistentTabContent({
           getPanels={getPanels}
           host={host}
           preparing={preparing}
+          parking={parking}
           tab={tab}
           active={visible}
           workspaceKey={workspaceKey}

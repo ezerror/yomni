@@ -25,6 +25,8 @@ type Slot = { workspaceKey: string; tab: PanelTab };
 /** Keep speculative slot subscriptions out of the active layout and panel APIs. */
 export function createPreparedPanelSlots() {
   let slots: readonly Slot[] = [];
+  const opening = new WeakSet<PanelTab>();
+  const preparing = new Set<string>();
   const listeners = new Set<() => void>();
   function publish(next: Slot[]) {
     slots = next;
@@ -36,7 +38,18 @@ export function createPreparedPanelSlots() {
       return () => { listeners.delete(listener); };
     },
     getSnapshot: () => slots,
-    prepare(workspaceKey: string, projectId: string, sessionId: string, saved: WorkspaceSnapshot) {
+    isOpening: (tab: PanelTab) => opening.has(tab),
+    // Bound worker pools and retained DOM across all speculative layouts.
+    claim(workspaceKey: string, tab: PanelTab) {
+      if (preparing.size >= 3 ||
+          !slots.some(slot => slot.workspaceKey === workspaceKey && slot.tab === tab))
+        return;
+      const key = JSON.stringify([workspaceKey, tab.key]);
+      if (preparing.has(key)) return;
+      preparing.add(key);
+      return () => { preparing.delete(key); };
+    },
+    prepare(workspaceKey: string, projectId: string, sessionId: string, saved: WorkspaceSnapshot, foreground = false) {
       if (saved.main?.ids.length || saved.main?.splits.length) return;
       const visible = saved.tabs.filter(tab =>
         tab.sessionId === sessionId &&
@@ -44,6 +57,7 @@ export function createPreparedPanelSlots() {
         !tab.local && !tab.stageId && !tab.childSessionId && !tab.checkpoint?.reconnect &&
         tab.id !== "host.injected" && visibleDockTab(saved.layout, tab.key),
       );
+      if (foreground) for (const tab of visible) opening.add(tab);
       if (visible.length) publish([...slots, ...visible.map(tab => ({ workspaceKey, tab }))]);
     },
     release(workspaceKey: string) {

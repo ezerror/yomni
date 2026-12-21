@@ -38,6 +38,8 @@ import {
   Check,
 } from "@yomni/ui/icons";
 import css from "@yomni/ui/host-styles.css";
+import tokensCss from "@yomni/ui/tokens.css";
+import controlsCss from "@yomni/ui/shared-controls.css";
 import capsuleCss from "@yomni/ui/capsule-toolbar.css";
 import menuCss from "@yomni/ui/menu.css";
 import tooltipCss from "@yomni/ui/tooltip.css";
@@ -74,6 +76,12 @@ export default function ProjectEntry({
 }: PluginHostEntryProps) {
   const [snapshot, setSnapshot] = useState(initial);
   const [open, setOpen] = useState(false);
+  // The header needs only the capsule. Install the dialog and form rules
+  // on first use and keep them for menu exit animations and nested dialogs.
+  const [expandedStyles, setExpandedStyles] = useState(false);
+  useEffect(() => {
+    if (open) setExpandedStyles(true);
+  }, [open]);
   const trigger = useRef<HTMLButtonElement>(null);
   const [error, setError] = useState("");
   const current = useRef(initial);
@@ -147,7 +155,7 @@ export default function ProjectEntry({
   return (
     <>
       <style>
-        {css.replaceAll(":root", ":host") +
+        {((open || expandedStyles) ? css.replaceAll(":root", ":host") : tokensCss + controlsCss) +
           capsuleCss +
           menuCss +
           tooltipCss +

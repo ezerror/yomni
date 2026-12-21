@@ -242,13 +242,15 @@ function ProjectMenu({
   // An inherited policy is a real response, distinct from a pending read.
   usePagePreparation(!policy && !failed);
   useLayoutEffect(() => {
-    const controller = new AbortController();
     let live = true,
       revision = 0;
     const read = async () => {
       const ticket = ++revision;
       try {
-        const snapshot = await tools.withScope({ signal: controller.signal }).projectApprovals(projectId);
+        // This project-only projection is synchronous at the provider. A
+        // single call is scoped to the slot lifetime. Keep subscription
+        // cancellation and discard late responses after changes/unmount.
+        const snapshot = await tools.projectApprovals(projectId);
         if (!live || ticket !== revision) return;
         setPolicy({ access: snapshot.projectAccess, fallback: snapshot.mode });
         setFailed(false);
@@ -263,7 +265,6 @@ function ProjectMenu({
     void read();
     return () => {
       live = false;
-      controller.abort();
       stop();
     };
   }, [projectId, tools]);

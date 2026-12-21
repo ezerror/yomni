@@ -459,7 +459,11 @@ const ConversationPane = memo(function ConversationPane({
               onFailure(snapshot.id);
             }}
           >
-            <RetainedPanelScope active={visible} sessionId={sessionId}>
+            <RetainedPanelScope
+              active={visible}
+              sessionId={sessionId}
+              opening={!entry.view || view.getStage()?.active === snapshot}
+            >
               {entry.content}
             </RetainedPanelScope>
           </SurfacePreparation>

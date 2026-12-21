@@ -440,6 +440,7 @@ const describeUi: (
     contentDirective,
     sandboxDocuments,
     restoreVersion,
+    prepareOnRestore,
     nativeCapabilities,
     nativeHandlers,
     audioInput,
@@ -494,6 +495,7 @@ const describeUi: (
   ...(contentDirective ? { contentDirective } : {}),
   ...(sandboxDocuments ? { sandboxDocuments } : {}),
   ...(restoreVersion ? { restoreVersion } : {}),
+  ...(prepareOnRestore ? { prepareOnRestore } : {}),
   ...(nativeCapabilities ? { nativeCapabilities } : {}),
   ...(nativeHandlers ? { nativeHandlers: { ...nativeHandlers } } : {}),
   ...(audioInput ? { audioInput } : {}),
@@ -672,6 +674,22 @@ export class UiRegistry {
       throw new Error(
         "Sandbox documents require a trusted panel and browser.control",
       );
+    if (contribution.prepareOnRestore !== undefined && (
+      !contribution.restoreVersion || !contribution.hostRenderer ||
+      contribution.slot !== "yomni.ui.panel" || contribution.scope === "project" ||
+      contribution.frontend || contribution.nativeCapabilities?.length ||
+      contribution.sandboxDocuments
+    )) throw new Error("Background restore requires a restorable, host-rendered conversation panel without native capabilities");
+    if (contribution.prepareOnRestore !== undefined) {
+      const { commands } = z.object({
+        commands: z.array(z.string().min(1).max(120)).max(8).optional(),
+      }).strict().parse(contribution.prepareOnRestore);
+      if (commands?.some(id => !contribution.commands?.includes(id)))
+        throw new Error("Restore preparation requires declared commands");
+      contribution.prepareOnRestore = Object.freeze(
+        commands ? { commands: Object.freeze([...new Set(commands)]) } : {},
+      );
+    }
     if (contribution.restoreVersion !== undefined) {
       contribution.restoreVersion = z
         .number()

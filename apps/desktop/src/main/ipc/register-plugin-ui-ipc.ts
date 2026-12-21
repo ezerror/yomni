@@ -557,7 +557,12 @@ export function registerPluginUiIpc(
         },
       );
     }
-    const request = requestSchema.extend({ reconnectOnly: z.literal(true).optional() }).parse(raw);
+    const request = requestSchema.extend({
+      reconnectOnly: z.literal(true).optional(),
+      preparation: z.object({
+        owner: z.string().min(1), projectId: z.string().min(1), version: z.number().int().positive(),
+      }).strict().optional(),
+    }).parse(raw);
     if (
       request.action ||
       request.tool ||
@@ -565,7 +570,7 @@ export function registerPluginUiIpc(
       request.approvalId
     )
       throw new Error("Invalid host panel request");
-    const { reconnectOnly, ...scopeRequest } = request;
+    const { reconnectOnly, preparation, ...scopeRequest } = request;
     const admitted = await bindUiRequest(scopeRequest, requestSignal?.(event.sender));
     const projectId = admitted.context.projectId ?? "";
     const descriptor = plugins
@@ -581,6 +586,13 @@ export function registerPluginUiIpc(
       !descriptor.hostRenderer
     )
       throw new Error("Host panel unavailable");
+    if (preparation && (
+      !descriptor.prepareOnRestore || descriptor.slot !== "yomni.ui.panel" ||
+      descriptor.scope === "project" || descriptor.nativeCapabilities?.length ||
+      descriptor.sandboxDocuments || descriptor.frontend || !request.sessionId ||
+      reconnectOnly || request.presentation || preparation.owner !== descriptor.owner ||
+      preparation.projectId !== projectId || preparation.version !== descriptor.restoreVersion
+    )) throw new Error("Panel is not eligible for background restore");
     if (request.presentation && !descriptor.messagePresentation)
       throw new Error("Message presentation unavailable");
     if (reconnectOnly && !descriptor.nativeCapabilities?.includes("terminal"))
@@ -630,6 +642,7 @@ export function registerPluginUiIpc(
         )
       : undefined;
     let terminal: HostPanelTerminal | undefined;
+    let preparedCommands: string[] | undefined;
     let view: import("@yomni/contracts").PluginUiView;
     try {
       view = await plugins.uiRequest(bound, {
@@ -637,6 +650,11 @@ export function registerPluginUiIpc(
         signal: AbortSignal.any([context.signal, AbortSignal.timeout(5000)]),
       });
       context.signal.throwIfAborted();
+      if (preparation) {
+        preparedCommands = descriptor.prepareOnRestore?.commands?.filter(id =>
+          plugins.commandAvailable(descriptor.owner, id, context, bound, descriptor.commands ?? []),
+        );
+      }
       if (lease) {
         const data = view.data as
           | { startupError?: unknown; newLaunchRequired?: unknown }
@@ -717,6 +735,7 @@ export function registerPluginUiIpc(
       slotId: uiDescriptorSlotId(descriptor),
       ...(projectId && projectId !== "independent" ? { projectId } : {}),
       workspacePath,
+      ...(preparedCommands ? { preparedCommands } : {}),
       view,
     };
   });

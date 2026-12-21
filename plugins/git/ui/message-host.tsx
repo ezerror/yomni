@@ -19,9 +19,7 @@ import tooltipCss from "@yomni/ui/tooltip.css";
 import scrollbarCss from "@yomni/ui/scroll-area.css";
 // @ts-expect-error Shared menu CSS is embedded into the panel ShadowRoot.
 import menuCss from "@yomni/ui/menu.css";
-// @ts-expect-error Shared Markdown CSS is embedded into the panel ShadowRoot.
-import markdownCss from "@yomni/ui/markdown.css";
-export function ReviewSurface(props: React.PropsWithChildren<React.ComponentProps<typeof App>>) {
+export function ReviewSurface(props: React.PropsWithChildren<React.ComponentProps<typeof App> & { markdownCss?: string }>) {
   const colors = props.snapshot.theme?.colors;
   const message = props.snapshot.slot === "message";
   const palette = (
@@ -37,7 +35,7 @@ export function ReviewSurface(props: React.PropsWithChildren<React.ComponentProp
         {menuCss +
           scrollbarCss +
           tooltipCss +
-          markdownCss +
+          (props.markdownCss ?? "") +
           css
             .replaceAll(":root", ":host")
             .replace(/html,\s*body,\s*#root/g, ":host, .review-root") +

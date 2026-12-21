@@ -42,12 +42,15 @@ export interface PluginUiHostApi {
     token: string,
     input: import("./plugin-slots").PluginSlotRequest | { operation: "close" },
   ): Promise<unknown>;
-  hostPanelOpen(request: import("./plugin-ui").PluginUiRequest): Promise<{
+  hostPanelOpen(request: import("./plugin-ui").PluginUiRequest & {
+    preparation?: { owner: string; projectId: string; version: number };
+  }): Promise<{
     token: string;
     slot: string;
     slotId?: string;
     projectId?: string;
     workspacePath?: string;
+    preparedCommands?: readonly string[];
     view: import("./plugin-ui").PluginUiView;
   }>;
   hostPanelCall(

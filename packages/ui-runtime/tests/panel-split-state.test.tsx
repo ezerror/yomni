@@ -203,6 +203,33 @@ it("publishes a prepared dock only when selected, without a second render", asyn
   expect(current.preparedSlots.getSnapshot()).toHaveLength(0);
 });
 
+it("bounds idle panels and rejects released or unrelated slots", () => {
+  const first = render();
+  const pool = first.preparedSlots;
+  const layout = initialDockLayout();
+  layout.visible.right = true;
+  layout.activeTabs["right-root"] = "one";
+  layout.paneTabs["right-root"] = ["one"];
+  const slots = ["a", "b", "c", "d"].map(sessionId => {
+    const tab = { id: "plugin.panel", key: "one", title: "Saved", frontend: false, sessionId };
+    pool.prepare(sessionId, "project", sessionId, { version: 1, layout, tabs: [tab] }, sessionId === "b");
+    return tab;
+  });
+  expect(pool.isOpening(slots[0]!)).toBe(false);
+  expect(pool.isOpening(slots[1]!)).toBe(true);
+  expect(pool.claim("b", slots[0]!)).toBeUndefined();
+  const release = pool.claim("a", slots[0]!);
+  expect(release).toBeTypeOf("function");
+  expect(pool.claim("a", slots[0]!)).toBeUndefined();
+  expect(pool.claim("b", slots[1]!)).toBeTypeOf("function");
+  expect(pool.claim("c", slots[2]!)).toBeTypeOf("function");
+  expect(pool.claim("d", slots[3]!)).toBeUndefined();
+  pool.release("a");
+  release?.();
+  expect(pool.claim("a", slots[0]!)).toBeUndefined();
+  expect(pool.claim("d", slots[3]!)).toBeTypeOf("function");
+});
+
 it("only prepares metadata for a scoped, visible tab and releases it on eviction", async () => {
   const layout = initialDockLayout();
   layout.visible.right = true;

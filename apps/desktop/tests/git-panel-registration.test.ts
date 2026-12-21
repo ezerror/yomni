@@ -78,7 +78,7 @@ it("activates the shipped review panel with every callable command permission an
     const panel = runtime.ui
       .list("p")
       .find((item) => item.id === "yomni.git.panel");
-    expect(panel).toBeDefined();
+    expect(panel).toMatchObject({ prepareOnRestore: { commands: ["yomni.files.open"] }, restoreVersion: 1 });
     expect(panel?.commands).toContain("yomni.clipboard.write");
     expect(panel?.commands).toContain("yomni.files.open");
     const context = {

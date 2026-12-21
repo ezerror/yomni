@@ -189,7 +189,9 @@ export default function App({
   const draftAnnotations = useReviewAnnotations((snapshot.view.data as Data | undefined)?.reviewScope);
   const reviewRunId =
     data?.runId || (snapshot.view.data as Data | undefined)?.runId;
-  const [canOpenFile, setCanOpenFile] = useState(false);
+  const [canOpenFile, setCanOpenFile] = useState(() =>
+    snapshot.preparedCommands?.includes("yomni.files.open") ?? false,
+  );
   const [canAnnotate, setCanAnnotate] = useState(false);
   useLayoutEffect(() => {
     let alive = true;
@@ -400,9 +402,10 @@ export default function App({
     }
     const scope = id === "scope" ? JSON.parse(value!) : data?.scope;
     const key = scopeKey(scope, reviewRunId);
-    const cached = id === "scope" ? snapshots.current.get(key) : undefined;
+    const revalidate = id === "revalidate";
+    const cached = id === "scope" || revalidate ? snapshots.current.get(key) : undefined;
     if (id === "refresh") invalidate();
-    if (cached) setLocal(cached);
+    if (cached && !revalidate) setLocal(cached);
     else if (id === "scope" && data)
       setLocal({
         ...data,
@@ -413,7 +416,7 @@ export default function App({
         added: 0,
         removed: 0,
       });
-    setBusy(!cached);
+    if (!revalidate) setBusy(!cached);
     const request = ++sequence.current;
     const generation = epoch.current;
     const requestKey = `${key}:${id === "file" ? value : ""}`;
@@ -444,7 +447,7 @@ export default function App({
           if (entry.startsWith(key + ":")) loadedFiles.current.delete(entry);
       }
       remember(stable);
-      if (request === sequence.current) setLocal(stable);
+      if (request === sequence.current && (!revalidate || stable !== previous)) setLocal(stable);
     } catch (cause) {
       if (
         active.current &&
@@ -460,6 +463,22 @@ export default function App({
       if (active.current && request === sequence.current) setBusy(false);
     }
   };
+  // The checkout may have changed since idle preparation. Revalidate once
+  // on promotion, retaining parsed rows if unchanged. A different saved
+  // selection has its own live request in the restore effect below.
+  // If the read completed after promotion, this is already a live mount.
+  const checkPrepared = useRef(!panelActive && snapshot.preparedCommands !== undefined);
+  useEffect(() => {
+    if (!panelActive || !checkPrepared.current) return;
+    let alive = true;
+    void Promise.resolve().then(() => {
+      if (!alive) return;
+      checkPrepared.current = false;
+      if (!shared.navigation && data && (!restored.current || matchesReviewCheckpoint(data, restored.current)))
+        void act("revalidate");
+    });
+    return () => { alive = false; };
+  }, [panelActive]);
   const files = data?.files ?? [];
   const file = data?.selected;
   const scopedNavigation =

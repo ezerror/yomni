@@ -1,4 +1,6 @@
 import React from "react";
+// @ts-expect-error Only the full review renders Markdown previews.
+import markdownCss from "@yomni/ui/markdown.css";
 import App from "./index";
 import { HighlightPool } from "./HighlightPool";
 import { ReviewHoverPreview } from "./ReviewHoverPreview";
@@ -15,7 +17,7 @@ export default function ReviewPanel(props: React.ComponentProps<typeof App>): Re
     return <HighlightPool><ReviewHoverPreview snapshot={props.snapshot} /></HighlightPool>;
   }
   return (
-    <ReviewSurface {...props}>
+    <ReviewSurface {...props} markdownCss={markdownCss}>
       <HighlightPool>
         {preview ? <ReviewHoverPreview snapshot={props.snapshot} /> : <App {...props} />}
       </HighlightPool>
