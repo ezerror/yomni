@@ -10,6 +10,30 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+it("keeps sidebar suggestions separate from selection and ignores stale or competing suggestions", () => {
+  const view = createConversationView();
+  const current = saved("current");
+  const next = saved("next");
+  view.publish(current, true, false);
+  const listener = vi.fn();
+  const stop = view.onIntent(listener);
+  const hover = new AbortController();
+  view.suggest(current.id, hover.signal);
+  const close = view.openEditor("other");
+  view.suggest(next.id, hover.signal);
+  close();
+  expect(listener).not.toHaveBeenCalled();
+  view.suggest(next.id, hover.signal);
+  expect(listener).toHaveBeenCalledWith(next.id, hover.signal);
+  expect(view.getSnapshot().active).toBe(current);
+  expect(view.getStage()).toBeUndefined();
+  hover.abort();
+  view.suggest(next.id, hover.signal);
+  stop();
+  view.suggest(next.id, new AbortController().signal);
+  expect(listener).toHaveBeenCalledTimes(1);
+});
+
 it("waits for the empty editor without requiring a mounted status bar", async () => {
   const view = createConversationView();
   const first = saved("first");

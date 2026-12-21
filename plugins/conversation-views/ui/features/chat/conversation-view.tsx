@@ -1,3 +1,4 @@
+import type { SessionId } from "@yomni/contracts";
 import { useSyncExternalStore, type ReactNode } from "react";
 import type { ConversationWorkflowSnapshot } from "@yomni/contracts/conversation-workflow";
 
@@ -28,6 +29,7 @@ export function createConversationView() {
   const backgroundListeners = new Set<() => void>();
   const dockListeners = new Set<() => void>();
   const stageListeners = new Set<() => void>();
+  const intents = new Set<(id: SessionId, signal: AbortSignal) => void>();
   const readyListeners = new Set<() => void>();
   const chatReadiness = new Map<string, ConversationWorkflowSnapshot>();
   const subscribe = (set: Set<() => void>, listener: () => void) => {
@@ -67,6 +69,14 @@ export function createConversationView() {
     subscribeDock: (listener: () => void) => subscribe(dockListeners, listener),
     subscribeBackground: (listener: () => void) => subscribe(backgroundListeners, listener),
     getStage: () => stage,
+    onIntent(listener: (id: SessionId, signal: AbortSignal) => void) {
+      intents.add(listener);
+      return () => { intents.delete(listener); };
+    },
+    suggest(id: SessionId, signal: AbortSignal) {
+      if (!signal.aborted && !stage && !editor && snapshot.active?.id !== id)
+        for (const listener of intents) listener(id, signal);
+    },
     getOpeningEditor: () => editor?.id,
     // The selected session is known before its transcript arrives. Its
     // scoped slot can start loading without reading a draft or publishing UI.

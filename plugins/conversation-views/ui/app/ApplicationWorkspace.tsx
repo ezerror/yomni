@@ -119,7 +119,7 @@ import { ConversationList } from "../features/conversations/ConversationList";
 import { useSidebarWorktrees } from "../features/conversations/useSidebarWorktrees";
 import { useSidebarConversationStyle } from "./sidebar-preferences";
 import { CommandPalette } from "./CommandPalette";
-import { ChatWorkspace, type FirstSendHandoff } from "../features/chat/ChatWorkspace";
+import { ChatWorkspace, ConversationSlots, type FirstSendHandoff } from "../features/chat/ChatWorkspace";
 import { HostInjections } from "./HostInjections";
 import { useConversations } from "../features/chat/useConversations";
 import { ConversationRegion, type ConversationView } from "../features/chat/conversation-view";
@@ -2362,7 +2362,7 @@ function ProjectApp({
       actions={pluginUiActions}
       openConversation={openScopedConversation}
     >
-      {pane}
+      <ConversationSlots>{pane}</ConversationSlots>
     </PluginUiProvider>
   );
   const renderConversationPane = (
@@ -2465,6 +2465,7 @@ function ProjectApp({
         </div>
     ) : (
       <StreamingChatWorkspace
+        scopedSlots={retained}
         firstSend={firstSend}
         onSendNotice={(text) => surfaceCommands.execute("yomni.toast.show", { level: "error", text })}
         composerPreparation={retained ? undefined : composerPreparation}

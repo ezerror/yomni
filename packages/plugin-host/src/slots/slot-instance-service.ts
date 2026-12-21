@@ -242,6 +242,37 @@ export class SlotInstanceService {
         source.context.signal.removeEventListener("abort", abort);
       };
       this.instances.set(id, entry);
+      // A preloading consumer immediately requests this one component. Keep
+      // the same module admission, lifetime and revision checks as a later
+      // request. Data slots and multi-provider lists remain demand loaded.
+      const item = snapshot.contributions[0];
+      if (
+        input.preload &&
+        snapshot.mode === "ui" &&
+        snapshot.contributions.length === 1 &&
+        item?.content.component
+      ) {
+        // If a module fails to load, the normal loader will handle its error.
+        const module = await this.call(
+          source,
+          { operation: "module", mount: id, handle: item.handle },
+          moduleSource,
+          serviceHandle,
+        ).catch(() => undefined);
+        try {
+          const current = this.read(this.get(source, id));
+          if (module && current.revision === snapshot.revision)
+            return {
+              id,
+              snapshot: current,
+              initialModule: { handle: item.handle, module },
+            };
+          return { id, snapshot: current };
+        } catch (error) {
+          if (this.instances.get(id) === entry) this.dispose(id, entry);
+          throw error;
+        }
+      }
       return { id, snapshot };
     }
     // The source lifetime or registry may have already released this instance.

@@ -21,6 +21,7 @@ const service = (request: unknown) => ({
 
 const requests: PluginSlotRequest[] = [
   { operation: "mount", slot: "example.body", context: { locale: "en" } },
+  { operation: "mount", slot: "example.body", context: {}, preload: true },
   { operation: "snapshot", mount },
   { operation: "dispose", mount },
   { operation: "update", mount, context: { selected: "second" } },

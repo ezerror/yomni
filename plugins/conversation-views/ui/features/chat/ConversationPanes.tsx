@@ -121,7 +121,7 @@ function ScopedPanes({
   const onDraftReady = useCallback(() => setDraftReady(true), []);
   const [shown, setShown] = useState(view.getSnapshot);
   const [failed, setFailed] = useState(() => new Set<string>());
-  const [preview, setPreview] = useState<ConversationView>();
+  const [preview, setPreview] = useState<ConversationView & { suggested?: boolean }>();
   const staged = useSyncExternalStore(view.subscribeStage, view.getStage);
   const openingEditor = useSyncExternalStore(view.subscribeStage, view.getOpeningEditor);
   const host = useRef<HTMLDivElement>(null);
@@ -160,6 +160,35 @@ function ScopedPanes({
       controller.abort();
     };
   }, [candidate, draftReady, prefetch, preview, shown, staged, view]);
+  // A deliberate hover can borrow the spare foreground slot after normal
+  // preparation. Never evict a visited or preloaded conversation for it.
+  useEffect(() => {
+    if (covered || outgoing || entering || staged || openingEditor || (!shown.active && !draftReady) ||
+        (candidate && (recent.current?.entries.length ?? 0) < 4)) return;
+    const lifetime = new AbortController();
+    const stop = view.onIntent((id, hover) => {
+      const available = () => {
+        const entries = recent.current?.entries;
+        return entries && entries.length < 5 && !failed.has(id) &&
+          !entries.some(entry => entry.view.active?.id === id) &&
+          (!preview?.active || view.isReady(preview.active)) &&
+          !document.hidden && view.getSnapshot() === shown && !view.getStage() && !view.getOpeningEditor();
+      };
+      if (!available()) return;
+      const signal = AbortSignal.any([lifetime.signal, hover]);
+      const idle = window.requestIdleCallback(async () => {
+        if (!available() || signal.aborted) return;
+        const next = await prefetch(id, signal).catch(() => undefined);
+        if (next && !signal.aborted && available())
+          setPreview({ active: next, generation: shown.generation + 1, suggested: true });
+      });
+      signal.addEventListener("abort", () => window.cancelIdleCallback(idle), { once: true });
+    });
+    return () => {
+      lifetime.abort();
+      stop();
+    };
+  }, [view, covered, outgoing, entering, staged, openingEditor, shown, draftReady, candidate, preview, failed, prefetch]);
   useLayoutEffect(() => {
     let frame = 0;
     let timer = 0;
@@ -230,6 +259,7 @@ function ScopedPanes({
   const primary = keep(shown);
   const pending = staged?.active && staged.active.id !== shown.active?.id ? keep(staged)
     : preview?.active && preview.generation === shown.generation + 1 &&
+      (!preview.suggested || !openingEditor || openingEditor === preview.active.id) &&
       !failed.has(preview.active.id) && preview.active.id !== shown.active?.id && canRetain(preview.active.id) ? keep(preview) : undefined;
   // Keep recently displayed transcripts in access order. Reserve a slot for
   // preparation so a cold selection never mounts more than five workspaces.
@@ -239,6 +269,7 @@ function ScopedPanes({
     const id = entry.view.active?.id;
     if (!id || id === primary.view.active?.id || id === pending?.view.active?.id ||
         failed.has(id) || !canRetain(id)) continue;
+    if (preview?.suggested && entry.view.active === preview.active && pending?.view.active !== preview.active) continue;
     // Cancel speculative work when a different foreground selection wins.
     if (staged && preview?.active === entry.view.active && entry.view.active && !view.isReady(entry.view.active)) continue;
     entries.push(keep(entry.view));

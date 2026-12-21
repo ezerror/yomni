@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { conversationLink } from "@yomni/contracts/application-ui";
 import type { ConversationWorkflowSummary as ConversationSummary } from "@yomni/contracts/conversation-workflow";
 import type { WorktreeIdentity } from "@yomni/contracts/worktrees";
@@ -99,6 +99,9 @@ export function ConversationRow({
   const { t, i18n } = useTranslation("core");
   const title = item.title || t("conversation.new");
   const descriptionId = useId();
+  const intent = useRef<AbortController | undefined>(undefined);
+  const cancelIntent = () => intent.current?.abort();
+  useEffect(() => cancelIntent, [item.id, conversationView, selecting, editing, busy]);
   const [menuOpen, setMenuOpen] = useState(false);
   const [linkFeedback, setLinkFeedback] = useState<"copied" | "failed">();
   const time = workspaceAge(item.updatedAt, i18n.language, now);
@@ -175,6 +178,21 @@ export function ConversationRow({
               aria-describedby={detailed && (cardProjectLabel || workspace || detail || agent || statusLabel) ? descriptionId : undefined}
               aria-current={active ? "page" : undefined}
               aria-pressed={selected || undefined}
+              onPointerEnter={(event) => {
+                if (!conversationView || active || busy || selecting || event.buttons ||
+                    event.pointerType !== "mouse" || item.deletedAt || item.hidden || item.archived) return;
+                cancelIntent();
+                const controller = new AbortController();
+                intent.current = controller;
+                const button = event.currentTarget;
+                const timer = window.setTimeout(() => {
+                  if (button.isConnected && button.matches(":hover") && !document.hidden)
+                    conversationView.suggest(item.id, controller.signal);
+                }, 180);
+                controller.signal.addEventListener("abort", () => window.clearTimeout(timer), { once: true });
+              }}
+              onPointerLeave={cancelIntent}
+              onPointerDown={cancelIntent}
               onMouseDown={(event) => {
                 // Avoid a focus round trip through the list before the next editor takes focus.
                 if (event.button === 0 && !selecting) event.preventDefault();
