@@ -14,7 +14,7 @@ import {
 import { RetainedPanelScope, SurfacePreparation, usePagePreparation, usePanels } from "@yomni/ui-runtime";
 import type { SessionId } from "@yomni/contracts";
 import { alignConversationEnd, isConversationEndScroll } from "./conversation-reading-position";
-import { resumeVirtualTurns } from "./virtual-turn-observer";
+import { ColdTranscript, resumeVirtualTurns } from "./virtual-turn-observer";
 import { ComposerSlot } from "./ChatComposer";
 import { useConversationViewSelection, type ConversationView, type ConversationViewStore } from "./conversation-view";
 
@@ -311,6 +311,7 @@ const ConversationPane = memo(function ConversationPane({
   const [isVisible] = useState(() => () =>
     pane.current?.dataset.conversationVisible === "true" && !pane.current.parentElement?.inert);
   const snapshot = entry.view?.active;
+  const cold = useRef(!entry.view || (!!snapshot && view.getStage()?.active === snapshot));
   const sessionId = entry.view ? snapshot?.id : entry.opening;
   useLayoutEffect(() => {
     const element = pane.current;
@@ -462,9 +463,11 @@ const ConversationPane = memo(function ConversationPane({
             <RetainedPanelScope
               active={visible}
               sessionId={sessionId}
-              opening={!entry.view || view.getStage()?.active === snapshot}
+              opening={cold.current}
             >
-              {entry.content}
+              <ColdTranscript.Provider value={cold.current}>
+                {entry.content}
+              </ColdTranscript.Provider>
             </RetainedPanelScope>
           </SurfacePreparation>
         </PaneActive.Provider>

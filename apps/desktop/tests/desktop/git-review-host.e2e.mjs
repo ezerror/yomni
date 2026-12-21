@@ -268,6 +268,11 @@ try {
       id: randomUUID(), role: "user", content: title, createdAt: new Date().toISOString(),
     }, project.id);
     await sidebarRow(owner).click();
+    // The outgoing workspace remains interactive until the new editor is
+    // ready. Set up this session's dock only after the handoff.
+    await expect(page.locator(
+      '.conversation-pane[data-conversation-visible="true"][data-conversation-id="' + owner + '"]',
+    )).toBeVisible();
     const toggle = page.getByRole("button", { name: /^(Toggle sidebar panel|切换侧栏)$/ }).last();
     if (await toggle.getAttribute("aria-pressed") !== "true") await toggle.click();
     await dock.locator(".yomni-panel-dock-launcher-item")
