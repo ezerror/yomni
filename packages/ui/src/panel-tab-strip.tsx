@@ -34,6 +34,7 @@ export function PanelTabStrip({ activeId, children, listLabel, onOpenList, trail
   const keyboardClose = useRef<HTMLButtonElement>(null);
   const [hasOverflow, setHasOverflow] = useState(false);
   const overflowState = useRef(false);
+  const firstMeasurement = useRef<(() => void) | undefined>(undefined);
   const selectedId = useRef(activeId);
   const count = Children.count(children);
   const preferredWidth = Math.max(0, count * 204 - 4);
@@ -63,6 +64,13 @@ export function PanelTabStrip({ activeId, children, listLabel, onOpenList, trail
     next?.focus();
   });
 
+  // A strip mounted under display:none can become visible in a subsequent
+  // commit before ResizeObserver delivers its first nonzero size. Use that
+  // commit for the initial menu, then leave all future resizes to the observer.
+  useLayoutEffect(() => {
+    firstMeasurement.current?.();
+  });
+
   useLayoutEffect(() => {
     const strip = root.current;
     const node = viewport.current;
@@ -70,12 +78,13 @@ export function PanelTabStrip({ activeId, children, listLabel, onOpenList, trail
     if (!strip || !node) return;
 
     let pending = 0;
-    const update = () => {
+    const update = (inLayout = false) => {
       cancelAnimationFrame(pending);
       pending = 0;
       // A parked strip has no viewport. Gaps between unmeasured tabs
       // otherwise look like overflow and briefly insert a menu on reveal.
       if (!strip.clientWidth || node.querySelector('[data-dragging="true"]')) return;
+      firstMeasurement.current = undefined;
       const tabs = node.childElementCount;
       const viewportStyle = getComputedStyle(node);
       const actionSpace = action
@@ -93,13 +102,13 @@ export function PanelTabStrip({ activeId, children, listLabel, onOpenList, trail
       // here, so a newly revealed strip does not shift on the next frame.
       if (overflow !== overflowState.current) {
         overflowState.current = overflow;
-        flushSync(() => setHasOverflow(overflow));
+        if (inLayout) setHasOverflow(overflow);
+        else flushSync(() => setHasOverflow(overflow));
       }
       if (overflow || node.scrollLeft) revealSelectedTab(node, selectedId.current);
     };
-    // The initial ResizeObserver delivery includes the attached tabs.
-    // Reading before all sibling portals mount would flush layout twice.
-    const observer = new ResizeObserver(update);
+    firstMeasurement.current = () => update(true);
+    const observer = new ResizeObserver(() => update());
     observer.observe(strip);
     observer.observe(node);
     if (action) observer.observe(action);
@@ -121,10 +130,11 @@ export function PanelTabStrip({ activeId, children, listLabel, onOpenList, trail
       observeTabs();
       // Newly observed tabs are measured by ResizeObserver before paint.
       // Also cover removal-only mutations that leave all other sizes unchanged.
-      if (!pending) pending = requestAnimationFrame(update);
+      if (!pending) pending = requestAnimationFrame(() => update());
     });
     mutations.observe(node, { childList: true });
     return () => {
+      firstMeasurement.current = undefined;
       cancelAnimationFrame(pending);
       mutations.disconnect();
       observer.disconnect();
