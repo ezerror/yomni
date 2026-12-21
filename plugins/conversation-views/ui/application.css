@@ -220,6 +220,15 @@
   content-visibility: hidden;
 }
 
+/* A visited pane already skips its entire subtree. Clip the empty host
+   out of hit testing without changing inherited properties on every
+   message and editor control twice per switch. */
+.conversation-pane[data-conversation-visible="false"][data-conversation-geometry="ready"][data-conversation-visited] {
+  visibility: inherit;
+  pointer-events: inherit;
+  clip-path: inset(100%);
+}
+
 .native-records-inline {
   display: contents;
 }

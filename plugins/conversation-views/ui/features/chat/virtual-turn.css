@@ -4,7 +4,7 @@
 }
 
 /* A measured turn can replace an estimate above the viewport. Keep its
-   outer extent on the same CSS pixel grid as scrollHeight and scrollTop. */
+   outer extent on the same device pixel grid as the clamped scroll position. */
 .conversation-turn > .virtual-turn-body[data-rendered="true"] {
-  height: calc-size(auto, round(up, size, 1px));
+  height: calc-size(auto, round(up, size, var(--conversation-pixel, 1px)));
 }

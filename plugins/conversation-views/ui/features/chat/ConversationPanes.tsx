@@ -52,6 +52,22 @@ type PaneProps = {
   render(snapshot: ConversationView, retained: boolean): ReactNode;
 };
 
+// Keep virtual heights on device pixels across window zoom and display
+// changes. One listener covers the active and retained project panes.
+function followPixelSize(node: HTMLDivElement | null) {
+  const win = node?.ownerDocument.defaultView;
+  if (!node || !win?.matchMedia) return;
+  let query: MediaQueryList;
+  const update = () => {
+    const ratio = win.devicePixelRatio || 1;
+    node.style.setProperty("--conversation-pixel", `${1 / ratio}px`);
+    query = win.matchMedia(`(resolution: ${ratio}dppx)`);
+    query.addEventListener("change", update, { once: true });
+  };
+  update();
+  return () => query.removeEventListener("change", update);
+}
+
 export function ConversationPanes({
   scope, route, resolving, projects, ...props
 }: PaneProps & {
@@ -75,7 +91,7 @@ export function ConversationPanes({
   const scopes = retain ? [retain] : [];
   if (retain?.scope !== scope) scopes.push({ scope, props });
   return (
-    <div className="conversation-panes">
+    <div ref={followPixelSize} className="conversation-panes">
       {scopes.map(item => (
         <ScopedPanes
           key={item.scope}

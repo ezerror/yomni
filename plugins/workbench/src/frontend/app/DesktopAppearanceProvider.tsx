@@ -19,6 +19,42 @@ import {
 import "./appearance.css";
 import "./theme-plugin.css";
 
+// Resolve CJK fallback faces once, outside a surface's first layout. These
+// probes inherit the current theme and never read layout or conversation data.
+function useIdleTypography(enabled: boolean) {
+  useEffect(() => {
+    if (!enabled || typeof requestIdleCallback !== "function") return;
+    let frame = 0;
+    let sample: HTMLDivElement | undefined;
+    const idle = requestIdleCallback(() => {
+      const scope = document.querySelector(".yomni-scope:not([data-ui-portal])");
+      if (!scope) return;
+      sample = document.createElement("div");
+      sample.inert = true;
+      sample.style.cssText = "position:fixed;inset:0 auto auto 0;contain:strict;visibility:hidden;width:200px;height:20px";
+      for (const font of [
+        "var(--yomni-content-weight) var(--yomni-content-size) var(--yomni-content-font)",
+        "600 var(--yomni-content-size) var(--yomni-content-font)",
+        "var(--yomni-code-weight) var(--yomni-code-size) var(--yomni-code-font)",
+      ]) {
+        const text = document.createElement("span");
+        text.style.font = font;
+        text.textContent = "Aa 中文，。123";
+        sample.append(text);
+      }
+      scope.append(sample);
+      frame = requestAnimationFrame(() => {
+        frame = requestAnimationFrame(() => sample?.remove());
+      });
+    });
+    return () => {
+      cancelIdleCallback(idle);
+      cancelAnimationFrame(frame);
+      sample?.remove();
+    };
+  }, [enabled]);
+}
+
 export function DesktopAppearanceProvider({
   children,
   overlay = false,
@@ -34,6 +70,7 @@ export function DesktopAppearanceProvider({
     pluginId ? undefined : pluginId,
   );
   const { i18n } = useTranslation();
+  useIdleTypography(!overlay && i18n.language.startsWith("zh") && loadedPluginId === pluginId);
   useEffect(() => {
     const update = () => setPreferences(readThemePreferences());
     window.addEventListener(THEME_CHANGE_EVENT, update);

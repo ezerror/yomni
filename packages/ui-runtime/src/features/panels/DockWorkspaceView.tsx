@@ -93,12 +93,20 @@ export function DockWorkspaceView({ children }: { children: React.ReactNode }) {
   useLayoutEffect(() => {
     const upper = upperRef.current;
     if (!upper) return;
-    const measure = () =>
-      setCanSplitRightRegion(
-        rightRegionFits(upper.getBoundingClientRect().width),
-      );
-    measure();
-    const observer = new ResizeObserver(measure);
+    // A restored panel mounts while the transcript is changing. Reuse
+    // this observer's box instead of forcing layout in each portal effect.
+    const measure = ({ width, height }: DOMRectReadOnly) => {
+      setCanSplitRightRegion(rightRegionFits(width));
+      const host = parking.current;
+      if (host && width > 0 && height > 0) {
+        host.dataset.dockWidth = String(width);
+        host.dataset.dockHeight = String(height);
+      }
+    };
+    measure(upper.getBoundingClientRect());
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry) measure(entry.contentRect);
+    });
     observer.observe(upper);
     return () => observer.disconnect();
   }, [setCanSplitRightRegion]);

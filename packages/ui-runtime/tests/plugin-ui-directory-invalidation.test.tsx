@@ -98,7 +98,8 @@ vi.mock("@yomni/plugin-sdk/application-clients", async (original) => ({
     };
   },
 }));
-import { PluginUiProvider } from "../src/features/plugin-ui/PluginUiProvider";
+import { renderToStaticMarkup } from "react-dom/server";
+import { PluginUiProvider, usePluginUi } from "../src/features/plugin-ui/PluginUiProvider";
 import { affectsPluginDeclarations } from "@yomni/plugin-sdk/application-clients";
 
 it.each([
@@ -123,7 +124,7 @@ const actions = {
     return () => hooks.runListeners.delete(listener);
   },
 };
-function render(projectId = "project", sessionId = "session", discoverTools = true) {
+function render(projectId = "project", sessionId = "session", discoverTools = true, children: React.ReactNode = null) {
   hooks.cursor = 0;
   hooks.pending = [];
   const element = PluginUiProvider({
@@ -132,12 +133,33 @@ function render(projectId = "project", sessionId = "session", discoverTools = tr
     discoverTools,
     actions,
     resolveProjectId,
-    children: null,
+    children,
     openConversation: async () => true,
   });
   for (const effect of hooks.pending) effect();
+  if (children) renderToStaticMarkup(element);
   return element.props.value;
 }
+it("can resume tool observation with the current session and its latest snapshot", async () => {
+  const seen: unknown[] = [];
+  function Probe({ active }: { active: boolean }) {
+    const ui = usePluginUi({ select: "tools", observeTools: active, observeRevisions: false });
+    seen.push([ui.sessionId, ui.toolsReady, ui.tools.map(tool => tool.id)]);
+    return null;
+  }
+  render("project", "first", false);
+  await flush();
+  render("project", "first", false, <Probe active={false} />);
+  render("project", "next", false, <Probe active={true} />);
+  await flush();
+  render("project", "next", false, <Probe active={true} />);
+  expect(seen).toEqual([
+    ["first", false, []],
+    ["next", false, []],
+    ["next", true, ["disabled.static"]],
+  ]);
+});
+
 it("loads declared tool labels for history without discovering providers", async () => {
   render("project", "history", false);
   await flush();

@@ -215,7 +215,7 @@ export const usePluginBinding = () => useContext(BindingContext);
 // so a consumer can't accidentally depend on a field it doesn't observe.
 export function usePluginUi(options: { select: "project" }): ProjectScope;
 export function usePluginUi(options: { select: "scope" }): Scope;
-export function usePluginUi(options: { select: "tools"; observeRevisions: boolean }): ToolScope & Pick<UpdateScope, "revisions">;
+export function usePluginUi(options: { select: "tools"; observeRevisions: boolean; observeTools?: boolean }): ToolScope & Pick<UpdateScope, "revisions">;
 export function usePluginUi(options: { select: "tools" }): ToolScope;
 export function usePluginUi(options: { select: "view"; mounted: boolean }): UpdateScope & Pick<Binding, "descriptors">;
 export function usePluginUi(options: { select: "updates" }): UpdateScope;
@@ -225,13 +225,18 @@ export function usePluginUi(options?: { observeRevisions?: boolean }): typeof de
 export function usePluginUi(options: {
   select?: "project" | "scope" | "tools" | "updates" | "binding" | "view";
   mounted?: boolean;
+  observeTools?: boolean;
   observeRevisions?: boolean;
 } = {}) {
   switch (options.select) {
     case "project": return use(ProjectContext);
     case "scope": return use(ScopeContext);
     case "tools": {
-      const tools = use(ToolContext);
+      // Consumers that only need tools during an active interaction can
+      // subscribe on demand. The provider still owns the authoritative list.
+      const tools = options.observeTools === false
+        ? { ...use(ScopeContext), tools: defaults.tools, toolsReady: false }
+        : use(ToolContext);
       if (options.observeRevisions === undefined) return tools;
       const revisions = options.observeRevisions ? use(UpdateContext).revisions : defaults.revisions;
       return { ...tools, revisions };

@@ -13,9 +13,11 @@ const restoring = new WeakSet<HTMLElement>();
 const latestTargets = new WeakMap<HTMLElement, number>();
 
 export function alignConversationEnd(viewport: HTMLElement) {
-  const end = Math.max(0, viewport.scrollHeight - viewport.clientHeight);
-  latestTargets.set(viewport, end);
-  if (Math.abs(end - viewport.scrollTop) > 1) viewport.scrollTop = end;
+  // scrollHeight and clientHeight round separately. At fractional display
+  // scales their difference can move the last line by a device pixel when
+  // earlier virtual turns resize. Let the browser clamp to its actual limit.
+  viewport.scrollTop = viewport.scrollHeight;
+  latestTargets.set(viewport, viewport.scrollTop);
 }
 
 export function isConversationEndScroll(viewport: HTMLElement) {

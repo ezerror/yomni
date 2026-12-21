@@ -135,14 +135,26 @@ function ReviewPreparation({ root, parked }: {
   useLayoutEffect(() => {
     if (ready) return;
     let frame: number;
-    // A worker can commit its tokens just after the frame callback.
-    // Observe only incomplete, visible roots and release them on handoff.
+    // The diff renderer writes the code columns in stages. Wait for its
+    // post-render signal before reading layout again. Keep one frame poll
+    // for unhighlighted files and workers that fail without a final render.
+    let waiting: Element | undefined;
     const changes = new MutationObserver(() => {
+      if (waiting?.hasAttribute("data-review-tokenizing") && pool?.isWorkingPool()) return;
       cancelAnimationFrame(frame);
       check();
     });
     const check = () => {
+      if (waiting?.isConnected && waiting.hasAttribute("data-review-tokenizing") &&
+          pool?.isWorkingPool()) {
+        const stats = pool.getStats();
+        if (stats.queuedTasks || stats.activeTasks || stats.managerState === "initializing") {
+          frame = requestAnimationFrame(check);
+          return;
+        }
+      }
       changes.disconnect();
+      waiting = undefined;
       const main = root.current?.querySelector(".review-retained:not([inert]) .review-main");
       const bounds = main?.getBoundingClientRect();
       if (bounds?.height) {
@@ -161,7 +173,12 @@ function ReviewPreparation({ root, parked }: {
             !!(container?.hasAttribute("data-review-tokenizing") && pool?.isWorkingPool()) ||
             !!(stats && (stats.queuedTasks || stats.activeTasks || stats.managerState === "initializing"));
           if (pending) {
-            if (code) changes.observe(code, { childList: true, subtree: true });
+            if (container?.hasAttribute("data-review-tokenizing")) {
+              waiting = container;
+              changes.observe(container, { attributeFilter: ["data-review-tokenizing"] });
+            } else if (code) {
+              changes.observe(code, { childList: true, subtree: true });
+            }
             break;
           }
         }

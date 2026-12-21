@@ -122,11 +122,11 @@ const PluginPanelSlot = memo(function PluginPanelSlot({
   }, [eligible, getPanels, workspaceKey, tab]);
   useLayoutEffect(() => {
     if (!eligible || !prepared || !parking.current) return;
-    const parent = parking.current.parentElement;
+    const { dockWidth, dockHeight } = parking.current.dataset;
     // Give virtualized rows real bounds while inert. ResizeObserver takes
     // over with the exact split dimensions once the slot is promoted.
-    host.dataset.panelWidth = String(Math.round((parent?.clientWidth || innerWidth) * 0.4));
-    host.dataset.panelHeight = String(parent?.clientHeight || innerHeight);
+    host.dataset.panelWidth = String(Math.round((Number(dockWidth) || innerWidth) * 0.4));
+    host.dataset.panelHeight = String(Number(dockHeight) || innerHeight);
     movePanelHost(host, parking.current);
   }, [eligible, prepared, parking, host]);
   if ((!preparing && preparedTab) || (prepared && eligible)) {

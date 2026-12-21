@@ -402,7 +402,16 @@ const WorkspaceContent = memo(function WorkspaceContent({
     else surfaceActionTarget.remove();
   }, [surfaceActionTarget]);
   const [paneActionTarget, setPaneActionTarget] = useState<HTMLDivElement | null>(null);
-  const { tools, revisions, open: openPluginUi } = usePluginUi({ select: "tools", observeRevisions: !!workbenchView });
+  const stream = streams[conversation?.id ?? ""] ?? emptyStream;
+  const running = Boolean(stream.runId);
+  // A static transcript has its own tool renderers. Updating the directory
+  // must not rebuild the entire editor and transcript when neither consumer
+  // below is using it.
+  const { tools, revisions, open: openPluginUi } = usePluginUi({
+    select: "tools",
+    observeRevisions: !!workbenchView,
+    observeTools: running || (!!sourceTarget && sourceTarget.sessionId === conversation?.id),
+  });
   const workbenchItems = useMountedUiSlot("yomni.app-conversations.workbenches");
   const headerItems = useUiSlotDirectory("yomni.app-conversations.header", {
     active: !!conversation?.scheduledSource,
@@ -1329,7 +1338,6 @@ const WorkspaceContent = memo(function WorkspaceContent({
   const onTranscriptPendingChange = useCallback(() => {
     if ((!paneVisible || paneVisible()) && isCurrentTranscript(conversation?.id)) scrollToPending();
   }, [conversation?.id, paneVisible, isCurrentTranscript, scrollToPending]);
-  const stream = streams[conversation?.id ?? ""] ?? emptyStream;
   const terminalOutputsBySession = useMemo(
     () => new Map<string | undefined, ConversationTerminalOutputStore>(),
     [accountKey, projectId, draftGeneration],
@@ -1353,7 +1361,6 @@ const WorkspaceContent = memo(function WorkspaceContent({
     : connectionError
       ? t(`conversation.modelError.${connectionError}`)
       : runError;
-  const running = Boolean(stream.runId);
   const localSend = useRef<SentDraft>(undefined);
   const sentDraft = !conversation && firstSend ? firstSend : localSend;
   const sendForRun = (runId: string) =>

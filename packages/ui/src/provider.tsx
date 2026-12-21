@@ -3,6 +3,7 @@ import { OverlayHostContext } from "./overlay-context.js";
 import {
   createContext,
   useContext,
+  useMemo,
   useState,
   useSyncExternalStore,
   type CSSProperties,
@@ -85,12 +86,15 @@ export function UiProvider({
   const accent = accentProp ?? parent.accent;
   const changeTheme =
     onThemeConfigurationChange ?? parent.onThemeConfigurationChange;
-  const appearance = resolveAppearance(configuration ?? parent.appearance);
+  const appearance = useMemo(
+    () => configuration ? resolveAppearance(configuration) : parent.appearance,
+    [configuration, parent.appearance],
+  );
   const changeAppearance = onAppearanceChange ?? parent.onAppearanceChange;
   const effectiveDensity = density ?? configuration?.density ?? parent.density;
   const effectiveMotion = motion ?? configuration?.motion ?? parent.motion;
   const [portal, setPortal] = useState<HTMLDivElement | null>(null);
-  const variables = appearanceVariables(appearance);
+  const variables = useMemo(() => appearanceVariables(appearance), [appearance]);
   const scopedVariables =
     !inheritTheme && (configuration || parent === defaultContext)
       ? variables
@@ -102,21 +106,23 @@ export function UiProvider({
             "--yomni-danger",
           ].map((key) => [key, "inherit"]),
         );
+  const value = useMemo(() => ({
+    portal,
+    externalPortal: !!portalHost,
+    theme,
+    accent,
+    onThemeConfigurationChange: changeTheme,
+    locale,
+    density: effectiveDensity,
+    motion: effectiveMotion,
+    appearance,
+    onAppearanceChange: changeAppearance,
+  }), [
+    portal, portalHost, theme, accent, changeTheme, locale, effectiveDensity,
+    effectiveMotion, appearance, changeAppearance,
+  ]);
   return (
-    <Context.Provider
-      value={{
-        portal,
-        externalPortal: !!portalHost,
-        theme,
-        accent,
-        onThemeConfigurationChange: changeTheme,
-        locale,
-        density: effectiveDensity,
-        motion: effectiveMotion,
-        appearance,
-        onAppearanceChange: changeAppearance,
-      }}
-    >
+    <Context.Provider value={value}>
       <div
         ref={portalHost ? undefined : setPortal}
         className={`yomni-scope ${className}`}

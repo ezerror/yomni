@@ -230,15 +230,20 @@ it("waits for a mounted source message to finish rendering before completing its
 });
 
 it("distinguishes queued auto-scroll events from reading during a multi-frame resize", () => {
-  const view = { clientHeight: 603, scrollHeight: 2338, scrollTop: 1713 };
+  let top = 1713;
+  const view = {
+    clientHeight: 603, scrollHeight: 2338,
+    get scrollTop() { return top; },
+    set scrollTop(next) { top = Math.min(next, this.scrollHeight - 602.5); },
+  };
   const element = view as HTMLElement;
   alignConversationEnd(element);
-  expect(view.scrollTop).toBe(1735);
+  expect(view.scrollTop).toBe(1735.5);
   view.scrollTop = 1734.66;
   view.scrollHeight = 2532;
   expect(isConversationEndScroll(element)).toBe(true);
   alignConversationEnd(element);
-  expect(view.scrollTop).toBe(1929);
+  expect(view.scrollTop).toBe(1929.5);
   view.scrollTop -= 120;
   expect(isConversationEndScroll(element)).toBe(false);
   view.scrollTop = 1929;
