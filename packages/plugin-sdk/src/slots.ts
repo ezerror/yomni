@@ -27,12 +27,7 @@ export function createSlotsApi(
       // subscription can use the returned snapshot without another round trip.
       let dirty = false;
       const stopOpening = observeOpening ? onInvalidate(() => { dirty = true; }) : undefined;
-      type ComponentModule = { source: string; export: string };
-      let opened: {
-        id: string;
-        snapshot: PluginSlotSnapshot;
-        initialModule?: { handle: string; module: ComponentModule };
-      };
+      let opened: { id: string; snapshot: PluginSlotSnapshot };
       try {
         opened = (await call({ operation: "mount", ...input })) as typeof opened;
       } catch (error) {
@@ -41,10 +36,6 @@ export function createSlotsApi(
       }
       const controller = new AbortController();
       let latest = opened.snapshot;
-      // A bundled module belongs only to synchronous subscribers of this
-      // opening. Never retain its source for updates or a later selection.
-      let initial = stopOpening && !dirty ? opened.initialModule : undefined;
-      opened = { id: opened.id, snapshot: latest };
       const listeners = new Set<() => void>();
       if (stopOpening) listeners.add(stopOpening);
       const subscribers = new Set<(snapshot: PluginSlotSnapshot) => void>();
@@ -52,7 +43,6 @@ export function createSlotsApi(
       const update = (snapshot: PluginSlotSnapshot) => {
         if (snapshot.revision >= latest.revision) {
           if (snapshot.revision !== latest.revision) capabilities.clear();
-          initial = undefined;
           latest = snapshot;
         }
         return latest;
@@ -156,9 +146,7 @@ export function createSlotsApi(
           };
           subscribers.add(listener);
           listener(latest);
-          if (initial) queueMicrotask(() => { initial = undefined; });
           const stop = onInvalidate(() => {
-            initial = undefined;
             void refresh();
           });
           const cleanup = () => {
@@ -176,7 +164,6 @@ export function createSlotsApi(
         async dispose() {
           if (controller.signal.aborted) return;
           controller.abort(new DOMException("Slot disposed", "AbortError"));
-          initial = undefined;
           capabilities.clear();
           for (const stop of [...listeners]) stop();
           await call({ operation: "dispose", mount: opened.id }).catch(
@@ -186,17 +173,11 @@ export function createSlotsApi(
         ...(loadComponent
           ? {
               async loadComponent(item) {
-                controller.signal.throwIfAborted();
-                const bundled = initial;
-                initial = undefined;
-                const module =
-                  !dirty && bundled?.handle === item.handle
-                    ? bundled.module
-                    : (await request({
-                        operation: "module",
-                        mount: opened.id,
-                        handle: item.handle,
-                      })) as ComponentModule;
+                const module = (await request({
+                  operation: "module",
+                  mount: opened.id,
+                  handle: item.handle,
+                })) as { source: string; export: string };
                 const component = await loadComponent(
                   module.source,
                   module.export,

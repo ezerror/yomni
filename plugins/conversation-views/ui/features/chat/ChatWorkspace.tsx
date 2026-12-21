@@ -41,9 +41,7 @@ import {
   ComposerSessionEnvironment,
 } from "@yomni/ui-runtime";
 import {
-  createContext,
   memo,
-  useContext,
   useCallback,
   useEffect,
   useMemo,
@@ -193,7 +191,6 @@ export interface FirstSendHandoff {
 }
 
 interface Props {
-  scopedSlots?: boolean;
   readonly firstSend?: FirstSendHandoff | undefined;
   readonly composerPreparation?: React.Ref<ComposerPreparation> | undefined;
   readonly restoredSessionId?: string | undefined;
@@ -302,26 +299,11 @@ function useConversationPanels() {
   ]);
 }
 
-const PaneSlots = createContext<{
-  workbenchItems: ReturnType<typeof useMountedUiSlot>;
-  stageItems: ReturnType<typeof useMountedUiSlot>;
-} | null>(null);
-
-// Start the session's structural slots with its authorized pane, alongside
-// the display read. Keep the same mounts as the waiting child becomes a chat.
-export function ConversationSlots({ children }: { children: React.ReactNode }) {
-  const workbenchItems = useMountedUiSlot("yomni.app-conversations.workbenches");
-  const stageItems = useMountedUiSlot("yomni.app-conversations.stage");
-  const value = useMemo(() => ({ workbenchItems, stageItems }), [workbenchItems, stageItems]);
-  return <PaneSlots.Provider value={value}>{children}</PaneSlots.Provider>;
-}
-
 // Re-selecting a parked transcript can restore a completely different dock
 // without changing the main editor, its stage, or its layout controls.
 export function ChatWorkspace(props: Props) {
   const panels = useConversationPanels();
-  const content = <WorkspaceContent {...props} panels={panels} />;
-  return props.scopedSlots ? content : <ConversationSlots>{content}</ConversationSlots>;
+  return <WorkspaceContent {...props} panels={panels} />;
 }
 
 const WorkspaceContent = memo(function WorkspaceContent({
@@ -430,10 +412,11 @@ const WorkspaceContent = memo(function WorkspaceContent({
     observeRevisions: !!workbenchView,
     observeTools: running || (!!sourceTarget && sourceTarget.sessionId === conversation?.id),
   });
-  const { workbenchItems, stageItems } = useContext(PaneSlots)!;
+  const workbenchItems = useMountedUiSlot("yomni.app-conversations.workbenches");
   const headerItems = useUiSlotDirectory("yomni.app-conversations.header", {
     active: !!conversation?.scheduledSource,
   });
+  const stageItems = useMountedUiSlot("yomni.app-conversations.stage");
   const stageDescriptor = sidePanel ? undefined : stageItems.find((item) => item.stage);
   const panelItems = useUiSlotDirectory("yomni.app-conversations.panels", {
     active: !!conversation?.scheduledSource?.presentation?.panel || !!stageDescriptor,

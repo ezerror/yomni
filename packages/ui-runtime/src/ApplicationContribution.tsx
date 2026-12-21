@@ -53,14 +53,12 @@ export function useApplicationContributions({
     () => ({
       slots: createSlotsApi(
         async (request) => {
-          const call = (eager = preload) => platform.ui.slotCall({
+          const call = () => platform.ui.slotCall({
             slot,
             projectId,
             sessionId,
             locale: i18n.language,
-            request: eager && request.operation === "mount"
-              ? { ...request, preload: true }
-              : request,
+            request,
           });
           if (request.operation === "mount") {
             // Startup may register the slot before its owner is available in this scope.
@@ -68,10 +66,6 @@ export function useApplicationContributions({
               try {
                 return await call();
               } catch (error) {
-                // Older strict request parsers can reject the optional hint.
-                if (preload && /unrecognized|unknown key/i.test(String(error)) &&
-                    /preload/.test(String(error)))
-                  return call(false);
                 if (!/(?:^|:\s)(?:Plugin UI slot unavailable|Slot unavailable)$/i.test(String(error))) throw error;
                 await new Promise((resolve) => setTimeout(resolve, delay));
               }
@@ -85,7 +79,7 @@ export function useApplicationContributions({
         true,
       ),
     }),
-    [platform, slot, projectId, sessionId, i18n.language, preload],
+    [platform, slot, projectId, sessionId, i18n.language],
   );
   const state = useSlots({ api, slot, context, active, preload });
   usePagePreparation(active && !state.ready, state.error || undefined);

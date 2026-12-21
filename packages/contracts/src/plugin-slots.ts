@@ -65,8 +65,6 @@ export type PluginSlotServiceRequest =
 export type PluginSlotRequest =
   | {
       operation: "mount";
-      /** Transport hint for an immediately consumed UI component. */
-      preload?: true | undefined;
       slot: string;
       context: Readonly<Record<string, unknown>>;
     }

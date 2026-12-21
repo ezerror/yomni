@@ -388,7 +388,17 @@ describe("unified slots", () => {
     expect(result.matches).toHaveLength(0);
     expect(result.diagnostics).toHaveLength(1);
   });
-  function registerWidget(f: ReturnType<typeof fixture>) {
+  it("loads UI modules only from the contributing owner and rejects module loads for data slots", async () => {
+    const f = fixture();
+    f.register();
+    const data = await f.mount();
+    await expect(
+      f.call({
+        operation: "module",
+        mount: data.id,
+        handle: data.snapshot.contributions[0]!.handle,
+      }),
+    ).rejects.toThrow("Data");
     f.registry.register(
       "files",
       [],
@@ -416,101 +426,6 @@ describe("unified slots", () => {
         },
       ],
     );
-  }
-  it("consumes the opening UI module once and discards it on invalidation", async () => {
-    for (const changed of [true, false]) {
-      const f = fixture();
-      registerWidget(f);
-      const listeners = new Set<() => void>();
-      const call = vi.fn(async (request: Parameters<typeof f.call>[0]) =>
-        Object.freeze(await f.call(request.operation === "mount"
-          ? { ...request, preload: true }
-          : request)),
-      );
-      const api = createSlotsApi(call, (listener) => {
-        listeners.add(listener);
-        return () => { listeners.delete(listener); };
-      }, async (source) => source, true);
-      const mount = await api.mount({ slot: "files.widgets", context: {} });
-      if (changed) for (const listener of listeners) listener();
-      let load: Promise<unknown> | undefined;
-      mount.subscribe(({ contributions }) => {
-        load ??= mount.loadComponent!(contributions[0]!);
-      });
-      expect(await load).toContain("Widget");
-      expect(call.mock.calls.filter(([r]) => r.operation === "module")).toHaveLength(changed ? 1 : 0);
-      const snapshot = await mount.snapshot();
-      await mount.loadComponent!(snapshot.contributions[0]!);
-      expect(call.mock.calls.filter(([r]) => r.operation === "module")).toHaveLength(changed ? 2 : 1);
-      await mount.dispose();
-      expect(listeners.size).toBe(0);
-      f.lifetime.abort();
-    }
-  });
-  it("rechecks contributor availability before returning a requested opening module", async () => {
-    const f = fixture();
-    registerWidget(f);
-    const result = await f.instances.call(f.source,
-      { operation: "mount", preload: true, slot: "files.widgets", context: {} },
-      async () => {
-        f.enabled.delete("review");
-        return "revoked";
-      },
-    );
-    expect(result).not.toHaveProperty("initialModule");
-    expect(result).toMatchObject({ snapshot: { contributions: [] } });
-    f.lifetime.abort();
-  });
-  it("does not publish an opening module after its owner closes", async () => {
-    const f = fixture();
-    registerWidget(f);
-    const loading = f.instances.call(f.source,
-      { operation: "mount", preload: true, slot: "files.widgets", context: {} },
-      async () => {
-        f.lifetime.abort();
-        return "late result";
-      },
-    );
-    await expect(loading).rejects.toThrow();
-  });
-  it("preserves normal loading if the opening module is unavailable", async () => {
-    const f = fixture();
-    registerWidget(f);
-    const opened = await f.instances.call(f.source,
-      { operation: "mount", preload: true, slot: "files.widgets", context: {} },
-      async () => { throw new Error("not yet available"); },
-    ) as { id: string; snapshot: PluginSlotSnapshot };
-    expect(opened).not.toHaveProperty("initialModule");
-    await expect(f.call({
-      operation: "module",
-      mount: opened.id,
-      handle: opened.snapshot.contributions[0]!.handle,
-    })).resolves.toMatchObject({ export: "default" });
-    f.lifetime.abort();
-  });
-  it("never reads an opening module for data contributions", async () => {
-    const f = fixture();
-    f.register();
-    const read = vi.fn(async () => "unused");
-    await f.instances.call(f.source,
-      { operation: "mount", preload: true, slot: "files.menu", context },
-      read,
-    );
-    expect(read).not.toHaveBeenCalled();
-    f.lifetime.abort();
-  });
-  it("loads UI modules only from the contributing owner and rejects module loads for data slots", async () => {
-    const f = fixture();
-    f.register();
-    const data = await f.mount();
-    await expect(
-      f.call({
-        operation: "module",
-        mount: data.id,
-        handle: data.snapshot.contributions[0]!.handle,
-      }),
-    ).rejects.toThrow("Data");
-    registerWidget(f);
     const ui = (await f.call({
       operation: "mount",
       slot: "files.widgets",

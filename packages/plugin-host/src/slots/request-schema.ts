@@ -22,7 +22,6 @@ export const slotRequestSchema: z.ZodType<PluginSlotRequest> =
     z
       .object({
         operation: z.literal("mount"),
-        preload: z.literal(true).optional(),
         slot: z.string().min(1),
         context,
       })
