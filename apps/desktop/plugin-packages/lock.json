@@ -761,17 +761,17 @@
       "id": "yomni.notifications",
       "version": "0.1.1",
       "directory": "notifications",
-      "package": "yomni.notifications-0.1.1-win32-x64-149-ce4d8465f305.yomni.tgz",
+      "package": "yomni.notifications-0.1.1-win32-x64-149-9c5cca7127b3.yomni.tgz",
       "packageName": "@yomni/plugin-notifications",
-      "sha256": "9ef46355352de9de306114d9a20ce12eee95e360372c2aee11d6d744673e61e7",
-      "generation": "ce4d8465f305dc312b54819e03565e36741ee23f7a6175f0ccb282f6d0551e8b",
+      "sha256": "1f5a3b33065a7965732d32276f7a49844f92f38e3a3591b84b83d1b6fd1e987e",
+      "generation": "9c5cca7127b3b02cc023f3879478a396369079d2f337c923267c684ae5abb18b",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/notifications",
-        "commit": "a1719f25ea4bf92ad0f38e08319b3ab1768a373d",
+        "commit": "fd8c91d053e98c792d772abfb3cccc6a87394311",
         "dirty": false
       }
     },
