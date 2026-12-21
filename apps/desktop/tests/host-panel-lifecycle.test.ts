@@ -459,7 +459,7 @@ it("rechecks the admitted conversation and the current declaration before specul
   const panel = {
     id: "example.preview", owner: "example", slot: "yomni.ui.panel",
     hostRenderer: "fixture", restoreVersion: 2, commands: ["show", "edit"],
-    prepareOnRestore: { commands: ["show", "edit"] },
+    prepareOnRestore: { resources: true, commands: ["show", "edit"] },
   };
   let descriptor = panel;
   const uiRequest = vi.fn(async () => ({ title: "Preview", children: [] }));
@@ -478,11 +478,14 @@ it("rechecks the admitted conversation and the current declaration before specul
   const sender = Object.assign(new EventEmitter(), {
     id: 14, mainFrame: {}, isDestroyed: () => false, send: vi.fn(),
   });
+  const reply = vi.fn();
+  const ticket = "9818f803-e732-4d7b-bc14-8839892cf1f5";
+  Object.assign(sender.mainFrame, { send: reply });
   const event = { sender, senderFrame: sender.mainFrame } as never;
   const open = (projectId = "p") => handler("plugins:host-panel-open")(event, {
     id: panel.id, sessionId: "25f8a208-303f-4415-b7bd-4c7c78bf5420", locale: "en",
     preparation: { projectId, owner: panel.owner, version: 2 },
-  });
+  }, ticket);
   await expect(open("foreign")).rejects.toThrow("background restore");
   for (const change of [
     { owner: "other" }, { prepareOnRestore: undefined }, { restoreVersion: 3 },
@@ -492,8 +495,11 @@ it("rechecks the admitted conversation and the current declaration before specul
     await expect(open()).rejects.toThrow("background restore");
   }
   expect(uiRequest).not.toHaveBeenCalled();
+  expect(reply).not.toHaveBeenCalled();
   descriptor = panel;
   const { token, preparedCommands } = await open();
+  expect(reply).toHaveBeenCalledExactlyOnceWith("plugins:panel-resources-admitted", ticket);
+  expect(reply.mock.invocationCallOrder[0]).toBeLessThan(uiRequest.mock.invocationCallOrder[0]!);
   expect(preparedCommands).toEqual(["show"]);
   expect(uiRequest).toHaveBeenCalledOnce();
   await handler("plugins:host-panel-call")(event, { token, operation: "close" });

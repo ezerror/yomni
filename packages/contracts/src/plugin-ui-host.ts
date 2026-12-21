@@ -44,7 +44,7 @@ export interface PluginUiHostApi {
   ): Promise<unknown>;
   hostPanelOpen(request: import("./plugin-ui").PluginUiRequest & {
     preparation?: { owner: string; projectId: string; version: number };
-  }): Promise<{
+  }, onResourcesAdmitted?: () => void): Promise<{
     token: string;
     slot: string;
     slotId?: string;

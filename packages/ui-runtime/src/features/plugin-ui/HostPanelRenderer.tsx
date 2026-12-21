@@ -1,5 +1,5 @@
 import { HeaderWorkspace } from "./header-workspace";
-import { preparePluginDependencies } from "@yomni/ui/plugin-module";
+import { preparePanelResources, preparePluginDependencies } from "@yomni/ui/plugin-module";
 import { domainUiRequest } from "../../scope";
 import { usePreparationReport } from "../../preparation-context";
 import { usePageVisibility } from "../../page-transition";
@@ -232,6 +232,14 @@ export function HostPanelRenderer({
   const revision = codeRevisions[owner] ?? 0;
   const targetKey = `${revision}:${requestKey}`;
   const report = usePreparationReport(targetKey, active || !!preparation, error || undefined);
+  const warming = React.useRef<{ key: string; close(): void } | undefined>(undefined);
+  React.useEffect(() => {
+    // The mounted component has had its layout effects to acquire live leases.
+    if (warming.current?.key === selected) {
+      warming.current.close();
+      warming.current = undefined;
+    }
+  }, [selected]);
   const onCommit = React.useCallback((key: string) => {
     if (key === targetKey) report(false);
   }, [targetKey, report]);
@@ -333,7 +341,20 @@ export function HostPanelRenderer({
       // used to bind a component, even if the initial scope guess was stale.
       const initialVersion = viewChanges.current;
       speculativeFailure.current = false;
-      const opening = platform.ui.hostPanelOpen(preparation ? { ...request, preparation } : request);
+      const opening = preparation ? platform.ui.hostPanelOpen({ ...request, preparation }, () => {
+        if (!alive || warming.current) return;
+        const provisional = panelResources(platform.ui.hostPanelOpen, {
+          account: accountKey, owner, id: request.id, revision, projectId: preparation.projectId,
+        });
+        if (provisional.hasLiveResources()) return;
+        const lease = warming.current = { key, close: provisional.close };
+        void rendererSource(platform, request.id, preparation.projectId, revision, binding)
+          .then(source => {
+            if (alive && warming.current === lease)
+              return preparePanelResources(source, provisional.api);
+          })
+          .catch(() => provisional.close());
+      }) : platform.ui.hostPanelOpen(request);
       const project = request.projectId ?? resolveProjectId(projectId);
       if (project)
         void rendererSource(platform, request.id, project, revision, binding)
@@ -763,6 +784,8 @@ export function HostPanelRenderer({
       }
     })().catch((error) => {
       if (alive) {
+        warming.current?.close();
+        warming.current = undefined;
         speculativeFailure.current = !!preparation;
         console.warn("Plugin panel failed to open", {
           owner,
@@ -775,6 +798,8 @@ export function HostPanelRenderer({
     });
     return () => {
       alive = false;
+      warming.current?.close();
+      warming.current = undefined;
     };
   }, [requestKey, revision, reload]);
   React.useLayoutEffect(() => {

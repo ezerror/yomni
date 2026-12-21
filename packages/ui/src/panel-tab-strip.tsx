@@ -1,5 +1,6 @@
 "use client";
 import { Children, createContext, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { ChevronDown, Search, X } from "./icons.js";
 import { Input, isImeComposing } from "./primitives.js";
 import { Tooltip } from "./tooltip.js";
@@ -32,6 +33,7 @@ export function PanelTabStrip({ activeId, children, listLabel, onOpenList, trail
   const trailing = useRef<HTMLDivElement>(null);
   const keyboardClose = useRef<HTMLButtonElement>(null);
   const [hasOverflow, setHasOverflow] = useState(false);
+  const overflowState = useRef(false);
   const selectedId = useRef(activeId);
   const count = Children.count(children);
   const preferredWidth = Math.max(0, count * 204 - 4);
@@ -87,7 +89,12 @@ export function PanelTabStrip({ activeId, children, listLabel, onOpenList, trail
       const minimumContentWidth =
         tabs * Math.min(tabMinimum, available) + Math.max(0, tabs - 1) * tabGap;
       const overflow = tabs > 0 && Math.max(minimumContentWidth, node.scrollWidth) > available + 1;
-      setHasOverflow(overflow);
+      // ResizeObserver runs before paint. Commit only a changed overflow button
+      // here, so a newly revealed strip does not shift on the next frame.
+      if (overflow !== overflowState.current) {
+        overflowState.current = overflow;
+        flushSync(() => setHasOverflow(overflow));
+      }
       if (overflow || node.scrollLeft) revealSelectedTab(node, selectedId.current);
     };
     // The initial ResizeObserver delivery includes the attached tabs.

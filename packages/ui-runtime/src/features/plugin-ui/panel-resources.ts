@@ -11,14 +11,15 @@ export function panelResources(
 ) {
   let records = windows.get(windowKey);
   if (!records) windows.set(windowKey, records = new Map());
+  const identity = JSON.stringify([
+    scope.account, scope.owner, scope.id, scope.revision, scope.projectId,
+  ]);
   const leases = new Set<() => void>();
   let closed = false;
   const api: PluginPanelResources = {
     acquire<T>(name: string, create: () => { value: T; dispose(): void }) {
       if (closed) throw new DOMException("Closed panel", "AbortError");
-      const key = JSON.stringify([
-        scope.account, scope.owner, scope.id, scope.revision, scope.projectId, name,
-      ]);
+      const key = identity + ":" + name;
       let entry = records.get(key);
       if (!entry) {
         const resource = create();
@@ -42,6 +43,10 @@ export function panelResources(
   };
   return {
     api,
+    hasLiveResources: () => {
+      for (const key of records.keys()) if (key.startsWith(identity + ":")) return true;
+      return false;
+    },
     close() {
       closed = true;
       for (const release of leases) release();

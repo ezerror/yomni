@@ -64,6 +64,8 @@ export interface PluginCatalogSnapshot {
 /** Static presentation data only. Tool declarations include unavailable owners
  * for historical messages. Only active contributions appear in the UI list. */
 export interface PluginPresentationSnapshot {
+  /** No potential contributor, including kind targets and legacy bindings. */
+  readonly emptyUiSlots?: readonly string[];
   readonly plugins: readonly {
     readonly manifest: Pick<PluginManifest, "id" | "name" | "locales">;
     readonly toolDefinitions: PluginStatus["toolDefinitions"];

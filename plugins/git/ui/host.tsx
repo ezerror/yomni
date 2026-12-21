@@ -6,6 +6,8 @@ import { HighlightPool } from "./HighlightPool";
 import { ReviewHoverPreview } from "./ReviewHoverPreview";
 import ReviewMessage, { ReviewSurface } from "./message-host";
 
+export { preparePanelResources } from "./HighlightPool";
+
 const loadPanel = async () => ReviewPanel;
 
 export default function ReviewPanel(props: React.ComponentProps<typeof App>): React.ReactElement {

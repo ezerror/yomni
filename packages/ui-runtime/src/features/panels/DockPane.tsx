@@ -5,7 +5,7 @@ import { showPanelMenu, showPanelTabList } from "./panel-menu";
 import { localizeMetadata } from "@yomni/contracts";
 import { useEffect, useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ChevronDown, Maximize2, Minimize2, Plus } from "@yomni/ui/icons";
+import { ChevronDown, Maximize2, Minimize2, Pin, PinOff, Plus } from "@yomni/ui/icons";
 import {
   PanelDockLauncherItem,
   PanelDockAction,
@@ -88,6 +88,8 @@ export function Pane({
       panels.layout.visible.right ? panels.layout.regions.right : null,
     );
   const showLayoutControls = controlsPane === id;
+  const pinned = panels.pinnedSidebarTitle !== undefined;
+  const pinLabel = pinned ? (zh ? "取消固定侧栏" : "Unpin sidebar") : (zh ? "固定侧栏" : "Pin sidebar");
   const drag = useTabReorder(panels.workspaceKey, keys, panels.reorder);
   const returnDrop = usePanelDrop(mainPanelDrag, region === "right", panels.returnMainPanel);
   const [newOpen, setNewOpen] = useState(false);
@@ -379,6 +381,17 @@ export function Pane({
             >
               {expanded ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
             </PanelDockAction>
+          )}
+          {showLayoutControls && region === "right" && panels.canPinSidebar && (
+            <Tooltip content={pinned ? pinLabel + " · " + panels.pinnedSidebarTitle : pinLabel}>
+              <PanelDockAction
+                aria-label={pinLabel}
+                aria-pressed={pinned}
+                onClick={panels.toggleSidebarPin}
+              >
+                {pinned ? <PinOff size={15} /> : <Pin size={15} />}
+              </PanelDockAction>
+            </Tooltip>
           )}
           {showLayoutControls && <PanelLayoutControls />}
           {region === "bottom" &&

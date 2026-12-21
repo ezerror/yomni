@@ -681,13 +681,14 @@ export class UiRegistry {
       contribution.sandboxDocuments
     )) throw new Error("Background restore requires a restorable, host-rendered conversation panel without native capabilities");
     if (contribution.prepareOnRestore !== undefined) {
-      const { commands } = z.object({
+      const { commands, resources } = z.object({
+        resources: z.literal(true).optional(),
         commands: z.array(z.string().min(1).max(120)).max(8).optional(),
       }).strict().parse(contribution.prepareOnRestore);
       if (commands?.some(id => !contribution.commands?.includes(id)))
         throw new Error("Restore preparation requires declared commands");
       contribution.prepareOnRestore = Object.freeze(
-        commands ? { commands: Object.freeze([...new Set(commands)]) } : {},
+        { ...(resources ? { resources } : {}), ...(commands ? { commands: Object.freeze([...new Set(commands)]) } : {}) },
       );
     }
     if (contribution.restoreVersion !== undefined) {

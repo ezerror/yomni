@@ -159,11 +159,7 @@ function mountStyles(element: HTMLStyleElement, css: string) {
   };
 }
 
-export async function loadPluginComponent(
-  source: string,
-  name = "default",
-  platform?: ApplicationPlatform,
-): Promise<unknown> {
+async function compiledModule(source: string) {
   const shared = sharedModules();
   let modules = moduleCaches.get(shared);
   if (!modules) {
@@ -176,7 +172,28 @@ export async function loadPluginComponent(
     modules.set(source, pending);
     void pending.catch(() => modules.delete(source));
   }
-  const module = await pending;
+  return pending;
+}
+
+/** An opt-in factory can reserve computation only. Never fall back to the
+ * window platform or share the factory instance with the admitted UI port. */
+export async function preparePanelResources(
+  source: string,
+  resources: import("@yomni/contracts").PluginPanelResources,
+): Promise<void> {
+  const module = await compiledModule(source);
+  if (typeof module.createYomniFrontendModule !== "function") return;
+  const exports = module.createYomniFrontendModule(Object.freeze(Object.create(null)));
+  if (typeof exports.preparePanelResources === "function")
+    await exports.preparePanelResources(resources);
+}
+
+export async function loadPluginComponent(
+  source: string,
+  name = "default",
+  platform?: ApplicationPlatform,
+): Promise<unknown> {
+  const module = await compiledModule(source);
   // The namespace is reusable; each factory call still owns its current platform.
   const exports =
     typeof module.createYomniFrontendModule === "function"

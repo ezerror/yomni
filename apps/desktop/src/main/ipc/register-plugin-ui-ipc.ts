@@ -407,7 +407,10 @@ export function registerPluginUiIpc(
   ipcMain.on("plugins:slot-reads", (event, batch: unknown) => {
     if (!Array.isArray(batch) || batch.length > slotReadBatchLimit) return;
     // Resolve siblings in one renderer task when they finish together.
-    // Never wait for pending pulls or hold a response across a turn.
+    // Sibling controls can finish in separate microtasks or I/O callbacks.
+    // Give only those reads the current poll phase to coalesce. Subscription
+    // pulls and slot mounting never wait for other results.
+    const controls = batch.length > 1 && batch.every(item => item?.channel === "plugins:ui-request");
     let ready: { id: string; result: unknown; unavailable(): void }[] = [];
     const flush = () => {
       const completed = ready;
@@ -450,7 +453,10 @@ export function registerPluginUiIpc(
       void response
         .then((result) => {
           ready.push({ id: item.id, result, unavailable });
-          if (ready.length === 1) queueMicrotask(flush);
+          if (ready.length === 1) {
+            if (controls) setImmediate(flush);
+            else queueMicrotask(flush);
+          }
         })
         .catch(unavailable);
     }
@@ -528,7 +534,7 @@ export function registerPluginUiIpc(
       );
     },
   );
-  ipcMain.handle("plugins:host-panel-open", async (event, raw: unknown) => {
+  ipcMain.handle("plugins:host-panel-open", async (event, raw: unknown, resourceTicket?: unknown) => {
     hostOnly(event);
     if (!hostPanelWindows.has(event.sender)) {
       hostPanelWindows.add(event.sender);
@@ -645,6 +651,12 @@ export function registerPluginUiIpc(
     let preparedCommands: string[] | undefined;
     let view: import("@yomni/contracts").PluginUiView;
     try {
+      if (preparation && descriptor.prepareOnRestore?.resources &&
+          typeof resourceTicket === "string" && z.string().uuid().safeParse(resourceTicket).success) {
+        context.signal.throwIfAborted();
+        // This receipt grants no port, data or command access.
+        event.senderFrame?.send("plugins:panel-resources-admitted", resourceTicket);
+      }
       view = await plugins.uiRequest(bound, {
         ...context,
         signal: AbortSignal.any([context.signal, AbortSignal.timeout(5000)]),

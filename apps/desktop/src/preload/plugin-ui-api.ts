@@ -38,8 +38,23 @@ export function createPluginUiHostApi(): PluginUiHostApi {
         .invoke("plugins:tool-slot-call", token, input)
         .then(unwrapHostResult<ToolSlotReply>)
         .then(unwrapToolSlotReply),
-    hostPanelOpen: (request) =>
-      ipcRenderer.invoke("plugins:host-panel-open", request),
+    hostPanelOpen: async (request, onResourcesAdmitted) => {
+      const channel = "plugins:host-panel-open";
+      if (!request.preparation || !onResourcesAdmitted) return ipcRenderer.invoke(channel, request);
+      const ticket = crypto.randomUUID();
+      const receipt = "plugins:panel-resources-admitted";
+      const receive = (_event: Electron.IpcRendererEvent, id: string) => {
+        if (id !== ticket) return;
+        ipcRenderer.removeListener(receipt, receive);
+        onResourcesAdmitted();
+      };
+      ipcRenderer.on(receipt, receive);
+      try {
+        return await ipcRenderer.invoke(channel, request, ticket);
+      } finally {
+        ipcRenderer.removeListener(receipt, receive);
+      }
+    },
     hostPanelCall: (token, operation, input) =>
       ipcRenderer
         .invoke("plugins:host-panel-call", {

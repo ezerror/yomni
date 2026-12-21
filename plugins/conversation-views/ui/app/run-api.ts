@@ -1,5 +1,5 @@
 import type { RunExecutionClient } from "@yomni/plugin-sdk/run-execution";
-import { observeServiceEvents, applicationServices } from "@yomni/plugin-sdk/application-clients";
+import { observeRunEvents, applicationServices } from "@yomni/plugin-sdk/application-clients";
 
 export const runApi = {
   interruptWithQueued: (
@@ -24,13 +24,5 @@ export const runApi = {
   },
   cancel: (...args: Parameters<RunExecutionClient["cancel"]>) =>
     applicationServices().runs.cancel(...args),
-  onEvent: (
-    listener: (
-      event: import("@yomni/contracts/run-execution").RunEvent,
-    ) => void,
-  ) =>
-    observeServiceEvents(
-      (signal) => applicationServices().runs.events({ signal }),
-      listener,
-    ),
+  onEvent: observeRunEvents,
 };

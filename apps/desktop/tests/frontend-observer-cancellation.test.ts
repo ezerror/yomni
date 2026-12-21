@@ -6,6 +6,7 @@ import { createFrontendServiceHandle } from "../../../packages/plugin-sdk/src/fr
 import {
   observePluginChanges,
   observePublicInteractions,
+  observeRunEvents,
   observeServiceEvents,
 } from "../../../packages/plugin-sdk/src/application-clients";
 import { conversationWorkflowClient } from "../../../packages/plugin-sdk/src/conversation-workflow";
@@ -125,6 +126,7 @@ it.each(observers)(
 it.each([
   ["catalog", observePluginChanges],
   ["interaction", observePublicInteractions],
+  ["run", observeRunEvents],
 ] as const)("shares %s events within one transport and releases only the last listener", async (_, observe) => {
   let emit!: (event: { done: false; value: unknown }) => void;
   const open = vi.fn(async () => ({ id: "stream" }));

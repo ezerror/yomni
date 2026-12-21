@@ -9,6 +9,7 @@ const hooks = vi.hoisted(() => ({
   pending: [] as (() => void)[],
   effects: new Map<number, { deps?: readonly unknown[]; stop?: (() => void) | undefined }>(),
   sessionId: "session",
+  projectId: "project",
   open: undefined as ((value: OpenEvent) => void) | undefined,
   close: undefined as ((value: CloseEvent) => void) | undefined,
   park: vi.fn(),
@@ -64,7 +65,7 @@ vi.mock("../src/features/panels/workspace-storage", () => ({
 }));
 vi.mock("../src/features/plugin-ui/PluginUiProvider", () => {
   const descriptors = [{ id: "example.panel", owner: "example", slot: "yomni.ui.panel", frontend: "panel" }];
-  return { usePluginBinding: () => ({ descriptors, projectId: "project", sessionId: hooks.sessionId, actions: {} }) };
+  return { usePluginBinding: () => ({ descriptors, projectId: hooks.projectId, sessionId: hooks.sessionId, actions: {} }) };
 });
 vi.mock("@yomni/plugin-sdk/application-react-context", () => {
   const platform = {
@@ -84,7 +85,7 @@ import { initialDockLayout, paneIds } from "../src/features/panels/dock-layout";
 function render() {
   hooks.cursor = 0;
   hooks.pending = [];
-  const element = PanelProvider({ children: null, ensureSession: async () => {}, mainPanelsEnabled: true });
+  const element = PanelProvider({ children: null, ensureSession: async () => {}, conversationTitle: id => "Source " + id, mainPanelsEnabled: true });
   for (const effect of hooks.pending) effect();
   return element.props.value;
 }
@@ -95,6 +96,7 @@ beforeEach(async () => {
   hooks.values = [];
   hooks.effects.clear();
   hooks.sessionId = "session";
+  hooks.projectId = "project";
   hooks.park.mockClear();
   hooks.placement.mockClear();
   vi.stubGlobal("window", new EventTarget());
@@ -272,4 +274,44 @@ it("only prepares metadata for a scoped, visible tab and releases it on eviction
   }
   unsubscribe();
   expect(publish).toHaveBeenCalledTimes(2);
+});
+
+it("keeps pinned ports at their source and routes new requests to the selected session", async () => {
+  render().open("example.panel", "Original");
+  const original = render();
+  expect(original.canPinSidebar).toBe(true);
+  original.toggleSidebarPin();
+  hooks.sessionId = "other";
+  const pinned = render();
+  expect(pinned.workspaceKey).toBe(original.workspaceKey);
+  expect(pinned.pinnedSidebarTitle).toBe("Source session");
+  expect(pinned.tabs[0].sessionId).toBe("session");
+  expect(pinned.sessionId).toBe("other");
+  expect(pinned.needsDock("third")).toBe(true);
+  hooks.open!({ id: "example.panel", title: "File", sessionId: "session", projectId: "project", resource: "file" });
+  expect(render().tabs.map((tab: { sessionId: string }) => tab.sessionId)).toEqual(["session", "session"]);
+  hooks.open!({ id: "example.panel", title: "Wrong", sessionId: "session", projectId: "foreign", resource: "wrong" });
+  expect(render().tabs).toHaveLength(2);
+  pinned.open("example.panel", "New");
+  render();
+  await Promise.resolve();
+  const next = render();
+  expect(next.workspaceKey).not.toBe(original.workspaceKey);
+  expect(next.tabs[0].sessionId).toBe("other");
+  expect(next.pinnedSidebarTitle).toBeUndefined();
+  hooks.sessionId = "session";
+  expect(render().tabs[0].title).toBe("Original");
+});
+
+it("drops the sidebar pin on a project change, including a return to the original project", () => {
+  render().open("example.panel", "Original");
+  render().toggleSidebarPin();
+  expect(render().pinnedSidebarTitle).toBe("Source session");
+  hooks.projectId = "other-project";
+  expect(render().tabs).toHaveLength(0);
+  hooks.projectId = "project";
+  hooks.sessionId = "other";
+  const other = render();
+  expect(other.pinnedSidebarTitle).toBeUndefined();
+  expect(other.tabs).toHaveLength(0);
 });

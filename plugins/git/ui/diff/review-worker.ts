@@ -57,6 +57,12 @@ function createLane(worker: Worker) {
   };
 }
 
+export function reserveLane(
+  create: () => Worker, resources: PluginPanelResources, words: boolean, index: number,
+) {
+  return resources.acquire(`diff:${words}:${index}`, () => createLane(create()));
+}
+
 export function reviewWorker(
   create: () => Worker,
   resources: PluginPanelResources | undefined,
@@ -65,6 +71,6 @@ export function reviewWorker(
 ): Worker {
   if (!resources) return create();
   // Render options apply to the entire worker. Never mix different modes.
-  const lease = resources.acquire(`diff:${words}:${index}`, () => createLane(create()));
+  const lease = reserveLane(create, resources, words, index);
   return lease.value.connect(lease.release);
 }

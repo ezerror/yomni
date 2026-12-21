@@ -3138,6 +3138,12 @@ function ProjectApp({
         }} />
         <ConversationRegion view={conversations.view} background={retainProjectConversations() && "dock"} render={({ active, generation }, children) => (
         <PanelProvider
+          conversationTitle={(id) => {
+            const project = domainProjectId(projectId);
+            if (!project) return;
+            const item = conversations.items.find(row => row.id === id && row.projectId === project);
+            return item && !item.deletedAt && !item.archived && !item.hidden ? item.title : undefined;
+          }}
           sessionId={scopedUiSession(domainProjectId(projectId) ?? "", active)}
           accountKey={accountKey}
           mainPanelsEnabled={showConversationTabs}

@@ -27,6 +27,12 @@ import { legacyUiSlotId } from "@yomni/contracts";
 import { useApplicationContributions } from "../../ApplicationContribution";
 import { usePagePreparation } from "../../page-transition";
 import { createCatalogRefresh } from "./catalog-refresh";
+const VacantSlots = createContext<{
+  projectId: string | undefined;
+  accountKey: string;
+  platform: ReturnType<typeof useApplicationPlatform>;
+  slots: ReadonlySet<string>;
+} | undefined>(undefined);
 const emptyDescriptors: readonly PluginUiDescriptor[] = [];
 
 /** Read metadata without mounting a view, for navigation, launchers and saved routes. */
@@ -122,13 +128,16 @@ export function useMountedSlotState(
     scope?.projectId === undefined ? current.projectId : scope.projectId,
   );
   const sessionId = scope?.sessionId ?? use(ScopeContext).sessionId;
+  const index = use(VacantSlots);
+  const vacant = index && index.accountKey === current.accountKey &&
+    index.projectId === projectId && index.slots.has(slot);
   const { contributions, ready, error } = useApplicationContributions({
     slot,
     context: {
       ...(projectId ? { projectId } : {}),
       ...(sessionId ? { sessionId } : {}),
     },
-    active: scope?.active ?? true,
+    active: !vacant && (scope?.active ?? true),
   });
   const descriptors = useMemo(
     () =>
@@ -137,7 +146,7 @@ export function useMountedSlotState(
         : emptyDescriptors,
     [contributions],
   );
-  return { descriptors, hints: preparing && !ready && !error ? use(BindingContext).descriptors : emptyDescriptors };
+  return { descriptors, hints: preparing && !vacant && !ready && !error ? use(BindingContext).descriptors : emptyDescriptors };
 }
 
 /** Local callbacks carry presentation behavior; they never cross service transport. */
@@ -287,7 +296,19 @@ export function PluginUiProvider({
     projectId: string;
     scope?: string;
     items: readonly PluginUiDescriptor[];
+    empty?: readonly string[] | undefined;
   }>({ projectId, items: [] });
+  // The host proves absence across all sessions, without relying on the
+  // current session's visibility filter. A new pane can use its parent’s
+  // project snapshot until its own directory arrives.
+  const inheritedVacancies = useContext(VacantSlots);
+  const vacant = useMemo(() => {
+    const project = resolveProjectId(projectId);
+    if (catalogSnapshot.projectId === projectId && catalogSnapshot.empty)
+      return { projectId: project, accountKey, platform, slots: new Set(catalogSnapshot.empty) };
+    return inheritedVacancies?.platform === platform && inheritedVacancies.accountKey === accountKey &&
+      inheritedVacancies.projectId === project ? inheritedVacancies : undefined;
+  }, [catalogSnapshot, accountKey, platform, inheritedVacancies, resolveProjectId, projectId]);
   const descriptors =
     catalogSnapshot.projectId === projectId
       ? catalogSnapshot.items
@@ -362,7 +383,9 @@ export function PluginUiProvider({
       loadUi: () => {
         const read = nextUi;
         nextUi = undefined;
-        return read ? read().then(snapshot => snapshot.ui) : client.uiDirectory();
+        return read
+          ? read().then(snapshot => ({ items: snapshot.ui, empty: snapshot.emptyUiSlots }))
+          : client.uiDirectory().then(items => ({ items, empty: undefined }));
       },
       loadTools: async () => {
         // Dynamic providers may publish tools absent from their static manifests.
@@ -385,11 +408,11 @@ export function PluginUiProvider({
       // The newly authorized directory often has identical declarations.
       // Preserve their identity so a session change does not invalidate
       // every dock consumer a second time when the read finishes.
-      ui: (items) => setCatalogSnapshot(previous => {
+      ui: ({ items, empty }) => setCatalogSnapshot(previous => {
         const same = previous.projectId === projectId && previous.items.length === items.length &&
           JSON.stringify(previous.items) === JSON.stringify(items);
-        if (same && previous.scope === scope) return previous;
-        return { projectId, scope, items: same ? previous.items : items };
+        if (same && previous.scope === scope && JSON.stringify(previous.empty) === JSON.stringify(empty)) return previous;
+        return { projectId, scope, empty, items: same ? previous.items : items };
       }),
       tools: (snapshot) =>
         setToolSnapshot({
@@ -535,7 +558,9 @@ export function PluginUiProvider({
                 <ScopeContext.Provider value={identity}>
                   <ToolContext.Provider value={toolContext}>
                     <UpdateContext.Provider value={updates}>
-                      <SlotOwnerDirectory.Provider value={directory}>{children}</SlotOwnerDirectory.Provider>
+                      <SlotOwnerDirectory.Provider value={directory}>
+                        <VacantSlots.Provider value={vacant}>{children}</VacantSlots.Provider>
+                      </SlotOwnerDirectory.Provider>
                     </UpdateContext.Provider>
                   </ToolContext.Provider>
                 </ScopeContext.Provider>

@@ -135,3 +135,18 @@ test("library deletion removes documents and index even if an embedding request 
     await h.close();
   }
 });
+
+test("the empty workspace skips model discovery until a library can use it", async () => {
+  let calls = 0;
+  const h = await pluginFixture({ host: { services: { backgroundCatalog: {
+    call: async () => { calls++; return [{ id: "test", label: "test", provider: "local" }]; },
+  } } } });
+  try {
+    assert.deepEqual((await h.state()).vector.models, []);
+    assert.equal(calls, 0);
+    await h.act("createLibrary", { area: "project", name: "Library" });
+    assert.equal((await h.state()).vector.models[0].id, "test");
+  } finally {
+    await h.close();
+  }
+});

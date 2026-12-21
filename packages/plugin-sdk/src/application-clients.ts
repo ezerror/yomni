@@ -293,6 +293,16 @@ function sharedEvents<T>(
 const catalogEvents = sharedEvents<CatalogChange>((platform, signal) =>
   applicationServices(platform).plugins.withScope({ signal }).changes(),
 );
+const runEvents = sharedEvents<import("@yomni/contracts/run-execution").RunEvent>((platform, signal) =>
+  applicationServices(platform).runs.events({ signal }),
+);
+export function observeRunEvents(
+  listener: (event: import("@yomni/contracts/run-execution").RunEvent) => void,
+  platform: ApplicationPlatform = applicationPlatform(),
+) {
+  return runEvents(listener, platform);
+}
+
 const interactionEvents = sharedEvents((platform, signal) =>
   applicationServices(platform).presentation.withScope({ signal }).changes(),
 );

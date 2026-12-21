@@ -7,6 +7,7 @@ import type {
   PanelWorkspaceApi,
   PluginSurfaceApi,
 } from "@yomni/contracts";
+import { useSidebarPin } from "./use-sidebar-pin";
 import { useWorkspacePanels } from "./use-workspace-panels";
 import { useTranslation } from "react-i18next";
 import { useStableEvent } from "../../hooks/useStableEvent";
@@ -88,12 +89,18 @@ interface MainPanelTab {
 type PanelDestination = DockRegion | "main";
 type MainPanelOptions = Pick<PanelTab, "transient" | "mainOnly" | "onOpenFailure">;
 type OpenPanelEvent = Parameters<Parameters<PluginSurfaceApi["onOpenPanel"]>[0]>[0];
+// A pinned view keeps its owner, but selection and toolbar actions must still
+// follow every foreground conversation in the same commit.
+const followSelection = () => true;
 const defaultPanels = {
   stageTargets: new Map<string, HTMLElement>(),
   setStageTarget: (_id: string, _element: HTMLElement | null) => {},
   tabs: [] as PanelTab[],
   workspaceKey: "",
   restoredLayout: 0,
+  canPinSidebar: false,
+  pinnedSidebarTitle: undefined as string | undefined,
+  toggleSidebarPin: () => {},
   needsDock: (_sessionId: string): boolean => false,
   sessionId: "",
   preparedSlots: createPreparedPanelSlots(),
@@ -207,6 +214,7 @@ export function PanelProvider({
   sidebarVisible = true,
   accountKey = "",
   sessionId: selectedSession,
+  conversationTitle,
   adoptedDraftSessionId,
   renderLocal,
   beforeCloseLocal,
@@ -219,6 +227,7 @@ export function PanelProvider({
   shellWidth?: number;
   sidebarVisible?: boolean;
   accountKey?: string;
+  conversationTitle?: (session: string) => string | undefined;
   /** Optional foreground selection when the enclosing directory updates later. */
   sessionId?: string;
   adoptedDraftSessionId?: string | undefined;
@@ -279,15 +288,31 @@ export function PanelProvider({
     setDetached((current) => [...current, ...ids]);
     if (splits.length) setMainSplitTrees((current) => [...current, ...splits]);
   });
+  const { source: pin, toggle: toggleSidebarPin, redirect } = useSidebarPin(
+    { account: accountKey, project: projectId, session: sessionId },
+    conversationTitle,
+  );
   const workspace = useWorkspacePanels(
     projectId,
-    sessionId,
+    pin?.session ?? sessionId,
     accountKey,
     adoptedDraftSessionId,
     mainPlacement,
     restoreMain,
   );
   const { tabs, setTabs, layout: preferredLayout, setLayout } = workspace;
+  const pinnedSidebarTitle = pin ? conversationTitle?.(pin.session) : undefined;
+  const canPinSidebar = !!sessionId && !!projectId && conversationTitle?.(sessionId) !== undefined &&
+    !!tabs.length && preferredLayout.visible.right && !preferredLayout.visible.bottom &&
+    tabs.every(tab => {
+      const pane = paneForTab(preferredLayout, tab.key);
+      return !!pane && regionForPane(preferredLayout, pane) === "right" &&
+        !tab.stageId && !tab.childSessionId && !tab.local && !tab.mainOnly &&
+        (tab.scope === "project" || tab.sessionId === (pin?.session ?? sessionId));
+    });
+  useLayoutEffect(() => {
+    if (pin && !canPinSidebar) toggleSidebarPin();
+  }, [pin, canPinSidebar, toggleSidebarPin]);
   const [requestedMainPanel, setMainPanel] = useState("");
   const mainPanels = useMemo(() => detached.flatMap((id) => {
     const entry = workspace.retained.find(({ tab }) => tab.instance === id);
@@ -398,6 +423,7 @@ export function PanelProvider({
     let alive = true;
     const handler = (event: Event) => {
       const id = (event as CustomEvent<{ sessionId: string }>).detail.sessionId;
+      if (redirect(() => window.dispatchEvent(new CustomEvent("yomni.open-child", { detail: { sessionId: id } })))) return;
       void actions
         .resolveChildPanel(id, sessionId)
         .then((result) => {
@@ -433,12 +459,13 @@ export function PanelProvider({
       alive = false;
       window.removeEventListener("yomni.open-child", handler);
     };
-  }, [sessionId, actions]);
+  }, [sessionId, actions, redirect, setTabs, setLayout]);
   useEffect(() => {
     const openHostPanel = (event: Event) => {
       const detail = (event as CustomEvent<{ id: string; title: string }>)
         .detail;
       if (!detail || !/^yomni\.[a-z0-9.-]+$/.test(detail.id)) return;
+      if (redirect(() => window.dispatchEvent(new CustomEvent("yomni.host-panel-open", { detail })))) return;
       const key = JSON.stringify(["host.injected", detail.id]);
       setTabs((current) =>
         current.some((tab) => tab.key === key)
@@ -473,7 +500,7 @@ export function PanelProvider({
       window.removeEventListener("yomni.host-panel-open", openHostPanel);
       window.removeEventListener("yomni.host-panel-close", closeHostPanel);
     };
-  }, [setTabs, setLayout]);
+  }, [setTabs, setLayout, redirect]);
   const [stageTargets, setStageTargets] = useState(
     new Map<string, HTMLElement>(),
   );
@@ -616,6 +643,7 @@ export function PanelProvider({
   });
   const openLocal = useStableEvent((tab: Pick<PanelTab, "id" | "key" | "title" | "sessionId" | "resource" | "transient" | "expandWhenNarrow">) => {
     if (!sessionId || tab.sessionId !== sessionId || !renderLocal) return false;
+    if (redirect(() => openLocal(tab))) return true;
     setTabs((current) => current.some((item) => item.key === tab.key)
       ? current
       : [...current, { ...tab, projectId, frontend: false, local: true }]);
@@ -632,7 +660,10 @@ export function PanelProvider({
       region?: PanelDestination,
       workspacePath?: string,
       options?: MainPanelOptions,
+      origin?: typeof pin,
     ) => {
+      const fromPinnedPanel = !!pin && pin === origin;
+      const targetSession = fromPinnedPanel ? pin.session : sessionId;
       const descriptor = descriptors.find(
         (item) =>
           item.id === id &&
@@ -640,6 +671,7 @@ export function PanelProvider({
       );
       if (!descriptor) return;
       if (region === "main" && (!mainPanelsEnabled || descriptor.stageId)) return;
+      if (!fromPinnedPanel && redirect(() => open(id, title, resource, nativeSurfaceId, region, workspacePath, options))) return;
       if (
         descriptor.stageId &&
         !descriptors.some(
@@ -650,7 +682,7 @@ export function PanelProvider({
         )
       )
         return;
-      if (!sessionId && !descriptor.stageId && descriptor.scope !== "project") {
+      if (!targetSession && !descriptor.stageId && descriptor.scope !== "project") {
         if (pending.current) return;
         pending.current = {
           id,
@@ -669,7 +701,7 @@ export function PanelProvider({
       const target = descriptor.accepts === "file" ? panelFileTarget(resource) : undefined;
       const fileKey = target && panelFileKey(target.path, workspacePath);
       const match = fileKey && tabs.find((tab) => {
-        const openTarget = tab.id === id && tab.sessionId === sessionId
+        const openTarget = tab.id === id && tab.sessionId === targetSession
           ? panelFileTarget(tab.resource)
           : undefined;
         return (
@@ -679,7 +711,7 @@ export function PanelProvider({
       const key = match
         ? match.key
         : fileKey
-          ? JSON.stringify([id, "file", sessionId, fileKey])
+          ? JSON.stringify([id, "file", targetSession, fileKey])
           : JSON.stringify([id, resource ?? ""]);
       const main = mainPanelsEnabled
         ? mainPanels.find((entry) =>
@@ -717,7 +749,7 @@ export function PanelProvider({
                 key,
                 id,
                 title,
-                sessionId,
+                sessionId: targetSession,
                 projectId,
                 frontend: Boolean(descriptor.frontend),
                 ...(options?.transient || options?.mainOnly ? { transient: true } : {}),
@@ -843,7 +875,7 @@ export function PanelProvider({
     const main = mainPanels.find(({ tab }) => matchesSource(tab));
     const source = main?.tab ?? tabs.find(matchesSource);
     if (!source?.instance || source.stageId || source.local) return false;
-    if (main ? !mainPanelsEnabled : value.sessionId !== sessionId) return false;
+    if (main ? !mainPanelsEnabled : value.sessionId !== (pin?.session ?? sessionId)) return false;
     const target: PanelTab = {
       instance: crypto.randomUUID(),
       key: JSON.stringify([value.id, resource]),
@@ -882,7 +914,13 @@ export function PanelProvider({
           return;
         }
         if (value.projectId && value.projectId !== projectId) return;
-        if (value.sessionId !== sessionId) return;
+        if (value.sessionId !== sessionId) {
+          // Only the native surface event can address the retained source.
+          // DOM navigation requests still require the foreground session.
+          if (pin && value.sessionId === pin.session)
+            open(value.id, value.title, value.resource, value.nativeSurfaceId, undefined, value.workspacePath, undefined, pin);
+          return;
+        }
         if (value.sessionId) {
           pendingPanelEvents.current.push({ ...value, sessionId: value.sessionId });
           flushPanelEvents();
@@ -897,7 +935,7 @@ export function PanelProvider({
           );
         }
       }),
-    [sessionId, projectId, open, flushPanelEvents, placeSplit, platform.surfaces],
+    [sessionId, projectId, pin, open, flushPanelEvents, placeSplit, platform.surfaces],
   );
   useEffect(() => {
     const handler = (event: Event) => {
@@ -937,9 +975,10 @@ export function PanelProvider({
       tabs: available,
       workspaceKey: workspace.workspaceKey,
       restoredLayout: workspace.restoredLayout,
-      needsDock: workspace.needsDock,
+      needsDock: pin ? followSelection : workspace.needsDock,
       sessionId,
-      prepareLayout: workspace.prepareLayout,
+      canPinSidebar, pinnedSidebarTitle, toggleSidebarPin,
+      prepareLayout: pin ? defaultPanels.prepareLayout : workspace.prepareLayout,
       preparedSlots: workspace.preparedSlots,
       retained: workspace.retained,
       mainPanels,
@@ -1055,6 +1094,7 @@ export function PanelProvider({
     }),
     [
       workspace,
+      pin, canPinSidebar, pinnedSidebarTitle, toggleSidebarPin,
       actions,
       platform,
       mainPanels,

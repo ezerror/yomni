@@ -714,6 +714,7 @@ export class PluginService {
     const directory = this.slotCatalog(UI_DESCRIPTOR_KIND, projectId);
     return {
       plugins: this.runtime.presentationPlugins(),
+      emptyUiSlots: this.runtime.slots.emptyUiSlots(projectId),
       ui: directory.contributions.map(({ owner, content }) => ({
         ...(content.descriptor as unknown as PluginUiDescriptor),
         owner,

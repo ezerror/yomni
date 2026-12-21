@@ -277,7 +277,11 @@ async function buildFrontend(
           ),
         });
         return {
-          contents: `const css = ${JSON.stringify(css.outputFiles[0].text)}; __yomniModuleStyles.push(css); export default css;`,
+          // An explicit inline import lets a lazy surface own injection
+          // and ordering. Ordinary imports keep the existing auto-mount.
+          contents: args.suffix === "?inline"
+            ? `export default ${JSON.stringify(css.outputFiles[0].text)};`
+            : `const css = ${JSON.stringify(css.outputFiles[0].text)}; __yomniModuleStyles.push(css); export default css;`,
           loader: "js",
           watchFiles: Object.keys(css.metafile.inputs).map((path) =>
             resolve(path),

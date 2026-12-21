@@ -1,3 +1,5 @@
+import editorCss from "@blocknote/mantine/style.css?inline";
+import workbenchCss from "./style.css?inline";
 import React, { useEffect, useRef, useState, type DragEvent } from "react";
 import {
   Button,
@@ -78,7 +80,7 @@ export function App({
   const [operation, setOperation] = useState<FileOperation>();
   const [settings, setSettings] = useState(false),
     [previewOpen, setPreviewOpen] = useState(false);
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(() => innerWidth >= 700);
   const [fileView, setFileView] = useState<LibraryFileView>(() => {
     try {
       return localStorage.getItem("yomni.knowledge.file-view") === "grid"
@@ -113,7 +115,11 @@ export function App({
   }, []);
   const library = data?.libraries.find((item) => item.id === data.libraryId);
   const path = folderPath(data?.folders ?? [], data?.folderId ?? "");
+  const initialLocation = useRef(true);
   useEffect(() => {
+    const first = initialLocation.current;
+    initialLocation.current = false;
+    if (first && !data?.libraryId && !path.length) return;
     setExpanded(
       (value) =>
         new Set([
@@ -578,6 +584,8 @@ export function App({
       style={{ ...colors, height: "100%", minHeight: 0 }}
       portalContainer={overlayRoot}
     >
+      {editor && <style>{editorCss}</style>}
+      <style>{workbenchCss}</style>
       <main
         className="knowledge-workbench"
         data-sidebar={sidebarOpen}

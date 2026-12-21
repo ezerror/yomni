@@ -674,3 +674,20 @@ describe("unified slots", () => {
     f.lifetime.abort();
   });
 });
+
+it("proves vacancy only while neither direct nor kind contributors target a UI outlet", () => {
+  const { registry } = fixture();
+  const kind = "yomni.ui.floating-widget";
+  const slot = "files.widgets";
+  registry.register("files", [], [{ id: slot, version: 1, kind: { id: kind, version: 1 } }], []);
+  expect(registry.emptyUiSlots("a")).toContain(slot);
+  for (const target of [{ kind, version: 1 }, { slot, version: 1 }]) {
+    const remove = registry.register("review", [], [], [{
+      id: "review.ball", target,
+      content: { component: { module: "floating", export: "default" }, props: { label: "Inspect" } },
+    }]);
+    expect(registry.emptyUiSlots("a")).not.toContain(slot);
+    remove();
+    expect(registry.emptyUiSlots("a")).toContain(slot);
+  }
+});

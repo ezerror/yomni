@@ -87,6 +87,26 @@ export class SlotRegistry {
     const definition = this.definitions.get(slot)?.definition;
     return !!definition && isPresentation(this.kinds.resolve(definition.kind));
   }
+  /** Conservative negative index. Never short-circuit a possible binding:
+   * inactive, conditional and even invalid contributions keep their outlet live. */
+  emptyUiSlots(projectId = ""): string[] {
+    const targeted = new Set<string>();
+    const kinds = new Set<string>();
+    for (const { contribution, presentation } of this.contributions.values()) {
+      const target = contribution.target;
+      if ("slot" in target) targeted.add(this.contributionSlot(target.slot));
+      else kinds.add(target.kind + "@" + target.version);
+      if (presentation?.legacy) kinds.add(presentation.role + "@1");
+    }
+    const empty: string[] = [];
+    for (const [slot, { definition, owner }] of this.definitions) {
+      if (targeted.has(slot)) continue;
+      const kind = this.kinds.resolve(definition.kind);
+      if (!kind || !isPresentation(kind) || !this.available(owner, projectId, true)) continue;
+      if (![...kind.ancestors].some(ref => kinds.has(ref))) empty.push(slot);
+    }
+    return empty;
+  }
   matchesTarget(
     slot: string,
     target: PluginSlotContribution["target"],

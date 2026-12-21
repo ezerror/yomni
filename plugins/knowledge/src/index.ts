@@ -350,8 +350,8 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
                     model: "",
                     modelAvailable: false,
                     status: "disabled",
-                    models:
-                      (await models?.listEmbeddings().catch(() => [])) ?? [],
+                    // No library can select a model. A selected library reads the live catalog above.
+                    models: [],
                     documentStatus: {},
                     documents: {},
                     summary: {

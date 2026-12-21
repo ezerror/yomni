@@ -284,6 +284,8 @@ export interface PluginUiDescriptor {
   /** Allow an inactive restore of the selected conversation tab during idle time.
    * Render must be safe without user interaction and without native resources. */
   prepareOnRestore?: {
+    /** Run the optional preparePanelResources export after admission, alongside the view read. */
+    readonly resources?: true;
     /** Metadata only. These commands must already be declared on this panel. */
     readonly commands?: readonly string[];
   };

@@ -43,3 +43,21 @@ it("recovers after factory failures", () => {
   expect(port.api.acquire("worker", () => ({ value: 1, dispose() {} })).value).toBe(1);
   port.close();
 });
+
+it("transfers a provisional worker lease only to a live port of the same project", () => {
+  const window = {};
+  const preparing = panelResources(window, scope);
+  const live = panelResources(window, scope);
+  const other = panelResources(window, { ...scope, projectId: "another" });
+  const dispose = vi.fn();
+  const create = vi.fn(() => ({ value: {}, dispose }));
+  preparing.api.acquire("lane", create);
+  expect(live.hasLiveResources()).toBe(true);
+  expect(other.hasLiveResources()).toBe(false);
+  live.api.acquire("lane", create);
+  preparing.close();
+  expect(dispose).not.toHaveBeenCalled();
+  live.close();
+  expect(dispose).toHaveBeenCalledOnce();
+  expect(live.hasLiveResources()).toBe(false);
+});
