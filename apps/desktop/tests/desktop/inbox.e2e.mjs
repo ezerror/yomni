@@ -22,7 +22,7 @@ const sample = locale?.startsWith("zh")
       longProject: "帮助中心桌面版发布、入门指南与离线安装文档",
       prompts: {
         question: "确认发布说明的交付格式",
-        approval: "检查发布说明草稿",
+        approval: "保存发布说明审阅意见",
         result: "撰写桌面版发布说明",
       },
       firstQuestion: "发布说明用什么格式交付？",
@@ -37,7 +37,7 @@ const sample = locale?.startsWith("zh")
         "Help center desktop rollout and offline installation documentation",
       prompts: {
         question: "Confirm the release notes format",
-        approval: "Review the release notes draft",
+        approval: "Save the release notes review",
         result: "Draft the desktop release notes",
       },
       firstQuestion: "What format should the release notes use?",
@@ -46,7 +46,9 @@ const sample = locale?.startsWith("zh")
       checked: "The draft needs one more step in the installation guide.",
       finished: "The release notes draft is ready for review.",
     };
-const draftFile = "release-notes.md";
+// Built-in reads may complete without a prompt. Create a fresh review in
+// this isolated workspace for each approval, including the rejection case.
+let reviewNumber = 0;
 const desktop = resolve(fileURLToPath(new URL("../../", import.meta.url)));
 const artifactsRoot = join(desktop, "artifacts/desktop");
 await mkdir(artifactsRoot, { recursive: true });
@@ -55,10 +57,6 @@ const profile = join(artifacts, "profile");
 const workspace = join(artifacts, "workspace");
 await mkdir(workspace, { recursive: true });
 await mkdir(profile, { recursive: true });
-await writeFile(
-  join(workspace, draftFile),
-  "# Desktop release notes\n\n- Added offline installation.\n",
-);
 const auth = await localAuthFixture();
 const config = parse(
   await readFile(join(desktop, "config/default.yml"), "utf8"),
@@ -94,7 +92,7 @@ const server = createServer(async (request, response) => {
         content?.includes(sample.prompts[kind]),
       ) ?? "result";
     const answered = input.messages?.some((item) => item.role === "tool");
-    const tool = kind === "question" ? "ask_user_question" : "filesystem_read";
+    const tool = kind === "question" ? "ask_user_question" : "filesystem_create";
     const advertised = input.tools?.map((item) => item.function?.name) ?? [];
     result.requests.push({ kind, answered, tools: advertised });
     const args =
@@ -119,7 +117,7 @@ const server = createServer(async (request, response) => {
               },
             ],
           }
-        : { path: draftFile };
+        : { path: `review-${++reviewNumber}.md`, content: sample.checked };
     const delta =
       !answered && kind !== "result"
         ? {
@@ -516,7 +514,7 @@ try {
   };
   await call("modelOperations", "setDefault", { selection });
   await call("toolsManagement", "setLoadingMode", {
-    tools: ["ask_user_question", "filesystem_read"],
+    tools: ["ask_user_question", "filesystem_create"],
     mode: "resident",
   });
   await call("toolsManagement", "setApprovalMode", { mode: "ask" });
@@ -568,10 +566,10 @@ try {
     .filter({ hasText: sample.firstQuestion });
   const approval = queue
     .locator(".yomni-inbox-item")
-    .filter({ hasText: /读取文件或目录|Read file/ });
+    .filter({ hasText: /创建文件|Create file/ });
   const update = queue
     .locator(".yomni-inbox-item")
-    .filter({ hasText: sample.prompts.result });
+    .filter({ hasText: sample.finished });
   const search = inbox.getByRole("textbox", { name: searchName });
   const filters = inbox.getByRole("button", { name: filtersName });
   await expect(

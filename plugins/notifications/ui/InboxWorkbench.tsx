@@ -1,5 +1,5 @@
 import { presenterClient } from "./presenter-client";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type {
   NotificationRecord,
   NotificationSnapshot,
@@ -268,12 +268,19 @@ export default function InboxWorkbench(props: PluginHostWorkbenchProps) {
     observer.observe(body.current);
     return () => observer.disconnect();
   }, []);
-  useEffect(() => {
-    if (!shown.length) selectedOnce.current = false;
-    if (wide && shown.length && !selectedId && !selectedOnce.current) {
-      selectedOnce.current = true;
-      setSelectedId(shown[0]!.id);
+  useLayoutEffect(() => {
+    if (!shown.length) {
+      selectedOnce.current = false;
+      return;
     }
+    if (selectedId || selectedOnce.current || !body.current) return;
+    // Select from the first snapshot before paint. ResizeObserver still
+    // handles a hidden mount and subsequent changes to the split width.
+    const split = body.current.getBoundingClientRect().width > 760;
+    if (!split) return;
+    selectedOnce.current = true;
+    setWide(true);
+    setSelectedId(shown[0]!.id);
   }, [wide, shown.length, selectedId, tab]);
   useEffect(() => {
     if (!selectedId || shown.some((item) => item.id === selectedId)) return;
