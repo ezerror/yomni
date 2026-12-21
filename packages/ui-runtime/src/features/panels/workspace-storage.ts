@@ -74,7 +74,10 @@ async function store(
     const workspaces = transaction.objectStore("workspaces");
     const request = value ? workspaces.put(value, key) : workspaces.get(key);
     if (previousKey) workspaces.delete(previousKey);
-    transaction.oncomplete = () => resolve(request.result);
+    // Let the panel start during the read success task. Writes must still
+    // wait for the entire transaction (including the draft deletion).
+    if (mode === "readonly") request.onsuccess = () => resolve(request.result);
+    else transaction.oncomplete = () => resolve(request.result);
     transaction.onabort = () => reject(transaction.error);
     transaction.onerror = () => reject(transaction.error);
   });

@@ -107,6 +107,14 @@ export function useMountedUiSlot(
   slot: string,
   scope?: { projectId?: string | null; sessionId?: string; active?: boolean },
 ): readonly PluginUiDescriptor[] {
+  return useMountedSlotState(slot, scope).descriptors;
+}
+
+export function useMountedSlotState(
+  slot: string,
+  scope?: { projectId?: string | null; sessionId?: string; active?: boolean },
+  preparing = false,
+) {
   // A retained tab supplies its own session. Only outlets that follow
   // the selection subscribe to the workspace's current session.
   const current = use(ProjectContext);
@@ -114,7 +122,7 @@ export function useMountedUiSlot(
     scope?.projectId === undefined ? current.projectId : scope.projectId,
   );
   const sessionId = scope?.sessionId ?? use(ScopeContext).sessionId;
-  const { contributions } = useApplicationContributions({
+  const { contributions, ready, error } = useApplicationContributions({
     slot,
     context: {
       ...(projectId ? { projectId } : {}),
@@ -122,13 +130,14 @@ export function useMountedUiSlot(
     },
     active: scope?.active ?? true,
   });
-  return useMemo(
+  const descriptors = useMemo(
     () =>
       contributions.length
         ? contributions.flatMap((item) => slotRenderer(item) ?? [])
         : emptyDescriptors,
     [contributions],
   );
+  return { descriptors, hints: preparing && !ready && !error ? use(BindingContext).descriptors : emptyDescriptors };
 }
 
 /** Local callbacks carry presentation behavior; they never cross service transport. */

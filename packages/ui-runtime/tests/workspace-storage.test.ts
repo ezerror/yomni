@@ -55,8 +55,15 @@ function storage() {
             return { result: key };
           },
           get(key: string) {
-            queueMicrotask(() => transaction.oncomplete?.());
-            return { result: structuredClone(values.get(key)) };
+            const request = {
+              result: structuredClone(values.get(key)),
+              onsuccess: undefined as (() => void) | undefined,
+            };
+            queueMicrotask(() => {
+              request.onsuccess?.();
+              queueMicrotask(() => transaction.oncomplete?.());
+            });
+            return request;
           },
           delete(key: string) {
             values.delete(key);

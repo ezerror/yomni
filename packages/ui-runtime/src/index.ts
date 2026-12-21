@@ -26,7 +26,10 @@ export * from "./features/plugin-ui/PluginFrontend";
 export * from "./features/plugin-ui/PluginHeaderSlot";
 export * from "./features/plugin-ui/PluginMessageAttachments";
 export * from "./features/plugin-ui/PluginUiPositionSlots";
-export * from "./features/plugin-ui/PluginUiProvider";
+export {
+  PluginUiProvider, type PluginUiActions, slotRenderer, useMountedUiSlot,
+  usePluginBinding, usePluginUi, useUiPosition, useUiSlotDirectory,
+} from "./features/plugin-ui/PluginUiProvider";
 export * from "./features/plugin-ui/PluginView";
 export * from "./features/plugin-ui/PluginWorkbench";
 export * from "./features/plugin-ui/tool-slot-admission";

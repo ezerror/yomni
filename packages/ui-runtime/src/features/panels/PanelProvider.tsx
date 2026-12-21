@@ -191,7 +191,7 @@ export function RetainedPanelScope({ active, sessionId, opening = false, childre
   const prepare = panels.prepareLayout;
   // Do not restart an existing layout read when a staged pane is promoted.
   const foreground = useRef(opening);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (sessionId && !selected) return prepare(sessionId, foreground.current);
   }, [sessionId, selected, prepare]);
   useLayoutEffect(() => {

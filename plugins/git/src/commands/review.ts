@@ -116,6 +116,7 @@ export class ReviewCommands {
       };
       if (scope.kind === "branch" && !scope.ref && options?.defaultTargetBranch)
         scope = { kind: "branch", ref: options.defaultTargetBranch };
+      const additions = new Map<string, ChangedFile>();
       let review: ChangeReview =
         scope.kind === "branch" && !scope.ref
           ? {
@@ -137,7 +138,7 @@ export class ReviewCommands {
                 added: 0,
                 removed: 0,
               })
-            : await this.changes.current(context, scope, root, options, repository?.head);
+            : await this.changes.current(context, scope, root, options, repository?.head, additions);
       if (scope.kind === "turn" && repositoryId) {
         const files=review.files.filter(file=>(file.repositoryId??".")===repositoryId).map(file=>({...file,path:file.repositoryPath??file.path}));
         review={...review,files,added:files.reduce((n,f)=>n+f.added,0),removed:files.reduce((n,f)=>n+f.removed,0)};
@@ -160,6 +161,8 @@ export class ReviewCommands {
           )
         : undefined;
       const loadFile = (path: string) => {
+        const addition = additions.get(path);
+        if (addition) return Promise.resolve(addition);
         let file = pending.get(path);
         if (!file) {
           file = this.changes.currentFile(context, review, path, root, batch);

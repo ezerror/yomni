@@ -42,8 +42,7 @@ export function createHostPanelOverlay(source: ShadowRoot) {
       ),
     );
   };
-  sync();
-  shadow.append(styles, interactionStyle, portal);
+  shadow.append(styles, portal);
   document.body.append(host);
   const menu = createHostPanelMenu(portal);
   const containsStyle = (node: Node) =>
@@ -62,11 +61,23 @@ export function createHostPanelOverlay(source: ShadowRoot) {
     )
       sync();
   });
-  observer.observe(source, {
-    childList: true,
-    subtree: true,
-    characterData: true,
+  // Empty portals should neither duplicate the panel stylesheet nor scan
+  // every transcript mutation. Mutation observers run before the first paint.
+  let watching = false;
+  const contents = new MutationObserver(() => {
+    if (watching === portal.hasChildNodes()) return;
+    watching = !watching;
+    if (watching) {
+      sync();
+      shadow.insertBefore(interactionStyle, portal);
+      observer.observe(source, { childList: true, subtree: true, characterData: true });
+    } else {
+      observer.disconnect();
+      interactionStyle.remove();
+      styles.replaceChildren();
+    }
   });
+  contents.observe(portal, { childList: true });
   return {
     portal,
     shadow,
@@ -74,6 +85,7 @@ export function createHostPanelOverlay(source: ShadowRoot) {
     menu: menu.api,
     dispose: () => {
       observer.disconnect();
+      contents.disconnect();
       menu.dispose();
       host.remove();
     },

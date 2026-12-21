@@ -556,7 +556,7 @@ export function useConversations(
     const reusable = !retrying && !signal && !loaded && cached && matchesSummary(cached, summary)
       ? cached : undefined;
     const preparation = stageSelection ? undefined : prepareSelection?.(id, signal);
-    const showCached = !!cached && !preparation && (!stageSelection || view.isReady(cached));
+    const showCached = !!cached && !preparation && (!stageSelection || (view.isReady(cached) && !view.pendingDock(id)));
     // Staging keeps the existing editor (including a draft) on screen.
     const showRestore = !stageSelection && !cached && !activeRef.current;
     const scoped = keepWorkspace && showCached && !restoring;
@@ -613,6 +613,19 @@ export function useConversations(
         );
         if (stageSelection && !showCached) {
           await view.prepare(conversation, signal);
+          // Read and render the dock concurrently. Only join already admitted
+          // restore work. A broken plugin cannot hold navigation indefinitely.
+          const dock = view.pendingDock(id);
+          if (dock) await new Promise<void>(resolve => {
+            const finish = () => {
+              clearTimeout(timer);
+              signal?.removeEventListener("abort", finish);
+              resolve();
+            };
+            const timer = setTimeout(finish, 1200);
+            signal?.addEventListener("abort", finish, { once: true });
+            void dock.then(finish, finish);
+          });
           if (
             signal?.aborted ||
             version !== selectionVersion.current ||

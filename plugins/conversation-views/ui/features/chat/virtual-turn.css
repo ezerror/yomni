@@ -2,3 +2,9 @@
   /* Include child margins in the height retained by the virtual placeholder. */
   display: flow-root;
 }
+
+/* A measured turn can replace an estimate above the viewport. Keep its
+   outer extent on the same CSS pixel grid as scrollHeight and scrollTop. */
+.conversation-turn > .virtual-turn-body[data-rendered="true"] {
+  height: calc-size(auto, round(up, size, 1px));
+}

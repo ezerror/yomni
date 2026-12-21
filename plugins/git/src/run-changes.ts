@@ -792,6 +792,7 @@ export class WorkspaceChangeReview {
     rootHint?: string,
     optionsHint?: GitReviewOptions,
     headHint?: string,
+    additions?: Map<string, ChangedFile>,
   ): Promise<ChangeReview> {
     const root = rootHint ?? (await repository(context).catch(() => undefined));
     if (!root) {
@@ -895,6 +896,10 @@ export class WorkspaceChangeReview {
       }
       const file = changed(path, null, await workingFile(root, path));
       if (file) {
+        // A small overview needs this exact content again. Keep it only in
+        // the caller's request, never in the committed base cache.
+        if (!entry && paths.length <= 8 && file.after !== undefined)
+          additions?.set(path, { ...file });
         delete file.before;
         delete file.after;
         delete file.beforeImage;

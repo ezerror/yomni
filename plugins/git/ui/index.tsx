@@ -1,3 +1,4 @@
+import { usePagePreparation } from "@yomni/ui-runtime";
 import { Button, CapsuleGroup, CapsuleButton } from "@yomni/ui";
 import { Virtualizer, useWorkerPool } from "@pierre/diffs/react";
 import { reviewTranslator, reviewLocale } from "../src/i18n";
@@ -109,7 +110,76 @@ const scopeKey = (scope: Data["scope"], runId?: string) =>
   ]);
 // A dock usually shows only 30-45 lines; keep extra rows for a wheel tick
 // and start observing nearby files before they reach this window.
-const reviewWindow = { overscrollSize: 320, intersectionObserverMargin: 1600 };
+const reviewWindow = { overscrollSize: 320, intersectionObserverMargin: 400 };
+
+/** Only the initial visible diff belongs to the handoff. The virtualizer
+ * schedules overscan and offscreen files independently. */
+function ReviewPreparation({ root, parked }: {
+  root: React.RefObject<HTMLDivElement | null>;
+  parked: React.RefObject<boolean>;
+}) {
+  const pool = useWorkerPool();
+  const [ready, setReady] = useState(false);
+  usePagePreparation(!ready);
+  // A foreground restore consumes the just-read snapshot in this commit.
+  // Once an inactive panel has spent even one frame waiting, refresh it
+  // when selected. Never transfer a worktree snapshot to another panel.
+  useLayoutEffect(() => {
+    if (!ready || document.hidden) return;
+    parked.current = false;
+    const frame = requestAnimationFrame(() => { parked.current = true; });
+    return () => cancelAnimationFrame(frame);
+  }, [ready, parked]);
+  useLayoutEffect(() => {
+    if (ready) return;
+    let frame: number;
+    // A worker can commit its tokens just after the frame callback.
+    // Observe only incomplete, visible roots and release them on handoff.
+    const changes = new MutationObserver(() => {
+      cancelAnimationFrame(frame);
+      check();
+    });
+    const check = () => {
+      changes.disconnect();
+      const main = root.current?.querySelector(".review-retained:not([inert]) .review-main");
+      const bounds = main?.getBoundingClientRect();
+      if (bounds?.height) {
+        let pending = false;
+        for (const diff of main!.querySelectorAll(".review-diff")) {
+          const rect = diff.getBoundingClientRect();
+          if (rect.top >= bounds.bottom) break;
+          if (rect.bottom <= bounds.top) continue;
+          const code = diff.querySelector("diffs-container")?.shadowRoot;
+          if (code?.querySelector("[data-line] span")) continue;
+          // Plain text, blank changes and unsupported grammars may have no tokens.
+          const stats = pool?.getStats();
+          pending = !code?.querySelector("[data-line]") ||
+            !!(stats && (stats.queuedTasks || stats.activeTasks || stats.managerState === "initializing"));
+          if (pending) {
+            if (code) changes.observe(code, { childList: true, subtree: true });
+            break;
+          }
+        }
+        if (!pending) {
+          setReady(true);
+          return;
+        }
+      }
+      frame = requestAnimationFrame(check);
+    };
+    frame = requestAnimationFrame(check);
+    const timer = setTimeout(() => {
+      cancelAnimationFrame(frame);
+      setReady(true);
+    }, 1000);
+    return () => {
+      changes.disconnect();
+      clearTimeout(timer);
+      cancelAnimationFrame(frame);
+    };
+  }, [root, pool, ready]);
+  return null;
+}
 const testFilesPreference = "yomni.git.hide-test-files";
 export default function App({
   snapshot,
@@ -467,6 +537,7 @@ export default function App({
   // on promotion, retaining parsed rows if unchanged. A different saved
   // selection has its own live request in the restore effect below.
   // If the read completed after promotion, this is already a live mount.
+  const parked = useRef(true);
   const checkPrepared = useRef(!panelActive && snapshot.preparedCommands !== undefined);
   useEffect(() => {
     if (!panelActive || !checkPrepared.current) return;
@@ -474,7 +545,7 @@ export default function App({
     void Promise.resolve().then(() => {
       if (!alive) return;
       checkPrepared.current = false;
-      if (!shared.navigation && data && (!restored.current || matchesReviewCheckpoint(data, restored.current)))
+      if (parked.current && !shared.navigation && data && (!restored.current || matchesReviewCheckpoint(data, restored.current)))
         void act("revalidate");
     });
     return () => { alive = false; };
@@ -1047,6 +1118,7 @@ export default function App({
             {t("review.error.gitDiscovery")}
           </p>
         )}
+        {!panelActive && checkPrepared.current && <ReviewPreparation root={root} parked={parked} />}
         <RetainedReview
           id={`${scopeKey(data?.scope, reviewRunId)}:${data?.overview ? "overview" : (data?.selected?.path ?? "")}`}
           generation={cacheGeneration}

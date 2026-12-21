@@ -14,7 +14,14 @@ export function createConversationView() {
   let editor: { id: string } | undefined;
   let preparation: { finish(error?: unknown): void } | undefined;
   let surfaceOwners = 0;
-  const dockOwners = new Set<(sessionId: string) => boolean>();
+  type DockReadiness = (id: string) => Promise<void> | undefined;
+  const dockOwners = new Map<(sessionId: string) => boolean, DockReadiness | undefined>();
+  function pendingDock(id: string) {
+    for (const check of dockOwners.values()) {
+      const pending = check?.(id);
+      if (pending) return pending;
+    }
+  }
   let backgroundPending = false;
   const listeners = new Set<() => void>();
   const scopedListeners = new Set<() => void>();
@@ -75,11 +82,12 @@ export function createConversationView() {
     },
     subscribeStage: (listener: () => void) => subscribe(stageListeners, listener),
     subscribeReady: (listener: () => void) => subscribe(readyListeners, listener),
-    attachDock(needsDock: (sessionId: string) => boolean = () => true) {
+    attachDock(needsDock: (sessionId: string) => boolean = () => true, pending?: DockReadiness) {
       const owner = (sessionId: string) => needsDock(sessionId);
-      dockOwners.add(owner);
+      dockOwners.set(owner, pending);
       return () => { dockOwners.delete(owner); };
     },
+    pendingDock,
     attachSurface() {
       surfaceOwners++;
       return () => {
@@ -140,7 +148,7 @@ export function createConversationView() {
       if (committedStage) notify(stageListeners);
       // A retained dock and its action targets follow the visible selection.
       // Background subscriptions (palette, notices, catalogue) can still wait.
-      for (const needsDock of dockOwners) {
+      for (const needsDock of dockOwners.keys()) {
         if (needsDock(dock.active?.id ?? "") || needsDock(active?.id ?? "")) {
           flushDock();
           break;

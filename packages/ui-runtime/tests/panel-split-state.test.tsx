@@ -203,7 +203,7 @@ it("publishes a prepared dock only when selected, without a second render", asyn
   expect(current.preparedSlots.getSnapshot()).toHaveLength(0);
 });
 
-it("bounds idle panels and rejects released or unrelated slots", () => {
+it("bounds idle panels and rejects released or unrelated slots", async () => {
   const first = render();
   const pool = first.preparedSlots;
   const layout = initialDockLayout();
@@ -218,13 +218,26 @@ it("bounds idle panels and rejects released or unrelated slots", () => {
   expect(pool.isOpening(slots[0]!)).toBe(false);
   expect(pool.isOpening(slots[1]!)).toBe(true);
   expect(pool.claim("b", slots[0]!)).toBeUndefined();
-  const release = pool.claim("a", slots[0]!);
+  const promote = vi.fn();
+  const release = pool.claim("a", slots[0]!, promote);
   expect(release).toBeTypeOf("function");
   expect(pool.claim("a", slots[0]!)).toBeUndefined();
   expect(pool.claim("b", slots[1]!)).toBeTypeOf("function");
   expect(pool.claim("c", slots[2]!)).toBeTypeOf("function");
   expect(pool.claim("d", slots[3]!)).toBeUndefined();
+  const opening = pool.whenReady("a");
+  const idle = pool.whenReady("b");
+  expect(opening).toBeInstanceOf(Promise);
+  expect(idle).toBeInstanceOf(Promise);
+  expect(pool.whenReady("d")).toBeUndefined();
+  pool.finish(slots[1]!);
+  await idle;
+  expect(pool.whenReady("b")).toBeUndefined();
+  expect(pool.whenReady("a")).toBeInstanceOf(Promise);
+  expect(promote).toHaveBeenCalledTimes(1);
   pool.release("a");
+  await opening;
+  expect(pool.whenReady("a")).toBeUndefined();
   release?.();
   expect(pool.claim("a", slots[0]!)).toBeUndefined();
   expect(pool.claim("d", slots[3]!)).toBeTypeOf("function");

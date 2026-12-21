@@ -14,7 +14,7 @@ import {
 import { RetainedPanelScope, SurfacePreparation, usePagePreparation, usePanels } from "@yomni/ui-runtime";
 import type { SessionId } from "@yomni/contracts";
 import { alignConversationEnd, isConversationEndScroll } from "./conversation-reading-position";
-import { resumeVirtualTurns } from "./virtual-turn-observer";
+import { ColdTranscript, resumeVirtualTurns } from "./virtual-turn-observer";
 import { ComposerSlot } from "./ChatComposer";
 import { useConversationViewSelection, type ConversationView, type ConversationViewStore } from "./conversation-view";
 
@@ -31,12 +31,12 @@ type Entry = {
 };
 
 function DockSubscription({ view }: { view: ConversationViewStore }) {
-  const { needsDock, retained, visible } = usePanels();
+  const { needsDock, retained, visible, preparedSlots } = usePanels();
   const fallback = retained.length > 0 || visible;
   useLayoutEffect(() => {
-    if (needsDock) return view.attachDock(needsDock);
+    if (needsDock) return view.attachDock(needsDock, preparedSlots?.whenReady);
     if (fallback) return view.attachDock();
-  }, [needsDock, fallback, view]);
+  }, [needsDock, fallback, view, preparedSlots]);
   return null;
 }
 
@@ -311,6 +311,7 @@ const ConversationPane = memo(function ConversationPane({
   const [isVisible] = useState(() => () =>
     pane.current?.dataset.conversationVisible === "true" && !pane.current.parentElement?.inert);
   const snapshot = entry.view?.active;
+  const cold = useRef(!entry.view || (!!snapshot && view.getStage()?.active === snapshot));
   const sessionId = entry.view ? snapshot?.id : entry.opening;
   useLayoutEffect(() => {
     const element = pane.current;
@@ -369,7 +370,9 @@ const ConversationPane = memo(function ConversationPane({
       // Scroll alignment can bring a previously parked turn into view.
       // Its own plugin controls must also finish before promotion.
       if (presented && ready()) {
-        root.dataset.conversationGeometry = "ready";
+        // The dock may take several frames. Suspending this foreground
+        // scroller in between can reset scrollTop to zero before promotion.
+        if (view.getStage()?.active !== snapshot) root.dataset.conversationGeometry = "ready";
         view.settleChat(snapshot);
         return;
       }
@@ -392,6 +395,7 @@ const ConversationPane = memo(function ConversationPane({
     let idle: number | undefined;
     void readiness.promise.then(() => {
       if (cancelled || !node) return;
+      node.dataset.conversationGeometry = "ready";
       node.dataset.conversationVisited = "true";
       frame = requestAnimationFrame(() => {
         idle = window.requestIdleCallback(() => {
@@ -462,9 +466,11 @@ const ConversationPane = memo(function ConversationPane({
             <RetainedPanelScope
               active={visible}
               sessionId={sessionId}
-              opening={!entry.view || (!!snapshot && view.getStage()?.active === snapshot)}
+              opening={cold.current}
             >
-              {entry.content}
+              <ColdTranscript.Provider value={cold.current}>
+                {entry.content}
+              </ColdTranscript.Provider>
             </RetainedPanelScope>
           </SurfacePreparation>
         </PaneActive.Provider>

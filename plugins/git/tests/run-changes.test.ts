@@ -56,6 +56,26 @@ afterEach(async () => {
   await rm(root, { recursive: true, force: true });
 });
 
+it("reads new files once per overview and never reuses them on the next request", async () => {
+  const commands = new ReviewCommands(new WorkspaceChangeReview(storage));
+  const path = "new.ts";
+  const target = join(workspace, path);
+  const load = () => commands.load({ path }, { request: {}, context: context() } as PluginCommandExecution);
+  const read = vi.spyOn(host, "readFile");
+  try {
+    for (const text of ["one", "two"]) {
+      await writeFile(target, text);
+      read.mockClear();
+      const result = await load();
+      expect(result.selected?.after).toBe(text);
+      expect(result.overview?.find(file => file.path === path)?.after).toBe(text);
+      expect(read.mock.calls.filter(([file]) => file === target)).toHaveLength(1);
+    }
+  } finally {
+    read.mockRestore();
+  }
+});
+
 it("reads new working content and new HEAD across restored panels", async () => {
   const changes = new WorkspaceChangeReview(storage);
   const commands = new ReviewCommands(changes);

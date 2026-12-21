@@ -1,3 +1,4 @@
+import { SurfacePreparation } from "../../page-transition";
 import { visibleDockTab } from "./prepared-panel-slots";
 import { paneIds } from "./dock-layout";
 import { createPortal } from "react-dom";
@@ -21,7 +22,7 @@ import { PluginView } from "../plugin-ui/PluginView";
 import { HostPanelRenderer } from "../plugin-ui/HostPanelRenderer";
 import { PluginFrontend } from "../plugin-ui/PluginFrontend";
 import { OperationErrorCard } from "../errors/OperationErrorCard";
-import { usePluginUi, useMountedUiSlot } from "../plugin-ui/PluginUiProvider";
+import { usePluginUi, useMountedSlotState, useMountedUiSlot } from "../plugin-ui/PluginUiProvider";
 import { Button } from "@yomni/ui";
 import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
 import { preparePluginDependencies } from "@yomni/ui/plugin-module";
@@ -49,11 +50,17 @@ type PluginPanelProps = {
 const PluginPanelSlot = memo(function PluginPanelSlot({
   host, parking, preparing, ...props
 }: PluginPanelProps & { host: HTMLElement; parking: RefObject<HTMLDivElement | null>; preparing: boolean }) {
-  const descriptors = useMountedUiSlot("yomni.app-conversations.panels", {
+  const mounted = useMountedSlotState("yomni.app-conversations.panels", {
     ...(props.tab.projectId !== undefined ? { projectId: props.tab.projectId } : {}),
     sessionId: props.tab.sessionId,
-  });
+  }, preparing);
   const { tab } = props;
+  // Project metadata can only suggest an inactive, restorable renderer.
+  // hostPanelOpen rechecks owner, version, project and session before sending
+  // any data. The actual slot replaces this hint as soon as it resolves.
+  const hint = mounted.hints.find(item => item.id === tab.id &&
+    item.prepareOnRestore && item.hostRenderer && !item.frontend && item.slot === "yomni.ui.panel");
+  const descriptors = hint ? [hint] : mounted.descriptors;
   const descriptor = descriptors.find(item => item.id === tab.id);
   // A zero-sized parked viewport makes a virtualizer discard all its visible
   // rows. Keep the last real bounds for pure DOM panels. Native surfaces and
@@ -84,10 +91,20 @@ const PluginPanelSlot = memo(function PluginPanelSlot({
     descriptor.scope !== "project" && !tab.checkpoint?.reconnect &&
     (!tab.checkpoint || tab.checkpoint.version === descriptor.restoreVersion);
   const { getPanels, workspaceKey } = props;
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!eligible) return;
     const slots = getPanels().preparedSlots;
-    const release = slots.claim(workspaceKey, tab);
+    let idle: number | undefined;
+    let timer: number | undefined;
+    const cancel = () => {
+      clearTimeout(timer);
+      if (idle !== undefined) window.cancelIdleCallback(idle);
+    };
+    const start = () => {
+      cancel();
+      setPreparedTab(tab);
+    };
+    const release = slots.claim(workspaceKey, tab, start);
     if (!release) return;
     // A click already selected this pending transcript. Start the saved
     // panel while the editor binds instead of waiting for the idle timer.
@@ -95,14 +112,11 @@ const PluginPanelSlot = memo(function PluginPanelSlot({
       setPreparedTab(tab);
       return release;
     }
-    let idle: number | undefined;
-    // Give priority to the current conversation and to immediate user input.
-    const timer = window.setTimeout(() => {
-      idle = window.requestIdleCallback(() => setPreparedTab(tab));
+    timer = window.setTimeout(() => {
+      idle = window.requestIdleCallback(start);
     }, 180);
     return () => {
-      clearTimeout(timer);
-      if (idle !== undefined) window.cancelIdleCallback(idle);
+      cancel();
       release();
     };
   }, [eligible, getPanels, workspaceKey, tab]);
@@ -115,7 +129,17 @@ const PluginPanelSlot = memo(function PluginPanelSlot({
     host.dataset.panelHeight = String(parent?.clientHeight || innerHeight);
     movePanelHost(host, parking.current);
   }, [eligible, prepared, parking, host]);
-  if (!preparing || (eligible && prepared))
+  if ((!preparing && preparedTab) || (prepared && eligible)) {
+    const finish = () => getPanels().preparedSlots.finish(tab);
+    // Keep the boundary in place across promotion so React preserves the
+    // admitted panel, worker pool and scroll position.
+    return (
+      <SurfacePreparation onReady={finish} onError={finish} visible={props.active}>
+        <PluginPanelContent {...props} preparing={preparing} descriptors={descriptors} />
+      </SurfacePreparation>
+    );
+  }
+  if (!preparing)
     return <PluginPanelContent {...props} preparing={preparing} descriptors={descriptors} />;
   // All other panels can prepare static dependencies only.
   if (!descriptor?.hostRenderer || !descriptor.restoreVersion || tab.frontend ||

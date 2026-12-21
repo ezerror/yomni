@@ -27,6 +27,11 @@ export function createPreparedPanelSlots() {
   let slots: readonly Slot[] = [];
   const opening = new WeakSet<PanelTab>();
   const preparing = new Set<string>();
+  const pending = new Map<PanelTab, { promise: Promise<void>; resolve(): void; start?: (() => void) | undefined }>();
+  function finish(tab: PanelTab) {
+    pending.get(tab)?.resolve();
+    pending.delete(tab);
+  }
   const listeners = new Set<() => void>();
   function publish(next: Slot[]) {
     slots = next;
@@ -39,15 +44,31 @@ export function createPreparedPanelSlots() {
     },
     getSnapshot: () => slots,
     isOpening: (tab: PanelTab) => opening.has(tab),
+    finish,
+    whenReady(sessionId: string) {
+      if (!pending.size) return;
+      const jobs: Promise<void>[] = [];
+      for (const [tab, task] of pending)
+        if (tab.sessionId === sessionId) {
+          task.start?.();
+          task.start = undefined;
+          jobs.push(task.promise);
+        }
+      if (jobs.length) return Promise.all(jobs).then(() => {});
+    },
     // Bound worker pools and retained DOM across all speculative layouts.
-    claim(workspaceKey: string, tab: PanelTab) {
+    claim(workspaceKey: string, tab: PanelTab, start?: () => void) {
       if (preparing.size >= 3 ||
           !slots.some(slot => slot.workspaceKey === workspaceKey && slot.tab === tab))
         return;
       const key = JSON.stringify([workspaceKey, tab.key]);
       if (preparing.has(key)) return;
       preparing.add(key);
-      return () => { preparing.delete(key); };
+      pending.set(tab, { ...Promise.withResolvers<void>(), start });
+      return () => {
+        preparing.delete(key);
+        finish(tab);
+      };
     },
     prepare(workspaceKey: string, projectId: string, sessionId: string, saved: WorkspaceSnapshot, foreground = false) {
       if (saved.main?.ids.length || saved.main?.splits.length) return;
@@ -61,6 +82,8 @@ export function createPreparedPanelSlots() {
       if (visible.length) publish([...slots, ...visible.map(tab => ({ workspaceKey, tab }))]);
     },
     release(workspaceKey: string) {
+      for (const entry of slots)
+        if (entry.workspaceKey === workspaceKey) finish(entry.tab);
       const next = slots.filter(item => item.workspaceKey !== workspaceKey);
       if (next.length !== slots.length) publish(next);
     },

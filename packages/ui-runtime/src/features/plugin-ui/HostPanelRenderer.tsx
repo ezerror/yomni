@@ -227,7 +227,7 @@ export function HostPanelRenderer({
   const requestKey = JSON.stringify([accountKey, owner, request, messageRenderer]);
   const revision = codeRevisions[owner] ?? 0;
   const targetKey = `${revision}:${requestKey}`;
-  const report = usePreparationReport(targetKey, active, error || undefined);
+  const report = usePreparationReport(targetKey, active || !!preparation, error || undefined);
   const onCommit = React.useCallback((key: string) => {
     if (key === targetKey) report(false);
   }, [targetKey, report]);
