@@ -13,6 +13,7 @@ import React, {
   type ButtonHTMLAttributes,
 } from "react";
 import { matchesReviewCheckpoint } from "./review-restore";
+import { HighlightPool } from "./HighlightPool";
 import { RetainedReview } from "./RetainedReview";
 import { ReviewDiff, type AnnotationTarget } from "./diff/ReviewDiff";
 import { Tooltip } from "@yomni/ui/tooltip";
@@ -45,6 +46,7 @@ import {
 } from "@yomni/ui/files";
 import type {
   PanelWorkspaceApi,
+  PluginPanelResources,
   PluginFrontendApi,
   PluginSurfaceSnapshot,
 } from "@yomni/contracts";
@@ -149,11 +151,14 @@ function ReviewPreparation({ root, parked }: {
           const rect = diff.getBoundingClientRect();
           if (rect.top >= bounds.bottom) break;
           if (rect.bottom <= bounds.top) continue;
-          const code = diff.querySelector("diffs-container")?.shadowRoot;
-          if (code?.querySelector("[data-line] span")) continue;
+          const container = diff.querySelector("diffs-container");
+          const code = container?.shadowRoot;
+          if (code?.querySelector("[data-line] span") &&
+              !container?.hasAttribute("data-review-tokenizing")) continue;
           // Plain text, blank changes and unsupported grammars may have no tokens.
           const stats = pool?.getStats();
           pending = !code?.querySelector("[data-line]") ||
+            !!(container?.hasAttribute("data-review-tokenizing") && pool?.isWorkingPool()) ||
             !!(stats && (stats.queuedTasks || stats.activeTasks || stats.managerState === "initializing"));
           if (pending) {
             if (code) changes.observe(code, { childList: true, subtree: true });
@@ -186,7 +191,9 @@ export default function App({
   api: yomni,
   active: panelActive = true,
   presentationState,
+  projectResources,
 }: {
+  projectResources?: PluginPanelResources;
   presentationState?: Map<string, unknown>;
   snapshot: PluginSurfaceSnapshot;
   api: PluginFrontendApi & { workspace?: PanelWorkspaceApi };
@@ -411,12 +418,6 @@ export default function App({
       // A review can still filter files if its view has no storage access.
     }
   };
-  const highlighter = useWorkerPool();
-  useEffect(() => {
-    void highlighter
-      ?.setRenderOptions({ lineDiffType: words ? "word-alt" : "none" })
-      .catch(() => {});
-  }, [highlighter, words]);
   const [closed, setClosed] = useState<Record<string, boolean>>(
     restored.current?.closed ?? {},
   );
@@ -1118,256 +1119,259 @@ export default function App({
             {t("review.error.gitDiscovery")}
           </p>
         )}
-        {!panelActive && checkPrepared.current && <ReviewPreparation root={root} parked={parked} />}
-        <RetainedReview
-          id={`${scopeKey(data?.scope, reviewRunId)}:${data?.overview ? "overview" : (data?.selected?.path ?? "")}`}
-          generation={cacheGeneration}
-        >
-          <div className={`review-layout${showTree ? " with-tree" : ""}`}>
-            <Virtualizer
-              config={reviewWindow}
-              className="review-main"
-              contentClassName="review-main-content"
-            >
-              <ReviewNavigation
-                target={
-                  data?.overview &&
-                  scopedNavigation && visiblePaths.has(scopedNavigation.path)
-                    ? scopedNavigation
-                    : undefined
-                }
-              />
-              {!snapshot || (busy && !files.length) ? (
-                <p className="review-empty">{t("review.state.loading")}</p>
-              ) : !files.length ? (
-                <div className="review-empty">
-                  <FileDiff />
-                  <p>
-                    {data?.scope?.kind === "branch" && !data.scope.ref
-                      ? t("review.branch.prompt")
-                      : t("review.state.empty")}
-                  </p>
-                </div>
-              ) : !visibleFiles.length ? (
-                <div className="review-empty">
-                  <Button
-                    variant="quiet"
-                    size="sm"
-                    onClick={() => changeTestFilesPreference(false)}
-                  >
-                    {t("review.state.showTestFiles")}
-                  </Button>
-                </div>
-              ) : busy && !displayed.length ? (
-                <p className="review-empty">{t("review.state.loading")}</p>
-              ) : (
-                displayed.map((file) => (
-                  <section
-                    key={file.path}
-                    className="review-section"
-                    data-file={file.path}
-                  >
-                    <header
-                      className={`review-file-heading${data?.overview ? " collapsible" : ""}`}
-                      onClick={(event) => {
-                        if (
-                          !data?.overview ||
-                          (event.target as Element).closest("button")
-                        )
-                          return;
-                        setClosed((previous) => ({
-                          ...previous,
-                          [file.path]: !previous[file.path],
-                        }));
-                      }}
+        <HighlightPool resources={projectResources} words={words}>
+          {!panelActive && checkPrepared.current && <ReviewPreparation root={root} parked={parked} />}
+          <RetainedReview
+            id={`${scopeKey(data?.scope, reviewRunId)}:${data?.overview ? "overview" : (data?.selected?.path ?? "")}`}
+            generation={cacheGeneration}
+          >
+            <div className={`review-layout${showTree ? " with-tree" : ""}`}>
+              <Virtualizer
+                config={reviewWindow}
+                className="review-main"
+                contentClassName="review-main-content"
+              >
+                <ReviewNavigation
+                  target={
+                    data?.overview &&
+                    scopedNavigation && visiblePaths.has(scopedNavigation.path)
+                      ? scopedNavigation
+                      : undefined
+                  }
+                />
+                {!snapshot || (busy && !files.length) ? (
+                  <p className="review-empty">{t("review.state.loading")}</p>
+                ) : !files.length ? (
+                  <div className="review-empty">
+                    <FileDiff />
+                    <p>
+                      {data?.scope?.kind === "branch" && !data.scope.ref
+                        ? t("review.branch.prompt")
+                        : t("review.state.empty")}
+                    </p>
+                  </div>
+                ) : !visibleFiles.length ? (
+                  <div className="review-empty">
+                    <Button
+                      variant="quiet"
+                      size="sm"
+                      onClick={() => changeTestFilesPreference(false)}
                     >
-                      <FileTypeIcon path={file.path} />
-                      <span>
-                        <span className="review-path-directory">
-                          {file.path.includes("/")
-                            ? file.path.slice(0, file.path.lastIndexOf("/") + 1)
-                            : ""}
-                        </span>
-                        {file.path.split("/").at(-1)}
-                        {file.oldPath && (
-                          <span className="review-path-directory" data-path-change={file.pathChange}>
-                            {" · "}
-                            {t(file.pathChange === "copied" ? "review.file.copiedFrom" : "review.file.renamedFrom")}
-                            {" "}
-                            <bdi>{file.oldPath}</bdi>
+                      {t("review.state.showTestFiles")}
+                    </Button>
+                  </div>
+                ) : busy && !displayed.length ? (
+                  <p className="review-empty">{t("review.state.loading")}</p>
+                ) : (
+                  displayed.map((file, position) => (
+                    <section
+                      key={file.path}
+                      className="review-section"
+                      data-file={file.path}
+                    >
+                      <header
+                        className={`review-file-heading${data?.overview ? " collapsible" : ""}`}
+                        onClick={(event) => {
+                          if (
+                            !data?.overview ||
+                            (event.target as Element).closest("button")
+                          )
+                            return;
+                          setClosed((previous) => ({
+                            ...previous,
+                            [file.path]: !previous[file.path],
+                          }));
+                        }}
+                      >
+                        <FileTypeIcon path={file.path} />
+                        <span>
+                          <span className="review-path-directory">
+                            {file.path.includes("/")
+                              ? file.path.slice(0, file.path.lastIndexOf("/") + 1)
+                              : ""}
                           </span>
-                        )}
-                      </span>
-                      {data?.overview && (
-                        <ReviewButton
-                          className="review-file-collapse"
-                          title={t(
-                            closed[file.path]
-                              ? "review.file.expand"
-                              : "review.file.collapse",
+                          {file.path.split("/").at(-1)}
+                          {file.oldPath && (
+                            <span className="review-path-directory" data-path-change={file.pathChange}>
+                              {" · "}
+                              {t(file.pathChange === "copied" ? "review.file.copiedFrom" : "review.file.renamedFrom")}
+                              {" "}
+                              <bdi>{file.oldPath}</bdi>
+                            </span>
                           )}
-                          aria-expanded={!closed[file.path]}
-                          onClick={() =>
-                            setClosed((previous) => ({
-                              ...previous,
-                              [file.path]: !previous[file.path],
-                            }))
-                          }
-                        >
-                          <ChevronDown
-                            style={{
-                              transform: closed[file.path]
-                                ? "rotate(-90deg)"
-                                : undefined,
-                            }}
-                          />
-                        </ReviewButton>
-                      )}
-                      <span className="review-total">
-                        <span className="added">+{file.added}</span>
-                        <span className="removed">−{file.removed}</span>
-                      </span>
-                      {file.status !== "deleted" && canOpenFile && (
-                        <ReviewButton
-                          title={t("review.file.open")}
-                          onClick={() => {
-                            void yomni.command
-                              .execute("yomni.files.open", { path: data?.fileBase ? data.fileBase.replace(/[\\/]$/, "") + "/" + file.path : file.path })
-                              .catch((cause) =>
-                                reportError(cause, "review.error.open"),
-                              );
-                          }}
-                        >
-                          <SquareArrowOutUpRight />
-                        </ReviewButton>
-                      )}
-                    </header>
-                    {!closed[file.path] && (
-                      <>
-                        {file.beforeImage || file.afterImage ? (
-                          <div
-                            className={`review-image-preview${fileSplit(file) ? " split" : ""}`}
-                          >
-                            {(fileSplit(file) || file.status === "deleted") && (
-                              <div>
-                                {file.beforeImage ? (
-                                  <img
-                                    src={file.beforeImage}
-                                    alt={t("review.file.before")}
-                                  />
-                                ) : (
-                                  <span>{t("review.file.noImage")}</span>
-                                )}
-                              </div>
+                        </span>
+                        {data?.overview && (
+                          <ReviewButton
+                            className="review-file-collapse"
+                            title={t(
+                              closed[file.path]
+                                ? "review.file.expand"
+                                : "review.file.collapse",
                             )}
-                            {(fileSplit(file) || file.status !== "deleted") && (
-                              <div>
-                                {file.afterImage ? (
-                                  <img
-                                    src={file.afterImage}
-                                    alt={t("review.file.after")}
-                                  />
-                                ) : (
-                                  <span>{t("review.file.noImage")}</span>
-                                )}
-                              </div>
-                            )}
-                          </div>
-                        ) : file.unavailable &&
-                          file.unavailable !== "complex" ? (
-                          <p className="review-empty">
-                            {unavailable(file.unavailable)}
-                          </p>
-                        ) : preview && supportsPreview(file.path) ? (
-                          <RenderedPreview
-                            file={file}
-                            split={preview !== "file" && fileSplit(file)}
-                            t={t}
-                            copyCode={(source) =>
-                              yomni.command
-                                .execute("yomni.clipboard.write", {
-                                  text: source,
-                                })
-                                .then(() => {})
+                            aria-expanded={!closed[file.path]}
+                            onClick={() =>
+                              setClosed((previous) => ({
+                                ...previous,
+                                [file.path]: !previous[file.path],
+                              }))
                             }
-                          />
-                        ) : (
-                          <ReviewDiff
-                            label={t("review.file.diff")}
-                            file={file}
-                            split={fileSplit(file)}
-                            dark={snapshot.theme?.mode === "dark"}
-                            words={words}
-                            full={full || (!!data?.annotation && data.navigation?.path === file.path)}
-                            whitespace={whitespace}
-                            review={data?.scope?.kind === "turn" && data.runId ? {
-                              enabled: panelActive && draftAnnotations.ready && canAnnotate,
-                              files: draftAnnotations.files.filter(({ codeReviewAnnotation }) =>
-                                codeReviewAnnotation && codeReviewAnnotation.runId === data.runId && codeReviewAnnotation.path === file.path),
-                              target: data.navigation?.path === file.path ? data.annotation : undefined,
-                              t,
-                              save: (input) => yomni.services.call("reviewAnnotations", "save", { ...input, runId: data.runId, path: file.path }),
-                              remove: (id) => yomni.services.call("reviewAnnotations", "remove", { id }),
-                            } : undefined}
-                          />
+                          >
+                            <ChevronDown
+                              style={{
+                                transform: closed[file.path]
+                                  ? "rotate(-90deg)"
+                                  : undefined,
+                              }}
+                            />
+                          </ReviewButton>
                         )}
-                      </>
-                    )}
-                  </section>
-                ))
-              )}
-              {visibleFiles.length > 1 && index >= 0 && !data?.overview && (
-                <footer className="review-pagination">
-                  <button
-                    disabled={busy || index <= 0}
-                    onClick={() => void act("file", visibleFiles[index - 1]!.path)}
-                  >
-                    <ChevronLeft />
-                    {t("review.file.previous")}
-                  </button>
-                  <span>
-                    {index + 1} / {visibleFiles.length}
-                  </span>
-                  <button
-                    disabled={busy || index >= visibleFiles.length - 1}
-                    onClick={() => void act("file", visibleFiles[index + 1]!.path)}
-                  >
-                    {t("review.file.next")}
-                    <ChevronRight />
-                  </button>
-                </footer>
-              )}
-            </Virtualizer>
-            {showTree && (
-              <aside className="review-files">
-                <NavigationResize
-                  width={effectiveNavigationWidth}
-                  maxWidth={() => (root.current?.clientWidth ?? 800) * 0.5}
-                  onResize={setNavigationWidth}
-                  label={t("review.files.resize")}
-                />
-                <label className="review-search">
-                  <Search />
-                  <input
-                    aria-label={t("review.files.filterLabel")}
-                    placeholder={t("review.files.filter")}
-                    value={query}
-                    onChange={(event) => setQuery(event.target.value)}
+                        <span className="review-total">
+                          <span className="added">+{file.added}</span>
+                          <span className="removed">−{file.removed}</span>
+                        </span>
+                        {file.status !== "deleted" && canOpenFile && (
+                          <ReviewButton
+                            title={t("review.file.open")}
+                            onClick={() => {
+                              void yomni.command
+                                .execute("yomni.files.open", { path: data?.fileBase ? data.fileBase.replace(/[\\/]$/, "") + "/" + file.path : file.path })
+                                .catch((cause) =>
+                                  reportError(cause, "review.error.open"),
+                                );
+                            }}
+                          >
+                            <SquareArrowOutUpRight />
+                          </ReviewButton>
+                        )}
+                      </header>
+                      {!closed[file.path] && (
+                        <>
+                          {file.beforeImage || file.afterImage ? (
+                            <div
+                              className={`review-image-preview${fileSplit(file) ? " split" : ""}`}
+                            >
+                              {(fileSplit(file) || file.status === "deleted") && (
+                                <div>
+                                  {file.beforeImage ? (
+                                    <img
+                                      src={file.beforeImage}
+                                      alt={t("review.file.before")}
+                                    />
+                                  ) : (
+                                    <span>{t("review.file.noImage")}</span>
+                                  )}
+                                </div>
+                              )}
+                              {(fileSplit(file) || file.status !== "deleted") && (
+                                <div>
+                                  {file.afterImage ? (
+                                    <img
+                                      src={file.afterImage}
+                                      alt={t("review.file.after")}
+                                    />
+                                  ) : (
+                                    <span>{t("review.file.noImage")}</span>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          ) : file.unavailable &&
+                            file.unavailable !== "complex" ? (
+                            <p className="review-empty">
+                              {unavailable(file.unavailable)}
+                            </p>
+                          ) : preview && supportsPreview(file.path) ? (
+                            <RenderedPreview
+                              file={file}
+                              split={preview !== "file" && fileSplit(file)}
+                              t={t}
+                              copyCode={(source) =>
+                                yomni.command
+                                  .execute("yomni.clipboard.write", {
+                                    text: source,
+                                  })
+                                  .then(() => {})
+                              }
+                            />
+                          ) : (
+                            <ReviewDiff
+                              first={position === 0}
+                              label={t("review.file.diff")}
+                              file={file}
+                              split={fileSplit(file)}
+                              dark={snapshot.theme?.mode === "dark"}
+                              words={words}
+                              full={full || (!!data?.annotation && data.navigation?.path === file.path)}
+                              whitespace={whitespace}
+                              review={data?.scope?.kind === "turn" && data.runId ? {
+                                enabled: panelActive && draftAnnotations.ready && canAnnotate,
+                                files: draftAnnotations.files.filter(({ codeReviewAnnotation }) =>
+                                  codeReviewAnnotation && codeReviewAnnotation.runId === data.runId && codeReviewAnnotation.path === file.path),
+                                target: data.navigation?.path === file.path ? data.annotation : undefined,
+                                t,
+                                save: (input) => yomni.services.call("reviewAnnotations", "save", { ...input, runId: data.runId, path: file.path }),
+                                remove: (id) => yomni.services.call("reviewAnnotations", "remove", { id }),
+                              } : undefined}
+                            />
+                          )}
+                        </>
+                      )}
+                    </section>
+                  ))
+                )}
+                {visibleFiles.length > 1 && index >= 0 && !data?.overview && (
+                  <footer className="review-pagination">
+                    <button
+                      disabled={busy || index <= 0}
+                      onClick={() => void act("file", visibleFiles[index - 1]!.path)}
+                    >
+                      <ChevronLeft />
+                      {t("review.file.previous")}
+                    </button>
+                    <span>
+                      {index + 1} / {visibleFiles.length}
+                    </span>
+                    <button
+                      disabled={busy || index >= visibleFiles.length - 1}
+                      onClick={() => void act("file", visibleFiles[index + 1]!.path)}
+                    >
+                      {t("review.file.next")}
+                      <ChevronRight />
+                    </button>
+                  </footer>
+                )}
+              </Virtualizer>
+              {showTree && (
+                <aside className="review-files">
+                  <NavigationResize
+                    width={effectiveNavigationWidth}
+                    maxWidth={() => (root.current?.clientWidth ?? 800) * 0.5}
+                    onResize={setNavigationWidth}
+                    label={t("review.files.resize")}
                   />
-                </label>
-                <FileNavigationTree
-                  theme={snapshot.theme?.mode}
-                  items={filteredFiles}
-                  selected={file?.path}
-                  label={t("review.files.label")}
-                  onSelect={(path) => {
-                    if (!busy) void act("file", path);
-                  }}
-                />
-              </aside>
-            )}
-          </div>
-        </RetainedReview>
+                  <label className="review-search">
+                    <Search />
+                    <input
+                      aria-label={t("review.files.filterLabel")}
+                      placeholder={t("review.files.filter")}
+                      value={query}
+                      onChange={(event) => setQuery(event.target.value)}
+                    />
+                  </label>
+                  <FileNavigationTree
+                    theme={snapshot.theme?.mode}
+                    items={filteredFiles}
+                    selected={file?.path}
+                    label={t("review.files.label")}
+                    onSelect={(path) => {
+                      if (!busy) void act("file", path);
+                    }}
+                  />
+                </aside>
+              )}
+            </div>
+          </RetainedReview>
+        </HighlightPool>
       </div>
     </ReviewTheme.Provider>
   );

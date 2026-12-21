@@ -58,3 +58,42 @@ test("immutable snapshots reuse parsed diffs and edits receive distinct highligh
     first.cacheKey,
   );
 });
+
+test("folded reviews tokenize just the hunks and preserve original positions on expansion", () => {
+  const before = Array.from({ length: 3300 }, (_, i) => "line " + i).join("\r\n");
+  const file = {
+    path: "example.ts",
+    status: "modified",
+    before,
+    after: before.replace("line 1250", "change").replace("line 2100", "new\nline"),
+  };
+  const folded = createReviewDiff(file, false, true);
+  const full = createReviewDiff(file, false);
+  assert.equal(folded.isPartial, true);
+  assert.equal(full.isPartial, false);
+  assert.ok(folded.additionLines.length < 30);
+  assert.equal(full.deletionLines.length, 3300);
+  assert.notEqual(full.cacheKey, folded.cacheKey);
+  assert.equal(createReviewDiff(file, false, true), folded);
+  assert.equal(folded.hunks.length, 2);
+  for (const hunk of folded.hunks) {
+    for (const side of ["addition", "deletion"]) {
+      const count = hunk[side + "Count"];
+      const index = hunk[side + "LineIndex"];
+      const start = hunk[side + "Start"] - 1;
+      assert.deepEqual(folded[side + "Lines"].slice(index, index + count),
+        full[side + "Lines"].slice(start, start + count));
+    }
+  }
+});
+
+test("folding preserves one-line gaps, whitespace mode and whole-file changes", () => {
+  const before = Array.from({ length: 30 }, (_, i) => "value " + i).join("\n");
+  for (const n of [5, 24]) {
+    const file = { path: "f.ts", status: "modified", before, after: before.replace("value " + n, "other") };
+    assert.equal(createReviewDiff(file, false, true).isPartial, false);
+  }
+  const file = { path: "f.ts", status: "modified", before, after: before.replace("value 12", "new") };
+  assert.equal(createReviewDiff(file, true, true), createReviewDiff(file, true));
+  assert.equal(createReviewDiff({ ...file, status: "added", before: "" }, false, true).type, "new");
+});

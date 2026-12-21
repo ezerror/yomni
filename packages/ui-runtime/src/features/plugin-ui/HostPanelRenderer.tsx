@@ -44,9 +44,11 @@ import { createPortal } from "react-dom";
 import type {
   PluginFrontendApi,
   PluginSurfaceSnapshot,
+  PluginPanelResources,
   PluginUiRequest,
   PanelWorkspaceApi,
 } from "@yomni/contracts";
+import { panelResources } from "./panel-resources";
 import { retainPresentation } from "./presentation-state";
 import { rendererSource } from "./renderer-source";
 import { loadRenderer } from "./HostToolRenderer";
@@ -60,6 +62,7 @@ import {
 type PanelProps = {
   loadPanel?: () => Promise<React.ComponentType<PanelProps>>;
   presentationState?: Map<string, unknown>;
+  projectResources?: PluginPanelResources;
   overlayRoot?: HTMLElement | undefined;
   api: Pick<
     PluginFrontendApi,
@@ -124,6 +127,7 @@ type Entry = {
   renderer: React.ComponentType<PanelProps>;
   loadPanel?: NonNullable<PanelProps["loadPanel"]>;
   presentationState?: Map<string, unknown>;
+  projectResources?: PluginPanelResources;
   root: ShadowRoot;
   overlay: ReturnType<typeof createHostPanelOverlay>;
   api: PanelProps["api"];
@@ -338,10 +342,16 @@ export function HostPanelRenderer({
       let awaitingListener = (request.presentation ?? opened.slot) === "workbench";
       let unbound: (() => void) | undefined;
       let presentation: ReturnType<typeof retainPresentation> | undefined;
+      const resources = opened.projectId && owner && (request.presentation ?? opened.slot) !== "message"
+        ? panelResources(platform.ui.hostPanelOpen, {
+            account: accountKey, owner, id: request.id, revision, projectId: opened.projectId,
+          })
+        : undefined;
       let released = false;
       const release = async () => {
         if (released) return;
         released = true;
+        resources?.close();
         presentation?.release();
         try {
           unbound?.();
@@ -426,6 +436,7 @@ export function HostPanelRenderer({
           });
         }
         const entry: Entry = {
+          ...(resources ? { projectResources: resources.api } : {}),
           ...(presentation ? { presentationState: presentation.values } : {}),
           root,
           overlay: createHostPanelOverlay(root),
@@ -965,6 +976,7 @@ const HostPanelInstance = React.memo(function HostPanelInstance({
         <ApplicationPlatformProvider platform={entry.rendererPlatform}>
           {React.createElement(entry.renderer, {
             ...(entry.loadPanel ? { loadPanel: entry.loadPanel } : {}),
+            ...(entry.projectResources ? { projectResources: entry.projectResources } : {}),
             ...(entry.presentationState ? { presentationState: entry.presentationState } : {}),
             api,
             overlayRoot: overlay.portal,

@@ -103,6 +103,20 @@ export interface ConversationStageState {
   tools: readonly { id: string; name: string; title: string }[];
   theme: "light" | "dark";
 }
+
+/**
+ * Optional projectResources prop of a project-bound host panel. Leases share
+ * compute resources only within one window, account, project, renderer and
+ * code revision. Never store a port, credentials or session state here.
+ * Release on unmount. Closing the panel also releases outstanding leases.
+ */
+export interface PluginPanelResources {
+  acquire<T>(key: string, create: () => { value: T; dispose(): void }): {
+    readonly value: T;
+    release(): void;
+  };
+}
+
 export interface PluginSurfaceSnapshot {
   /** Initial presentation hint from restore preparation, never an execution grant. */
   readonly preparedCommands?: readonly string[];

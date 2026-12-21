@@ -167,8 +167,22 @@ function ScopedPanes({
       for (const pane of panes) {
         if (!(pane instanceof HTMLElement)) continue;
         const visible = String(pane.dataset.conversationId === active.id);
-        if (pane.dataset.conversationVisible !== visible)
-          pane.dataset.conversationVisible = visible;
+        if (pane.dataset.conversationVisible === visible) continue;
+        pane.dataset.conversationVisible = visible;
+        // A parked, unvisited transcript can lose scrollTop while Chromium
+        // skips layout. Align at the selected dock width before the first
+        // paint, without moving a retained or explicitly restored viewport.
+        if (visible === "true" && pane.dataset.conversationGeometry === "ready" &&
+            !pane.hasAttribute("data-conversation-visited")) {
+          queueMicrotask(() => {
+            // Plain chat switches defer dock publication and keep their width.
+            if (view.getDock() !== next || !pane.isConnected ||
+                pane.dataset.conversationVisible !== "true" ||
+                pane.hasAttribute("data-conversation-reading")) return;
+            const viewport = pane.querySelector<HTMLElement>(".conversation-scroller .messages");
+            if (viewport?.closest("[data-prepare-follow-latest]")) alignConversationEnd(viewport);
+          });
+        }
       }
       frame = requestAnimationFrame(() => {
         timer = window.setTimeout(() => setShown(view.getSnapshot()), 0);

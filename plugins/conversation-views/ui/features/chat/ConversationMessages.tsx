@@ -118,16 +118,17 @@ export const ConversationMessages = memo(function ConversationMessages({
     previousTurns.current = next;
     return next;
   }, [messages]);
-  // Long final answers often fill the viewport by themselves. Keep one
-  // previous turn for scrolling; the observer fills any visible shortfall
-  // before promotion, then expands the offscreen buffer after first paint.
+  // A long final answer can fill the entire first viewport. Mount just that
+  // turn on a foreground open. The visibility observer fills any shortfall
+  // before handoff, then prepares the scroll buffer after the first paint.
   const cold = useContext(ColdTranscript);
   const last = turns.at(-1)?.steps.at(-1);
   const initialTurns = useMemo(() => {
     if (!cold || last?.role !== "assistant" || last.toolCalls?.length) return 4;
     const tail = last.content;
-    return tail.length >= 1200 ||
-      (tail.length >= 400 && tail.split("\n", 13).length >= 13) ? 2 : 4;
+    const multiline = tail.length >= 400 && tail.split("\n", 13).length >= 13;
+    if (tail.length >= 1200 || (multiline && tail.length >= 800)) return 1;
+    return multiline ? 2 : 4;
   }, [cold, last]);
   const interruptedTurn = interruption && (
     turns.find((turn) => turn.id === interruption.startMessageId) ?? turns.at(-1)

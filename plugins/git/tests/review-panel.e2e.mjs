@@ -32,7 +32,8 @@ const harness = await build({
       import * as React from "react";
       import { createRoot } from "react-dom/client";
       import { configurePluginModules, loadPluginComponent as loadTrustedComponent } from "@yomni/ui/plugin-module";
-      configurePluginModules({ uiRuntime: { usePluginUi: () => ({ accountKey: "" }) } });
+      import { usePagePreparation } from "@yomni/ui-runtime";
+      configurePluginModules({ uiRuntime: { usePagePreparation, usePluginUi: () => ({ accountKey: "" }) } });
       window.mountErrors = [];
       window.workerMessages = [];
       const NativeWorker = window.Worker;
@@ -1258,6 +1259,13 @@ try {
   await page.getByRole("button", { name: "查看选项", exact: true }).click();
   await page.getByRole("menuitem", { name: "词级差异", exact: true }).click();
   await expect(page.locator("diffs-container [data-diff-span]")).toHaveCount(0);
+  // Replacing the word-diff engine must leave syntax coloring active.
+  await expect.poll(() => page.locator("diffs-container [data-line]").evaluateAll(lines =>
+    lines.some(line => [...line.querySelectorAll("span")].some(token =>
+      token.textContent.trim() === "const" &&
+      getComputedStyle(token).color !== getComputedStyle(line).color
+    ))
+  )).toBe(true);
   await expect(
     page.locator('diffs-container [data-content] [data-line="1"]'),
   ).toHaveCount(0);

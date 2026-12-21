@@ -18,9 +18,9 @@ export default function ReviewPanel(props: React.ComponentProps<typeof App>): Re
   }
   return (
     <ReviewSurface {...props} markdownCss={markdownCss}>
-      <HighlightPool>
-        {preview ? <ReviewHoverPreview snapshot={props.snapshot} /> : <App {...props} />}
-      </HighlightPool>
+      {preview ? (
+        <HighlightPool><ReviewHoverPreview snapshot={props.snapshot} /></HighlightPool>
+      ) : <App {...props} />}
     </ReviewSurface>
   );
 }

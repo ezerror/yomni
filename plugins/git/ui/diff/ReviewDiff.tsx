@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { File, FileDiff, type FileDiffOptions } from "@pierre/diffs/react";
+import { File, FileDiff, VirtualizerContext, useWorkerPool, type FileDiffOptions } from "@pierre/diffs/react";
 import { DEFAULT_VIRTUAL_FILE_METRICS, type DiffLineAnnotation, type SelectedLineRange } from "@pierre/diffs";
 import type { Attachment } from "@yomni/contracts";
 import { pierreThemeStyles, pierreThemeVariables } from "@yomni/ui/files";
@@ -72,6 +72,7 @@ const reviewMetrics = { ...DEFAULT_VIRTUAL_FILE_METRICS, hunkLineCount: 16 };
 /** Converts review snapshots to the renderer's file inputs; no data fetching here. */
 export const ReviewDiff = React.memo(function ReviewDiff({
   file,
+  first,
   split,
   dark,
   words,
@@ -81,6 +82,7 @@ export const ReviewDiff = React.memo(function ReviewDiff({
   review,
 }: {
   file: ReviewDiffFile;
+  first?: boolean;
   split: boolean;
   dark: boolean;
   words: boolean;
@@ -122,19 +124,23 @@ export const ReviewDiff = React.memo(function ReviewDiff({
     if (file.unavailable === "complex") return undefined;
     const language = getFiletypeFromFileName(file.path);
     return {
-      ...createReviewDiff(file, whitespace),
+      ...createReviewDiff(file, whitespace, !full && !review),
       lang: Object.hasOwn(bundledLanguages, language)
         ? language
         : ("text" as const),
     };
   }, [
     file.path,
+    file.oldPath,
+    full,
+    !!review,
     file.before,
     file.after,
     file.status,
     file.unavailable,
     whitespace,
   ]);
+  const pool = useWorkerPool();
   const options = useMemo<FileDiffOptions<Row[], undefined>>(
     () => ({
       theme: { light: "pierre-light", dark: "pierre-dark" },
@@ -152,25 +158,29 @@ export const ReviewDiff = React.memo(function ReviewDiff({
         : showTarget
           ? annotationStyles
           : pierreThemeStyles,
+      onPostRender: (element) => {
+        // Inline word changes also produce spans before grammar tokens arrive.
+        element.toggleAttribute("data-review-tokenizing", !!(
+          pool && fileDiff && fileDiff.lang !== "text" && !pool.getDiffResultCache(fileDiff)
+        ));
+        if (editable && addLabel)
+          element.shadowRoot
+            ?.querySelector("[data-utility-button]")
+            ?.setAttribute("aria-label", addLabel);
+      },
       ...(editable
         ? {
             enableGutterUtility: true,
             enableLineSelection: true,
             lineHoverHighlight: "both",
             onGutterUtilityClick: start,
-            onPostRender: (element) => {
-              if (addLabel)
-                element.shadowRoot
-                  ?.querySelector("[data-utility-button]")
-                  ?.setAttribute("aria-label", addLabel);
-            },
             onLineSelectionEnd: (range) => {
               if (range && range.start !== range.end) start(range);
             },
           }
         : {}),
     }),
-    [split, dark, words, full, editable, showTarget, addLabel, start],
+    [split, dark, words, full, editable, showTarget, addLabel, start, pool, fileDiff],
   );
   const rows = new Map<string, DiffLineAnnotation<Row[]>>();
   const addRow = (row: Row) => {
@@ -192,7 +202,7 @@ export const ReviewDiff = React.memo(function ReviewDiff({
   if (target && !focused) addRow({ selection: target, focus: true });
   if (editing && editable) addRow({ ...editing, editing: true });
   const highlighted = editing?.selection ?? target;
-  return (
+  const content = (
     <div className="review-diff" data-status={file.status} aria-label={label}>
       {fileDiff ? (
         <FileDiff<Row[]>
@@ -297,4 +307,10 @@ export const ReviewDiff = React.memo(function ReviewDiff({
       )}
     </div>
   );
+  // A short initial patch fits in the overscan buffer. A second virtualized
+  // layout would replace its visible rows just after the pane is promoted.
+  return first && fileDiff?.isPartial &&
+    fileDiff.additionLines.length + fileDiff.deletionLines.length <= 160
+    ? <VirtualizerContext.Provider value={undefined}>{content}</VirtualizerContext.Provider>
+    : content;
 });
