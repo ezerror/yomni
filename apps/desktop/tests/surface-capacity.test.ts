@@ -155,10 +155,12 @@ it("waits for the real page scope response beyond three seconds and still honour
 
 it("does not allocate a native frontend surface for a workbench", async () => {
   const { parent, service } = fixture();
+  // The workbench guard lives in create. Use the real admission path.
+  delete service.create;
   await expect(
     service.mount(parent, { id: "workbench", sessionId: "s" }),
   ).rejects.toThrow("Workbenches render directly in the host");
-  expect(service.create).not.toHaveBeenCalled();
+  expect(service.entries.size).toBe(0);
 });
 
 it("makes native glass surfaces transparent and restores opaque themes", async () => {

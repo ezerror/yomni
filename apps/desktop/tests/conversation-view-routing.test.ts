@@ -71,10 +71,8 @@ it("binds a registered native view to the real project/session and supports draf
 it("propagates an unavailable data scope from its ordinary provider before rendering", async () => {
   scopeContext.mockRejectedValueOnce(new Error("Conversation unavailable"));
   await expect(route()(request)).rejects.toThrow("Conversation unavailable");
-  expect(scopeContext).toHaveBeenCalledWith(
-    { projectId: "p", sessionId },
-    undefined,
-  );
+  expect(scopeContext).toHaveBeenCalledTimes(1);
+  expect(scopeContext.mock.calls[0]?.[0]).toEqual({ projectId: "p", sessionId });
   expect(uiRequest).not.toHaveBeenCalled();
 });
 it("renders ordinary declared views without a project and keeps tool presentation in unified slots", async () => {
