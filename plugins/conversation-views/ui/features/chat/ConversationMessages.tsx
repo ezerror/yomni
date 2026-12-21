@@ -3,11 +3,10 @@ import { displayMessageContent, officeDelivery } from "@yomni/plugin-sdk/convers
 import { applicationServices } from "@yomni/plugin-sdk/application-clients";
 import type { ConversationWorkflowSnapshot as Conversation } from "@yomni/contracts/conversation-workflow";
 import { committedDraft } from "./process-render-identity";
-import { ColdTranscript } from "./virtual-turn-observer";
 import { VirtualTurn } from "./VirtualTurn";
 import { ProcessActivity } from "./ProcessActivity";
 import { useProcessElapsed } from "./use-process-elapsed";
-import { memo, useContext, useMemo, useRef, useState } from "react";
+import { memo, useMemo, useRef, useState } from "react";
 import { LoaderCircle, CheckCheck, GitBranch } from "@yomni/ui/icons";
 import { Button } from "@yomni/ui/primitives";
 import { useLabel } from "@yomni/ui/provider";
@@ -118,17 +117,6 @@ export const ConversationMessages = memo(function ConversationMessages({
     previousTurns.current = next;
     return next;
   }, [messages]);
-  // Long final answers often fill the viewport by themselves. Keep one
-  // previous turn for scrolling; the observer fills any visible shortfall
-  // before promotion, then expands the offscreen buffer after first paint.
-  const cold = useContext(ColdTranscript);
-  const last = turns.at(-1)?.steps.at(-1);
-  const initialTurns = useMemo(() => {
-    if (!cold || last?.role !== "assistant" || last.toolCalls?.length) return 4;
-    const tail = last.content;
-    return tail.length >= 1200 ||
-      (tail.length >= 400 && tail.split("\n", 13).length >= 13) ? 2 : 4;
-  }, [cold, last]);
   const interruptedTurn = interruption && (
     turns.find((turn) => turn.id === interruption.startMessageId) ?? turns.at(-1)
   );
@@ -168,7 +156,7 @@ export const ConversationMessages = memo(function ConversationMessages({
                 </span>
               </div>
             )}
-            initialVisible={index >= turns.length - initialTurns}
+            initialVisible={index >= turns.length - 4}
             pinned={
               index === turns.length - 1 ||
               (!!sourceMessageId && turn.user?.id === sourceMessageId) ||

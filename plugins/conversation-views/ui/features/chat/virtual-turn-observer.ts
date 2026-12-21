@@ -1,8 +1,4 @@
-import { createContext, startTransition } from "react";
-
-// Idle preparation has time to lay out the full scroll buffer. Only a
-// foreground cold mount should prioritize the last answer over that work.
-export const ColdTranscript = createContext(false);
+import { startTransition } from "react";
 
 const PRELOAD = 1000;
 const RETAIN = 2000;
